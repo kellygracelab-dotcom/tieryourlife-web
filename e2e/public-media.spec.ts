@@ -63,10 +63,15 @@ test("reads older published photo URLs through Hosting when direct Storage reads
   await page.goto("/");
   const entry = page.locator('.list-card__main[href="/l/abc"]').first();
   const cover = entry.locator("img").first();
-  await expect(cover).toHaveAttribute("src", "/img/original/" + photo);
+  // The list's cover takes a copy for its box too, not its original (28.11:
+  // a 314 × 132 cover on Community took 340 KB).
+  // The test's one-pixel picture as a 400w copy reads 0 wide (1 / its density), so: has it come.
   await expect
-    .poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(0);
+    .poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.currentSrc !== ""))
+    .toBe(true);
+  expect(new URL(await cover.evaluate((img: HTMLImageElement) => img.currentSrc)).pathname).toMatch(
+    new RegExp(`^/img/(200|400|800)/${photo}$`),
+  );
   const face = page.locator(".list-card img.list-card__face").first();
   await expect(face).toHaveAttribute("src", "/img/original/" + avatar);
   await entry.click();

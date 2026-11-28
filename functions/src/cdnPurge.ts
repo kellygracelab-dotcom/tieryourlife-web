@@ -5,7 +5,7 @@ import { smallCopyPath, storedCopies, type SmallCopies } from "./pictures";
 import { CARD_WIDTHS } from "./publicMedia";
 
 /*
- * A published list's pictures kept on Hosting's CDN for a day instead of a
+ * A published list's pictures kept on Hosting's CDN for a week instead of a
  * minute (Designer, Coordinator, 28.11.2026: a list of 127 cards opened a
  * minute after anyone else took half a second to six seconds a picture,
  * from the CDN a twentieth). The promise stays: a picture taken down by
@@ -321,8 +321,11 @@ export const hostingApi: HostingCall = async <T>(method: string, path: string, b
  * then POST /api/cdn-purge. (A trigger of its own on the document could not
  * be created by the site's deploy, 28.11; the site's function needs nothing
  * new.)
- * Only a takedown must be gone within a minute; a list withdrawn, an account
- * erased or a copy no list names any more may stay on the CDN its day.
+ * A takedown asks at once and is gone within a minute. A list withdrawn and
+ * an account erased write theirs (reason "withdrawn", "erased") without
+ * asking; the Proxy asks once an hour while one waits (Proxy #221, 28.11), so
+ * a published picture may be kept a week (pictures.ts). A copy no list names
+ * any more needs none: nobody asks for its address.
  */
 export const PURGE_REQUESTS = "webCdnPurges";
 
@@ -445,7 +448,9 @@ export interface PurgeRequests {
   carriedOut(ids: readonly string[], at: number): Promise<void>;
 }
 
-const WAITING_READ = 50;
+// An erased account's request may come in several parts (Proxy #221): the
+// waiting ones are read well past one hour's worth.
+const WAITING_READ = 200;
 
 export function firestorePurgeRequests(db: Firestore): PurgeRequests {
   const requests = db.collection(PURGE_REQUESTS);

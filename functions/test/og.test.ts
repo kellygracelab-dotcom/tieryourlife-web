@@ -170,6 +170,14 @@ describe("renderPage", () => {
     assert.equal(html.split("</head>").length, 2);
   });
 
+  it("puts the page's links in its head, before the preload's data", () => {
+    const link = `<link rel="preload" as="image" imagesrcset="/img/200/a 200w" imagesizes="64px" />`;
+    const html = renderPage(shell, page, null, [link]);
+    const head = html.slice(0, html.indexOf("</head>"));
+    assert.ok(head.includes(link));
+    assert.ok(head.indexOf(link) < head.indexOf(`<script id="tyl-preload"`));
+  });
+
   it("says the language of its words and what the picture shows", () => {
     const html = renderPage(shell, { ...page, locale: "ru_RU" }, null);
     assert.ok(html.includes(`<meta property="og:locale" content="ru_RU" />`));

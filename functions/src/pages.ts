@@ -8,11 +8,13 @@ import { isEditorialList } from "./editorial";
 import {
   describeList,
   describeRanking,
+  escapeHtml,
   renderPage,
   sectionLabelOf,
   type PageMeta,
   type SectionNames,
 } from "./og";
+import { publishedSrcSet, storedPublicMedia } from "./publicMedia";
 import { AS_WRITTEN, offeredLocales, previewLocale, translatorFor, wordsFor } from "./previewWords";
 import {
   fromStoredRows,
@@ -408,7 +410,42 @@ export async function listPage(request: Request, response: Response, id: string)
   const locale = listLocale(data, askedOf(request));
   const meta = listMeta(host, id, data, locale, await sectionNames(list.category));
   varyByLanguage(response, offeredLocales(data.translations, data.names));
-  send(response, renderPage(html, meta, { kind: "list", list }));
+  send(response, renderPage(html, meta, { kind: "list", list }, cardPreloads(list.items)));
+}
+
+/** How many of a list's first cards its page asks for with the page itself. */
+export const PRELOADED_CARDS = 16;
+
+/*
+ * The tile's width as the page measures it (coverSizes.ts) before its picture
+ * is there: 52 on a phone's tray and a laptop's board, 64 on a desktop's (88
+ * where the tray stands beside it; either takes the 200 copy on a plain or a
+ * twice-as-sharp screen). The browser picks the same copy for the preload as
+ * for the tile, so it asks once.
+ */
+export const PRELOAD_SIZES = "(max-width: 1199px) 52px, 64px";
+
+/**
+ * The first cards' pictures, asked for as the page arrives instead of after
+ * its scripts (Danylo, 28.11: as fast as it can be). A new reader's page opens
+ * with the cards in the list's order, its own board still empty; on a live
+ * check the first picture waited 0.25 s on a computer and 0.5 s on a phone for
+ * the scripts. Only the list's own copies: their srcset is the tile's, word
+ * for word. No href, so a browser that reads no imagesrcset asks for nothing.
+ */
+export function cardPreloads(items: readonly unknown[]): string[] {
+  const stored = items
+    .map((item) => {
+      const url = (item as { imageUrl?: unknown } | null)?.imageUrl;
+      return typeof url === "string" ? storedPublicMedia(url) : null;
+    })
+    .filter((path): path is string => path !== null && path.startsWith("published/"));
+  return [...new Set(stored)]
+    .slice(0, PRELOADED_CARDS)
+    .map(
+      (path) =>
+        `<link rel="preload" as="image" imagesrcset="${escapeHtml(publishedSrcSet(path))}" imagesizes="${PRELOAD_SIZES}" />`,
+    );
 }
 
 const SHARE_SIZE = { width: SHARE_WIDTH, height: SHARE_HEIGHT };

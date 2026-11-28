@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import {
+  cardPreloads,
+  PRELOAD_SIZES,
+  PRELOADED_CARDS,
   hiddenForGood,
   movedPage,
   sendMoved,
@@ -397,5 +400,75 @@ describe("a link's preview", () => {
       card.items.map((item) => item.title),
       ["Прибытие"],
     );
+  });
+});
+
+// The first cards' pictures come with the page (Danylo, 28.11: as fast as it can be).
+describe("cardPreloads", () => {
+  const site = (name: string) => `https://tieryourlife.com/img/original/published/abc12345/${name}`;
+  const storage = (name: string) =>
+    `https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/published%2Fabc12345%2F${name}?alt=media`;
+
+  it("asks for a card's picture with the tile's own srcset and no href", () => {
+    const [link] = cardPreloads([{ imageUrl: storage("w-1") }]);
+    assert.equal(
+      link,
+      '<link rel="preload" as="image" imagesrcset="' +
+        "/img/200/published/abc12345/w-1?v=3 200w, /img/400/published/abc12345/w-1?v=3 400w, " +
+        "/img/800/published/abc12345/w-1?v=3 800w, /img/original/published/abc12345/w-1?v=3 2000w" +
+        '" imagesizes="(max-width: 1199px) 52px, 64px" />',
+    );
+  });
+
+  it("takes the first cards in the list's order, each picture once, only the list's own copies", () => {
+    const links = cardPreloads([
+      { imageUrl: null },
+      { imageUrl: site("a") },
+      { imageUrl: "https://image.tmdb.org/t/p/w500/x.jpg" },
+      { imageUrl: site("a") },
+      { imageUrl: "https://tieryourlife.com/img/original/avatars/u1/p" },
+      { imageUrl: storage("b") },
+      {},
+    ]);
+    assert.equal(links.length, 2);
+    assert.match(links[0]!, /published\/abc12345\/a\?v=3 200w/);
+    assert.match(links[1]!, /published\/abc12345\/b\?v=3 200w/);
+  });
+
+  it("stops at the first screen's worth", () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ imageUrl: site(`p${i}`) }));
+    const links = cardPreloads(many);
+    assert.equal(links.length, PRELOADED_CARDS);
+    assert.ok(links.at(-1)!.includes(`/p${PRELOADED_CARDS - 1}?v=3 200w`));
+  });
+
+  /*
+   * The copy a browser takes: the narrowest at least as wide as the drawn
+   * width times the screen's density. The tiles' widths as a live page
+   * measured them on 28.11 (a 1366 desktop 64, a 1440 one 88 beside the tray,
+   * a laptop and phones 52).
+   */
+  const copyFor = (cssWidth: number, density: number) =>
+    [200, 400, 800, 2000].find((w) => w >= cssWidth * density) ?? 2000;
+  const preloadWidth = (window: number) => {
+    const [, edge, small, wide] = /^\(max-width: (\d+)px\) (\d+)px, (\d+)px$/.exec(PRELOAD_SIZES)!;
+    return window <= Number(edge) ? Number(small) : Number(wide);
+  };
+
+  it("makes a browser take the copy for the preload that the tile then asks for", () => {
+    for (const [window, tile, densities] of [
+      [360, 52, [2, 2.625, 3, 3.5]],
+      [412, 52, [2.625, 3]],
+      [1000, 52, [1, 1.25, 1.5, 2]],
+      [1366, 64, [1, 1.25, 1.5, 2]],
+      [1440, 88, [1, 1.25, 1.5, 2]],
+    ] as const) {
+      for (const density of densities)
+        assert.equal(
+          copyFor(preloadWidth(window), density),
+          copyFor(tile, density),
+          `${window} px at ${density}x`,
+        );
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { publishedSrcSet } from "../../functions/src/publicMedia";
 import { DUEL_CARD_BOX, TILE_BOX, sizedFor, zoomedSizes } from "./pictureSize";
 
 describe("sizedFor", () => {
@@ -85,5 +86,13 @@ describe("zoomedSizes", () => {
     expect(zoomedSizes("124px", undefined)).toBe("124px");
     expect(zoomedSizes(undefined, 2)).toBeUndefined();
     expect(zoomedSizes("(max-width: 600px) 50vw, 320px", 2)).toBe("(max-width: 600px) 50vw, 320px");
+  });
+});
+
+// The list page's preloads (functions/src/pages.ts) say the tile's srcset word for word.
+describe("publishedSrcSet", () => {
+  it("is the srcset a tile asks a published picture by", () => {
+    const url = "https://tieryourlife.com/img/original/published/abc12345/w-1";
+    expect(sizedFor(url, TILE_BOX).srcSet).toBe(publishedSrcSet("published/abc12345/w-1"));
   });
 });
