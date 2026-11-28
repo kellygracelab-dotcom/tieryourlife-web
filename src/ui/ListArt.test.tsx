@@ -79,8 +79,8 @@ describe("ListArt", () => {
       />,
     );
     const image = container.querySelector(".art--cover img")!;
-    // Only a browser that reads no srcset takes the original.
-    expect(image).toHaveAttribute("src", "/img/original/published/abc12345/w-1?v=3");
+    // A browser that reads no srcset takes the copy twice the cover's longer side.
+    expect(image).toHaveAttribute("src", "/img/1200/published/abc12345/w-1?v=3");
     expect(image.getAttribute("srcset")).toContain("/img/400/published/abc12345/w-1?v=3 400w");
     expect(image).toHaveAttribute("sizes", "450px");
   });

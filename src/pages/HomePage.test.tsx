@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -263,6 +263,25 @@ describe("Community's first screen", () => {
     open();
     expect(await screen.findByRole("link", { name: /Every A24 film, ranked/ })).toBeInTheDocument();
     expect(screen.queryByText("Could not load the lists.")).toBeNull();
+    // Not a last visit: the server's own first screen (QA, 29.11).
+    await waitFor(() => expect(mocks.loadFeed).toHaveBeenCalled());
+    expect(screen.queryByText(/from your last visit/)).toBeNull();
+  });
+
+  // QA, 29.11: the nine without pictures took the place of the first screen's sections.
+  it("keeps the first screen's sections when the live ones cannot be had", async () => {
+    const { loadSections } = await import("../lib/api");
+    const { sectionsStore } = await import("../features/sections/useSections");
+    vi.mocked(loadSections).mockRejectedValueOnce(new ApiFailure({ kind: "unavailable" }));
+    sectionsStore.invalidate();
+    mocks.loadFeed.mockRejectedValue(new ApiFailure({ kind: "unavailable" }));
+    await came(answer);
+    open();
+    expect(await screen.findByRole("link", { name: "Games" })).toBeInTheDocument();
+    await waitFor(() => expect(loadSections).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.getByRole("link", { name: "Games" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Anime" })).toBeNull();
   });
 
   it("draws nothing of an answer that does not read right, or that is two minutes old", async () => {

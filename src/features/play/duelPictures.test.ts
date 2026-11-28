@@ -12,8 +12,9 @@ describe("duelPictureUrl", () => {
     expect(duelPictureUrl(published, { width: 160, height: 225 }, 1)).toBe(
       "/img/400/published/abc12345/w-1?v=3",
     );
+    expect(duelPictureUrl(published, card, 2)).toBe("/img/1200/published/abc12345/w-1?v=3");
     // Quality first: past the largest copy, the original.
-    expect(duelPictureUrl(published, card, 2)).toBe("/img/original/published/abc12345/w-1?v=3");
+    expect(duelPictureUrl(published, card, 3)).toBe("/img/original/published/abc12345/w-1?v=3");
   });
 
   it("takes TMDB's poster for the screen's density, and any other address as it is", () => {
