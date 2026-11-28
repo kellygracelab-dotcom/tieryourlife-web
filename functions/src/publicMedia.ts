@@ -4,19 +4,21 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/;
 // Republished pictures can carry a publication UUID after the original picture ID.
 const PICTURE = /^[A-Za-z0-9_-]+$/;
 /*
- * A published list's card picture at a tile's width: /img/{200|400|800}/published/{id}/{picture}.
+ * A published list's card picture at a tile's width: /img/{200|400|800|1200}/published/{id}/{picture}.
  * A 600 × 900 copy shown at 64 × 96 made a list of 177 cards 28 MB, its tiles
  * grey for 10-17 s (Designer, 25.11). A page takes the smallest copy that
  * covers what it draws on that screen: 200 a tile on a plain screen, 400 a
  * tile on a sharp one, 800 Play's duel and a picture's own window, which
  * took the whole original before and still do past it (Danylo, 28.11:
- * beautiful on any device, not blurry).
+ * beautiful on any device, not blurry). 1200 for the duel and a picture's
+ * window on a sharp phone, which took an original of up to a megabyte
+ * (Danylo, 29.11: quality first, loading as fast as can be).
  */
-export const CARD_WIDTHS: readonly number[] = [200, 400, 800];
+export const CARD_WIDTHS: readonly number[] = [200, 400, 800, 1200];
 
 /**
  * The original's width in a card's srcset, past the largest copy: a browser
- * that needs more than 800 pixels takes the original, as large as it is.
+ * that needs more than 1200 pixels takes the original, as large as it is.
  */
 export const ORIGINAL_WIDTH = 2000;
 

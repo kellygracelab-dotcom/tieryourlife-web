@@ -187,9 +187,14 @@ export function useFeed(
     const settle = (next: FeedState) => current && setLoaded({ key, attempt, state: next });
     // A page read before stays when the fresh one fails: lists to read beat a
     // bare "No connection".
+    // The stand-in is the server's own first screen, not a last visit: it is
+    // not called one (QA, 29.11: "lists from your last visit" on a first visit).
     const failed = (reason: unknown): FeedState => {
-      const shown = recalled ?? standInNow.current;
-      return shown !== null ? readyFrom(shown, true) : { status: "error", error: errorOf(reason) };
+      if (recalled !== null) return readyFrom(recalled, true);
+      const standing = standInNow.current;
+      return standing !== null
+        ? readyFrom(standing, false)
+        : { status: "error", error: errorOf(reason) };
     };
     load(stable).then(
       (page) => {

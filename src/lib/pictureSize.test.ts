@@ -34,20 +34,22 @@ describe("sizedFor", () => {
     const copy =
       "https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/published%2Fcatalogue%2Fw-0123456789abcdef0123456789abcdef?alt=media";
     const path = "published/catalogue/w-0123456789abcdef0123456789abcdef";
-    const srcSet = `/img/200/${path}?v=3 200w, /img/400/${path}?v=3 400w, /img/800/${path}?v=3 800w, /img/original/${path}?v=3 2000w`;
+    const srcSet = `/img/200/${path}?v=3 200w, /img/400/${path}?v=3 400w, /img/800/${path}?v=3 800w, /img/1200/${path}?v=3 1200w, /img/original/${path}?v=3 2000w`;
     expect(sizedFor(copy, 64)).toEqual({ src: `/img/200/${path}?v=3`, srcSet, sizes: "64px" });
     expect(sizedFor(copy, TILE_BOX)).toEqual({
       src: `/img/400/${path}?v=3`,
       srcSet,
       sizes: "124px",
     });
-    // Play's duel card: the 800 copy, where it took the whole original before.
+    // Play's duel card: the 1200 copy, where it took the whole original before.
     expect(sizedFor(copy, DUEL_CARD_BOX)).toEqual({
-      src: `/img/original/${path}?v=3`,
+      src: `/img/1200/${path}?v=3`,
       srcSet,
       sizes: "422px",
     });
-    expect(sizedFor(copy, 401).src).toBe(`/img/original/${path}?v=3`);
+    expect(sizedFor(copy, 601).src).toBe(`/img/original/${path}?v=3`);
+    expect(sizedFor(copy, 600).src).toBe(`/img/1200/${path}?v=3`);
+    expect(sizedFor(copy, 401).src).toBe(`/img/1200/${path}?v=3`);
     expect(sizedFor(copy, 400).src).toBe(`/img/800/${path}?v=3`);
     expect(sizedFor(copy, 200).src).toBe(`/img/400/${path}?v=3`);
     expect(sizedFor(copy, 201).src).toBe(`/img/800/${path}?v=3`);

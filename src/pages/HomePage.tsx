@@ -85,7 +85,9 @@ function Explore({
   const first = useFirstScreen();
   const popular = useFeed({ sort: "popular" }, load, undefined, undefined, first?.popular ?? null);
   const live = useSections(store);
-  const standIn = live.known ? null : (first?.sections ?? null);
+  // Kept when the live answer fails: the nine without pictures were drawn over
+  // the eleven with theirs (QA, 29.11).
+  const standIn = live.known && !live.failed ? null : (first?.sections ?? null);
   const sections = standIn ?? live.sections;
   const known = live.known || standIn !== null;
   const { hidden, hiddenThisVisit } = useHidden();

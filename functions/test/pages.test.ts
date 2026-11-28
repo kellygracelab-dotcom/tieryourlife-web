@@ -415,7 +415,8 @@ describe("cardPreloads", () => {
       link,
       '<link rel="preload" as="image" imagesrcset="' +
         "/img/200/published/abc12345/w-1?v=3 200w, /img/400/published/abc12345/w-1?v=3 400w, " +
-        "/img/800/published/abc12345/w-1?v=3 800w, /img/original/published/abc12345/w-1?v=3 2000w" +
+        "/img/800/published/abc12345/w-1?v=3 800w, /img/1200/published/abc12345/w-1?v=3 1200w, " +
+        "/img/original/published/abc12345/w-1?v=3 2000w" +
         '" imagesizes="(max-width: 1199px) 52px, 64px" />',
     );
   });
@@ -449,7 +450,7 @@ describe("cardPreloads", () => {
    * a laptop and phones 52).
    */
   const copyFor = (cssWidth: number, density: number) =>
-    [200, 400, 800, 2000].find((w) => w >= cssWidth * density) ?? 2000;
+    [200, 400, 800, 1200, 2000].find((w) => w >= cssWidth * density) ?? 2000;
   const preloadWidth = (window: number) => {
     const [, edge, small, wide] = /^\(max-width: (\d+)px\) (\d+)px, (\d+)px$/.exec(PRELOAD_SIZES)!;
     return window <= Number(edge) ? Number(small) : Number(wide);

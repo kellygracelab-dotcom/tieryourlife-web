@@ -54,7 +54,7 @@ test("reads older published photo URLs through Hosting when direct Storage reads
     };
   });
   await expect(first).toHaveAttribute("sizes", `${needed}px`);
-  const copy = [200, 400, 800].find((w) => w >= needed * density) ?? "original";
+  const copy = [200, 400, 800, 1200].find((w) => w >= needed * density) ?? "original";
   expect(new URL(await first.evaluate((img: HTMLImageElement) => img.currentSrc)).pathname).toBe(
     `/img/${copy}/${photo}`,
   );
@@ -70,7 +70,7 @@ test("reads older published photo URLs through Hosting when direct Storage reads
     .poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.currentSrc !== ""))
     .toBe(true);
   expect(new URL(await cover.evaluate((img: HTMLImageElement) => img.currentSrc)).pathname).toMatch(
-    new RegExp(`^/img/(200|400|800)/${photo}$`),
+    new RegExp(`^/img/(200|400|800|1200)/${photo}$`),
   );
   const face = page.locator(".list-card img.list-card__face").first();
   await expect(face).toHaveAttribute("src", "/img/original/" + avatar);
