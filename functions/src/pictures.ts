@@ -220,7 +220,7 @@ export const storedCopies = (
 
 /*
  * At most this many pictures shrunk at once in an instance: each holds its
- * decoded pixels, and the function now takes 40 requests at a time (web.ts).
+ * decoded pixels, and the function takes 16 requests at a time (web.ts).
  * A kept copy is only read, so the many that are wait for nothing.
  */
 export const SHRINKING_AT_ONCE = 3;
