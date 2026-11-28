@@ -4,6 +4,7 @@ import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { ListArt } from "../../ui/ListArt";
 import { shownOwner } from "./owners";
+import { publishedCollageOf } from "./ownList";
 import { ListLabel, MetaParts, MoreButton } from "./BoardTile";
 import { fromOf, labelOf, spokenTitleOf, titleOf } from "./boardText";
 import { useSending } from "./publicationRuns";
@@ -92,6 +93,7 @@ export const BoardRow = memo(function BoardRow({
           previews={board.coverImageUrls.length > 1 ? board.coverImageUrls : previewsOf(board)}
           cellFocus={cardFocusByPicture(board)}
           tierColors={rankedTiers(board).map((tier) => tier.colorLight)}
+          collage={publishedCollageOf(board)}
           glue={{ owner: shownOwner(), board: board.uid }}
         />
       </span>

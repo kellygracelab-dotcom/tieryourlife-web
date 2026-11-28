@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublishedList } from "../../api/types";
-import { boardForOwnList } from "./ownList";
+import { newBoard, setPublished } from "./model";
+import { boardForOwnList, publishedCollageOf } from "./ownList";
 import { coverOf } from "./publish";
 
 const uids = () => {
@@ -267,5 +268,25 @@ describe("boardForOwnList", () => {
     const board = await boardForOwnList(named, null, noCopies, 5, uids());
     expect(board.anonymous).toBe(false);
     expect(board.topic).toBeNull();
+  });
+});
+
+// Danylo, 29.11: Your lists as fast as Community, one picture for a published board.
+describe("publishedCollageOf", () => {
+  let n = 0;
+  const next = () => `u${++n}`;
+  const board = newBoard("b1", "Films", 100, next);
+
+  it("is the list's collage while the board is what was published", () => {
+    const out = setPublished(board, "list 1", null, 200);
+    expect(publishedCollageOf(out)).toBe("/img/collage/list%201.webp?v=200");
+  });
+
+  it("is none for a board not out, changed since, held or deleted", () => {
+    const out = setPublished(board, "list1", null, 200);
+    expect(publishedCollageOf(board)).toBeNull();
+    expect(publishedCollageOf({ ...out, editedAt: 300 })).toBeNull();
+    expect(publishedCollageOf({ ...out, heldForReview: true })).toBeNull();
+    expect(publishedCollageOf({ ...out, deletedAt: 400 })).toBeNull();
   });
 });

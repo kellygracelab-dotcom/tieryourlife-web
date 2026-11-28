@@ -50,6 +50,10 @@ function Placed({
   const picture = useRef<HTMLImageElement>(null);
   const [aspect, setAspect] = useState<number | null>(null);
   const [size, setSize] = useState<Size | null>(null);
+  // The address a picture has come for. Until then, and for good when it
+  // fails, it is not drawn: the box's own surface shows, never the browser's
+  // broken-picture frame, which some tiles wore while loading (Danylo, 29.11).
+  const [came, setCame] = useState<string | null>(null);
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null) return;
@@ -66,6 +70,7 @@ function Placed({
   const loaded = (image: HTMLImageElement) => {
     const { naturalWidth: width, naturalHeight: height } = image;
     if (width > 0 && height > 0) setSize({ width, height });
+    setCame(src);
     onLoad?.();
   };
   // A picture already there before React listened (from the cache, ahead of
@@ -83,7 +88,7 @@ function Placed({
   // Until the picture's size and the box's shape are known, it covers as before,
   // and the middle needs nothing else.
   const shown = size === null ? null : shownFocus(focus, size);
-  const style: CSSProperties | undefined =
+  const placed: CSSProperties | undefined =
     size === null || aspect === null || shown === null || isCentre(shown)
       ? undefined
       : {
@@ -93,6 +98,9 @@ function Placed({
           objectFit: "fill",
           ...placedBox(size, aspect, shown),
         };
+  const style: CSSProperties | undefined =
+    // Transparent, not hidden: a screen reader still hears its name.
+    came === src ? placed : { ...placed, opacity: 0 };
   return (
     <span
       ref={box}

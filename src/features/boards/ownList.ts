@@ -4,7 +4,7 @@ import type { PublishedList } from "../../api/types";
 import { askUploads, publishedPictureOf, type UploadedPicture } from "../../lib/pictures";
 import type { KeyValueStore } from "../../lib/storage";
 import { draftOf, loadEditorDraft, NEW_DRAFT_KEY, type Draft } from "../editor/model";
-import type { Board, NextUid } from "./model";
+import { isBehind, type Board, type NextUid } from "./model";
 import type { BoardsRepository } from "./repository";
 import { boardFromDraft } from "./publish";
 
@@ -241,4 +241,23 @@ ${card.imageUrl ?? ""}`;
     // In step with the list, unless it carries changes the old editor had not sent.
     publishedEditedAt: kept === null ? board.editedAt : board.editedAt - 1,
   };
+}
+
+/**
+ * The collage the site draws for a published board's list, as Community shows
+ * it (/img/collage/{id}.webp), while the board is still what was published:
+ * Your lists showed every picture of the mosaic as a load of its own, Community
+ * one picture (Danylo, 29.11: "as fast as Community"). Null for a board not
+ * out, held, deleted or changed since: its mosaic, glued on this device.
+ */
+export function publishedCollageOf(board: Board): string | null {
+  if (
+    board.publishedId === null ||
+    board.deletedAt !== null ||
+    board.heldForReview === true ||
+    board.publishedEditedAt === null ||
+    isBehind(board)
+  )
+    return null;
+  return `/img/collage/${encodeURIComponent(board.publishedId)}.webp?v=${board.publishedEditedAt}`;
 }

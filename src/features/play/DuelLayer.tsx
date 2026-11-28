@@ -1,7 +1,6 @@
 import { MediaImage } from "../../ui/MediaImage";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { DUEL_CARD_BOX, sizedFor } from "../../lib/pictureSize";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { useModal } from "../../ui/useModal";
@@ -9,6 +8,7 @@ import { cardOf, type PlayBoard, type PlayCard } from "./board";
 import type { Pair } from "./engine";
 import { canUndo, currentPair, gameProgress, pick, skip, undo, type Game } from "./game";
 import { duelText, gameName, secondLine } from "./labels";
+import { duelPictureUrl, useDuelAhead } from "./duelPictures";
 import { lessMotion, SIDEWAYS, useMedia } from "./media";
 import { useFitText } from "./useFitText";
 import "./play.css";
@@ -105,6 +105,29 @@ export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayer
   const pair = useMemo(() => currentPair(shown), [shown]);
   const progress = useMemo(() => gameProgress(shown), [shown]);
   const over = pair === null;
+  // The cards' size as drawn, which every card's picture is picked for.
+  const [cardBox, setCardBox] = useState<{ width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const card = stage.current?.querySelector<HTMLElement>(".duel-card") ?? null;
+    if (card === null) return;
+    const measure = () => {
+      const { width, height } = card.getBoundingClientRect();
+      if (width > 0 && height > 0)
+        setCardBox((was) =>
+          was !== null && was.width === Math.round(width) && was.height === Math.round(height)
+            ? was
+            : { width: Math.round(width), height: Math.round(height) },
+        );
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [over, sideways]);
+  const density = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  useDuelAhead(board, game, cardBox, density);
+  const fine = useMedia("(pointer: fine)");
   const nameOf = (card: number) => cardLabel(cardOf(board, shown.ids[card] ?? "").name);
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -242,11 +265,14 @@ export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayer
   );
   const skipper = (
     <>
-      <button type="button" className="btn duel__skip" onClick={() => act("skip")}>
-        <span>{strings.play.skip}</span>
-        <kbd className="duel__key duel__key--inline" aria-hidden="true">
-          ↓
-        </kbd>
+      <button
+        type="button"
+        className="btn duel__skip"
+        aria-keyshortcuts="ArrowDown"
+        title={fine ? "↓" : undefined}
+        onClick={() => act("skip")}
+      >
+        {strings.play.skip}
       </button>
       <SkipHelp spent={shown.history.length >= SKIP_HELP_DUELS} />
     </>
@@ -259,7 +285,9 @@ export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayer
             // Keyed by the card: one that stays (the hill's champion) keeps its place, only a new one rises.
             key={`${side}:${pair[side]}`}
             card={cardOf(board, shown.ids[pair[side]] ?? "")}
-            keycap={side === 0 ? "←" : "→"}
+            keyName={side === 0 ? "ArrowLeft" : "ArrowRight"}
+            hint={fine ? (side === 0 ? "←" : "→") : undefined}
+            picture={(url) => (cardBox === null ? null : duelPictureUrl(url, cardBox, density))}
             state={stateOf(motion, pair, side)}
             leaving={leavingOf(motion, side)}
             onPick={() => act(side === 0 ? "first" : "second", true)}
@@ -355,29 +383,54 @@ function SkipHelp({ spent }: { spent: boolean }) {
 
 interface SlotProps {
   card: PlayCard;
-  keycap: string;
+  /** The key that picks it, said to assistive technology; drawn nowhere (Designer, 29.11). */
+  keyName: string;
+  /** The key, shown on hover where there is a fine pointer. */
+  hint: string | undefined;
+  /** The picture's one address on this card, once the card's size is known. */
+  picture: (url: string) => string | null;
   state: SlotState;
   leaving: "fade" | "drop" | null;
   onPick: () => void;
 }
 
 /** One side of the duel. */
-function Slot({ card, keycap, state, leaving, onPick }: SlotProps) {
+function Slot({ card, keyName, hint, picture, state, leaving, onPick }: SlotProps) {
   const pictured = card.imageUrl !== null;
+  const src = card.imageUrl === null ? null : picture(card.imageUrl);
+  // Unseen until it has come: no broken or half-drawn picture over the card's own grey.
+  const [came, setCame] = useState<string | null>(null);
+  const image = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    // Fetched ahead and already decoded: shown at once, no load event awaited.
+    const shown = image.current;
+    if (src !== null && shown !== null && shown.complete && shown.naturalWidth > 0) setCame(src);
+  }, [src]);
   return (
     <div className={leaving === null ? "duel__slot" : `duel__slot duel__slot--${leaving}`}>
       <button
         type="button"
         className={`duel-card duel-card--${state}${pictured ? "" : " duel-card--text"}`}
         aria-label={fill(strings.play.pick, { name: cardLabel(card.name) })}
+        aria-keyshortcuts={keyName}
+        title={hint}
         onClick={onPick}
       >
         {card.imageUrl !== null ? (
-          <MediaImage
-            className="duel-card__picture"
-            {...sizedFor(card.imageUrl, DUEL_CARD_BOX)}
-            alt=""
-          />
+          src !== null && (
+            <MediaImage
+              className={
+                came === src
+                  ? "duel-card__picture"
+                  : "duel-card__picture duel-card__picture--waiting"
+              }
+              src={src}
+              alt=""
+              decoding="async"
+              ref={image}
+              onLoad={() => setCame(src)}
+            />
+          )
         ) : (
           <FittedName name={card.name} />
         )}
@@ -392,9 +445,6 @@ function Slot({ card, keycap, state, leaving, onPick }: SlotProps) {
           {card.name}
         </p>
       )}
-      <kbd className="duel__key" aria-hidden="true">
-        {keycap}
-      </kbd>
     </div>
   );
 }

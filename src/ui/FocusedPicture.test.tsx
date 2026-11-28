@@ -5,6 +5,20 @@ import { FocusedPicture } from "./FocusedPicture";
 describe("FocusedPicture", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  // Danylo, 29.11: some tiles wore the browser's broken-picture frame while loading.
+  it("is transparent until its picture has come, and stays so when it fails", () => {
+    const { container, rerender } = render(<FocusedPicture src="https://img/a.jpg" focus={null} />);
+    const picture = container.querySelector("img")!;
+    expect(picture.style.opacity).toBe("0");
+    fireEvent.error(picture);
+    expect(picture.style.opacity).toBe("0");
+    rerender(<FocusedPicture src="https://img/b.jpg" focus={null} />);
+    Object.defineProperty(picture, "naturalWidth", { value: 600 });
+    Object.defineProperty(picture, "naturalHeight", { value: 900 });
+    fireEvent.load(picture);
+    expect(picture.style.opacity).toBe("");
+  });
+
   it("covers its box as before without a focus, a wide picture in the middle", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
       width: 160,
