@@ -66,6 +66,7 @@ import { TRAY_DOTS, useTray } from "./useTray";
 import { CardName, TileCaption } from "./CardName";
 import { TierCaption, TierLabel } from "./TierLabel";
 import { useBoardSize } from "./useBoardSize";
+import { useRowFill } from "./rowFill";
 import type { BoardSize } from "./nameFit";
 import "./board.css";
 import "./ranking.css";
@@ -657,6 +658,8 @@ export function RankingBoard({
   const poolBox = useRef<HTMLDivElement>(null);
   const boardEnd = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
+  // On a phone the cards fill each row's width (Designer, 28.11); a strip scrolls instead.
+  useRowFill(boardBox, !strip);
   const tierEditing = edit?.owner?.tiers;
   const tierMove = useTierMove(boardBox, tierEditing);
 

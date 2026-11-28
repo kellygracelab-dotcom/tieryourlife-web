@@ -1323,22 +1323,26 @@ describe("ListPage for its author", () => {
     expect(mocks.unpublish).toHaveBeenLastCalledWith("abc");
   });
 
-  it("opens one's own list as one's own board when this browser has it, in place of the page", async () => {
+  // At the list's public address, the one its address bar shows and one
+  // copies: no Community view first, no move to /b/ (Danylo, 28.11).
+  it("opens one's own list as one's own board when this browser has it, at the list's address", async () => {
     mocks.loadList.mockResolvedValue(list);
     boards.save({ ...newBoard("b1", "Every A24 film", 1, () => "t"), publishedId: "abc" });
     const router = openAs(author);
-    await waitFor(() => expect(router.state.location.pathname).toBe("/b/b1"));
-    // Back returns to where the list was tapped, not to its page.
-    expect(router.state.historyAction).toBe("REPLACE");
+    expect(await screen.findByRole("button", { name: "Edit list name" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: list.title })).toBeNull();
+    expect(router.state.location.pathname).toBe("/l/abc");
+    expect(router.state.historyAction).toBe("POP");
   });
 
-  it("goes from the list in the page's HTML to one's own board in its place, the list drawn meanwhile", async () => {
+  it("opens the board from the list in the page's HTML before it is known who is here, never the Community's view", async () => {
     mocks.listAtHand.mockReturnValue(list);
     mocks.loadList.mockResolvedValue(list);
     boards.save({ ...newBoard("b1", "Every A24 film", 1, () => "t"), publishedId: "abc" });
-    const router = openAs(author);
-    await waitFor(() => expect(router.state.location.pathname).toBe("/b/b1"));
-    expect(router.state.historyAction).toBe("REPLACE");
+    openAs(null);
+    expect(await screen.findByRole("button", { name: "Edit list name" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: list.title })).toBeNull();
+    expect(screen.queryByText("Opening the list…")).toBeNull();
   });
 
   it("keeps the list's page for its author without a board here, or when the board asked to see it as others do", async () => {
@@ -1412,21 +1416,12 @@ describe("ListPage for its author", () => {
     },
   );
 
-  it("waits to know who is here before it shows a list a board here published", async () => {
+  it("shows a guest the list, not the board of the account that was here before", async () => {
     mocks.loadList.mockResolvedValue(list);
     boards.save({ ...newBoard("b1", "Every A24 film", 1, () => "t"), publishedId: "abc" });
-    openAs(null);
-    expect(await screen.findByText("Opening the list…")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1, name: list.title })).toBeNull();
-  });
-
-  it("shows the list in the page's HTML while it is unknown who is here, then its board", async () => {
-    mocks.listAtHand.mockReturnValue(list);
-    mocks.loadList.mockResolvedValue(list);
-    boards.save({ ...newBoard("b1", "Every A24 film", 1, () => "t"), publishedId: "abc" });
-    openAs(null);
+    openAs({ kind: "guest", uid: "g1" } as Session["account"]);
     expect(await screen.findByRole("heading", { level: 1, name: list.title })).toBeInTheDocument();
-    expect(screen.queryByText("Opening the list…")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit list name" })).toBeNull();
   });
 
   it("makes the board the list was published from its own again once it is down", async () => {

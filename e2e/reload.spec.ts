@@ -86,7 +86,8 @@ test.describe("a reload keeps the board", () => {
   });
 
   // Its address bar shows the list's public address, copied from there to the
-  // Community (Danylo, 28.11.2026); a reload there comes back to the board.
+  // Community (Danylo, 28.11.2026). Opened there, it is the board at once:
+  // no Community view first, no move to /b/, on a reload as on a paste.
   test("one's own published board, at the list's public address", async ({ page }) => {
     const account = await signIn(page);
     // The account's own list, as /lists/mine names it: else the board lets the id go.
@@ -107,6 +108,29 @@ test.describe("a reload keeps the board", () => {
     expect(await reloadSeen(page)).toEqual(["nothing", "board"]);
     await expect(page.getByRole("button", { name: "Edit list name" })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/l/${list.id}$`));
+
+    // The address pasted and opened: the board, and never the list's
+    // own heading, the Community's view of it, in any frame.
+    await page.goto("about:blank");
+    const pasted = page;
+    await pasted.addInitScript(() => {
+      const titles: string[] = [];
+      (window as unknown as { __titles: string[] }).__titles = titles;
+      new MutationObserver(() => {
+        const heading = document.querySelector("main h1")?.textContent ?? "";
+        const editing = document.querySelector("[aria-label='Edit list name']") !== null;
+        const now = editing ? "board" : heading === "" ? "nothing" : "list";
+        if (titles[titles.length - 1] !== now) titles.push(now);
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await pasted.goto(`/l/${list.id}`);
+    await expect(pasted.getByRole("button", { name: "Edit list name" })).toBeVisible();
+    await pasted.waitForTimeout(1500);
+    const seen = await pasted.evaluate(
+      () => (window as unknown as { __titles: string[] }).__titles,
+    );
+    expect(seen).not.toContain("list");
+    await expect(pasted).toHaveURL(new RegExp(`/l/${list.id}$`));
   });
 
   test("a published list, signed in", async ({ page }) => {

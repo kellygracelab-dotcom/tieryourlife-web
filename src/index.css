@@ -30,7 +30,10 @@ a:hover {
 
 /* The site's mark keeps its own colours. Chrome's "darken websites" on Android
    paints the light theme dark and turns small pictures like this one inside out:
-   the dark square went pale and its S vanished on Danylo's Samsung (28.11.2026). */
+   the dark square went pale and its S vanished on Danylo's Samsung (28.11.2026).
+   Samsung Internet's dark mode does it to any SVG whatever the page says, so the
+   pages draw /mark.png, the same mark as a picture (functions/test/siteMark). */
+img[src="/mark.png"],
 img[src="/favicon.svg"] {
   color-scheme: only light;
 }

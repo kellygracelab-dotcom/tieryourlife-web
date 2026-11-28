@@ -364,8 +364,13 @@ test.describe("ranking a list on a phone", () => {
     await card(page, "Ex Machina").tap();
     await expect(page.getByText("Tap a tier", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Place Ex Machina in S · Masterpiece" }).tap();
-    // S holds a card and A is empty: one height, 64 + 2 × 11.
+    // S holds a card and A is empty: one height, a card's and 2 × 11, the
+    // card as wide as fills the row (Designer, 28.11): 77 at 412 pixels.
     const rows = page.locator(".board > .tier");
+    const cardHeight = await page
+      .locator(".board")
+      .evaluate((board) => parseFloat(getComputedStyle(board).getPropertyValue("--tile-h")));
+    const rowHeight = Math.round(cardHeight + 22);
     await expect
       .poll(async () => {
         const heights = [];
@@ -373,7 +378,7 @@ test.describe("ranking a list on a phone", () => {
           heights.push(Math.round((await row.boundingBox())!.height));
         return heights;
       })
-      .toEqual([86, 86]);
+      .toEqual([rowHeight, rowHeight]);
     await page.getByRole("button", { name: "Place The Witch in A · Great" }).tap();
     await page.getByRole("button", { name: "Place Climax in A · Great" }).tap();
     await expect(page.getByText("All 3 placed")).toBeVisible();

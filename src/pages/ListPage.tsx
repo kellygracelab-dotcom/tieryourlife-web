@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,7 +10,8 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from "react";
-import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { freshChunk } from "../lib/freshChunk";
 import type { ReaderRanking } from "../api/community";
 import { errorOf } from "../api/errors";
 import { tierWordsToSend } from "../api/rank";
@@ -280,6 +283,14 @@ function WhoseStrip({ title, back, onBack, backRef }: StripProps) {
   );
 }
 
+/**
+ * One's own board, drawn on its list's page: its own chunk, as at /b/, fetched
+ * again after a release like the routes' (freshChunk).
+ */
+const OwnBoard = lazy(
+  freshChunk(async () => ({ default: (await import("./BoardPage")).BoardPage })),
+);
+
 interface ListPageProps {
   report?: Report;
   unpublish?: Unpublish;
@@ -314,30 +325,23 @@ export function ListPage(props: ListPageProps) {
   }, [retry]);
 
   // One's own list opens as one's own board when this browser has it, as on
-  // the phone (#226): the board is where it is changed. The boards here are
-  // the account's own, so one that published the list says whose it is
-  // without waiting for the list. Not when the board's settings asked to see
-  // it as the community does, and not while it is still unknown who is here.
+  // the phone (#226): the board is where it is changed. It opens here, at the
+  // list's public address, the one its address bar shows and one copies
+  // (Danylo, 28.11): no Community view first, no move to another address.
+  // The boards here are the remembered account's own, so it does not wait to
+  // be told who is here; somebody else arriving takes the board away again.
+  // Not when the board's settings asked to see it as the community does.
   const location = useLocation();
   const board = seenAsCommunity(location.state) ? null : boardOfList(props.repository ?? site, id);
-  // In place of this page, so Back returns to where the list was tapped.
-  const toBoard =
-    board !== null && account?.kind === "signedIn" ? `/b/${encodeURIComponent(board.uid)}` : null;
-  // A list in the page's HTML stays drawn while the board's page comes, as on
-  // a reload of one's own board at its public address: the board goes to the
-  // board, with no empty frame between (Danylo, 15.11 and 28.11).
-  const atHand = peek() !== undefined;
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (toBoard !== null && atHand) void navigate(toBoard, { replace: true });
-  }, [toBoard, atHand, navigate]);
-  if (toBoard !== null && !atHand) return <Navigate to={toBoard} replace />;
+  if (board !== null && (account === null || account.kind === "signedIn")) {
+    return (
+      <Suspense fallback={null}>
+        <OwnBoard key={board.uid} uid={board.uid} repository={props.repository} />
+      </Suspense>
+    );
+  }
 
-  // While it is unknown who is here, the list as the page's HTML has it: one's
-  // own board, at the public address its address bar shows, reloads from the
-  // board to the board, not through a skeleton (Danylo, 15.11 and 28.11).
-  // Without that copy it waits, so as not to show the Community's view first.
-  if (state.status === "loading" || (board !== null && account === null && !atHand)) {
+  if (state.status === "loading") {
     return <ListPageLoading note={strings.list.opening} rows={3} />;
   }
   if (state.status === "error") {

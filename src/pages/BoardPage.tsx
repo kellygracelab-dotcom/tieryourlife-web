@@ -174,6 +174,8 @@ export interface BoardPageState {
 }
 
 interface BoardPageProps {
+  /** The board's uid when it is drawn on its list's page; else the address's. */
+  uid?: string;
   repository?: BoardsRepository;
   now?: () => number;
   find?: FindPictures;
@@ -331,7 +333,8 @@ const sitePublishing: PublishingDeps = {
  * waits, since a board touched meanwhile would be kept in the wrong place.
  */
 export function BoardPage(props: BoardPageProps) {
-  const { uid = "" } = useParams();
+  const { uid: routed = "" } = useParams();
+  const uid = props.uid ?? routed;
   const [params] = useSearchParams();
   const { account } = useSession();
   const moderator = useModerator(props.loadReports);
@@ -370,8 +373,10 @@ function OpenBoard({
   houseStore = localStorageStore,
   houseRepository = houseBoards,
   staff,
+  uid: given,
 }: BoardPageProps & { staff: boolean }) {
-  const { uid = "" } = useParams();
+  const { uid: routed = "" } = useParams();
+  const uid = given ?? routed;
   const [params] = useSearchParams();
   const own = useBoard(uid, ownBoards);
   const forHouse = useBoard(uid, houseRepository);

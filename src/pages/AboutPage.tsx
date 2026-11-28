@@ -23,7 +23,7 @@ export function AboutPage() {
 
       <section className="about__card" aria-labelledby="about-what">
         <h2 id="about-what" className="about__title about__title--brand">
-          <img src="/favicon.svg" alt="" width="40" height="40" />
+          <img src="/mark.png" alt="" width="40" height="40" />
           {strings.brand}
         </h2>
         <p className="about__text">{strings.about.what}</p>

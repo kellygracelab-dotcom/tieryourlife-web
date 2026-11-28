@@ -165,13 +165,22 @@ test("a card carried from the pool over the tiers leaves the pool standing still
     };
     watch();
   });
-  const still = await pool.screenshot({ animations: "disabled" });
+  // The pool's own cards, a few pixels in from its top edge: a phone's rows,
+  // as tall as their cards since they fill the row (28.11), reach the edge,
+  // and a row's state there is not the pool's.
+  const inner = (await pool.boundingBox())!;
+  const shot = () =>
+    page.screenshot({
+      animations: "disabled",
+      clip: { x: inner.x, y: inner.y + 4, width: inner.width, height: inner.height - 4 },
+    });
+  const still = await shot();
   for (let pass = 0; pass < 2; pass++) {
     for (const stop of pass === 0 ? stops : [...stops].reverse()) {
       if (hasTouch) await finger(page, "pointermove", stop);
       else await page.mouse.move(stop.x, stop.y, { steps: 4 });
       await page.waitForTimeout(80);
-      const now = await pool.screenshot({ animations: "disabled" });
+      const now = await shot();
       expect(now).toEqual(still);
     }
   }
