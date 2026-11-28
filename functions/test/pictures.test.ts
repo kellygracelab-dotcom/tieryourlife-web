@@ -124,12 +124,12 @@ describe("pictures through the site's address", () => {
     // A year in the browser, a minute at the shared CDN, so a takedown reaches everyone new within a minute.
     assert.equal(got.headers["Cache-Control"], "public, max-age=31536000, s-maxage=60, immutable");
     assert.deepEqual(fake.shrunk, []);
-    // A board's shared catalogue copy is never taken down: a day at the CDN.
+    // A board's shared catalogue copy is never taken down: a week at the CDN.
     const shared = await ask(["original", "published", "catalogue", "w-0123"], fake);
     assert.equal(shared.status, 200);
     assert.equal(
       shared.headers["Cache-Control"],
-      "public, max-age=31536000, s-maxage=86400, immutable",
+      "public, max-age=31536000, s-maxage=604800, immutable",
     );
     const bad = await ask(["original", "published", "list", "pic"], {
       ...fake,
@@ -192,7 +192,7 @@ describe("pictures through the site's address", () => {
     const shared = await ask(["400", "published", "catalogue", "w-0123"], fake);
     assert.equal(
       shared.headers["Cache-Control"],
-      "public, max-age=31536000, s-maxage=86400, immutable",
+      "public, max-age=31536000, s-maxage=604800, immutable",
     );
     assert.deepEqual(fake.shrunk, [200, 400]);
     assert.deepEqual(limits, [4 * 1024 * 1024, 4 * 1024 * 1024]);

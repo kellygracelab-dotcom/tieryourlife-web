@@ -21,6 +21,7 @@ import {
   type Section,
 } from "../features/sections/model";
 import { heldSection, useSections, type SectionsStore } from "../features/sections/useSections";
+import { sizedFor } from "../lib/pictureSize";
 import { useResource } from "../lib/useResource";
 import { formatCount, strings } from "../strings";
 import { Button } from "../ui/Button";
@@ -29,6 +30,13 @@ import { Skeleton } from "../ui/Skeleton";
 import { NotFoundPage } from "./NotFoundPage";
 import type { TopicDeps } from "./SectionPageState";
 import "./SectionPage.css";
+
+/**
+ * A cell of a section's head collage at its largest (SectionPage.css: four
+ * across the head): its copies are offered, and the page takes the one that
+ * covers the cell as drawn, not the card's original.
+ */
+const HEAD_CELL_BOX = { width: 300, height: 300 };
 
 /** What a section's page and a topic's page are given, all of it replaceable in a test. */
 export interface SectionPageProps {
@@ -66,7 +74,10 @@ export function HeadArt({
       style={sectionStyle(section, 1600)}
       aria-hidden="true"
     >
-      {collage && section.collage.map((url) => <MediaImage key={url} src={url} alt="" />)}
+      {collage &&
+        section.collage.map((url) => (
+          <MediaImage key={url} {...sizedFor(url, HEAD_CELL_BOX)} alt="" />
+        ))}
       {!collage && picture === null && <SectionBackdrop section={section} width={1600} />}
       {picture !== null && topic !== undefined && (
         <FocusedPicture src={servedPicture(picture, 1600)} focus={pictureFocusOf(topic)} />

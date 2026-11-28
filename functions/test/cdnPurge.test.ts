@@ -561,10 +561,10 @@ describe("a published picture's cache header", () => {
     assert.equal(await header(original, true), PUBLISHED_KEPT);
     assert.equal(await header(card, false), PUBLISHED_ORIGINAL);
     assert.equal(await header(original, false), PUBLISHED_ORIGINAL);
-    assert.match(PUBLISHED_KEPT, /s-maxage=86400/);
+    assert.match(PUBLISHED_KEPT, /s-maxage=604800/);
     assert.match(
       (await header(["400", "published", "catalogue", "w-abc"], false)) ?? "",
-      /s-maxage=86400/,
+      /s-maxage=604800/,
     );
   });
 

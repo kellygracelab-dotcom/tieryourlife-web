@@ -431,7 +431,7 @@ export async function sendCollage(
   response.setHeader("Content-Length", String(webp.length));
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-  // A browser keeps a version for good; the CDN a day while a takedown purges it, a minute
+  // A browser keeps a version for good; the CDN a week while a deletion purges it, a minute
   // otherwise, as a card's picture (pictures.ts). A minute had the home page's fifteen
   // collages drawn by the function for nearly every visitor: 7-9 s on a phone (28.11).
   response.setHeader("Cache-Control", (await kept()) ? PUBLISHED_KEPT : PUBLISHED_ORIGINAL);

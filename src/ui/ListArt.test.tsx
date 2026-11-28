@@ -69,6 +69,22 @@ describe("ListArt", () => {
     expect(container.querySelectorAll("img")).toHaveLength(1);
   });
 
+  // Community, live, 28.11: a 314 × 132 cover took its 340 KB original.
+  it("offers a published cover's copies, not only its original", () => {
+    const { container } = render(
+      <ListArt
+        cover="https://tieryourlife.com/img/original/published/abc12345/w-1"
+        previews={[]}
+        tierColors={[]}
+      />,
+    );
+    const image = container.querySelector(".art--cover img")!;
+    // Only a browser that reads no srcset takes the original.
+    expect(image).toHaveAttribute("src", "/img/original/published/abc12345/w-1?v=3");
+    expect(image.getAttribute("srcset")).toContain("/img/400/published/abc12345/w-1?v=3 400w");
+    expect(image).toHaveAttribute("sizes", "450px");
+  });
+
   it("falls back to a mosaic of at most six pictures", () => {
     const previews = Array.from({ length: 8 }, (_, i) => `https://img/${i}.jpg`);
     const { container } = render(<ListArt cover={null} previews={previews} tierColors={[]} />);

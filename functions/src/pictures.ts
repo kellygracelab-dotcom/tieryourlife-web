@@ -1,4 +1,5 @@
 import type { Response } from "express";
+import { limiter } from "./limit";
 import { CARD_WIDTHS, publicMediaPath } from "./publicMedia";
 
 /*
@@ -31,20 +32,23 @@ const MISSING = "public, max-age=60, s-maxage=60";
  */
 export const PUBLISHED_ORIGINAL = "public, max-age=31536000, s-maxage=60, immutable";
 /*
- * The same, kept a day on the CDN while a deletion purges it (cdnPurge.ts,
+ * The same, kept a week on the CDN while a deletion purges it (cdnPurge.ts,
  * 28.11.2026): a list's pictures come from the nearest edge to whoever opens
- * it after the first, and a takedown still stops them within a minute.
+ * it after the first, and a takedown still stops them within a minute. A day
+ * at first; a week once the Proxy asked a purge for a list withdrawn and an
+ * account erased too, within an hour (Proxy #221, 28.11): an edge keeps a
+ * copy longer than a day, and a purge that once fails leaves a week at most.
  */
-export const PUBLISHED_KEPT = "public, max-age=31536000, s-maxage=86400, immutable";
+export const PUBLISHED_KEPT = "public, max-age=31536000, s-maxage=604800, immutable";
 /*
  * The shared catalogue copies boards show (published/catalogue/w-…): a poster
  * or a Commons photo, named by its catalogue address, never a person's own
- * picture and never taken down by moderation, so the CDN keeps it a day and
+ * picture and never taken down by moderation, so the CDN keeps it a week and
  * fewer views wake the function (QA, 14.11.2026). Lists' own copies keep the
  * minute above: their w- names do not say a catalogue poster from a picture
  * of another site, which a takedown must stop showing soon.
  */
-export const CATALOGUE_ORIGINAL = "public, max-age=31536000, s-maxage=86400, immutable";
+export const CATALOGUE_ORIGINAL = "public, max-age=31536000, s-maxage=604800, immutable";
 // Avatars, sections and topics as they are: an edge TTL so readers see a
 // removal soon, and browsers ask again every time.
 const OTHER_ORIGINAL = "public, max-age=0, s-maxage=60, must-revalidate";
@@ -214,6 +218,14 @@ export const storedCopies = (
   },
 });
 
+/*
+ * At most this many pictures shrunk at once in an instance: each holds its
+ * decoded pixels, and the function now takes 40 requests at a time (web.ts).
+ * A kept copy is only read, so the many that are wait for nothing.
+ */
+export const SHRINKING_AT_ONCE = 3;
+const shrinking = limiter(SHRINKING_AT_ONCE);
+
 export const storagePictures = (
   bucket: () => {
     file: (path: string) => {
@@ -241,12 +253,13 @@ export const storagePictures = (
           throw error;
         },
       ),
-  shrink: async (bytes, width) => {
-    // Loaded here, not with the module: the other pages never wait for it.
-    const { default: sharp } = await import("sharp");
-    return sharp(bytes)
-      .resize({ width, withoutEnlargement: true })
-      .webp({ quality: QUALITY })
-      .toBuffer();
-  },
+  shrink: (bytes, width) =>
+    shrinking(async () => {
+      // Loaded here, not with the module: the other pages never wait for it.
+      const { default: sharp } = await import("sharp");
+      return sharp(bytes)
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: QUALITY })
+        .toBuffer();
+    }),
 });

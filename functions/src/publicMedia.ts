@@ -14,6 +14,36 @@ const PICTURE = /^[A-Za-z0-9_-]+$/;
  */
 export const CARD_WIDTHS: readonly number[] = [200, 400, 800];
 
+/**
+ * The original's width in a card's srcset, past the largest copy: a browser
+ * that needs more than 800 pixels takes the original, as large as it is.
+ */
+export const ORIGINAL_WIDTH = 2000;
+
+/**
+ * Published pictures' copies by a new address, after the Proxy drew them
+ * again larger in the same files (Backend #215, 28.11; v3 after #217 fitted
+ * Open Library and Commons copies to 1200 px, same day): a browser keeps a
+ * copy a year (/img is immutable), and the new address is a new one to it.
+ * /img reads no parameters, so any copy answers it.
+ */
+export const PICTURES_VERSION = "?v=3";
+
+/** A published picture's copy at a width, or its original, by the site's address. */
+export const publishedAt = (stored: string, width: number | "original"): string =>
+  `/img/${width}/${stored}${PICTURES_VERSION}`;
+
+/**
+ * A published picture's srcset: every copy and the original. The page's
+ * tiles and the list page's preloads (pages.ts) say it in the same words,
+ * so a browser takes the preloaded copy for the tile and asks once.
+ */
+export const publishedSrcSet = (stored: string): string =>
+  [
+    ...CARD_WIDTHS.map((w) => `${publishedAt(stored, w)} ${w}w`),
+    `${publishedAt(stored, "original")} ${ORIGINAL_WIDTH}w`,
+  ].join(", ");
+
 const PREFIX = "https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/";
 
 export function publicMediaPath(kind: string, id: string, picture: string): string | null {

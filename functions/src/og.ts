@@ -145,7 +145,12 @@ export const PRELOAD_ID = "tyl-preload";
  * page, and the data it will draw tucked in as JSON so the board can appear
  * before any token has been fetched.
  */
-export function renderPage(shell: string, page: PageMeta, preload: unknown): string {
+export function renderPage(
+  shell: string,
+  page: PageMeta,
+  preload: unknown,
+  links: readonly string[] = [],
+): string {
   const title = `${page.title} · ${SITE_NAME}`;
   const head = [
     meta("property", "og:title", page.title),
@@ -164,6 +169,7 @@ export function renderPage(shell: string, page: PageMeta, preload: unknown): str
       ? ""
       : meta("property", "og:image:height", String(page.imageSize.height)),
     meta("name", "twitter:card", page.image === null ? "summary" : "summary_large_image"),
+    ...links,
     `<script id="${PRELOAD_ID}" type="application/json">${scriptJson(preload)}</script>`,
   ]
     .filter((line) => line.length > 0)

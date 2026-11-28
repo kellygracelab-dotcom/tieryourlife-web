@@ -1,4 +1,14 @@
-import { CARD_WIDTHS, mediaSrc, storedPublicMedia } from "../../functions/src/publicMedia";
+import {
+  CARD_WIDTHS,
+  mediaSrc,
+  ORIGINAL_WIDTH,
+  PICTURES_VERSION,
+  publishedAt,
+  publishedSrcSet,
+  storedPublicMedia,
+} from "../../functions/src/publicMedia";
+
+export { ORIGINAL_WIDTH, PICTURES_VERSION };
 
 /** TMDB serves each poster at fixed widths, named in its address. */
 const TMDB = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+(\/.+)$/;
@@ -36,21 +46,6 @@ export const longerSide = (box: Box): number =>
   typeof box === "number" ? box : Math.max(box.width, box.height);
 
 /**
- * The original's width in `srcSet`, past the largest copy: a browser that
- * needs more than 800 pixels takes the original, as large as it is.
- */
-export const ORIGINAL_WIDTH = 2000;
-
-/**
- * Published pictures' copies by a new address, after the Proxy drew them
- * again larger in the same files (Backend #215, 28.11; v3 after #217 fitted
- * Open Library and Commons copies to 1200 px, same day): a browser keeps a
- * copy a year (/img is immutable), and the new address is a new one to it.
- * /img reads no parameters, so any copy answers it.
- */
-export const PICTURES_VERSION = "?v=3";
-
-/**
  * A card's picture at the size it is drawn: a 64-pixel tile does not need the
  * 500-pixel poster the card keeps for the share image, and a sharp screen
  * needs twice or three times the tile (Danylo, 28.11: beautiful on any
@@ -82,14 +77,10 @@ export function sizedFor(url: string, box: Box): Sized {
   const stored = storedPublicMedia(url);
   if (stored !== null && stored.startsWith("published/")) {
     const copy = CARD_WIDTHS.find((w) => w >= longer * 2);
-    const at = (width: number | "original") => `/img/${width}/${stored}${PICTURES_VERSION}`;
     return {
       // For a browser that reads no srcset: twice the box, as before.
-      src: at(copy ?? "original"),
-      srcSet: [
-        ...CARD_WIDTHS.map((w) => `${at(w)} ${w}w`),
-        `${at("original")} ${ORIGINAL_WIDTH}w`,
-      ].join(", "),
+      src: publishedAt(stored, copy ?? "original"),
+      srcSet: publishedSrcSet(stored),
       sizes: `${Math.ceil(longer)}px`,
     };
   }

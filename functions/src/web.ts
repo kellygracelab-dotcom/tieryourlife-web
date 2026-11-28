@@ -190,7 +190,12 @@ export const web = onRequest(
     // together waited four seconds each (Danylo, 23.11: covers came slower).
     // Drawing is limited inside (collage.ts), so memory holds.
     cpu: 1,
-    concurrency: 16,
+    // A new reader's list asks for its 40 cards' copies at once; at 16 a
+    // request the CDN did not have waited for a place (live, 28.11: 8 at once
+    // 0.24 s each, 40 at once 0.5-0.75 s for the slowest tenth). A kept copy
+    // is only read; drawing a collage and shrinking a picture are limited
+    // inside (collage.ts, pictures.ts), so 512 MiB holds.
+    concurrency: 40,
     // One kept warm: a cold start made the first Finish after a quiet hour
     // wait seconds, or fail with "no available instance". Danylo chose the
     // few dollars a month over that (30.10.2026).

@@ -1060,7 +1060,7 @@ describe("the router", () => {
     assert.equal((await call(withCollage, "GET", `/img/collage/${LIST_ID}.webp`)).status, 404);
   });
 
-  it("lets the CDN keep a collage a day while a takedown purges it, a minute otherwise", async () => {
+  it("lets the CDN keep a collage a week while a deletion purges it, a minute otherwise", async () => {
     const { default: sharp } = await import("sharp");
     const { deps, table } = setup(null);
     const red = await sharp({
@@ -1079,7 +1079,7 @@ describe("the router", () => {
     assert.equal(purged.status, 200);
     assert.equal(
       purged.headers["Cache-Control"],
-      "public, max-age=31536000, s-maxage=86400, immutable",
+      "public, max-age=31536000, s-maxage=604800, immutable",
     );
     const unpurged = await call(
       { ...drawing, publishedKept: async () => false },

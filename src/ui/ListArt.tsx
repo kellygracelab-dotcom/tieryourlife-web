@@ -69,6 +69,13 @@ const ART_SIZES = "(max-width: 600px) 50vw, 320px";
 const CELL_SIZES = "(max-width: 600px) 32vw, 200px";
 /** A mosaic cell's box for its picture's copies. */
 const CELL_BOX = { width: 160, height: 200 };
+/**
+ * A cover's box at its largest (feed.css: a card about 320 wide, its picture
+ * up to 450 high): its copies are offered, and the page then takes the one
+ * that covers the box as it is drawn (coverSizes.ts). The original had come
+ * whatever the box: a 314 × 132 cover took 340 KB (Community, live, 28.11).
+ */
+const COVER_BOX = { width: 320, height: 450 };
 
 /** The collage at twice its size, for a sharp screen (collage.ts, ?s=2). */
 const collageTwice = (src: string): string => `${src}${src.includes("?") ? "&" : "?"}s=2`;
@@ -202,7 +209,7 @@ export function ListArt({
         <FocusedPicture
           key={key}
           className={cellClass(key, "art__picture")}
-          src={cover}
+          {...sizedFor(cover, COVER_BOX)}
           focus={focus}
           {...asked}
           onLoad={add(setLoaded, key)}
