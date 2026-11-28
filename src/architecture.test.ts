@@ -97,7 +97,8 @@ describe("the architecture", () => {
       // A list's section is one of the sections: the picker offers theirs, and the board names them.
       boards: ["editor", "ranking", "sections", "tierboard"],
       editor: ["tierboard"],
-      feed: ["community", "sections"],
+      // A card knows one's own list by this browser's boards before the account is known.
+      feed: ["boards", "community", "sections"],
       // A topic form gives its picture the credit form and rows the house covers have.
       admin: ["sections", "moderation", "boards", "tierboard"],
       // Play's result and its picking draw cards and rows the way the board does, at its sizes.

@@ -8,6 +8,7 @@ import { fromOf, labelOf, metaPartsOf, spokenTitleOf, titleOf } from "./boardTex
 import { useSending } from "./publicationRuns";
 import { RenameField } from "./RenameField";
 import { cardFocusByPicture, coverFocusOf, previewsOf, rankedTiers, type Board } from "./model";
+import { publishedCollageOf } from "./ownList";
 
 interface BoardTileProps {
   board: Board;
@@ -100,6 +101,7 @@ export const BoardTile = memo(function BoardTile({
       previews={board.coverImageUrls.length > 1 ? board.coverImageUrls : previewsOf(board)}
       cellFocus={cardFocusByPicture(board)}
       tierColors={rankedTiers(board).map((tier) => tier.colorLight)}
+      collage={publishedCollageOf(board)}
       glue={{ owner: shownOwner(), board: board.uid }}
     />
   );

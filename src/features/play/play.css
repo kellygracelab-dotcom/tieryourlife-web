@@ -1131,6 +1131,11 @@
   object-fit: cover;
 }
 
+/* Not come yet, or failed: the card's own grey, never a browser's broken-picture frame. */
+.duel-card__picture--waiting {
+  opacity: 0;
+}
+
 /* A card without a picture: its name inside, shrunk to fit five lines (useFitText). */
 .duel-card__text {
   display: -webkit-box;
@@ -1163,31 +1168,13 @@
   color: var(--ink-faint);
 }
 
-.duel__key {
-  display: none;
-  margin-top: 8px;
-  padding: 0 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  font: 400 12px/16px var(--font);
-  color: var(--ink-faint);
-}
-
-.duel__key--inline {
-  margin: 0;
-}
-
-/* A keyboard and a mouse: the keys are worth showing. */
+/*
+ * No key boxes under the cards or in Skip (Designer, 29.11: as on Android);
+ * the keys still work, are named to assistive technology and shown on hover.
+ * The "or" between the cards where there is room and a mouse.
+ */
 @media (min-width: 600px) and (hover: hover) and (pointer: fine) {
-  .duel__or,
-  .duel__key {
-    display: inline-block;
-  }
-}
-
-/* Skip's ↓ wherever there is a fine pointer, and so likely a keyboard. */
-@media (pointer: fine) {
-  .duel__key--inline {
+  .duel__or {
     display: inline-block;
   }
 }
@@ -1202,6 +1189,7 @@
 }
 
 .duel__skip {
+  justify-content: center;
   min-width: 140px;
   min-height: 44px;
   padding-inline: 24px;
