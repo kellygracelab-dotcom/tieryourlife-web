@@ -8,6 +8,7 @@ import { AboutPicture, hasAbout, openPage, pageOf, PictureMenu, type Anchor } fr
 import { CardName, TileCaption } from "./CardName";
 import { TierCaption, TierLabel } from "./TierLabel";
 import { useBoardSize } from "./useBoardSize";
+import { useRowFill } from "./rowFill";
 import type { BoardSize } from "./nameFit";
 import "./board.css";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
@@ -143,8 +144,11 @@ function UnrankedPool({
 export function ReadOnlyBoard({ label, tiers, items, rows, pool }: ReadOnlyBoardProps) {
   const tileOf = useTiles(items);
   const board = useBoardSize();
+  const box = useRef<HTMLElement>(null);
+  // On a phone the cards fill each row's width, as on one's own board (Designer, 28.11).
+  useRowFill(box);
   return (
-    <section className="board" aria-label={label}>
+    <section className="board" aria-label={label} ref={box}>
       {tiers.map((tier, index) => (
         <div
           key={`${index}-${tier.label}`}

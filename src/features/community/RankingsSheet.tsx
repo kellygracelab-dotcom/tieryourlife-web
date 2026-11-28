@@ -75,7 +75,7 @@ function Row({ name, photoUrl, mark = false, when, selected, onClick, pill, trai
         onClick={onClick}
       >
         {mark ? (
-          <img className="rankings__face rankings__face--mark" src="/favicon.svg" alt="" />
+          <img className="rankings__face rankings__face--mark" src="/mark.png" alt="" />
         ) : (
           <Face name={name} photoUrl={photoUrl} />
         )}

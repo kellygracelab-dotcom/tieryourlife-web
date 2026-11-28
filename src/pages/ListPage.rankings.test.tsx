@@ -492,7 +492,7 @@ describe("ListPage rankings", () => {
     await within(sheet).findByRole("button", { name: /^olena/ });
     expect(rowsOf(sheet)[0]).toBe("TierYourLife Author");
     expect(sheet).not.toHaveTextContent("Danylo");
-    expect(sheet.querySelector(".rankings__face--mark")).toHaveAttribute("src", "/favicon.svg");
+    expect(sheet.querySelector(".rankings__face--mark")).toHaveAttribute("src", "/mark.png");
   });
 
   it("lets the author look at a reader's placing of their list, and go back to their own", async () => {
