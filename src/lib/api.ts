@@ -5,6 +5,7 @@ import type {
   AdminList,
   AdminListsQuery,
   ApprovalList,
+  HeldUpdate,
   AdminSections,
   Candidate,
   Moderator,
@@ -73,10 +74,17 @@ export const api = createApiClient({ ...tokenProviders, clientHeaders: () => usa
 type Rows = readonly (readonly number[])[];
 
 /**
- * Whether the page's own copy of a list leaves out who wrote it: then only
- * the proxy can tell someone signed in that the list is theirs.
+ * Whether a list is asked of the proxy again once the reader is known: the
+ * page's own copy leaves out who wrote it, so only the proxy can tell someone
+ * signed in that the list is theirs; or it is the reader's own, whose Update
+ * a moderator may hold: its author sees that Update, the page copy the version
+ * approved before it.
  */
-export const preloadHidesAuthor = (id: string): boolean => preloadedList(id)?.anonymous === true;
+export const preloadNeedsAccount = (id: string, reader: string): boolean => {
+  const preloaded = preloadedList(id);
+  if (preloaded === null) return false;
+  return preloaded.anonymous === true || (reader !== "" && preloaded.authorUid === reader);
+};
 
 // What the page function already put into the HTML needs no request, and
 // therefore no App Check and no guest sign-in until Finish. An account asks
@@ -107,9 +115,14 @@ export const listAtHand = (id: string, asAccount = false): PublishedList | undef
  */
 export const loadListAsWritten = (id: string): Promise<PublishedList> => lists.loadList(api, id);
 
-/** A list as its reader sees it: a house list comes in the reader's language. */
+/**
+ * A list as its reader sees it: a house list comes in the reader's language.
+ * One asked as the account always comes from the proxy; the page copy stays
+ * drawn meanwhile when it names its author (listAtHand).
+ */
 export const loadList = async (id: string, asAccount = false): Promise<PublishedList> =>
-  listAtHand(id, asAccount) ?? listIn(await lists.loadList(api, id), currentLocale());
+  (asAccount ? undefined : listAtHand(id)) ??
+  listIn(await lists.loadList(api, id), currentLocale());
 
 export const loadFeed = (query: FeedQuery): Promise<FeedPage> => lists.loadFeed(api, query);
 
@@ -477,6 +490,17 @@ export const loadAdminCounts = (): Promise<AdminCounts> => admin.loadAdminCounts
 export const loadApprovals = (): Promise<{ lists: ApprovalList[] }> => admin.loadApprovals(api);
 
 export const approveList = (id: string): Promise<void> => changing(id, admin.approveList(api, id));
+
+export const loadHeldUpdates = (): Promise<{ updates: HeldUpdate[] }> => admin.loadHeldUpdates(api);
+
+export const loadHeldUpdate = (id: string): Promise<HeldUpdate<PublishedList>> =>
+  admin.loadHeldUpdate(api, id);
+
+export const approveUpdate = (id: string, revision: number): Promise<void> =>
+  changing(id, admin.approveUpdate(api, id, revision));
+
+export const refuseUpdate = (id: string, reason: string, revision: number): Promise<void> =>
+  changing(id, admin.refuseUpdate(api, id, reason, revision));
 
 export const loadAdminLists = (
   query: AdminListsQuery,

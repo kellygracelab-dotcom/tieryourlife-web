@@ -16,6 +16,7 @@ import type {
   PublishedItem,
   PublishedList,
   PublishedTier,
+  UpdateRefusal,
 } from "./types";
 
 export async function loadList(client: ApiClient, id: string): Promise<PublishedList> {
@@ -28,7 +29,7 @@ export async function loadList(client: ApiClient, id: string): Promise<Published
 
 /** One list as the site draws it, however it arrived: asked for, or already in the page. */
 export const publishedListOf = (list: PublishedList): PublishedList => {
-  const { coverAttribution, revision, ...rest } = list;
+  const { coverAttribution, revision, updateRefused, ...rest } = list;
   // The cover's credit is the cover picture's: none on a list drawn without one.
   const covered = pictureOf(list.coverImageUrl) !== null;
   const coverCredit = covered ? editorCreditOf(coverAttribution) : null;
@@ -42,7 +43,25 @@ export const publishedListOf = (list: PublishedList): PublishedList => {
     ...(coverCredit === null ? {} : { coverAttribution: coverCredit }),
     ...(coverCatalogue === null ? {} : { coverCatalogue }),
     ...revisionField(revision),
+    ...refusalField(updateRefused),
   };
+};
+
+/**
+ * Staff's refusal of the author's last Update as the backend says it
+ * (CONTRACT, Updates held for staff): words and a time, or nothing. Words
+ * that did not come say nothing, and an odd time is not known (0).
+ */
+export const updateRefusalOf = (value: unknown): UpdateRefusal | null => {
+  if (typeof value !== "object" || value === null) return null;
+  const { reason, at } = value as Record<string, unknown>;
+  if (typeof reason !== "string" || reason.trim() === "") return null;
+  return { reason, at: typeof at === "number" && Number.isFinite(at) ? at : 0 };
+};
+
+const refusalField = (value: unknown): { updateRefused?: UpdateRefusal } => {
+  const refusal = updateRefusalOf(value);
+  return refusal === null ? {} : { updateRefused: refusal };
 };
 
 /** A list's revision as the backend says it: a whole number from 0, else not known. */
@@ -266,12 +285,22 @@ export interface MyList extends ListSummary {
    * before the feed, 26.11.2026); absent once it is, and on older backends.
    */
   awaitingApproval?: boolean;
+  /** Its author's Update waits for staff; the list is listed as that Update shows it (29.11.2026). */
+  updateUnderReview?: boolean;
+  /** Staff refused its author's last Update, and why; absent once they publish again. */
+  updateRefused?: UpdateRefusal;
 }
 
 /** The lists this account published from the app, newest first; the backend orders them. */
 export async function loadMyLists(client: ApiClient): Promise<{ lists: MyList[] }> {
   const mine = await client.request<{ lists: MyList[] }>("GET", "/lists/mine");
-  return { ...mine, lists: (mine.lists ?? []).map(summaryOf) };
+  return {
+    ...mine,
+    lists: (mine.lists ?? []).map((list) => {
+      const { updateRefused, ...rest } = summaryOf(list);
+      return { ...rest, ...refusalField(updateRefused) };
+    }),
+  };
 }
 
 /** What the backend takes to publish a list; the site sends no pictures of its own yet. */
@@ -377,6 +406,12 @@ export interface Published {
    * before the feed, 26.11.2026); absent once it is, and on older backends.
    */
   awaitingApproval?: boolean;
+  /**
+   * An Update kept but waiting for staff (CONTRACT, Updates held for staff,
+   * 29.11.2026): everybody else still sees the list as it was; `revision` is
+   * this Update's. Absent otherwise.
+   */
+  updateUnderReview?: boolean;
   /** The list's revision after this write, or the existing list's; absent on a ranking. */
   revision?: number;
 }

@@ -251,6 +251,21 @@ describe("listPayload", () => {
     assert.equal(listPayload("abc12345", {}).rankingCount, 0);
   });
 
+  // An Update held for staff marks the document; only the proxy tells its
+  // author, never a page anybody may load (CONTRACT, Updates held for staff).
+  it("leaves out a held Update's mark and a refusal's reason", () => {
+    const payload = listPayload("abc12345", {
+      title: "Pizza styles",
+      pendingUpdate: { revision: 4, submittedAt: 9 },
+      updateRefused: { reason: "Secret staff words", at: 9 },
+    } as never);
+    assert.equal(payload.title, "Pizza styles");
+    assert.equal("pendingUpdate" in payload, false);
+    assert.equal("updateRefused" in payload, false);
+    assert.equal("updateUnderReview" in payload, false);
+    assert.equal(JSON.stringify(payload).includes("Secret staff words"), false);
+  });
+
   it("survives a document without one", () => {
     assert.equal(listPayload("abc12345", {}).authorUid, "");
     assert.equal(listPayload("abc12345", { authorUid: 5 as never }).authorUid, "");

@@ -77,7 +77,7 @@ import {
   loadListAsWritten,
   loadListRankings,
   listAtHand,
-  preloadHidesAuthor,
+  preloadNeedsAccount,
   report as sendReport,
   unpublish as unpublishList,
 } from "../lib/api";
@@ -304,12 +304,13 @@ export function ListPage(props: ListPageProps) {
   // Its screen's cards come before the rest, arrived from Community too.
   freshScreen(`list:${id}`);
   const { account } = useSession();
-  // Only a list whose page copy names nobody is read again once an account is
-  // known; any other keeps its key, and so its board, when the account arrives.
-  const asAccount = account?.kind === "signedIn" && preloadHidesAuthor(id);
+  // Only a list whose page copy names nobody, or the reader's own (an Update
+  // of it may wait for a moderator), is read again once an account is known;
+  // any other keeps its key, and so its board, when the account arrives.
+  const reader = account?.kind === "signedIn" ? account.uid : "";
+  const asAccount = reader !== "" && preloadNeedsAccount(id, reader);
   const load = useCallback(() => loadList(id, asAccount), [id, asAccount]);
   const visit = useVisit();
-  const reader = account?.kind === "signedIn" ? account.uid : "";
   // The list in the page's own HTML is drawn in the first frame, and stays
   // drawn while the account arrives and the list is asked again for it: a
   // reload never shows the skeleton in place of a board already there.
@@ -1061,6 +1062,22 @@ function OpenList({
               <p className="byline">{strings.boards.heldBody}</p>
             </div>
           )}
+          {/* An Update waiting for a moderator, or refused: others see the version approved before it. */}
+          {own && list.underReview !== true && list.updateUnderReview === true && (
+            <div className="list-head__lines">
+              <p className="byline">{strings.boards.updateUnderReview}</p>
+            </div>
+          )}
+          {own &&
+            list.underReview !== true &&
+            list.updateUnderReview !== true &&
+            list.updateRefused !== undefined && (
+              <div className="list-head__lines">
+                <p className="byline">
+                  {fill(strings.boards.updateRefused, { reason: list.updateRefused.reason })}
+                </p>
+              </div>
+            )}
           {/* New and waiting for staff before the feed: its link works for everybody already. */}
           {own && list.awaitingApproval === true && list.underReview !== true && (
             <div className="list-head__lines">

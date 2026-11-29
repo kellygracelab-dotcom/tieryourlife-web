@@ -198,6 +198,19 @@ describe("Community's first screen", () => {
     );
   });
 
+  it("tells a guest nothing of an Update held for staff or a refusal's reason", () => {
+    const [, data] = list("L1", {
+      title: "Pizza styles",
+      pendingUpdate: { revision: 4, submittedAt: 9 },
+      updateRefused: { reason: "Secret staff words", at: 9 },
+    } as never);
+    const summary = guestSummary("L1", data);
+    assert.equal(summary.title, "Pizza styles");
+    assert.equal("pendingUpdate" in summary, false);
+    assert.equal("updateRefused" in summary, false);
+    assert.equal(JSON.stringify(summary).includes("Secret staff words"), false);
+  });
+
   it("tells a guest each list as the proxy does, pictures at the site's address", () => {
     const [, data] = list("L1", {
       anonymous: true,

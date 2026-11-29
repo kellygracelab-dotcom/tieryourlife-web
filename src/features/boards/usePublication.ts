@@ -12,6 +12,7 @@ import { copyRankingOf } from "./copyRanking";
 import {
   isOut,
   setAwaiting,
+  setUpdateReview,
   setHeld,
   setPublished,
   setRanking,
@@ -63,7 +64,14 @@ export interface PublishingDeps {
  */
 export type OnPublished = (
   what:
-    "published" | "updated" | "unpublished" | "ranking" | "held" | "awaiting" | "updatedAwaiting",
+    | "published"
+    | "updated"
+    | "unpublished"
+    | "ranking"
+    | "held"
+    | "awaiting"
+    | "updatedAwaiting"
+    | "updateUnderReview",
   id: string | null,
   /** Pictures from other sites the backend left out of this publish (QA S11). */
   dropped?: number,
@@ -252,14 +260,21 @@ export function publicationActions(
       const waits = !ranking && answer.underReview === true;
       // New and out by its link, in no feed until staff approve it (26.11.2026).
       const awaits = !ranking && !waits && answer.awaitingApproval === true;
+      // An Update kept but waiting for staff: others still see the list as it
+      // was (Updates held for staff, 29.11.2026). Publishing ends a refusal.
+      const reviewed = !ranking && !waits && !awaits && answer.updateUnderReview === true;
       const out = ranking
         ? setRanking(after, answer.id, now())
-        : setAwaiting(
-            setHeld(
-              setPublished(after, answer.id, me.displayName ?? after.authorName, now()),
-              waits,
+        : setUpdateReview(
+            setAwaiting(
+              setHeld(
+                setPublished(after, answer.id, me.displayName ?? after.authorName, now()),
+                waits,
+              ),
+              awaits,
             ),
-            awaits,
+            reviewed,
+            null,
           );
       // A name proposed with it is a topic now, waiting for a moderator,
       // unless another was chosen while the request was on its way.
@@ -286,7 +301,9 @@ export function publicationActions(
               ? what === "published"
                 ? "awaiting"
                 : "updatedAwaiting"
-              : what,
+              : reviewed
+                ? "updateUnderReview"
+                : what,
         answer.id,
         ranking ? 0 : (answer.droppedPictures ?? 0),
       );

@@ -31,7 +31,8 @@ export function spokenTitleOf(board: Board): string {
  * The label before a list's count in Your lists (artboard 42): Public for one
  * out in Community, Saved for a copy of somebody else's, none for one's own.
  * One being sent in the background says so: Public · updating, or
- * Publishing… for its first time out (BRIEF, 2).
+ * Publishing… for its first time out (BRIEF, 2). An Update a moderator holds
+ * says so after Public, and one refused says that until the next one is sent.
  */
 export function labelOf(
   board: Board,
@@ -39,9 +40,12 @@ export function labelOf(
 ): string | null {
   if (sending === "publishing" && !isOut(board)) return strings.boards.publishing;
   if (isOut(board)) {
-    return sending === null
-      ? strings.listMenu.publicLabel
-      : `${strings.listMenu.publicLabel} · ${strings.listMenu.updating}`;
+    if (sending !== null) return `${strings.listMenu.publicLabel} · ${strings.listMenu.updating}`;
+    if (board.updateUnderReview === true)
+      return `${strings.listMenu.publicLabel} · ${strings.boards.updateUnderReviewShort}`;
+    if (board.updateRefused !== undefined)
+      return `${strings.listMenu.publicLabel} · ${strings.boards.updateRefusedShort}`;
+    return strings.listMenu.publicLabel;
   }
   return isSavedCopy(board) ? strings.listMenu.savedLabel : null;
 }

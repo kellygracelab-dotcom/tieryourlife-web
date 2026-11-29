@@ -1560,6 +1560,57 @@ describe("BoardPage: Publish beside Play", () => {
     expect(repository.get("films")).toMatchObject({ awaitingApproval: true });
   });
 
+  // An Update held for staff (Danylo, 29.11.2026): its author is told as it
+  // goes, under the list's name and in the window, until staff decide.
+  it("tells the author an Update waits for a moderator while others see the list as it was", async () => {
+    const repository = boardsRepository(memoryStore());
+    repository.save({
+      ...filmBoard(),
+      category: "film_tv",
+      publishedId: "L1",
+      publishedEditedAt: 50,
+      authorName: "Danylo",
+    });
+    const publishing: PublishingDeps = {
+      ...noPublishing,
+      republish: vi.fn(() => Promise.resolve({ id: "L1", updateUnderReview: true })),
+    };
+    open(repository, "/b/films", { publishing, account: member });
+    await userEvent.click(headerPublish()!);
+    const words =
+      "Your update is waiting for a moderator. Until then, others see the list as it was.";
+    await waitFor(() => expect(said()).toHaveTextContent(words));
+    expect(within(said()!).getByRole("button", { name: "Open" })).toBeInTheDocument();
+    expect(repository.get("films")).toMatchObject({ updateUnderReview: true });
+    const head = document.querySelector<HTMLElement>(".list-head")!;
+    expect(within(head).getByText(words)).toBeInTheDocument();
+    await openSettings();
+    expect(within(publishWindow("Films")).getByText(words)).toBeInTheDocument();
+  });
+
+  it("tells the author why a moderator refused the last Update, until the next one", async () => {
+    const repository = boardsRepository(memoryStore());
+    repository.save({
+      ...filmBoard(),
+      category: "film_tv",
+      publishedId: "L1",
+      publishedEditedAt: 50,
+      authorName: "Danylo",
+      updateRefused: { reason: "Nudity on card 3", at: 60 },
+    });
+    const publishing: PublishingDeps = {
+      ...noPublishing,
+      republish: vi.fn(() => Promise.resolve({ id: "L1" })),
+    };
+    open(repository, "/b/films", { publishing, account: member });
+    const words = "A moderator didn’t approve your update: Nudity on card 3";
+    const head = document.querySelector<HTMLElement>(".list-head")!;
+    expect(await within(head).findByText(words)).toBeInTheDocument();
+    await userEvent.click(headerPublish()!);
+    await waitFor(() => expect(repository.get("films")?.updateRefused).toBeUndefined());
+    expect(within(head).queryByText(words)).toBeNull();
+  });
+
   it("says in the window that a section is wanted, with the cursor in its search, when the board cannot go out yet", async () => {
     const repository = boardsRepository(memoryStore());
     repository.save(filmBoard());

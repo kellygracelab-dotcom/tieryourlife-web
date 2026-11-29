@@ -13,6 +13,7 @@ import {
   type PictureAttribution,
 } from "../../api/pictureAttribution";
 import { PICTURE_CREDIT_LIMIT, creditOf } from "../../api/pictureCredit";
+import type { UpdateRefusal } from "../../api/types";
 export { creditOf } from "../../api/pictureCredit";
 import { roundedFocus, sameFocus, type CoverFocus } from "../../lib/coverFocus";
 import { holds } from "../../lib/locale";
@@ -198,6 +199,19 @@ export interface Board {
    * publish answer or `lists/mine` said. Absent otherwise. Never kept in the account.
    */
   awaitingApproval?: boolean;
+  /**
+   * This device's: the last Update was kept but waits for staff, so others
+   * still see the list as it was (CONTRACT, Updates held for staff,
+   * 29.11.2026), as the last publish answer or `lists/mine` said. Absent
+   * otherwise. Never kept in the account.
+   */
+  updateUnderReview?: boolean;
+  /**
+   * This device's: staff refused the last Update, and why, as `lists/mine`
+   * said; others see the list as it was. Absent otherwise, and from the next
+   * publish on. Never kept in the account.
+   */
+  updateRefused?: UpdateRefusal;
   /** A game of Play in progress, kept in the account as the app keeps it; null when none is. */
   play: SyncedPlay | null;
   /**
@@ -595,7 +609,7 @@ export const setPublished = (
   authorName: string | null,
   now: number,
 ): Board => ({
-  ...unguessed(unheld(unawaited(board))),
+  ...unguessed(unheld(unawaited(unreviewed(board)))),
   publishedId,
   rankingOf: null,
   authorName,
@@ -637,6 +651,36 @@ export const setAwaiting = (board: Board, waits: boolean): Board => {
   return rest;
 };
 
+/** The board without its Update's review: a fresh answer, or none, says what became of it. */
+const unreviewed = (board: Board): Board => setUpdateReview(board, false, null);
+
+/**
+ * Its last Update waiting for staff, refused with a reason, or neither, as
+ * the backend last said (CONTRACT, Updates held for staff).
+ */
+export const setUpdateReview = (
+  board: Board,
+  waits: boolean,
+  refused: UpdateRefusal | null,
+): Board => {
+  const kept = refused === null ? null : { reason: refused.reason, at: refused.at };
+  if (
+    (board.updateUnderReview === true) === waits &&
+    sameRefusal(board.updateRefused ?? null, kept)
+  ) {
+    return board;
+  }
+  const { updateUnderReview: _waits, updateRefused: _refused, ...rest } = board;
+  return {
+    ...rest,
+    ...(waits ? { updateUnderReview: true } : {}),
+    ...(kept === null ? {} : { updateRefused: kept }),
+  };
+};
+
+export const sameRefusal = (a: UpdateRefusal | null, b: UpdateRefusal | null): boolean =>
+  a === b || (a !== null && b !== null && a.reason === b.reason && a.at === b.at);
+
 /** Held for a moderator or not, as the backend's answer to a publish or Update said. */
 export const setHeld = (board: Board, held: boolean): Board =>
   held ? { ...board, heldForReview: true } : unheld(board);
@@ -647,7 +691,7 @@ export const setHeld = (board: Board, held: boolean): Board =>
  * since the cards are still theirs.
  */
 export const setRanking = (board: Board, listId: string | null, now: number): Board => ({
-  ...unguessed(unheld(unawaited(board))),
+  ...unguessed(unheld(unawaited(unreviewed(board)))),
   publishedId: null,
   rankingOf: listId,
   ...(board.takenFrom !== null

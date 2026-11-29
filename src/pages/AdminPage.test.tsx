@@ -61,12 +61,13 @@ beforeEach(() => {
 });
 
 describe("AdminPage", () => {
-  it("opens all nine panes to the owner, with the lists awaiting approval first", async () => {
+  it("opens all ten panes to the owner, with the lists awaiting approval first", async () => {
     mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "owner", version: 1 });
     open();
     expect(await screen.findByRole("heading", { name: "Admin" })).toBeInTheDocument();
     expect(panes()).toEqual([
       "/admin/approvals",
+      "/admin/updates",
       "/admin/reports",
       "/admin/proposals",
       "/admin/sections",
@@ -139,6 +140,7 @@ describe("AdminPage", () => {
     await screen.findByRole("heading", { name: "Admin" });
     expect(panes()).toEqual([
       "/admin/approvals",
+      "/admin/updates",
       "/admin/reports",
       "/admin/proposals",
       "/admin/sections",
@@ -213,6 +215,7 @@ describe("AdminPage", () => {
     await screen.findByRole("heading", { name: "Admin" });
     expect(panes()).toEqual([
       "/admin/approvals",
+      "/admin/updates",
       "/admin/reports",
       "/admin/proposals",
       "/admin/sections",

@@ -21,7 +21,7 @@ export function noteAdminDecision(): void {
 
 /**
  * How much waits for an admin, for the pill on the menu's Admin row: open
- * reports, proposals, and new lists waiting for approval. A backend from before the count answers nothing, and
+ * reports, proposals, new lists waiting for approval and Updates held for staff. A backend from before the count answers nothing, and
  * then the reports the menu already holds are the count.
  */
 export function useAdminCounts(
@@ -44,5 +44,7 @@ export function useAdminCounts(
     };
   }, [uid, load, round]);
   const mine = counted !== null && counted.uid === uid ? counted.value : null;
-  return mine === null ? reports : mine.reports + mine.proposals + (mine.awaitingApproval ?? 0);
+  return mine === null
+    ? reports
+    : mine.reports + mine.proposals + (mine.awaitingApproval ?? 0) + (mine.updatesAwaiting ?? 0);
 }

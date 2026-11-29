@@ -7,6 +7,7 @@ import type {
   Removal,
 } from "../../api/boards";
 import { errorOf } from "../../api/errors";
+import type { UpdateRefusal } from "../../api/types";
 import { withCopies } from "./boardCopies";
 import { fingerprintOf as digest, laterGame, onlyTheGameDiffers } from "./fingerprint";
 import {
@@ -14,8 +15,10 @@ import {
   coverFocusOf,
   favouriteChangedAtOf,
   liveItems,
+  sameRefusal,
   setAwaiting,
   setHeld,
+  setUpdateReview,
   setPublished,
   takeFavourite,
   trashBoard,
@@ -66,6 +69,10 @@ export interface PublishedEntry {
   underReview?: boolean;
   /** Out by its link, in no feed until staff approve it; left out or false when it is not. */
   awaitingApproval?: boolean;
+  /** Its author's last Update waits for staff; left out or false when it does not. */
+  updateUnderReview?: boolean;
+  /** Staff refused its author's last Update, and why; left out when they did not. */
+  updateRefused?: UpdateRefusal;
 }
 
 export interface SyncDeps {
@@ -817,6 +824,12 @@ async function takeOver(
     ...(latest.awaitingApproval === true && latest.publishedId === board.publishedId
       ? { awaitingApproval: true }
       : {}),
+    ...(latest.updateUnderReview === true && latest.publishedId === board.publishedId
+      ? { updateUnderReview: true }
+      : {}),
+    ...(latest.updateRefused !== undefined && latest.publishedId === board.publishedId
+      ? { updateRefused: latest.updateRefused }
+      : {}),
     takenFrom: board.takenFrom ?? latest.takenFrom,
     ...((board.origin ?? latest.origin) ? { origin: board.origin ?? latest.origin } : {}),
     ...((board.rankingChoice ?? latest.rankingChoice)
@@ -1004,6 +1017,29 @@ async function forgetWhatIsNoLongerPublished(deps: SyncDeps): Promise<void> {
     if (at === -1) changed.push(setAwaiting(board, !waits));
     else changed[at] = setAwaiting(board, !waits);
   }
+  // And for an Update held for staff: let out, refused with a reason, or
+  // still waiting (CONTRACT, Updates held for staff), again only while no
+  // publish answer has said otherwise since the account was asked.
+  for (const asked of claimed) {
+    const entry = byId.get(asked.publishedId ?? "");
+    const at = changed.findIndex((one) => one.uid === asked.uid);
+    const board = at === -1 ? deps.repository.get(asked.uid) : changed[at]!;
+    if (board === null || entry === undefined || board.publishedId !== asked.publishedId) continue;
+    if (
+      (board.updateUnderReview === true) !== (asked.updateUnderReview === true) ||
+      !sameRefusal(board.updateRefused ?? null, asked.updateRefused ?? null)
+    ) {
+      continue;
+    }
+    const next = setUpdateReview(
+      board,
+      entry.updateUnderReview === true,
+      entry.updateRefused ?? null,
+    );
+    if (next === board) continue;
+    if (at === -1) changed.push(next);
+    else changed[at] = next;
+  }
   // A board that came from the account knows its list but not when it went
   // out (boardOf leaves that empty): the list's own time tells, as for a board
   // getting its list back. Without it the board read as sent for ever, and a
@@ -1047,7 +1083,11 @@ async function forgetWhatIsNoLongerPublished(deps: SyncDeps): Promise<void> {
       ),
     );
     const now = changed[changed.length - 1]!;
-    changed[changed.length - 1] = setAwaiting(now, entry.awaitingApproval === true);
+    changed[changed.length - 1] = setUpdateReview(
+      setAwaiting(now, entry.awaitingApproval === true),
+      entry.updateUnderReview === true,
+      entry.updateRefused ?? null,
+    );
   }
   if (changed.length > 0) deps.repository.saveAll(changed);
 }

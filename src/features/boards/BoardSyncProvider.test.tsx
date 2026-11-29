@@ -606,6 +606,7 @@ describe("publishedEntryOf", () => {
       updatedAt: 800,
       underReview: true,
       awaitingApproval: false,
+      updateUnderReview: false,
     });
     expect(publishedEntryOf({ ...list, underReview: false }).underReview).toBe(false);
     expect(publishedEntryOf(list).underReview).toBe(false);
@@ -615,5 +616,13 @@ describe("publishedEntryOf", () => {
   it("carries the account's word that a new list waits for approval before the feed", () => {
     expect(publishedEntryOf({ ...list, awaitingApproval: true }).awaitingApproval).toBe(true);
     expect(publishedEntryOf(list).awaitingApproval).toBe(false);
+  });
+
+  it("carries the author's word that an Update waits for staff, or why staff refused it", () => {
+    expect(publishedEntryOf({ ...list, updateUnderReview: true }).updateUnderReview).toBe(true);
+    expect(publishedEntryOf(list).updateUnderReview).toBe(false);
+    const refusal = { reason: "Gore", at: 5 };
+    expect(publishedEntryOf({ ...list, updateRefused: refusal }).updateRefused).toEqual(refusal);
+    expect("updateRefused" in publishedEntryOf(list)).toBe(false);
   });
 });

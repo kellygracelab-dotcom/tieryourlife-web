@@ -80,4 +80,6 @@ export const publishedEntryOf = (list: MyList): PublishedEntry => ({
   itemCount: list.itemCount,
   underReview: list.underReview === true,
   awaitingApproval: list.awaitingApproval === true,
+  updateUnderReview: list.updateUnderReview === true,
+  ...(list.updateRefused === undefined ? {} : { updateRefused: list.updateRefused }),
 });

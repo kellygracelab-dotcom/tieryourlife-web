@@ -2,9 +2,9 @@ import type { CoverFocus } from "./coverFocus";
 import { errorOf } from "./errors";
 import type { ApiClient } from "./client";
 import type { EditorCredit } from "./pictureAttribution";
-import { summaryOf, withRevision, type PublishRequest } from "./lists";
+import { publishedListOf, summaryOf, withRevision, type PublishRequest } from "./lists";
 import type { SectionStats, ThemePair, Topic } from "./sections";
-import type { FeedSort, ListSummary } from "./types";
+import type { FeedSort, ListSummary, PublishedList } from "./types";
 
 /**
  * What the admin page asks of the backend. Every call is checked there: the
@@ -345,6 +345,8 @@ export interface AdminCounts {
   reports: number;
   proposals: number;
   awaitingApproval?: number;
+  /** Updates held for staff (CONTRACT, 29.11.2026); absent from an older backend. */
+  updatesAwaiting?: number;
 }
 
 /** How much waits for an admin: open reports, proposals and lists to approve. */
@@ -367,6 +369,113 @@ export interface ApprovalList extends ListSummary {
 /** The lists waiting for approval, the longest waiting first (up to 300). */
 export function loadApprovals(client: ApiClient): Promise<{ lists: ApprovalList[] }> {
   return client.request<{ lists: ApprovalList[] }>("GET", "/lists/admin/approvals");
+}
+
+/**
+ * Why an Update waits (CONTRACT, Updates held for staff): its words' score
+ * for sexual content, or null when they were fine, and the pictures new to
+ * it on the edge, each a file in the list's folder with SafeSearch's words.
+ */
+export interface HeldWhy {
+  words: { sexual: number } | null;
+  pictures: { name: string; adult: string; racy: string; violence: string }[];
+}
+
+/** An author's Update of a list people see, waiting for staff, with the list as it is and as it would be. */
+export interface HeldUpdate<L extends ListSummary = ListSummary> {
+  id: string;
+  /** The waiting Update's revision: sent back with the decision. */
+  revision: number;
+  /** When the author sent it (ms): the queue has the longest waiting first. */
+  submittedAt: number;
+  why: HeldWhy;
+  /** As everybody sees the list now. */
+  before: L;
+  /** As the Update would show it; no collage of its own, so its previews are drawn. */
+  after: L;
+  /** Null on a list without its author's name, for anybody but the owner. */
+  publishedBy: { uid: string; name: string } | null;
+}
+
+const LIKELIHOODS = ["UNKNOWN", "VERY_UNLIKELY", "UNLIKELY", "POSSIBLE", "LIKELY", "VERY_LIKELY"];
+const likelihoodOf = (value: unknown): string =>
+  typeof value === "string" && LIKELIHOODS.includes(value) ? value : "UNKNOWN";
+
+/** The reasons as the backend sent them, whatever came: nothing odd reaches the page. */
+export function heldWhyOf(value: unknown): HeldWhy {
+  const why = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  const words = why.words as { sexual?: unknown } | null | undefined;
+  const sexual =
+    typeof words?.sexual === "number" && Number.isFinite(words.sexual) ? words.sexual : null;
+  const pictures = Array.isArray(why.pictures) ? why.pictures : [];
+  return {
+    words: sexual === null ? null : { sexual },
+    pictures: pictures.flatMap((one) => {
+      if (typeof one !== "object" || one === null) return [];
+      const picture = one as Record<string, unknown>;
+      if (typeof picture.name !== "string" || picture.name === "") return [];
+      return [
+        {
+          name: picture.name,
+          adult: likelihoodOf(picture.adult),
+          racy: likelihoodOf(picture.racy),
+          violence: likelihoodOf(picture.violence),
+        },
+      ];
+    }),
+  };
+}
+
+function heldOf<L extends ListSummary>(raw: HeldUpdate<L>, list: (one: L) => L): HeldUpdate<L> {
+  return {
+    ...raw,
+    revision: typeof raw.revision === "number" ? raw.revision : 0,
+    submittedAt: typeof raw.submittedAt === "number" ? raw.submittedAt : 0,
+    why: heldWhyOf(raw.why),
+    before: list(raw.before),
+    after: list(raw.after),
+    publishedBy: raw.publishedBy ?? null,
+  };
+}
+
+/** Updates held for staff, the longest waiting first (up to 300). */
+export async function loadHeldUpdates(client: ApiClient): Promise<{ updates: HeldUpdate[] }> {
+  const answer = await client.request<{ updates?: HeldUpdate[] }>("GET", "/lists/admin/updates");
+  return { updates: (answer.updates ?? []).map((one) => heldOf(one, summaryOf)) };
+}
+
+/** One held Update with the list read whole, as it is and as it would be. */
+export async function loadHeldUpdate(
+  client: ApiClient,
+  id: string,
+): Promise<HeldUpdate<PublishedList>> {
+  const answer = await client.request<HeldUpdate<PublishedList>>(
+    "GET",
+    `/lists/admin/updates/${encodeURIComponent(id)}`,
+  );
+  return heldOf(answer, publishedListOf);
+}
+
+/**
+ * Lets a held Update out. `revision` is the one staff looked at: a newer one
+ * from the author is refused with UPDATE_CHANGED, to be looked at again.
+ */
+export function approveUpdate(client: ApiClient, id: string, revision: number): Promise<void> {
+  return client.request<void>("POST", `/lists/admin/updates/${encodeURIComponent(id)}/approve`, {
+    body: { revision },
+  });
+}
+
+/** Drops a held Update; its author reads `reason` (1-500 characters) on their list. */
+export function refuseUpdate(
+  client: ApiClient,
+  id: string,
+  reason: string,
+  revision: number,
+): Promise<void> {
+  return client.request<void>("POST", `/lists/admin/updates/${encodeURIComponent(id)}/refuse`, {
+    body: { reason, revision },
+  });
 }
 
 /** Lets a waiting list into the feed; a list that waits no more is fine too. */

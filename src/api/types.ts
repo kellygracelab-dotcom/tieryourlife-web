@@ -123,6 +123,12 @@ export interface PublishedItem {
   tierIndex?: number | null;
 }
 
+/** Staff's word on an author's Update they did not let out, and when (ms). */
+export interface UpdateRefusal {
+  reason: string;
+  at: number;
+}
+
 export interface PublishedList extends ListSummary {
   tiers: PublishedTier[];
   items: PublishedItem[];
@@ -144,6 +150,17 @@ export interface PublishedList extends ListSummary {
    * before the feed, 26.11.2026); absent once it is, and on older backends.
    */
   awaitingApproval?: boolean;
+  /**
+   * To its author alone: this is their Update, kept but waiting for staff
+   * (CONTRACT, Updates held for staff, 29.11.2026); everybody else still
+   * reads the list as it was. Absent otherwise.
+   */
+  updateUnderReview?: boolean;
+  /**
+   * To its author alone: staff refused their last Update, and why; the list
+   * is as everybody sees it. Absent otherwise, and once they publish again.
+   */
+  updateRefused?: UpdateRefusal;
   /** A house list's editor's credit for its cover (CONTRACT, Editor's credit); absent for none. */
   coverAttribution?: EditorCredit;
   /**

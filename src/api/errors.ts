@@ -22,6 +22,11 @@ export type ApiError =
    */
   | { kind: "sourceChanged"; revision?: number }
   | { kind: "publicationChanged" }
+  /**
+   * 409 UPDATE_CHANGED (CONTRACT, Updates held for staff): the author sent a
+   * newer Update since staff read the queue; `revision` is the waiting one's.
+   */
+  | { kind: "updateChanged"; revision?: number }
   /** Three topics of the person's own wait for a moderator: a publish cannot propose a fourth. */
   | { kind: "tooManyTopics" }
   /** At the ceiling of followed sections or topics (200): one has to go first. */
@@ -252,6 +257,10 @@ export function parseApiError(
         return revision === null ? { kind: "sourceChanged" } : { kind: "sourceChanged", revision };
       }
       if (code === "PUBLICATION_CHANGED") return { kind: "publicationChanged" };
+      if (code === "UPDATE_CHANGED") {
+        const revision = indexOrNull(body.revision);
+        return revision === null ? { kind: "updateChanged" } : { kind: "updateChanged", revision };
+      }
       if (code === "TOO_MANY_LISTS") {
         const retryAt = publicationRetryAt(body.retryAt, retryAfter);
         return retryAt === undefined ? { kind: "tooManyLists" } : { kind: "tooManyLists", retryAt };

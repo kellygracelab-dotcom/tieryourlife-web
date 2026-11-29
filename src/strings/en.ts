@@ -692,6 +692,38 @@ export const en = {
       "New lists from people wait here before they reach the feed. Their links already work.",
     approvalsFailed: "Couldn’t load the lists waiting.",
     approvedList: "Approved. It’s in the feed now.",
+    // An Update with words or a picture worth a look waits for staff; everybody
+    // sees the list as it was until then (CONTRACT, Updates held for staff; Danylo, 29.11).
+    updates: "Updates to check",
+    updatesCount: { one: "{n} update waiting", other: "{n} updates waiting" },
+    updatesEmptyTitle: "No updates waiting",
+    updatesEmptyBody:
+      "Updates with words or pictures worth a look wait here. Until you decide, everyone sees the list as it was.",
+    updatesFailed: "Couldn’t load the updates waiting.",
+    updateNow: "Now",
+    updateNew: "Update",
+    updateSent: "Sent {when}",
+    updateWhyWords: "Words: {score} sexual",
+    updateWhyPicture: "Picture: adult {adult}, racy {racy}, violence {violence}",
+    likelihood: {
+      UNKNOWN: "unknown",
+      VERY_UNLIKELY: "very unlikely",
+      UNLIKELY: "unlikely",
+      POSSIBLE: "possible",
+      LIKELY: "likely",
+      VERY_LIKELY: "very likely",
+    },
+    showPicture: "Show this picture",
+    compareCards: "Compare cards",
+    hideCards: "Hide cards",
+    cardsFailed: "Couldn’t load the cards.",
+    approveUpdate: "Approve update",
+    refuseUpdate: "Refuse",
+    refuseReason: "Why? The author will read this.",
+    refuseSend: "Refuse update",
+    updateApproved: "Approved. Everyone sees the update now.",
+    updateRefusedDone: "Refused. Everyone still sees the list as it was.",
+    updateChanged: "The author sent a newer update. Look at it again.",
     removeList: "Remove",
     publishedWhen: "Published {when}",
     proposals: "Proposals",
@@ -1437,6 +1469,12 @@ export const en = {
     awaitingApproval:
       "It will appear in the feed after a check. Anyone with the link can see it now.",
     updatedAwaiting: "Updated. It will appear in the feed after a check.",
+    // The author's Update waits for staff; others see the list as it was (Danylo, 29.11.2026).
+    updateUnderReview:
+      "Your update is waiting for a moderator. Until then, others see the list as it was.",
+    updateUnderReviewShort: "Update under review",
+    updateRefused: "A moderator didn’t approve your update: {reason}",
+    updateRefusedShort: "Update not approved",
     picturesDropped: {
       one: "{n} picture from another site could not be added. Publish again to try it again.",
       other: "{n} pictures from other sites could not be added. Publish again to try them again.",
