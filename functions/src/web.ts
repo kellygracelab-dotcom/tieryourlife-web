@@ -190,13 +190,15 @@ export const web = onRequest(
     // together waited four seconds each (Danylo, 23.11: covers came slower).
     // Drawing is limited inside (collage.ts), so memory holds.
     cpu: 1,
-    // 16, not more: at 40 one processor took a new reader's 40 copies at
-    // once itself, and they came slower than when the rest went to another
-    // instance (live, 28.11, 40 copies the CDN did not have: at 16 half in
-    // 0.31-0.38 s, the slowest tenth 0.52-0.75 s; at 40 0.43-0.54 s and
-    // 0.77-1.56 s). Drawing a collage and shrinking a picture are limited
-    // inside (collage.ts, pictures.ts).
-    concurrency: 16,
+    // 80: a big list's first reader in a region asks for all its copies at
+    // once, and at 16 a request Cloud Run cannot place waits for a new
+    // instance to start (live, 29.11, 117 copies past the CDN: cold 4.6 s
+    // till the last, 2.1 s with some instances up, 1.1 s all warm). The
+    // copies are kept in Storage since 28.11, so answering one is a read,
+    // not sharp: the 28.11 measurement that chose 16 over 40 had copies
+    // still being made. Drawing a collage and shrinking a picture are
+    // limited inside (collage.ts, pictures.ts).
+    concurrency: 80,
     // One kept warm: a cold start made the first Finish after a quiet hour
     // wait seconds, or fail with "no available instance". Danylo chose the
     // few dollars a month over that (30.10.2026).
