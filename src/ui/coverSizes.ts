@@ -21,6 +21,25 @@ export function neededWidth(
 const PIXELS = /^\d+(?:\.\d+)?px$/;
 
 /**
+ * The `sizes` a picture keeps once it has one: a new width only when it
+ * differs by more than 2 px or 2 %. A picture picked from a srcset reports
+ * its file's size divided by the density `sizes` gave it, so its shape read
+ * back moves by a rounding each time `sizes` moves, and a wide one in a
+ * 64 × 90 tile went 110px, 111px, 110px... thousands of times a second: the
+ * page was too busy to leave (Danylo's Pizza styles, 29.11). The copies are
+ * 200, 400, 800 wide, so 2 % never picks a worse one.
+ */
+export function settledSizes(kept: string | null, width: number): string {
+  // 90 × 110 / 90 is 110.00000000000001: not a reason for 111.
+  const next = Math.ceil(width - 1e-6);
+  const before = kept === null ? Number.NaN : Number.parseFloat(kept);
+  if (Number.isFinite(before) && Math.abs(next - before) <= Math.max(2, before * 0.02)) {
+    return kept!;
+  }
+  return `${next}px`;
+}
+
+/**
  * `sizes` for a picture as it is drawn: `guess` (sizedFor's, for the largest
  * box it is drawn in) until it is laid out, then the width its file needs in
  * the box it has on this window, with its own shape once it has loaded. So a
@@ -45,7 +64,8 @@ export function useCoverSizes(
           ? element.naturalWidth / element.naturalHeight
           : null;
       const fit = getComputedStyle(element).objectFit;
-      setMeasured(`${Math.ceil(neededWidth({ width, height }, fit, aspect))}px`);
+      const needed = neededWidth({ width, height }, fit, aspect);
+      setMeasured((kept) => settledSizes(kept, needed));
     };
     measure();
     element.addEventListener("load", measure);

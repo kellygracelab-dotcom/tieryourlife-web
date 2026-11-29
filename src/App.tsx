@@ -1,6 +1,7 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { createBrowserRouter } from "react-router";
 import { withPageTransitions } from "./app/pageTransitions";
 import { routes } from "./app/routes";
+import { SiteRouter } from "./app/SiteRouter";
 import { SessionProvider } from "./app/SessionProvider";
 import { ColourSync } from "./features/account/ColourSync";
 import { BoardSyncProvider } from "./features/boards/BoardSyncProvider";
@@ -74,7 +75,7 @@ export function App() {
     <SessionProvider>
       {/* The boards follow the account from here, whatever page is open. */}
       <BoardSyncProvider>
-        <RouterProvider router={router} />
+        <SiteRouter router={router} />
         <NameTip />
         {/* A newcomer's tips, each by what it explains, on whatever page offers one. */}
         <Tips />
