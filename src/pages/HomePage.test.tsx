@@ -268,6 +268,29 @@ describe("Community's first screen", () => {
     expect(screen.queryByText(/from your last visit/)).toBeNull();
   });
 
+  // Danylo in incognito, 29.11: App Check refused before /api/home came, and
+  // "Couldn't check this browser" stayed where its Popular belonged.
+  it("puts the first screen in the failure's place when it comes after App Check refused", async () => {
+    mocks.loadFeed.mockRejectedValue(new ApiFailure({ kind: "appUnverified" }));
+    let arrive!: (body: unknown) => void;
+    const later = askHomeFirst(
+      () =>
+        new Promise<Response>(
+          (resolve) =>
+            (arrive = (body) => resolve({ ok: true, json: async () => body } as Response)),
+        ),
+    );
+    open();
+    expect(await screen.findByText(/Couldn’t check this browser/)).toBeInTheDocument();
+    await act(async () => {
+      arrive(answer);
+      await later;
+    });
+    expect(await screen.findByRole("link", { name: /Every A24 film, ranked/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn’t check this browser/)).toBeNull();
+    expect(screen.queryByText(/from your last visit/)).toBeNull();
+  });
+
   // QA, 29.11: the nine without pictures took the place of the first screen's sections.
   it("keeps the first screen's sections when the live ones cannot be had", async () => {
     const { loadSections } = await import("../lib/api");
