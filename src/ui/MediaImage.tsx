@@ -7,7 +7,7 @@ import {
   useState,
   type ComponentProps,
 } from "react";
-import { mediaSrc } from "../../functions/src/publicMedia";
+import { mediaSrc, srcSetOnPicturesSite } from "../../functions/src/publicMedia";
 import { useCoverSizes } from "./coverSizes";
 import { isTurnOpen, PictureTurn, screenPictureAsked } from "./pictureTurn";
 import { PrivatePictureOwner } from "./privatePictureOwner";
@@ -93,5 +93,11 @@ function PublicImage({ ref, sizes, src, srcSet, ...props }: ImageProps) {
 export function MediaImage({ src, ...props }: ImageProps) {
   const path = privatePicturePath(src);
   if (path) return <PrivateImage key={path} {...props} path={path} />;
-  return <PublicImage {...props} src={src === undefined ? undefined : mediaSrc(src)} />;
+  return (
+    <PublicImage
+      {...props}
+      src={src === undefined ? undefined : mediaSrc(src)}
+      srcSet={props.srcSet === undefined ? undefined : srcSetOnPicturesSite(props.srcSet)}
+    />
+  );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { mediaSrc } from "../../../functions/src/publicMedia";
 import { longerSide, sizedFor, type Box } from "../../lib/pictureSize";
 import { privatePicturePath } from "../../lib/privatePictureRef";
 import { cardOf, type PlayBoard } from "./board";
@@ -29,6 +30,12 @@ export function duelPictureUrl(url: string, box: Box, density: number): string {
 /** How many answers ahead the next cards' pictures are fetched, and how many cards at most. */
 export const AHEAD = 2;
 export const AHEAD_CARDS = 10;
+/**
+ * How long the next cards wait at most for the pair on the screen: fetched
+ * together, the first pair came last of six and stayed grey 0.66-0.79 s
+ * instead of 0.42-0.50 (QA, after #308, 29.11).
+ */
+export const PAIR_FIRST_MS = 1_500;
 
 /**
  * The cards of the pairs that can come next, nearest first: after either pick
@@ -62,27 +69,63 @@ export function upcomingCards(game: Game, depth = AHEAD, limit = AHEAD_CARDS): s
 
 /**
  * Fetches the coming cards' pictures, at the address their card will ask for,
- * and decodes them, so a card that rises shows its picture at once. Kept while
- * they may still come; a private picture is read by its card, as before.
+ * and decodes them, so a card that rises shows its picture at once. They are
+ * asked for once the pair on the screen has come (or PAIR_FIRST_MS has
+ * passed), not beside it. Kept while they may still come; a private picture
+ * is read by its card, as before.
  */
 export function useDuelAhead(board: PlayBoard, game: Game, box: Box | null, density: number): void {
   const kept = useRef(new Map<string, HTMLImageElement>());
   useEffect(() => {
     if (box === null || typeof Image === "undefined") return;
-    const wanted = new Set<string>();
-    for (const id of upcomingCards(game)) {
-      const url = cardOf(board, id).imageUrl;
-      if (url === null || privatePicturePath(url) !== null) continue;
-      const src = duelPictureUrl(url, box, density);
-      wanted.add(src);
-      if (kept.current.has(src)) continue;
-      const image = new Image();
-      image.decoding = "async";
-      image.src = src;
-      void image.decode().catch(() => undefined);
-      kept.current.set(src, image);
-    }
-    // The ones no pair can bring any more are let go: the browser's cache keeps them.
-    for (const src of [...kept.current.keys()]) if (!wanted.has(src)) kept.current.delete(src);
+    const addressOf = (id: string | undefined): string | null => {
+      const url = id === undefined ? null : cardOf(board, id).imageUrl;
+      return url === null || privatePicturePath(url) !== null
+        ? null
+        : duelPictureUrl(url, box, density);
+    };
+    // The pair on the screen, by the same addresses its cards ask: one request each.
+    const pair = currentPair(game) ?? [];
+    const onScreen = pair
+      .map((card) => addressOf(game.ids[card]))
+      .filter((src): src is string => src !== null);
+    let active = true;
+    const fetchAhead = () => {
+      if (!active) return;
+      const wanted = new Set<string>(onScreen);
+      for (const id of upcomingCards(game)) {
+        const src = addressOf(id);
+        if (src === null) continue;
+        wanted.add(src);
+        if (kept.current.has(src)) continue;
+        const image = new Image();
+        image.decoding = "async";
+        image.src = mediaSrc(src);
+        void image.decode().catch(() => undefined);
+        kept.current.set(src, image);
+      }
+      // The ones no pair can bring any more are let go: the browser's cache keeps them.
+      for (const src of [...kept.current.keys()]) if (!wanted.has(src)) kept.current.delete(src);
+    };
+    const came = onScreen.map((src) => {
+      const ahead = kept.current.get(src);
+      if (ahead !== undefined && ahead.complete) return Promise.resolve();
+      const image = ahead ?? new Image();
+      if (ahead === undefined) {
+        image.decoding = "async";
+        image.src = mediaSrc(src);
+        kept.current.set(src, image);
+      }
+      return image.decode().catch(() => undefined);
+    });
+    const timer = setTimeout(fetchAhead, PAIR_FIRST_MS);
+    void Promise.all(came).then(() => {
+      clearTimeout(timer);
+      fetchAhead();
+    });
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [board, game, box, density]);
 }

@@ -5,7 +5,8 @@
   "targets": {
     "tieryourlife": {
       "hosting": {
-        "web": ["tieryourlife"]
+        "web": ["tieryourlife"],
+        "img": ["tieryourlife-img"]
       }
     }
   }

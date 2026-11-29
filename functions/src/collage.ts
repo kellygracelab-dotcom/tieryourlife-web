@@ -428,6 +428,8 @@ export async function sendCollage(
   const webp = await keptOrDrawn(id, pictures, deps, scale);
   if (webp === null) return notFound(response);
   response.setHeader("Content-Type", "image/webp");
+  // Asked from the site by its pictures' own site (publicMedia.ts PICTURES_SITE).
+  response.setHeader("Access-Control-Allow-Origin", "*");
   response.setHeader("Content-Length", String(webp.length));
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");

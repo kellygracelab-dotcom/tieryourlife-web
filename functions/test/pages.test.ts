@@ -22,6 +22,13 @@ import {
   SHELL_TIMEOUT_MS,
 } from "../src/pages";
 import type { StoredRanking } from "../src/ranking";
+import {
+  PICTURES_ORIGIN,
+  PICTURES_SITE,
+  mediaSrc,
+  onPicturesSite,
+  srcSetOnPicturesSite,
+} from "../src/publicMedia";
 
 const asked = (forwarded: string | undefined, originalUrl: string) =>
   ({
@@ -408,6 +415,35 @@ describe("cardPreloads", () => {
   const site = (name: string) => `https://tieryourlife.com/img/original/published/abc12345/${name}`;
   const storage = (name: string) =>
     `https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/published%2Fabc12345%2F${name}?alt=media`;
+
+  it("asks the pictures' own site for them on the site's own host, as the tiles do (QA N1, 29.11)", () => {
+    // Tests and the emulators ask where the page is.
+    assert.equal(PICTURES_ORIGIN, "");
+    assert.equal(mediaSrc("/img/200/published/a/b?v=3"), "/img/200/published/a/b?v=3");
+    const [link] = cardPreloads([{ imageUrl: storage("w-1") }], PICTURES_SITE);
+    assert.ok(
+      link?.includes(`imagesrcset="${PICTURES_SITE}/img/200/published/abc12345/w-1?v=3 200w, `),
+    );
+    assert.ok(!link?.includes('"/img/') && !link?.includes(" /img/"));
+    for (const [url, moved] of [
+      ["/img/collage/l1.webp?v=5", `${PICTURES_SITE}/img/collage/l1.webp?v=5`],
+      [
+        "https://tieryourlife.com/img/collage/l1.webp?v=5",
+        `${PICTURES_SITE}/img/collage/l1.webp?v=5`,
+      ],
+      [
+        "https://www.tieryourlife.com/img/480/sections/s/p",
+        `${PICTURES_SITE}/img/480/sections/s/p`,
+      ],
+      ["https://image.tmdb.org/t/p/w500/x.jpg", "https://image.tmdb.org/t/p/w500/x.jpg"],
+      ["/assets/logo.svg", "/assets/logo.svg"],
+    ])
+      assert.equal(onPicturesSite(url!, PICTURES_SITE), moved);
+    assert.equal(
+      srcSetOnPicturesSite("/img/a.webp 480w, /img/a.webp?s=2 960w", PICTURES_SITE),
+      `${PICTURES_SITE}/img/a.webp 480w, ${PICTURES_SITE}/img/a.webp?s=2 960w`,
+    );
+  });
 
   it("asks for a card's picture with the tile's own srcset and no href", () => {
     const [link] = cardPreloads([{ imageUrl: storage("w-1") }]);

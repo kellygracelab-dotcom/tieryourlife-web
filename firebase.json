@@ -184,6 +184,19 @@
           ]
         }
       ]
+    },
+    {
+      "target": "img",
+      "public": "pictures-site",
+      "rewrites": [
+        {
+          "source": "/img/**",
+          "function": {
+            "functionId": "web",
+            "region": "europe-west1"
+          }
+        }
+      ]
     }
   ]
 }
