@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 /** A picture not loaded yet is taken for a poster: two wide for three high. */
 const GUESSED_ASPECT = 2 / 3;
@@ -32,11 +32,11 @@ const PIXELS = /^\d+(?:\.\d+)?px$/;
 export function settledSizes(kept: string | null, width: number): string {
   // 90 × 110 / 90 is 110.00000000000001: not a reason for 111.
   const next = Math.ceil(width - 1e-6);
-  const before = kept === null ? Number.NaN : Number.parseFloat(kept);
-  if (Number.isFinite(before) && Math.abs(next - before) <= Math.max(2, before * 0.02)) {
-    return kept!;
-  }
-  return `${next}px`;
+  if (kept === null) return `${next}px`;
+  const before = Number.parseFloat(kept);
+  return Number.isFinite(before) && Math.abs(next - before) <= Math.max(2, before * 0.02)
+    ? kept
+    : `${next}px`;
 }
 
 /**
@@ -46,23 +46,43 @@ export function settledSizes(kept: string | null, width: number): string {
  * phone's small tile takes a small copy, and a wide picture a wider one
  * (Coordinator, 28.11: the copy that covers the box × density, with cover).
  * A `sizes` with media queries is left as it is.
+ *
+ * The shape is read once for each picture (`picture`, its address): a copy
+ * picked by `sizes` reports its size divided by the density `sizes` gave
+ * it, so reading it again after `sizes` moved read a rounding back, and
+ * that moved `sizes` again, for ever (Pizza styles, 29.11; a picture ten
+ * wide for one read 79 × 8, then 77 × 8, then 74 × 7 on a phone).
  */
 export function useCoverSizes(
   image: RefObject<HTMLImageElement | null>,
   guess: string | undefined,
+  picture?: string,
 ): string | undefined {
   const [measured, setMeasured] = useState<string | null>(null);
   const active = guess !== undefined && PIXELS.test(guess);
+  const shape = useRef<{ picture: string | undefined; aspect: number } | null>(null);
+  const current = useRef(picture);
+  useLayoutEffect(() => {
+    current.current = picture;
+  });
   useLayoutEffect(() => {
     const element = image.current;
     if (!active || element === null) return;
     const measure = () => {
       const { width, height } = element.getBoundingClientRect();
       if (!(width > 0 && height > 0)) return;
-      const aspect =
-        element.naturalWidth > 0 && element.naturalHeight > 0
-          ? element.naturalWidth / element.naturalHeight
-          : null;
+      if (
+        shape.current?.picture !== current.current &&
+        element.naturalWidth > 0 &&
+        element.naturalHeight > 0
+      ) {
+        shape.current = {
+          picture: current.current,
+          aspect: element.naturalWidth / element.naturalHeight,
+        };
+      }
+      const read = shape.current;
+      const aspect = read !== null && read.picture === current.current ? read.aspect : null;
       const fit = getComputedStyle(element).objectFit;
       const needed = neededWidth({ width, height }, fit, aspect);
       setMeasured((kept) => settledSizes(kept, needed));

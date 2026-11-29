@@ -6,7 +6,8 @@ import { list, mockBackend } from "./fixtures";
  * shape back from a copy picked by its own `sizes`, which moved it 110px,
  * 111px, 110px... thousands of times a second. The page was too busy to
  * draw the next one: Your lists changed the address and left the list on
- * the screen, Back too, until a reload.
+ * the screen, Back too, until a reload. Kept only within 2 %, a picture
+ * ten wide for one still did it on a phone: its shape is read once now.
  */
 test("a list's pictures settle on their sizes, and Your lists leaves the list", async ({
   page,
@@ -14,13 +15,27 @@ test("a list's pictures settle on their sizes, and Your lists leaves the list", 
   await mockBackend(page);
   const bucket = "https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/";
   const stored = (path: string) => bucket + encodeURIComponent(path) + "?alt=media";
-  // Pictures of many shapes, two wide for one and a half high to nearly
-  // square: some of them round back and forth on any tile's height.
-  const heights = Array.from({ length: 24 }, (_, i) => 150 + i * 2);
+  // Pictures of many shapes, as people upload them: ten wide for one to one
+  // wide for five, and a close band near square where some round back and
+  // forth on any tile's height. In the tiers and in the deck, whose tiles
+  // differ.
+  const heights = [
+    20,
+    40,
+    70,
+    100,
+    130,
+    ...Array.from({ length: 24 }, (_, i) => 150 + i * 2),
+    230,
+    300,
+    400,
+    600,
+    1000,
+  ];
   const items = heights.map((height, i) => ({
     title: `Card ${i + 1}`,
     imageUrl: stored(`published/abc/p${height}`),
-    tierIndex: null,
+    tierIndex: [0, 1, null][i % 3] ?? null,
   }));
   const wide = { ...list, itemCount: items.length, items };
   // Each copy as wide as it says, the shape of its picture.

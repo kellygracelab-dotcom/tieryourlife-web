@@ -85,7 +85,7 @@ function PublicImage({ ref, sizes, src, srcSet, ...props }: ImageProps) {
       ref={image}
       src={held ? undefined : src}
       srcSet={held ? undefined : srcSet}
-      sizes={useCoverSizes(image, sizes)}
+      sizes={useCoverSizes(image, sizes, src)}
     />
   );
 }
