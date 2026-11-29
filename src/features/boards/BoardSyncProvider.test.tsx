@@ -441,8 +441,12 @@ describe("BoardSyncProvider", () => {
     await waitFor(() => expect(repository.all()).toHaveLength(1));
 
     await userEvent.click(screen.getByRole("button", { name: "stop" }));
-    await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("failed"));
-    expect(screen.getByTestId("probe")).toHaveTextContent("in idle - on");
+    // The board taken in starts a run of its own 10 ms later; on a slow
+    // machine it may still be on its way as the delete fails (CI, 29.11).
+    await waitFor(() => {
+      expect(screen.getByTestId("probe")).toHaveTextContent("failed");
+      expect(screen.getByTestId("probe")).toHaveTextContent("in idle - on");
+    });
     expect(readBackUp(store, "me")).toBe(true);
     expect(syncRecords(store, "me").all()).toHaveLength(1);
   });

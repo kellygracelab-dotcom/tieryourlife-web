@@ -67,9 +67,17 @@ function Placed({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  // Its size is read once for each address: a copy picked by `sizes` reports
+  // it divided by the density `sizes` gave it, and a read again after
+  // `sizes` moved placed the picture a rounding elsewhere, which moved
+  // `sizes` again (Pizza styles, 29.11; coverSizes.ts).
+  const sizeRead = useRef<string | null>(null);
   const loaded = (image: HTMLImageElement) => {
     const { naturalWidth: width, naturalHeight: height } = image;
-    if (width > 0 && height > 0) setSize({ width, height });
+    if (width > 0 && height > 0 && sizeRead.current !== src) {
+      sizeRead.current = src;
+      setSize({ width, height });
+    }
     setCame(src);
     onLoad?.();
   };
