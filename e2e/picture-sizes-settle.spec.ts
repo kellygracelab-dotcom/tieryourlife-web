@@ -1,0 +1,65 @@
+import { expect, test } from "@playwright/test";
+import { list, mockBackend } from "./fixtures";
+
+/*
+ * Danylo's Pizza styles, 29.11: a wide picture in a 64 × 90 tile read its
+ * shape back from a copy picked by its own `sizes`, which moved it 110px,
+ * 111px, 110px... thousands of times a second. The page was too busy to
+ * draw the next one: Your lists changed the address and left the list on
+ * the screen, Back too, until a reload.
+ */
+test("a list's pictures settle on their sizes, and Your lists leaves the list", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  const bucket = "https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/";
+  const stored = (path: string) => bucket + encodeURIComponent(path) + "?alt=media";
+  // Pictures of many shapes, two wide for one and a half high to nearly
+  // square: some of them round back and forth on any tile's height.
+  const heights = Array.from({ length: 24 }, (_, i) => 150 + i * 2);
+  const items = heights.map((height, i) => ({
+    title: `Card ${i + 1}`,
+    imageUrl: stored(`published/abc/p${height}`),
+    tierIndex: null,
+  }));
+  const wide = { ...list, itemCount: items.length, items };
+  // Each copy as wide as it says, the shape of its picture.
+  await page.route("**/img/**", (route) => {
+    const url = route.request().url();
+    const height = Number(/\/p(\d+)/.exec(url)?.[1] ?? 150);
+    const width = Number(/\/img\/(\d+)\//.exec(url)?.[1] ?? 200);
+    const body = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${Math.round((height * width) / 200)}"></svg>`;
+    return route.fulfill({ contentType: "image/svg+xml", body });
+  });
+  await page.route("**/lists/abc", (route) => route.fulfill({ json: wide }));
+
+  await page.goto("/l/abc");
+  await expect(page.getByRole("heading", { name: list.title })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => [...document.images].filter((image) => image.complete).length))
+    .toBeGreaterThanOrEqual(3);
+  // Settled: in a second, fewer loads than pictures (it was 6,000 before).
+  const loads = await page.evaluate(async () => {
+    let count = 0;
+    const count1 = () => count++;
+    document.addEventListener("load", count1, true);
+    await new Promise((done) => setTimeout(done, 1000));
+    document.removeEventListener("load", count1, true);
+    return count;
+  });
+  expect(loads).toBeLessThan(items.length);
+
+  // On a phone a list's page has no tabs: the site's name is the way out there.
+  const tab = page.getByRole("link", { name: "Your lists" });
+  if (await tab.isVisible()) {
+    await tab.click();
+    await expect(page).toHaveURL(/\/b$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Your lists" })).toBeVisible();
+  } else {
+    await page.getByRole("banner").getByRole("link", { name: "TierYourLife" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { name: list.title, exact: true })).toHaveCount(0);
+  }
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: list.title })).toBeVisible();
+});
