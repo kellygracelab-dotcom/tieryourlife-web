@@ -24,6 +24,7 @@ import {
   type BoardSyncControls,
   type SyncRefusal,
   type SyncStatus,
+  staleSince,
 } from "./boardSync";
 import { tidyCopies } from "./listCopies";
 import { deviceNameOf } from "./deviceName";
@@ -324,13 +325,24 @@ function ForAccount({
     };
     const stop = repository.subscribe(soon);
     const onLine = () => void run();
+    // A tab come back to after a while reads the account again: one left open
+    // for hours began a game over the phone's (Danylo's board, 29.11).
+    const onShown = () => {
+      if (
+        document.visibilityState === "visible" &&
+        staleSince(records?.lastSyncedAt() ?? null, now())
+      )
+        void run();
+    };
     window.addEventListener("online", onLine);
+    document.addEventListener("visibilitychange", onShown);
     return () => {
       stop();
       window.removeEventListener("online", onLine);
+      document.removeEventListener("visibilitychange", onShown);
       if (timer !== null) clearTimeout(timer);
     };
-  }, [uid, backUp, repository, run, syncAfterMs, playSyncAfterMs]);
+  }, [uid, backUp, repository, run, syncAfterMs, playSyncAfterMs, records, now]);
 
   const moveIn = useCallback(async () => {
     if (question === null) return;

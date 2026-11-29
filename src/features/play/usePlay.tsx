@@ -102,6 +102,12 @@ export interface PlayOptions {
   rankings?: ReadyRankings | null;
   /** Where games are kept; this device's by default. The account-backed one goes here later. */
   games?: SavedGames;
+  /**
+   * Asked as Play opens: one's own board is read from the account again when
+   * this tab has not for a while, so a game begun here does not go over one
+   * the phone kept meanwhile unseen (Coordinator, 29.11).
+   */
+  beforePlay?: () => void;
   now?: () => number;
   random?: () => number;
 }
@@ -160,6 +166,7 @@ export function usePlay(
     placedByAuthor = false,
     onApply,
     notify,
+    beforePlay,
     share,
     rankings,
     now = Date.now,
@@ -258,6 +265,7 @@ export function usePlay(
 
   const open = () => {
     if (board.order.length < MIN_CARDS) return;
+    beforePlay?.();
     setScreen("picker");
   };
 

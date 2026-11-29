@@ -92,6 +92,7 @@ import {
   type RemovedTier,
 } from "../features/boards/tierEditing";
 import { nextUid, useBoard } from "../features/boards/useBoards";
+import { freshen, useBoardSync } from "../features/boards/boardSync";
 import {
   arrangementOf,
   boardView,
@@ -394,6 +395,7 @@ function OpenBoard({
   const repository = house === null ? ownBoards : houseRepository;
   const stored = house === null ? own : forHouse;
   const { account, signIn } = useSession();
+  const sync = useBoardSync();
   const { sections, homes } = useSections(store);
   const me = account?.kind === "signedIn" ? account.uid : null;
   // A new board is made here and kept only once it is touched: a name, a
@@ -666,6 +668,8 @@ function OpenBoard({
     title: board?.title || strings.boards.untitled,
     games,
     notify: setNotice,
+    // One's own board only: a house list is never in the account.
+    ...(house === null ? { beforePlay: () => freshen(sync, now()) } : {}),
     share: () => void shareBoard(),
     // The result replaces the arrangement, one step of the board's history.
     onApply: (rows) => {
