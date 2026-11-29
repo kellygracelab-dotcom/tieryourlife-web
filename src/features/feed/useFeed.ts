@@ -156,6 +156,18 @@ export function useFeed(
   }, [kept, key]);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // A stand-in that came after the fresh page had already failed takes the
+  // failure's place: lists to read, never "Couldn't check this browser" over
+  // them (Danylo in incognito, 29.11: App Check refused before /api/home came).
+  if (
+    loaded !== null &&
+    loaded.key === key &&
+    loaded.attempt === attempt &&
+    loaded.state.status === "error" &&
+    standIn !== null
+  ) {
+    setLoaded({ ...loaded, state: readyFrom(standIn, false) });
+  }
   // Whatever was loaded for another query or an earlier attempt reads as
   // loading, unless this query was read before: then that, until the fresh
   // one. Another try after a failure keeps the kept page up meanwhile.
