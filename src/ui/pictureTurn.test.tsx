@@ -2,7 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaImage } from "./MediaImage";
-import { AT_MOST_MS, PictureTurn, resetPictureTurn, useTurn } from "./pictureTurn";
+import { AT_MOST_MS, freshScreen, PictureTurn, resetPictureTurn, useTurn } from "./pictureTurn";
 
 /** A card at a height on the page, its picture inside. */
 function Card({ top, name }: { top: number; name: string }) {
@@ -82,6 +82,43 @@ describe("pictures on the screen first", () => {
     fireEvent.error(failing.getByAltText("broken"));
     act(() => vi.advanceTimersByTime(0));
     expect(asked(failing, "below")).toBe("https://example.com/below.jpg");
+  });
+
+  // Coordinator, 29.11: a list's 117 cards were asked for at once when one
+  // came from Community, its screen's among them, and a new region waited 5-6 s.
+  it("gives a list's page its own first screen after Community opened the way", () => {
+    const home = render(
+      <>
+        <Card top={100} name="home seen" />
+        <Card top={1600} name="home below" />
+      </>,
+    );
+    const left = home.getByAltText("home seen");
+    act(() => vi.advanceTimersByTime(0));
+    fireEvent.load(left);
+    act(() => vi.advanceTimersByTime(0));
+    expect(asked(home, "home below")).toBe("https://example.com/home below.jpg");
+    home.unmount();
+
+    freshScreen("list:a");
+    const list = render(
+      <>
+        <Card top={100} name="card on screen" />
+        <Card top={1600} name="card below" />
+      </>,
+    );
+    expect(asked(list, "card on screen")).toBe("https://example.com/card on screen.jpg");
+    expect(asked(list, "card below")).toBeNull();
+    // A picture of the page left behind coming late does not let the rest go.
+    fireEvent.load(left);
+    act(() => vi.advanceTimersByTime(0));
+    expect(asked(list, "card below")).toBeNull();
+    fireEvent.load(list.getByAltText("card on screen"));
+    act(() => vi.advanceTimersByTime(0));
+    expect(asked(list, "card below")).toBe("https://example.com/card below.jpg");
+    // The same list drawn again changes nothing.
+    freshScreen("list:a");
+    expect(asked(list, "card below")).toBe("https://example.com/card below.jpg");
   });
 
   it("asks at once when nothing is on the screen to wait for, or beside it in a row", () => {

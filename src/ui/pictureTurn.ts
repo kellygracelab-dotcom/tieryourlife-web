@@ -24,10 +24,15 @@ export const PictureTurn = createContext<Turn | null>(null);
 export const AT_MOST_MS = 2_500;
 
 // Once the screen's pictures have come, every picture is asked as it comes,
-// for the rest of the visit: only a page's first screen waits for them.
+// until a list's page opens a screen of its own (freshScreen): only a first
+// screen waits for them.
 let open = false;
 let waiting = 0;
 let cap: ReturnType<typeof setTimeout> | null = null;
+// Which screen a picture's wait belongs to: one of a page left behind that
+// comes later does not let the new screen's rest go early.
+let screen = 0;
+let screenKey: string | null = null;
 const listeners = new Set<() => void>();
 
 function openUp(): void {
@@ -53,9 +58,10 @@ export function screenPictureAsked(): () => void {
   if (open) return () => undefined;
   waiting++;
   cap ??= setTimeout(openUp, AT_MOST_MS);
+  const asked = screen;
   let done = false;
   return () => {
-    if (done) return;
+    if (done || asked !== screen) return;
     done = true;
     waiting--;
     if (waiting === 0) settleSoon();
@@ -63,6 +69,26 @@ export function screenPictureAsked(): () => void {
 }
 
 export const isTurnOpen = (): boolean => open;
+
+/**
+ * A page with a screen of its own opens: a list's page, whose 117 cards were
+ * all asked for at once, the screen's among them, and on a region's first
+ * reader they waited for instances to start (Coordinator, 29.11: 5-6 s).
+ * Its screen's pictures come first again, even after Community opened the
+ * way. Called as the page renders, before its cards measure themselves; once
+ * for each key, so a render again changes nothing. Nobody is told: the
+ * pictures of the page left behind keep theirs.
+ */
+export function freshScreen(key: string): void {
+  if (key === screenKey) return;
+  screenKey = key;
+  if (!open && waiting === 0 && cap === null) return;
+  screen++;
+  open = false;
+  waiting = 0;
+  if (cap !== null) clearTimeout(cap);
+  cap = null;
+}
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -73,6 +99,8 @@ function subscribe(listener: () => void): () => void {
 export function resetPictureTurn(): void {
   open = false;
   waiting = 0;
+  screen++;
+  screenKey = null;
   if (cap !== null) clearTimeout(cap);
   cap = null;
 }

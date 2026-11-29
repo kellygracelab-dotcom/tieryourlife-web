@@ -1,4 +1,5 @@
 import { FocusedPicture } from "../../ui/FocusedPicture";
+import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { useRef, useState, type CSSProperties } from "react";
 import type { PublishedItem, PublishedTier } from "../../api/types";
@@ -34,6 +35,9 @@ function Tile({
   board: BoardSize;
 }) {
   const lastClick = useRef<number | null>(null);
+  // The screen's cards first, the rest after them (pictureTurn.ts).
+  const tile = useRef<HTMLButtonElement>(null);
+  const turn = useTurn(tile);
   // The card large with what its picture says: by a double tap, or Enter;
   // a right click offers it beside the card, without the picture.
   const [open, setOpen] = useState<{ anchor: Anchor | null; large: boolean } | null>(null);
@@ -45,7 +49,7 @@ function Tile({
   const className = pictured ? "tile" : "tile tile--name";
   const art =
     pictured && item.imageUrl !== null ? (
-      <>
+      <PictureTurn value={turn}>
         <FocusedPicture
           {...sizedFor(item.imageUrl, TILE_BOX)}
           focus={item.pictureFocus}
@@ -54,13 +58,14 @@ function Tile({
           onError={onBroken}
         />
         <TileCaption title={item.title} />
-      </>
+      </PictureTurn>
     ) : (
       <CardName title={item.title} board={board} onBoard />
     );
   return (
     <li>
       <button
+        ref={tile}
         type="button"
         data-item={position}
         aria-label={cardLabel(item.title)}

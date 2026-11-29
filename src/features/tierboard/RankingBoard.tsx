@@ -1,5 +1,6 @@
 import { CoverAdjust } from "../../ui/CoverAdjust";
 import { FocusedPicture } from "../../ui/FocusedPicture";
+import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { CARD_PREVIEWS } from "../../ui/focusPreviews";
 import { tipSeen } from "../../ui/tipMemory";
 import type { CoverFocus } from "../../lib/coverFocus";
@@ -266,6 +267,8 @@ const Tile = memo(function Tile({
   // not send on every phone, and a drag between them sends no click at all.
   const lastClick = useRef(0);
   const opener = useRef<HTMLButtonElement>(null);
+  // The screen's cards first, the rest after them (pictureTurn.ts).
+  const turn = useTurn(opener);
   // On a house board every picture can be given the editor's own credit.
   const credit = useContext(CardCredit);
   const focusing = useContext(CardFocusing);
@@ -360,7 +363,7 @@ const Tile = memo(function Tile({
         }}
       >
         {pictured && card.imageUrl !== null ? (
-          <>
+          <PictureTurn value={turn}>
             <FocusedPicture
               {...sizedFor(card.imageUrl, TILE_BOX)}
               focus={card.pictureFocus}
@@ -369,7 +372,7 @@ const Tile = memo(function Tile({
               onError={onBroken}
             />
             <TileCaption title={card.title} />
-          </>
+          </PictureTurn>
         ) : (
           <CardName title={card.title} board={board} onBoard />
         )}
