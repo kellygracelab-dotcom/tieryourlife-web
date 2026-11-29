@@ -45,7 +45,7 @@ const mocks = vi.hoisted(() => ({
   followState: vi.fn<(uid: string) => Promise<FollowState>>(),
   followAuthor: vi.fn<(uid: string) => Promise<unknown>>(),
   unfollowAuthor: vi.fn<(uid: string) => Promise<unknown>>(),
-  preloadHidesAuthor: vi.fn<(id: string) => boolean>(() => false),
+  preloadNeedsAccount: vi.fn<(id: string, reader: string) => boolean>(() => false),
   listAtHand: vi.fn<(id: string) => PublishedList | undefined>(() => undefined),
 }));
 vi.mock("../lib/api", async () => ({
@@ -60,7 +60,7 @@ vi.mock("../lib/api", async () => ({
   removeRanking: vi.fn(),
   rearrangeRanking: vi.fn(),
   loadList: mocks.loadList,
-  preloadHidesAuthor: mocks.preloadHidesAuthor,
+  preloadNeedsAccount: mocks.preloadNeedsAccount,
   listAtHand: mocks.listAtHand,
   noteTake: vi.fn(),
   loadRanking: vi.fn(),
@@ -161,21 +161,21 @@ beforeEach(() => {
 
 describe("ListPage and a list without its author's name", () => {
   it("asks the network as the account, when the page's copy names nobody", async () => {
-    mocks.preloadHidesAuthor.mockReturnValue(true);
+    mocks.preloadNeedsAccount.mockReturnValue(true);
     mocks.loadList.mockResolvedValue({ ...list, authorUid: "", authorName: "", anonymous: true });
     openAs(member);
     await screen.findByRole("heading", { level: 1 });
     expect(mocks.loadList).toHaveBeenCalledWith("abc", true);
-    mocks.preloadHidesAuthor.mockReturnValue(false);
+    mocks.preloadNeedsAccount.mockReturnValue(false);
   });
 
   it("keeps the page's copy for a visitor", async () => {
-    mocks.preloadHidesAuthor.mockReturnValue(true);
+    mocks.preloadNeedsAccount.mockReturnValue(true);
     mocks.loadList.mockResolvedValue({ ...list, authorUid: "", authorName: "", anonymous: true });
     openAs(null);
     await screen.findByRole("heading", { level: 1 });
     expect(mocks.loadList).toHaveBeenCalledWith("abc", false);
-    mocks.preloadHidesAuthor.mockReturnValue(false);
+    mocks.preloadNeedsAccount.mockReturnValue(false);
   });
 });
 
@@ -1249,6 +1249,36 @@ describe("ListPage for its author", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Copy link" }).length).toBeGreaterThan(0);
+  });
+
+  // An Update held for staff (Danylo, 29.11.2026): only its author is told,
+  // and why it was refused; the proxy answers others with the list as it was.
+  it("tells its author an Update waits for a moderator, or why it was refused", async () => {
+    mocks.loadList.mockResolvedValue({ ...list, updateUnderReview: true });
+    openAs(author);
+    await screen.findByRole("heading", { level: 1 });
+    const head = () => within(document.querySelector<HTMLElement>(".list-head")!);
+    expect(
+      head().getByText(
+        "Your update is waiting for a moderator. Until then, others see the list as it was.",
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+    mocks.loadList.mockResolvedValue({ ...list, updateRefused: { reason: "Gore", at: 5 } });
+    openAs(author);
+    await screen.findByRole("heading", { level: 1 });
+    expect(head().getByText("A moderator didn’t approve your update: Gore")).toBeInTheDocument();
+  });
+
+  it("says nothing of a held Update to anybody else", async () => {
+    mocks.loadList.mockResolvedValue({
+      ...list,
+      updateUnderReview: true,
+      updateRefused: { reason: "Gore", at: 5 },
+    });
+    openAs(member);
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText(/waiting for a moderator|didn’t approve your update/)).toBeNull();
   });
 
   it("says nothing of a check to anybody else on a list waiting for one", async () => {

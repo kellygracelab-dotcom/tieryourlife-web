@@ -14,7 +14,7 @@ vi.mock("./firebase", () => ({ tokenProviders: mocks.tokenProviders }));
 vi.mock("./preload", () => ({
   preloadedList: (id: string) =>
     id === "embedded"
-      ? { id: "embedded", title: "From HTML" }
+      ? { id: "embedded", title: "From HTML", authorUid: "writer" }
       : id === "nameless"
         ? { id: "nameless", title: "From HTML", anonymous: true }
         : id === "house"
@@ -47,7 +47,8 @@ import {
   loadFeed,
   loadList,
   loadListRankings,
-  preloadHidesAuthor,
+  listAtHand,
+  preloadNeedsAccount,
   loadMyLists,
   loadMyRankings,
   loadRanking,
@@ -105,13 +106,24 @@ describe("api", () => {
 
   it("asks the network for a list without its author's name only when an account may own it", async () => {
     mocks.request.mockClear();
-    expect(preloadHidesAuthor("nameless")).toBe(true);
-    expect(preloadHidesAuthor("embedded")).toBe(false);
+    expect(preloadNeedsAccount("nameless", "reader")).toBe(true);
+    expect(preloadNeedsAccount("embedded", "reader")).toBe(false);
+    expect(preloadNeedsAccount("missing", "reader")).toBe(false);
     await expect(loadList("nameless")).resolves.toMatchObject({ title: "From HTML" });
-    await loadList("embedded", true);
     expect(mocks.request).not.toHaveBeenCalled();
     await loadList("nameless", true);
     expect(mocks.request).toHaveBeenCalledWith("GET", "/lists/nameless", { auth: "reader" });
+  });
+
+  it("asks the network for its author's own list: an Update of it may wait for a moderator", async () => {
+    mocks.request.mockClear();
+    expect(preloadNeedsAccount("embedded", "writer")).toBe(true);
+    expect(preloadNeedsAccount("embedded", "")).toBe(false);
+    // The page copy, the approved version, stays drawn while the author's is asked.
+    expect(listAtHand("embedded", true)).toMatchObject({ title: "From HTML" });
+    expect(listAtHand("nameless", true)).toBeUndefined();
+    await loadList("embedded", true);
+    expect(mocks.request).toHaveBeenCalledWith("GET", "/lists/embedded", { auth: "reader" });
   });
 
   it("loads a page of the feed for a query", async () => {

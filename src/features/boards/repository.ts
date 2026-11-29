@@ -2,6 +2,7 @@ import { focusOf, type CoverFocus } from "../../lib/coverFocus";
 import { ownPictureRef } from "../../lib/privatePictureRef";
 import { attributionField, editorCreditOf } from "../../api/pictureAttribution";
 import { MAX_PLAY_ANSWERS, type SyncedPlay } from "../../api/boards";
+import { updateRefusalOf } from "../../api/lists";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { cardTitleOf, hasPicture } from "../../lib/cardText";
 import {
@@ -35,6 +36,12 @@ export const boardKey = (uid: string): string => `${BOARD_PREFIX}${uid}`;
 export const HOUSE_BOARD_PREFIX = "tyl:houseBoard:";
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+/** Staff's refusal of the last Update, as this device kept it; anything else is none. */
+const refusalKept = (value: unknown) => {
+  const refusal = updateRefusalOf(value);
+  return refusal === null ? {} : { updateRefused: refusal };
+};
 
 /** A picture's id as the account takes it (CONTRACT, boards): anything else is no id. */
 const PICTURE_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -328,6 +335,8 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
     ...(source.topicOff === true ? { topicOff: true } : {}),
     ...(source.heldForReview === true ? { heldForReview: true } : {}),
     ...(source.awaitingApproval === true ? { awaitingApproval: true } : {}),
+    ...(source.updateUnderReview === true ? { updateUnderReview: true } : {}),
+    ...refusalKept(source.updateRefused),
     anonymous: source.anonymous === true,
     play,
     ...(otherPlay === null ? {} : { otherPlay }),

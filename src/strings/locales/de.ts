@@ -737,6 +737,40 @@ const de: Translation = {
       "Neue Listen warten hier, bevor sie in den Feed kommen. Ihre Links funktionieren schon.",
     approvalsFailed: "Die wartenden Listen konnten nicht geladen werden.",
     approvedList: "Freigegeben. Sie ist jetzt im Feed.",
+    updates: "Zu prüfende Aktualisierungen",
+    updatesCount: {
+      one: "{n} Aktualisierung wartet",
+      other: "{n} Aktualisierungen warten",
+    },
+    updatesEmptyTitle: "Keine Aktualisierungen wartend",
+    updatesEmptyBody:
+      "Aktualisierungen mit Wörtern oder Bildern, die einen Blick wert sind, warten hier. Bis du entscheidest, sehen alle die Liste so, wie sie war.",
+    updatesFailed: "Die wartenden Aktualisierungen konnten nicht geladen werden.",
+    updateNow: "Jetzt",
+    updateNew: "Aktualisierung",
+    updateSent: "Gesendet {when}",
+    updateWhyWords: "Wörter: {score} sexuell",
+    updateWhyPicture: "Bild: Erwachsene {adult}, Anzüglich {racy}, Gewalt {violence}",
+    likelihood: {
+      UNKNOWN: "unbekannt",
+      VERY_UNLIKELY: "sehr unwahrscheinlich",
+      UNLIKELY: "unwahrscheinlich",
+      POSSIBLE: "möglich",
+      LIKELY: "wahrscheinlich",
+      VERY_LIKELY: "sehr wahrscheinlich",
+    },
+    showPicture: "Dieses Bild anzeigen",
+    compareCards: "Karten vergleichen",
+    hideCards: "Karten ausblenden",
+    cardsFailed: "Die Karten konnten nicht geladen werden.",
+    approveUpdate: "Aktualisierung freigeben",
+    refuseUpdate: "Ablehnen",
+    refuseReason: "Warum? Die Autorin oder der Autor liest das.",
+    refuseSend: "Aktualisierung ablehnen",
+    updateApproved: "Freigegeben. Alle sehen jetzt die Aktualisierung.",
+    updateRefusedDone: "Abgelehnt. Alle sehen die Liste weiterhin so, wie sie war.",
+    updateChanged:
+      "Die Autorin oder der Autor hat eine neuere Aktualisierung gesendet. Sieh sie dir noch einmal an.",
     removeList: "Entfernen",
     publishedWhen: "Veröffentlicht {when}",
     proposals: "Vorschläge",
@@ -1511,6 +1545,11 @@ const de: Translation = {
     awaitingApproval:
       "Nach einer Prüfung erscheint sie im Feed. Mit dem Link kann sie jeder schon jetzt sehen.",
     updatedAwaiting: "Aktualisiert. Nach einer Prüfung erscheint sie im Feed.",
+    updateUnderReview:
+      "Deine Aktualisierung wartet auf die Moderation. Bis dahin sehen andere die Liste so, wie sie war.",
+    updateUnderReviewShort: "Aktualisierung wird geprüft",
+    updateRefused: "Die Moderation hat deine Aktualisierung nicht freigegeben: {reason}",
+    updateRefusedShort: "Aktualisierung nicht freigegeben",
     picturesDropped: {
       one: "{n} Bild von einer anderen Seite konnte nicht hinzugefügt werden. Veröffentliche noch einmal, um es erneut zu versuchen.",
       other:

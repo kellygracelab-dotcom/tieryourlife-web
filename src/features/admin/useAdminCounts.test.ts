@@ -17,6 +17,17 @@ describe("useAdminCounts", () => {
     await waitFor(() => expect(result.current).toBe(8));
   });
 
+  it("adds the Updates held for staff too (Danylo, 29.11)", async () => {
+    const load = vi.fn(async () => ({
+      reports: 1,
+      proposals: 0,
+      awaitingApproval: 2,
+      updatesAwaiting: 4,
+    }));
+    const { result } = renderHook(() => useAdminCounts("u1", 0, load));
+    await waitFor(() => expect(result.current).toBe(7));
+  });
+
   it("falls back to the reports the menu holds when the backend has no count", async () => {
     const load = vi.fn(async () => Promise.reject(new Error("404")));
     const { result } = renderHook(() => useAdminCounts("u1", 2, load));

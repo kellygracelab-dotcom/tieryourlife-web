@@ -8,6 +8,7 @@ import { ProposalsPane } from "../features/admin/ProposalsPane";
 import { SectionsPane } from "../features/admin/SectionsPane";
 import { StatisticsPane } from "../features/admin/StatisticsPane";
 import { TopicsPane } from "../features/admin/TopicsPane";
+import { UpdatesPane } from "../features/admin/UpdatesPane";
 import { isPane, panesFor, useAdminRole, type Pane } from "../features/admin/useAdminRole";
 import { useWidthClass } from "../lib/useWidthClass";
 import { strings } from "../strings";
@@ -22,6 +23,7 @@ export const ADMIN_PATH = "/admin";
 
 const PANE_LOOK: Record<Pane, { icon: IconName; label: string }> = {
   approvals: { icon: "schedule", label: strings.admin.approvals },
+  updates: { icon: "history", label: strings.admin.updates },
   reports: { icon: "flag", label: strings.admin.reports },
   proposals: { icon: "inbox", label: strings.admin.proposals },
   sections: { icon: "grid_view", label: strings.admin.sections },
@@ -59,6 +61,8 @@ function PaneBody({ pane, adminRole: role }: { pane: Pane; adminRole: AdminRole 
   switch (pane) {
     case "approvals":
       return <ApprovalsPane />;
+    case "updates":
+      return <UpdatesPane />;
     case "reports":
       return <ModerationPage />;
     case "proposals":

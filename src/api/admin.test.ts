@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   approveSectionAsTopic,
+  approveUpdate,
+  heldWhyOf,
+  loadHeldUpdate,
+  loadHeldUpdates,
+  refuseUpdate,
   createTopic,
   editTopic,
   finishDecision,
@@ -207,5 +212,82 @@ describe("admin", () => {
     await expect(loadSearchMisses(client)).resolves.toEqual([miss]);
     expect(request).toHaveBeenCalledWith("GET", "/lists/search-misses");
     await expect(loadSearchMisses(recordingClient({}).client)).resolves.toEqual([]);
+  });
+
+  // Updates held for staff (CONTRACT, Updates held for staff; 29.11.2026).
+  it("reads the held Updates, each with the list as it is and as it would be", async () => {
+    const before = { id: "L 1", title: "Pizza styles", itemCount: 3, previewImages: ["a"] };
+    const after = { id: "L 1", title: "Pizza styles!", itemCount: 4, previewImages: ["a", "b"] };
+    const { client, request } = recordingClient({
+      updates: [
+        {
+          id: "L 1",
+          revision: 7,
+          submittedAt: 1000,
+          why: { words: { sexual: 0.7 }, pictures: [{ name: "p.webp", adult: "POSSIBLE" }] },
+          before,
+          after,
+          publishedBy: { uid: "u1", name: "Ann" },
+        },
+      ],
+    });
+    const { updates } = await loadHeldUpdates(client);
+    expect(request).toHaveBeenCalledWith("GET", "/lists/admin/updates");
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({
+      id: "L 1",
+      revision: 7,
+      submittedAt: 1000,
+      why: {
+        words: { sexual: 0.7 },
+        pictures: [{ name: "p.webp", adult: "POSSIBLE", racy: "UNKNOWN", violence: "UNKNOWN" }],
+      },
+      before: { title: "Pizza styles" },
+      after: { title: "Pizza styles!" },
+      publishedBy: { uid: "u1", name: "Ann" },
+    });
+    await expect(loadHeldUpdates(recordingClient({}).client)).resolves.toEqual({ updates: [] });
+  });
+
+  it("reads one held Update whole by its address", async () => {
+    const list = { id: "L 1", title: "Pizza", tiers: [], items: [] };
+    const { client, request } = recordingClient({
+      id: "L 1",
+      revision: 2,
+      submittedAt: 5,
+      why: null,
+      before: list,
+      after: { ...list, title: "Pizza 2" },
+    });
+    const held = await loadHeldUpdate(client, "L 1");
+    expect(request).toHaveBeenCalledWith("GET", "/lists/admin/updates/L%201");
+    expect(held.after.title).toBe("Pizza 2");
+    expect(held.why).toEqual({ words: null, pictures: [] });
+    expect(held.publishedBy).toBeNull();
+  });
+
+  it("approves or refuses a held Update with the revision looked at, and the reason", async () => {
+    const { client, request } = recordingClient(undefined);
+    await approveUpdate(client, "L 1", 7);
+    expect(request).toHaveBeenLastCalledWith("POST", "/lists/admin/updates/L%201/approve", {
+      body: { revision: 7 },
+    });
+    await refuseUpdate(client, "L 1", "Nudity on card 3", 7);
+    expect(request).toHaveBeenLastCalledWith("POST", "/lists/admin/updates/L%201/refuse", {
+      body: { reason: "Nudity on card 3", revision: 7 },
+    });
+  });
+
+  it("lets nothing odd of the reasons reach the page", () => {
+    expect(heldWhyOf(undefined)).toEqual({ words: null, pictures: [] });
+    expect(
+      heldWhyOf({
+        words: { sexual: Number.NaN },
+        pictures: [null, { name: "" }, { name: "x", adult: "SURE", racy: "LIKELY", violence: 3 }],
+      }),
+    ).toEqual({
+      words: null,
+      pictures: [{ name: "x", adult: "UNKNOWN", racy: "LIKELY", violence: "UNKNOWN" }],
+    });
   });
 });

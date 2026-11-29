@@ -4,6 +4,16 @@ import { ApiFailure, parseApiError } from "./errors";
 const json = (body: unknown) => JSON.stringify(body);
 
 describe("parseApiError", () => {
+  it("tells a held Update the author has changed since staff looked at it", () => {
+    expect(parseApiError(409, json({ code: "UPDATE_CHANGED", revision: 8 }))).toEqual({
+      kind: "updateChanged",
+      revision: 8,
+    });
+    expect(parseApiError(409, json({ code: "UPDATE_CHANGED" }))).toMatchObject({
+      kind: "updateChanged",
+    });
+  });
+
   it("accepts an HTTP retry date and discards unusable quota dates", () => {
     const refusal = json({ code: "TOO_MANY_LISTS", retryAt: 1e25 });
     const date = "Fri, 13 Nov 2026 09:10:11 GMT";

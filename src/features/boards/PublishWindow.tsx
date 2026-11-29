@@ -274,6 +274,10 @@ export function PublishWindow({
   const held = isPublic && board.heldForReview === true;
   // New, out by its link and waiting for staff before the feed (Danylo, 26.11.2026).
   const awaiting = isPublic && !held && board.awaitingApproval === true;
+  // An Update a moderator holds: others still see the version approved before it.
+  const reviewing = isPublic && !held && !awaiting && board.updateUnderReview === true;
+  const refused =
+    isPublic && !held && !awaiting && !reviewing ? (board.updateRefused ?? null) : null;
   // Somebody else's list's copy, not out: it goes into that list's Rankings.
   const copyOf = !isPublic && board.takenFrom !== null ? board.takenFrom : null;
   const rankingOf = rankInstead ?? copyOf;
@@ -600,14 +604,26 @@ export function PublishWindow({
         {head(
           title,
           <span className="publish-window__status">
-            <Icon name={held || awaiting ? "schedule" : "check_circle"} />
+            <Icon
+              name={
+                held || awaiting || reviewing
+                  ? "schedule"
+                  : refused !== null
+                    ? "info"
+                    : "check_circle"
+              }
+            />
             {held
               ? strings.boards.heldBody
               : awaiting
                 ? strings.boards.awaitingApproval
-                : ranking
-                  ? strings.boards.inRankingsStatus
-                  : strings.boards.publishedStatus}
+                : reviewing
+                  ? strings.boards.updateUnderReview
+                  : refused !== null
+                    ? fill(strings.boards.updateRefused, { reason: refused.reason })
+                    : ranking
+                      ? strings.boards.inRankingsStatus
+                      : strings.boards.publishedStatus}
           </span>,
         )}
         {/* An Update on its way leaves Take it down to be pressed: it stops the

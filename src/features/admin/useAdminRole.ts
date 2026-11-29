@@ -47,6 +47,8 @@ export function useAdminRole(load: () => Promise<AdminSections> = loadAdminSecti
 export const PANES = [
   // New lists waiting before the feed come first (Danylo, 26.11.2026).
   "approvals",
+  // Updates held for staff beside them (Danylo, 29.11.2026).
+  "updates",
   "reports",
   "proposals",
   "sections",

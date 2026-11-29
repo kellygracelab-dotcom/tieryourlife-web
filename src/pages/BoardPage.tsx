@@ -780,11 +780,13 @@ function OpenBoard({
             ? `${strings.boards.publishedShort}. ${strings.boards.awaitingApproval}`
             : what === "updatedAwaiting"
               ? strings.boards.updatedAwaiting
-              : what === "updated"
-                ? strings.boards.updatedInCommunity
-                : what === "ranking"
-                  ? strings.boards.rankedShort
-                  : strings.boards.publishedShort;
+              : what === "updateUnderReview"
+                ? strings.boards.updateUnderReview
+                : what === "updated"
+                  ? strings.boards.updatedInCommunity
+                  : what === "ranking"
+                    ? strings.boards.rankedShort
+                    : strings.boards.publishedShort;
     // Pictures from other sites that could not be fetched or checked in time (QA S11).
     const lost = plural(strings.boards.picturesDropped, dropped);
     const text =
@@ -797,7 +799,7 @@ function OpenBoard({
             text,
             action: {
               text:
-                what === "updated" || what === "updatedAwaiting"
+                what === "updated" || what === "updatedAwaiting" || what === "updateUnderReview"
                   ? strings.boards.openInCommunity
                   : strings.boards.seePublished,
               onClick: () => void navigate(where, { state: AS_COMMUNITY }),
@@ -1277,6 +1279,23 @@ function OpenBoard({
                 ? strings.boards.notPublishedYet
                 : plural(strings.boards.changesNotPublished, changes)}
             </p>
+          )}
+          {/* An Update a moderator holds, or refused: only its author is told; others see the list as it was. */}
+          {board.publishedId !== null && board.updateUnderReview === true ? (
+            <p className="list-head__review" role="status">
+              <Icon name="schedule" />
+              {strings.boards.updateUnderReview}
+            </p>
+          ) : (
+            board.publishedId !== null &&
+            board.updateRefused !== undefined && (
+              <p className="list-head__review list-head__review--refused" role="status">
+                <Icon name="info" />
+                <span>
+                  {fill(strings.boards.updateRefused, { reason: board.updateRefused.reason })}
+                </span>
+              </p>
+            )
           )}
         </div>
         <span className="list-head__tools">

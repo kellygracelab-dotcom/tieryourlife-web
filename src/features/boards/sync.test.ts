@@ -1575,6 +1575,37 @@ describe("syncBoards", () => {
     expect(account.keeps).toHaveLength(sent);
   });
 
+  // An Update held for staff (29.11.2026): every browser of the account learns
+  // it, and the reason once refused, from lists/mine; nothing of it is kept.
+  it("marks a board whose Update waits for a moderator, then its refusal, then neither", async () => {
+    const entry = { id: "p-upd", boardUid: "a", updatedAt: 800, updateUnderReview: true };
+    const { repository, account, run } = setUp([entry]);
+    account.holds({ ...films("a", "A"), publishedId: "p-upd" }, 1, "Chrome on Windows");
+    await run();
+    expect(repository.get("a")).toMatchObject({ publishedId: "p-upd", updateUnderReview: true });
+    expect(repository.get("a")?.updateRefused).toBeUndefined();
+    const sent = account.keeps.length;
+    expect(await run()).toMatchObject({ carried: 0, refused: 0 });
+    expect(
+      account.keeps.some(
+        ({ request }) => "updateUnderReview" in request || "updateRefused" in request,
+      ),
+    ).toBe(false);
+
+    const refusal = { reason: "Nudity on card 3", at: 900 };
+    account.api.published = () =>
+      Promise.resolve([{ ...entry, updateUnderReview: false, updateRefused: refusal }]);
+    await run();
+    expect(repository.get("a")?.updateUnderReview).toBeUndefined();
+    expect(repository.get("a")?.updateRefused).toEqual(refusal);
+
+    account.api.published = () => Promise.resolve([{ id: "p-upd", boardUid: "a", updatedAt: 950 }]);
+    await run();
+    expect(repository.get("a")?.updateUnderReview).toBeUndefined();
+    expect(repository.get("a")?.updateRefused).toBeUndefined();
+    expect(account.keeps).toHaveLength(sent);
+  });
+
   // A board brought down from the account has its list but not when it went out:
   // the list's own time tells whether a change since is still to send (23.11).
   it("dates the publication of a board from the account by its list, so Update offers a later change", async () => {

@@ -214,6 +214,44 @@ describe("lists", () => {
     expect(again.lists[0]).toBe(clean);
   });
 
+  // Only the author is told an Update waits for staff, or why it was refused (29.11.2026).
+  it("hands on an Update waiting for staff and a refusal with its reason, nothing broken of it", async () => {
+    const list = { id: "l3", title: "Pizza styles", tiers: [], items: [] };
+    const waiting = await loadList(
+      recordingClient({ ...list, updateUnderReview: true }).client,
+      "l3",
+    );
+    expect(waiting.updateUnderReview).toBe(true);
+    const refused = await loadList(
+      recordingClient({ ...list, updateRefused: { reason: "Nudity", at: 9 } }).client,
+      "l3",
+    );
+    expect(refused.updateRefused).toEqual({ reason: "Nudity", at: 9 });
+    for (const broken of [{ reason: "  " }, { at: 9 }, "no", null]) {
+      const read = await loadList(recordingClient({ ...list, updateRefused: broken }).client, "l3");
+      expect(read.updateRefused).toBeUndefined();
+    }
+    const timeless = await loadList(
+      recordingClient({ ...list, updateRefused: { reason: "Nudity" } }).client,
+      "l3",
+    );
+    expect(timeless.updateRefused).toEqual({ reason: "Nudity", at: 0 });
+    const mine = await loadMyLists(
+      recordingClient({
+        lists: [
+          { id: "a", title: "A", updateUnderReview: true },
+          { id: "b", title: "B", updateRefused: { reason: "Gore", at: 3 } },
+          { id: "c", title: "C", updateRefused: { reason: "" } },
+        ],
+      }).client,
+    );
+    expect(mine.lists.map((one) => [one.updateUnderReview, one.updateRefused])).toEqual([
+      [true, undefined],
+      [undefined, { reason: "Gore", at: 3 }],
+      [undefined, undefined],
+    ]);
+  });
+
   it('takes only https:// addresses for pictures: the word "null" kept as a cover is none', async () => {
     const list = {
       id: "l2",

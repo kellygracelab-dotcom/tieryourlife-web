@@ -206,3 +206,65 @@ test("staff approve a new list waiting before the feed from the first pane", asy
   await expect(cards).toHaveCount(1);
   expect(approved).toEqual(["/lists/L-old/approve"]);
 });
+
+// An Update with words or a picture worth a look waits for staff (Danylo,
+// 29.11.2026): both versions side by side, a refusal needs its reason.
+test("staff compare a held Update with the list as it is and refuse it with a reason", async ({
+  page,
+}) => {
+  await signIn(page);
+  const refused: unknown[] = [];
+  const side = (title: string, itemCount: number, previewImages: string[]) => ({
+    id: "L-pizza",
+    title,
+    authorUid: "u2",
+    authorName: "Fern",
+    authorPhotoUrl: null,
+    category: "food",
+    itemCount,
+    coverImageUrl: null,
+    previewImages,
+    tierColors: ["#ff7f7f"],
+    updatedAt: Date.now(),
+    takeCount: 0,
+  });
+  await page.route("**/lists/sections", (route) =>
+    route.fulfill({ json: { sections: SECTIONS, role: "moderator", version: 1 } }),
+  );
+  await page.route("**/lists/admin/updates", (route) =>
+    route.fulfill({
+      json: {
+        updates: [
+          {
+            id: "L-pizza",
+            revision: 5,
+            submittedAt: Date.now() - 5 * 60_000,
+            why: { words: { sexual: 0.71 }, pictures: [] },
+            before: side("Pizza styles", 3, []),
+            after: side("Pizza styles, spicy", 4, []),
+            publishedBy: { uid: "u2", name: "Fern" },
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/lists/admin/updates/L-pizza/refuse", (route) => {
+    refused.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/admin/updates");
+  await expect(page.getByRole("heading", { level: 2, name: "Updates to check" })).toBeVisible();
+  const card = page.getByRole("list", { name: "Updates to check" }).locator(".queue__card");
+  await expect(card.getByRole("heading", { level: 3 })).toHaveText("Pizza styles, spicy");
+  await expect(card.locator(".updates__side")).toHaveText([
+    /^NowPizza styles/,
+    /^UpdatePizza styles, spicy/,
+  ]);
+  await expect(card).toContainText("Words: 0.71 sexual");
+  await card.getByRole("button", { name: "Refuse" }).click();
+  await page.getByLabel("Why? The author will read this.").fill("Words on card 4");
+  await page.getByRole("button", { name: "Refuse update" }).click();
+  await expect(page.locator(".snackbar")).toContainText("Refused.");
+  await expect(card).toHaveCount(0);
+  expect(refused).toEqual([{ reason: "Words on card 4", revision: 5 }]);
+});

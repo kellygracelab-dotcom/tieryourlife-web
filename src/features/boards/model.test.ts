@@ -39,6 +39,7 @@ import {
   setFavourite,
   setPublished,
   setRanking,
+  setUpdateReview,
   sentAsItIs,
   setTopic,
   shouldGroup,
@@ -1005,5 +1006,52 @@ describe("a sending time guessed from the list", () => {
   it("is known, not guessed, once the board is sent from here", () => {
     expect(setPublished(guessed(), "L1", "Danylo", 7000).publishedEditedAtGuessed).toBeUndefined();
     expect(setRanking(guessed(), "L2", 7000).publishedEditedAtGuessed).toBeUndefined();
+  });
+});
+
+// An Update held for staff (CONTRACT, Updates held for staff; 29.11.2026).
+describe("setUpdateReview", () => {
+  const out = (): Board => ({ ...newBoard("b", "Films", 1000, uids()), publishedId: "L1" });
+  const refusal = { reason: "Nudity", at: 5000 };
+
+  it("marks an Update waiting, a refusal with its reason, or neither", () => {
+    const waiting = setUpdateReview(out(), true, null);
+    expect(waiting.updateUnderReview).toBe(true);
+    expect(waiting.updateRefused).toBeUndefined();
+    const refused = setUpdateReview(waiting, false, refusal);
+    expect(refused.updateUnderReview).toBeUndefined();
+    expect(refused.updateRefused).toEqual(refusal);
+    const cleared = setUpdateReview(refused, false, null);
+    expect("updateUnderReview" in cleared).toBe(false);
+    expect("updateRefused" in cleared).toBe(false);
+  });
+
+  it("is the same board when nothing changes", () => {
+    const refused = setUpdateReview(out(), false, refusal);
+    expect(setUpdateReview(refused, false, { ...refusal })).toBe(refused);
+    const plain = out();
+    expect(setUpdateReview(plain, false, null)).toBe(plain);
+  });
+
+  it("is cleared by the next publish or ranking sent from here", () => {
+    const waiting = setUpdateReview(out(), true, null);
+    expect(setPublished(waiting, "L1", "Danylo", 7000).updateUnderReview).toBeUndefined();
+    const refused = setUpdateReview(out(), false, refusal);
+    expect(setPublished(refused, "L1", "Danylo", 7000).updateRefused).toBeUndefined();
+    expect(setRanking(refused, "L2", 7000).updateRefused).toBeUndefined();
+  });
+
+  it("is kept on this device, and read back as it was written", () => {
+    const refused = setUpdateReview(setUpdateReview(out(), true, null), false, refusal);
+    expect(parseBoard(JSON.parse(JSON.stringify(refused)))).toMatchObject({
+      updateRefused: refusal,
+    });
+    const waiting = setUpdateReview(out(), true, null);
+    expect(parseBoard(JSON.parse(JSON.stringify(waiting)))?.updateUnderReview).toBe(true);
+    // A broken refusal from an old or foreign copy is left out, not drawn.
+    expect(
+      parseBoard(JSON.parse(JSON.stringify({ ...out(), updateRefused: { reason: " ", at: 1 } })))
+        ?.updateRefused,
+    ).toBeUndefined();
   });
 });
