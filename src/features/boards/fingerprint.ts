@@ -182,8 +182,9 @@ const answeredIn = (board: Board): number => {
 
 /**
  * Which of two versions' games stays: the one begun later; of one game, the
- * one further on; a game over none at all. The game's own fields decide,
- * as they travel, so the phone decides the same (agreed for 29.11).
+ * one further on; the account's when nothing tells them apart; a game over
+ * none at all. The game's own fields decide, as they travel, so the phone
+ * decides the same (agreed with Android, 29.11: its latestGame, PR #456).
  */
 export function laterGame(here: Board, there: Board): "here" | "there" {
   const mine = startedAtOf(here);
@@ -191,5 +192,5 @@ export function laterGame(here: Board, there: Board): "here" | "there" {
   if (theirs === null) return "here";
   if (mine === null) return "there";
   if (mine !== theirs) return theirs > mine ? "there" : "here";
-  return answeredIn(there) > answeredIn(here) ? "there" : "here";
+  return answeredIn(here) > answeredIn(there) ? "here" : "there";
 }
