@@ -995,6 +995,101 @@ describe("syncBoards", () => {
     expect(account.keeps.slice(-2).map((keep) => keep.request.basedOn)).toEqual([1, 2]);
   });
 
+  // Danylo's board, 29.11: a tab not read for hours began a game over the
+  // phone's, and the account kept a second board of 219 cards for it.
+  describe("a game changed on two devices", () => {
+    const game = (
+      board: Board,
+      startedAt: number,
+      answered: number,
+    ): NonNullable<Board["play"]> => ({
+      kind: "swiss",
+      count: board.items.length,
+      seed: 7,
+      refine: false,
+      ids: board.items.map((item) => item.uid),
+      history: Array.from({ length: answered }, () => [0, 1, 0] as [number, number, number]),
+      round: 1,
+      startedAt,
+    });
+    /** The phone's version in the account, at revision 2, with its game and nothing else new. */
+    async function phonePlayed(
+      account: ReturnType<typeof setUp>["account"],
+      board: Board,
+      play: Board["play"],
+    ) {
+      const phone = { ...board, play };
+      return {
+        ...account.kept.get("films")!,
+        revision: 2,
+        deviceName: "Danylo's Flip6",
+        play,
+        fingerprint: await fingerprintOf(phone),
+      } satisfies KeptBoard;
+    }
+
+    it("keeps one board with the game begun here later, and sends it over the phone's", async () => {
+      const { repository, account, run } = setUp();
+      repository.save(films());
+      await run();
+      const agreed = repository.get("films")!;
+      account.kept.set("films", await phonePlayed(account, agreed, game(agreed, 300, 5)));
+      repository.save({ ...agreed, play: game(agreed, 400, 1) });
+      await run();
+      expect(repository.all()).toHaveLength(1);
+      expect(repository.get("films")?.play?.startedAt).toBe(400);
+      expect(account.keeps.at(-1)).toMatchObject({ uid: "films", request: { basedOn: 2 } });
+      expect(account.keeps.at(-1)?.request.play).toMatchObject({ startedAt: 400 });
+      await run();
+      expect(repository.all()).toHaveLength(1);
+    });
+
+    it("takes the phone's game when it began later, still one board", async () => {
+      const { repository, account, run } = setUp();
+      repository.save(films());
+      await run();
+      const agreed = repository.get("films")!;
+      account.kept.set("films", await phonePlayed(account, agreed, game(agreed, 400, 5)));
+      repository.save({ ...agreed, play: game(agreed, 300, 1) });
+      await run();
+      expect(repository.all()).toHaveLength(1);
+      expect(repository.get("films")?.play).toMatchObject({
+        startedAt: 400,
+        history: game(agreed, 400, 5).history,
+      });
+      expect(account.keeps.at(-1)).toMatchObject({ uid: "films", request: { basedOn: 2 } });
+    });
+
+    it("keeps one board when the write finds the phone's game there", async () => {
+      const { repository, account, run } = setUp();
+      repository.save(films());
+      await run();
+      const agreed = repository.get("films")!;
+      repository.save({ ...agreed, play: game(agreed, 400, 1) });
+      // The index still says revision 1; the write finds the phone's game at 2.
+      account.refuseNextWith(await phonePlayed(account, agreed, game(agreed, 300, 5)));
+      await run();
+      expect(repository.all()).toHaveLength(1);
+      expect(repository.get("films")?.play?.startedAt).toBe(400);
+      expect(account.keeps.at(-1)).toMatchObject({ uid: "films", request: { basedOn: 2 } });
+    });
+
+    it("still keeps both when the cards differ too", async () => {
+      const { repository, account, run } = setUp();
+      repository.save(films());
+      await run();
+      const agreed = repository.get("films")!;
+      account.kept.set("films", {
+        ...(await phonePlayed(account, agreed, game(agreed, 300, 5))),
+        title: "Theirs",
+        fingerprint: "elsewhere",
+      });
+      repository.save({ ...agreed, play: game(agreed, 400, 1) });
+      await run();
+      expect(repository.all()).toHaveLength(2);
+    });
+  });
+
   it("takes a refusal that hands back its own board as the receipt it missed", async () => {
     const { repository, records, account, run } = setUp();
     repository.save(films());

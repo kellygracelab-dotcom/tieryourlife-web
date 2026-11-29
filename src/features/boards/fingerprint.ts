@@ -153,3 +153,43 @@ export async function fingerprintOf(board: Board): Promise<string> {
   const bytes = new TextEncoder().encode(fingerprintText(board));
   return hex(await crypto.subtle.digest("SHA-256", bytes));
 }
+
+/** A board's game set aside: what the rest of it is, to tell a change to the game alone. */
+function withoutGame(board: Board): Board {
+  const { otherPlay: _other, ...rest } = board;
+  return { ...rest, play: null };
+}
+
+/**
+ * Two versions of one board that differ in nothing but the game in progress
+ * (Danylo's board, 29.11: a stale tab began a game over the phone's, and the
+ * account kept a copy of 219 cards for it). The same rule as the phone's.
+ */
+export const onlyTheGameDiffers = (here: Board, there: Board): boolean =>
+  fingerprintText(withoutGame(here)) === fingerprintText(withoutGame(there));
+
+/** When a game began, read from a game of a kind this site does not know too. */
+function startedAtOf(board: Board): number | null {
+  if (board.play !== null) return board.play.startedAt;
+  const started = board.otherPlay?.startedAt;
+  return typeof started === "number" ? started : null;
+}
+
+const answeredIn = (board: Board): number => {
+  const history = board.play?.history ?? board.otherPlay?.history;
+  return Array.isArray(history) ? history.length : 0;
+};
+
+/**
+ * Which of two versions' games stays: the one begun later; of one game, the
+ * one further on; a game over none at all. The game's own fields decide,
+ * as they travel, so the phone decides the same (agreed for 29.11).
+ */
+export function laterGame(here: Board, there: Board): "here" | "there" {
+  const mine = startedAtOf(here);
+  const theirs = startedAtOf(there);
+  if (theirs === null) return "here";
+  if (mine === null) return "there";
+  if (mine !== theirs) return theirs > mine ? "there" : "here";
+  return answeredIn(there) > answeredIn(here) ? "there" : "here";
+}

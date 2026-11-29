@@ -8,7 +8,7 @@ import type {
 } from "../../api/boards";
 import { errorOf } from "../../api/errors";
 import { withCopies } from "./boardCopies";
-import { fingerprintOf as digest } from "./fingerprint";
+import { fingerprintOf as digest, laterGame, onlyTheGameDiffers } from "./fingerprint";
 import {
   beyondAccount,
   coverFocusOf,
@@ -451,6 +451,11 @@ async function carry(
     case "keepBoth": {
       // Theirs comes down first, so it is safe here even if the write below never happens.
       const theirs = await api.board(step.uid);
+      // Only the game differs: one board, the later game on it, never a copy.
+      if (oneGameKept(deps, step.uid, theirs)) {
+        await send(step.uid, theirs.revision, deps, fingerprintOf);
+        return "carried";
+      }
       await adopt(theirs, true, deps, fingerprintOf);
       sawTheirs(deps, theirs);
       // The star is no part of what conflicts: the later change goes up with ours.
@@ -544,6 +549,12 @@ async function send(
       await takeCopies(uid, again, deps, fingerprintOf);
       return;
     }
+    // Only the game differs: the later game stays here, and the board goes
+    // up again on their revision, with no copy.
+    if (oneGameKept(deps, uid, theirs)) {
+      await send(uid, theirs.revision, deps, fingerprintOf);
+      return;
+    }
     // The board as last agreed, written again by another device: nothing in
     // it is new, so ours goes over it without a copy.
     const agreed = records.all().find((record) => record.uid === uid);
@@ -615,6 +626,29 @@ async function takeCopies(
   if (latest === null) return;
   keep(deps, sameBoard(latest, current) ? moved : withCopies(latest, copies));
   agree(deps, { uid, revision: again.revision, fingerprint, ...starAgreed(moved) });
+}
+
+/**
+ * The account's version and the one here differ in nothing but the game in
+ * progress: no copy of the board for that (Coordinator, 29.11: a tab that
+ * had not read the board for hours began a game over the phone's, and the
+ * account kept a second board of 219 cards). The game begun later stays
+ * here, laterGame says which, and the caller sends the board on their
+ * revision. False, and nothing written, when anything else differs.
+ */
+function oneGameKept(deps: SyncDeps, uid: string, theirs: KeptBoard): boolean {
+  const here = deps.repository.get(uid);
+  const there = boardOf(theirs, deps.now());
+  if (here === null || there === null || !onlyTheGameDiffers(here, there)) return false;
+  if (laterGame(here, there) === "here") return true;
+  check(deps);
+  const { otherPlay: _mine, ...rest } = here;
+  keep(deps, {
+    ...rest,
+    play: there.play,
+    ...(there.otherPlay === undefined ? {} : { otherPlay: there.otherPlay }),
+  });
+  return true;
 }
 
 /**

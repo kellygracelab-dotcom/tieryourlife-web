@@ -42,6 +42,23 @@ export const NOBODY: BoardSyncControls = {
 
 export const BoardSyncContext = createContext<BoardSyncControls>(NOBODY);
 
+/** How long a run's word on the account is trusted before Play or a tab coming back asks again. */
+export const FRESH_FOR_MS = 60_000;
+
+/** Whether the boards were last read from the account long enough ago to read them again. */
+export const staleSince = (lastSyncedAt: number | null, now: number): boolean =>
+  lastSyncedAt === null || now - lastSyncedAt >= FRESH_FOR_MS;
+
+/**
+ * A run now, unless one has just been made or is on its way: a tab left
+ * open for hours reads the account before a game begins over a board the
+ * phone has moved on since (Danylo's board, 29.11).
+ */
+export function freshen(sync: BoardSyncControls, now: number = Date.now()): void {
+  if (!sync.signedIn || !sync.backUp || sync.status === "syncing") return;
+  if (staleSince(sync.lastSyncedAt, now)) void sync.syncNow();
+}
+
 export const useBoardSync = (): BoardSyncControls => useContext(BoardSyncContext);
 
 /** Thrown out of switching the back-up off when the account changed under it. */
