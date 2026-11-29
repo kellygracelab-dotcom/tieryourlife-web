@@ -1,5 +1,5 @@
 import { MediaImage } from "./MediaImage";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { ListSummary } from "../api/types";
 import { isEditorialAuthor } from "../lib/editorial";
@@ -8,6 +8,7 @@ import { currentLocale, plural, strings } from "../strings";
 import { Icon } from "./Icon";
 import { ListArt } from "./ListArt";
 import { initialOf } from "../lib/initial";
+import { PictureTurn, useTurn } from "./pictureTurn";
 import "./ListCard.css";
 
 interface ListCardProps {
@@ -75,76 +76,81 @@ export function ListCard({
   const authorless =
     !showAuthor ||
     (yours === null && (list.anonymous === true || isEditorialAuthor(list.authorUid)));
+  // A card below the screen asks for its pictures after those on it (pictureTurn.ts).
+  const card = useRef<HTMLElement>(null);
+  const turn = useTurn(card);
   return (
-    <article className={authorless ? "list-card list-card--authorless" : "list-card"}>
-      <Link className="list-card__main" to={`/l/${encodeURIComponent(list.id)}`}>
-        <ListArt
-          cover={list.coverImageUrl}
-          focus={list.coverFocus}
-          previews={list.previewImages}
-          previewFocus={list.previewFocus}
-          collage={list.collageUrl ?? null}
-          tierColors={list.tierColors}
-          decorative
-          first={first}
-        />
-        {fresh && <span className="list-card__new">{strings.card.fresh}</span>}
-        <span className="list-card__text">
-          {reason !== null && <span className="list-card__reason">{reason}</span>}
-          <bdi className="list-card__title">{titleIn(list, currentLocale())}</bdi>
-        </span>
-      </Link>
-      <span className="list-card__body">
-        {!showAuthor ? null : yours !== null ? (
-          list.anonymous === true ? (
-            // Said with a closed eye, not in words: the row stays one short line.
-            <span className="list-card__author list-card__author--own">
-              <Face name={yours.name} photoUrl={yours.photoUrl} />
-              <span className="list-card__name" aria-hidden="true">
-                {strings.card.yours}
-              </span>
-              <Icon name="visibility_off" className="list-card__hidden" />
-              <span className="visually-hidden">{strings.card.yoursAnonymous}</span>
-            </span>
-          ) : (
-            <Link
-              className="list-card__author list-card__author--own"
-              to={`/u/${encodeURIComponent(yours.uid)}`}
-              state={{ author: { name: list.authorName, photoUrl: list.authorPhotoUrl } }}
-            >
-              <Face name={yours.name} photoUrl={yours.photoUrl} />
-              <span className="list-card__name">{strings.card.yours}</span>
-            </Link>
-          )
-        ) : (
-          // Somebody else's anonymous list, or an editorial one, stands without
-          // an author, the way a template does: no name, no empty face.
-          list.anonymous !== true &&
-          !isEditorialAuthor(list.authorUid) && (
-            <Link
-              className="list-card__author"
-              to={`/u/${encodeURIComponent(list.authorUid)}`}
-              state={{ author: { name: list.authorName, photoUrl: list.authorPhotoUrl } }}
-            >
-              {list.authorPhotoUrl !== null ? (
-                <MediaImage
-                  className="list-card__face"
-                  src={list.authorPhotoUrl}
-                  alt=""
-                  loading="lazy"
-                />
-              ) : (
-                <span className="list-card__face list-card__face--initial" aria-hidden="true">
-                  {initialOf(list.authorName)}
+    <PictureTurn value={turn}>
+      <article ref={card} className={authorless ? "list-card list-card--authorless" : "list-card"}>
+        <Link className="list-card__main" to={`/l/${encodeURIComponent(list.id)}`}>
+          <ListArt
+            cover={list.coverImageUrl}
+            focus={list.coverFocus}
+            previews={list.previewImages}
+            previewFocus={list.previewFocus}
+            collage={list.collageUrl ?? null}
+            tierColors={list.tierColors}
+            decorative
+            first={first}
+          />
+          {fresh && <span className="list-card__new">{strings.card.fresh}</span>}
+          <span className="list-card__text">
+            {reason !== null && <span className="list-card__reason">{reason}</span>}
+            <bdi className="list-card__title">{titleIn(list, currentLocale())}</bdi>
+          </span>
+        </Link>
+        <span className="list-card__body">
+          {!showAuthor ? null : yours !== null ? (
+            list.anonymous === true ? (
+              // Said with a closed eye, not in words: the row stays one short line.
+              <span className="list-card__author list-card__author--own">
+                <Face name={yours.name} photoUrl={yours.photoUrl} />
+                <span className="list-card__name" aria-hidden="true">
+                  {strings.card.yours}
                 </span>
-              )}
-              <bdi className="list-card__name">{list.authorName}</bdi>
-            </Link>
-          )
-        )}
-        <span className="list-card__count">{meta.join(" · ")}</span>
-        {menu}
-      </span>
-    </article>
+                <Icon name="visibility_off" className="list-card__hidden" />
+                <span className="visually-hidden">{strings.card.yoursAnonymous}</span>
+              </span>
+            ) : (
+              <Link
+                className="list-card__author list-card__author--own"
+                to={`/u/${encodeURIComponent(yours.uid)}`}
+                state={{ author: { name: list.authorName, photoUrl: list.authorPhotoUrl } }}
+              >
+                <Face name={yours.name} photoUrl={yours.photoUrl} />
+                <span className="list-card__name">{strings.card.yours}</span>
+              </Link>
+            )
+          ) : (
+            // Somebody else's anonymous list, or an editorial one, stands without
+            // an author, the way a template does: no name, no empty face.
+            list.anonymous !== true &&
+            !isEditorialAuthor(list.authorUid) && (
+              <Link
+                className="list-card__author"
+                to={`/u/${encodeURIComponent(list.authorUid)}`}
+                state={{ author: { name: list.authorName, photoUrl: list.authorPhotoUrl } }}
+              >
+                {list.authorPhotoUrl !== null ? (
+                  <MediaImage
+                    className="list-card__face"
+                    src={list.authorPhotoUrl}
+                    alt=""
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="list-card__face list-card__face--initial" aria-hidden="true">
+                    {initialOf(list.authorName)}
+                  </span>
+                )}
+                <bdi className="list-card__name">{list.authorName}</bdi>
+              </Link>
+            )
+          )}
+          <span className="list-card__count">{meta.join(" · ")}</span>
+          {menu}
+        </span>
+      </article>
+    </PictureTurn>
   );
 }

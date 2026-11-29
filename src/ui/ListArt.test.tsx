@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COLLAGE_RETRY_MS, ListArt } from "./ListArt";
+import { COLLAGE_RETRY_MS, FADED_IN_MS, ListArt } from "./ListArt";
 import {
   gluedKey,
   gluedSettled,
@@ -221,7 +221,8 @@ describe("ListArt", () => {
     expect(images[0]!.parentElement).toHaveClass("art__shown");
   });
 
-  it("keeps the collage it showed until an Update's new one has come, never a grey tile", () => {
+  it("keeps the collage it showed until an Update's new one has come and faded in, never a grey tile", () => {
+    vi.useFakeTimers();
     const art = (version: number) => (
       <ListArt
         cover={null}
@@ -231,7 +232,8 @@ describe("ListArt", () => {
       />
     );
     const view = render(art(5));
-    fireEvent.load(view.container.querySelector(".art--collage img")!);
+    const first = view.container.querySelector(".art--collage img")!;
+    fireEvent.load(first);
     // The list was sent again: the server draws its new collage when first asked.
     view.rerender(art(6));
     const sources = () =>
@@ -244,7 +246,16 @@ describe("ListArt", () => {
     ]);
     expect(view.container.querySelector(".art__before")).toHaveClass("art__shown");
     expect(view.container.querySelector(".art--collage")).not.toHaveClass("art--waiting");
+    // The same picture, not drawn anew: a new one was transparent until it came.
+    expect(view.container.querySelector(".art__before img")).toBe(first);
     fireEvent.load(view.container.querySelectorAll(".art--collage img")[1]!);
+    // The old one stays, the same picture, under the new one while it fades in
+    // (QA W2, 29.11: drawn anew or taken away at once, the tile blinked grey).
+    expect(sources()).toEqual([
+      "/img/collage/list-0009.webp?v=5",
+      "/img/collage/list-0009.webp?v=6",
+    ]);
+    act(() => vi.advanceTimersByTime(FADED_IN_MS));
     expect(sources()).toEqual(["/img/collage/list-0009.webp?v=6"]);
     view.unmount();
     // A tile drawn afresh on this visit (the feed met again) starts from the one last shown.

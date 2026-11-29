@@ -79,6 +79,14 @@ const COVER_BOX = { width: 320, height: 450 };
 
 /** The collage at twice its size, for a sharp screen (collage.ts, ?s=2). */
 const collageTwice = (src: string): string => `${src}${src.includes("?") ? "&" : "?"}s=2`;
+/** A collage's offers, the same for it shown and for it under a newer one: one picture, never asked again. */
+const collageOffers = (src: string) => ({
+  src,
+  srcSet: `${src} 480w, ${collageTwice(src)} 960w`,
+  sizes: ART_SIZES,
+});
+/** A little longer than a picture's fade-in (ListArt.css, 180 ms). */
+export const FADED_IN_MS = 250;
 
 /**
  * The collage each list last showed on this visit, by its address without the
@@ -129,6 +137,20 @@ export function ListArt({
     collage === null ? null : (lastCollage.get(collageBase(collage)) ?? null),
   );
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
+  // A new address for the collage's second try: the CDN and the browser ask the function anew.
+  const collageSrc =
+    collage === null
+      ? null
+      : collageAgain === collage
+        ? `${collage}${collage.includes("?") ? "&" : "?"}again=1`
+        : collage;
+  // The collage a new one has just replaced, kept under it while it fades in.
+  const [leaving, setLeaving] = useState<string | null>(null);
+  useEffect(() => {
+    if (leaving === null) return;
+    const timer = setTimeout(() => setLeaving(null), FADED_IN_MS);
+    return () => clearTimeout(timer);
+  }, [leaving]);
   const add = (set: typeof setLoaded, key: string) => () =>
     set((seen) => (seen.has(key) ? seen : new Set(seen).add(key)));
   const cells = previews.slice(0, MOSAIC_MAX).map((url, at) => ({
@@ -203,13 +225,16 @@ export function ListArt({
       : ({ role: "img", "aria-label": label } as const);
   const cellClass = (key: string, base: string) => (loaded.has(key) ? `${base} art__shown` : base);
   if (cover !== null) {
-    const key = `cover-${cover}`;
+    // By the address asked, not as the list names it: the first screen's
+    // copy and the live feed's name the same picture in two ways.
+    const coverOffers = sizedFor(cover, COVER_BOX);
+    const key = `cover-${coverOffers.src}`;
     return (
       <div className={waiting([key]) ? "art art--cover art--waiting" : "art art--cover"}>
         <FocusedPicture
           key={key}
           className={cellClass(key, "art__picture")}
-          {...sizedFor(cover, COVER_BOX)}
+          {...coverOffers}
           focus={focus}
           {...asked}
           onLoad={add(setLoaded, key)}
@@ -222,40 +247,51 @@ export function ListArt({
   // the same way; the pictures one by one only if it will not load.
   if (collage !== null && collage !== collageFailed) {
     const again = collageAgain === collage;
-    // A new address for the second try: the CDN and the browser ask the function anew.
-    const src = again ? `${collage}${collage.includes("?") ? "&" : "?"}again=1` : collage;
+    const src = collageSrc ?? collage;
     const key = `collage-${src}`;
+    // The one shown before stays where it is, the same picture, under the new
+    // one until that has come and faded in: drawn anew, or taken away as the
+    // new one began to fade in, it went grey for a moment (QA W2, 29.11: a
+    // phone's first cover blinked when the live feed brought its new ?v=).
     const before =
-      shownCollage !== null && shownCollage !== collage && !loaded.has(key) ? shownCollage : null;
+      shownCollage !== null && shownCollage !== collage && shownCollage !== src
+        ? shownCollage
+        : leaving !== null && leaving !== src
+          ? leaving
+          : null;
+    const pictures = [
+      ...(before === null
+        ? []
+        : [
+            <FocusedPicture
+              key={`collage-${before}`}
+              className="art__picture art__shown art__before"
+              {...collageOffers(before)}
+              focus={null}
+            />,
+          ]),
+      <FocusedPicture
+        key={key}
+        className={cellClass(key, "art__picture")}
+        {...collageOffers(src)}
+        focus={null}
+        {...asked}
+        onLoad={() => {
+          add(setLoaded, key)();
+          setLeaving(before);
+          setShownCollage(src);
+          lastCollage.set(collageBase(collage), src);
+        }}
+        onError={() => (again ? setCollageFailed(collage) : setCollageMissed(collage))}
+      />,
+    ];
     return (
       <div
         className={
           waiting([key]) && before === null ? "art art--collage art--waiting" : "art art--collage"
         }
       >
-        {before !== null && (
-          <FocusedPicture
-            key={`collage-${before}`}
-            className="art__picture art__shown art__before"
-            src={before}
-            focus={null}
-          />
-        )}
-        <FocusedPicture
-          key={key}
-          className={cellClass(key, "art__picture")}
-          src={src}
-          srcSet={`${src} 480w, ${collageTwice(src)} 960w`}
-          sizes={ART_SIZES}
-          focus={null}
-          {...asked}
-          onLoad={() => {
-            add(setLoaded, key)();
-            setShownCollage(src);
-            lastCollage.set(collageBase(collage), src);
-          }}
-          onError={() => (again ? setCollageFailed(collage) : setCollageMissed(collage))}
-        />
+        {pictures}
       </div>
     );
   }
