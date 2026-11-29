@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canonicalOtherPlay, canonicalPlay, fingerprintOf, fingerprintText } from "./fingerprint";
+import {
+  canonicalOtherPlay,
+  canonicalPlay,
+  fingerprintOf,
+  fingerprintText,
+  laterGame,
+} from "./fingerprint";
 import { playOf } from "./repository";
 import type { Board } from "./model";
 
@@ -376,5 +382,33 @@ describe("the fingerprint", () => {
         board({ items: [{ ...arrival!, pictureFocus: { x: 0.2, y: 0.2, zoom: 1 } }, dune!] }),
       ),
     ).toBe(fingerprintText(plain));
+  });
+});
+
+// Agreed with Android, 29.11 (its latestGame): both sides pick the same game.
+describe("laterGame", () => {
+  const playing = (startedAt: number, answered: number): Board =>
+    board({
+      play: {
+        kind: "swiss",
+        count: 2,
+        seed: 1,
+        refine: false,
+        ids: ["a", "b"],
+        history: Array.from({ length: answered }, () => [0, 1, 0] as [number, number, number]),
+        round: 1,
+        startedAt,
+      },
+    });
+  it("keeps the game begun later, then the one further on, then the account's", () => {
+    expect(laterGame(playing(200, 1), playing(100, 9))).toBe("here");
+    expect(laterGame(playing(100, 9), playing(200, 1))).toBe("there");
+    expect(laterGame(playing(100, 5), playing(100, 3))).toBe("here");
+    expect(laterGame(playing(100, 3), playing(100, 5))).toBe("there");
+    expect(laterGame(playing(100, 3), playing(100, 3))).toBe("there");
+  });
+  it("keeps a game over none at all", () => {
+    expect(laterGame(board({ play: null }), playing(100, 1))).toBe("there");
+    expect(laterGame(playing(100, 1), board({ play: null }))).toBe("here");
   });
 });
