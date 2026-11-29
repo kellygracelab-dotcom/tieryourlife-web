@@ -69,6 +69,7 @@ import {
 import { flyIn } from "../features/tierboard/flight";
 import type { Rows } from "../features/tierboard/model";
 import { RankingBoard } from "../features/tierboard/RankingBoard";
+import { freshScreen } from "../ui/pictureTurn";
 import { ReadOnlyBoard } from "../features/tierboard/ReadOnlyBoard";
 import {
   keepListRanking,
@@ -300,6 +301,8 @@ interface ListPageProps {
 
 export function ListPage(props: ListPageProps) {
   const { id = "" } = useParams();
+  // Its screen's cards come before the rest, arrived from Community too.
+  freshScreen(`list:${id}`);
   const { account } = useSession();
   // Only a list whose page copy names nobody is read again once an account is
   // known; any other keeps its key, and so its board, when the account arrives.
