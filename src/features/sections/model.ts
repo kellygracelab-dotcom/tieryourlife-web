@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { mediaSrc, storedPublicMedia } from "../../../functions/src/publicMedia";
+import { mediaSrc, onPicturesSite, storedPublicMedia } from "../../../functions/src/publicMedia";
 import type { SectionStats, SectionStatus, ThemePair } from "../../api/sections";
 import { focusOf, type CoverFocus } from "../../lib/coverFocus";
 import { CATEGORIES, isCategory, type Category } from "../../api/types";
@@ -391,7 +391,9 @@ const RESIZABLE = /^(sections|topics)\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}$
  */
 export function servedPicture(url: string, width: PictureWidth = 480): string {
   const stored = storedPublicMedia(url);
-  return stored !== null && RESIZABLE.test(stored) ? `/img/${width}/${stored}` : mediaSrc(url);
+  return stored !== null && RESIZABLE.test(stored)
+    ? onPicturesSite(`/img/${width}/${stored}`)
+    : mediaSrc(url);
 }
 
 /**

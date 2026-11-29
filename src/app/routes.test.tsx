@@ -83,7 +83,7 @@ describe("routes", () => {
     };
     // The one rule that names the pages by their first word, read as its words.
     const fresh = hosting
-      .flatMap((site) => site.headers)
+      .flatMap((site) => site.headers ?? [])
       .filter((rule) =>
         rule.headers.some((one) => one.key === "Cache-Control" && one.value === "no-cache"),
       )

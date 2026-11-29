@@ -224,6 +224,10 @@ jobs:
           project_id: tieryourlife
           workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.FIREBASE_DEPLOY_SERVICE_ACCOUNT }}
+      # Before the site: its new pages ask the pictures' own site for /img
+      # (functions/src/publicMedia.ts). Released only when its config changed.
+      - name: Release the pictures' own site when its config changed
+        run: npm run deploy:pictures
       - name: Deploy checked artifact to Web production
         run: npm run deploy:firebase
       - name: Verify public revision, HTML, JavaScript and Web APIs

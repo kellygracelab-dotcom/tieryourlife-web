@@ -150,6 +150,9 @@ export async function sendPicture(
     return;
   }
   response.setHeader("Content-Type", type);
+  // Asked from the site by its pictures' own site (publicMedia.ts PICTURES_SITE): a
+  // share card and a glued collage draw them on a canvas, which needs this.
+  response.setHeader("Access-Control-Allow-Origin", "*");
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
   response.setHeader(

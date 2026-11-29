@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { duelPictureUrl, upcomingCards } from "./duelPictures";
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PlayBoard } from "./board";
+import { duelPictureUrl, PAIR_FIRST_MS, upcomingCards, useDuelAhead } from "./duelPictures";
 import { currentPair, newGame, pick, skip } from "./game";
 import { EVERYTHING } from "./chosen";
 
@@ -49,5 +51,73 @@ describe("upcomingCards", () => {
     expect(upcomingCards(game, 2, 3)).toHaveLength(3);
     expect(upcomingCards(game, 2).length).toBeGreaterThan(upcomingCards(game, 1).length);
     expect(upcomingCards(newGame("hill", ["a", "b"], EVERYTHING, 7, 0))).toEqual([]);
+  });
+});
+
+describe("useDuelAhead", () => {
+  const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  const board = {
+    cards: new Map(
+      ids.map((id) => [
+        id,
+        { id, name: id, imageUrl: `https://tieryourlife.com/img/original/published/l1/${id}` },
+      ]),
+    ),
+    tiers: [],
+    pool: ids,
+    order: ids,
+  } as unknown as PlayBoard;
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("asks for the next pairs only once the pair on the screen has come (QA, 29.11: it came last of six)", async () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const decoding: (() => void)[] = [];
+    class FakeImage {
+      decoding = "auto";
+      complete = false;
+      set src(value: string) {
+        asked.push(value);
+      }
+      decode() {
+        return new Promise<void>((done) => decoding.push(done));
+      }
+    }
+    vi.stubGlobal("Image", FakeImage);
+    const game = newGame("bracket", ids, EVERYTHING, 7, 0);
+    const onScreen = currentPair(game)!.map((at) => game.ids[at]!);
+    renderHook(() => useDuelAhead(board, game, card, 1));
+    const names = () => asked.map((src) => src.split("/").at(-1)!.replace("?v=3", ""));
+    expect(names().sort()).toEqual([...onScreen].sort());
+    for (const done of decoding.splice(0)) done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(names().length).toBeGreaterThan(2);
+    expect(names().slice(2)).toEqual(upcomingCards(game));
+  });
+
+  it("does not wait longer than a while for a pair that does not come", async () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        decoding = "auto";
+        complete = false;
+        set src(value: string) {
+          asked.push(value);
+        }
+        decode() {
+          return new Promise<void>(() => undefined);
+        }
+      },
+    );
+    const game = newGame("bracket", ids, EVERYTHING, 7, 0);
+    renderHook(() => useDuelAhead(board, game, card, 1));
+    expect(asked).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(PAIR_FIRST_MS);
+    expect(asked.length).toBeGreaterThan(2);
   });
 });

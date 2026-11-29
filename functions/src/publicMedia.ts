@@ -87,8 +87,60 @@ export function storedPublicMedia(url: string): string | null {
   return parts.length === 3 ? publicMediaPath(parts[0]!, parts[1]!, parts[2]!) : null;
 }
 
+/**
+ * The site's pictures are asked from their own Hosting site, which nothing but
+ * its rewrite to the same function is released to: every release of the site
+ * emptied the CDN, /img with it, and the first reader after one waited 5.8-7.1 s
+ * for a big list's copies (QA N1, 29.11). Warming from the function's region
+ * did not reach a reader's edge (live, 29.11: Frankfurt still missed them).
+ * Only on the site's own host: anywhere else (a test's page, the emulators)
+ * pictures are asked where the page is.
+ */
+export const PICTURES_SITE = "https://tieryourlife-img.web.app";
+const SITE_HOSTS = ["tieryourlife.com", "www.tieryourlife.com"];
+
+function picturesOriginHere(): string {
+  const page = (globalThis as { location?: { hostname?: string } }).location;
+  if (page !== undefined) return SITE_HOSTS.includes(page.hostname ?? "") ? PICTURES_SITE : "";
+  // The Web function in production names it in the pages it draws (pages.ts).
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env;
+  return env?.GCLOUD_PROJECT === "tieryourlife" && env.FUNCTIONS_EMULATOR !== "true"
+    ? PICTURES_SITE
+    : "";
+}
+
+/** Where this page or function asks for the site's pictures: PICTURES_SITE, or "" for its own host. */
+export const PICTURES_ORIGIN = picturesOriginHere();
+
+const SITE_PICTURES = [
+  "/img/",
+  "https://tieryourlife.com/img/",
+  "https://www.tieryourlife.com/img/",
+];
+
+/** A picture the site serves, at the pictures' own site; any other address as it is. */
+export function onPicturesSite(url: string, origin = PICTURES_ORIGIN): string {
+  if (origin === "") return url;
+  const prefix = SITE_PICTURES.find((one) => url.startsWith(one));
+  return prefix === undefined ? url : `${origin}/img/${url.slice(prefix.length)}`;
+}
+
+/** Every address of a srcset at the pictures' own site. */
+export function srcSetOnPicturesSite(srcSet: string, origin = PICTURES_ORIGIN): string {
+  return srcSet
+    .split(", ")
+    .map((offer) => {
+      const at = offer.lastIndexOf(" ");
+      return at < 0
+        ? onPicturesSite(offer, origin)
+        : onPicturesSite(offer.slice(0, at), origin) + offer.slice(at);
+    })
+    .join(", ");
+}
+
 /** Change only the address used to display bytes; board records keep their original URLs. */
 export function mediaSrc(url: string): string {
   const path = storedPublicMedia(url);
-  return path === null ? url : `/img/original/${path}`;
+  return onPicturesSite(path === null ? url : `/img/original/${path}`);
 }

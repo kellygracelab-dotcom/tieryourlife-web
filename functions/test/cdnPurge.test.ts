@@ -3,6 +3,8 @@ import { beforeEach, describe, it } from "node:test";
 import type { Response } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import {
+  PICTURES_HOSTING_SITE,
+  PURGED_SITES,
   LEASE_MS,
   PURGE_MARK,
   SKEW_MS,
@@ -58,12 +60,15 @@ function memoryStore(clock: { now: number }, state: CdnState = fresh()) {
  * Hosting's API as far as a purge goes: one live version with its config and
  * files, new versions made, populated, finalized and released.
  */
-function fakeHosting(options: { lose?: boolean; deployDuring?: "populate" | "release" } = {}) {
+function fakeHosting(
+  options: { lose?: boolean; deployDuring?: "populate" | "release" } = {},
+  site = "tieryourlife",
+) {
   const versions = new Map<
     string,
     { config: Record<string, unknown>; files: Record<string, string>; status: string }
   >();
-  versions.set("sites/tieryourlife/versions/v1", {
+  versions.set(`sites/${site}/versions/v1`, {
     config: {
       headers: [{ glob: "/", headers: { Link: "</api/home>" } }],
       rewrites: [{ glob: "/img/**", run: { serviceId: "web" } }],
@@ -71,25 +76,25 @@ function fakeHosting(options: { lose?: boolean; deployDuring?: "populate" | "rel
     files: { "/index.html": "h1", "/assets/a.js": "h2" },
     status: "FINALIZED",
   });
-  const releases: string[] = ["sites/tieryourlife/versions/v1"];
+  const releases: string[] = [`sites/${site}/versions/v1`];
   const calls: string[] = [];
   let made = 0;
   const deployOther = () => {
-    versions.set("sites/tieryourlife/versions/cd", {
+    versions.set(`sites/${site}/versions/cd`, {
       config: { headers: [] },
       files: { "/index.html": "h9" },
       status: "FINALIZED",
     });
-    releases.unshift("sites/tieryourlife/versions/cd");
+    releases.unshift(`sites/${site}/versions/cd`);
   };
   const versionOf = (name: string) => ({ name, config: versions.get(name)?.config });
   const call: HostingCall = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     calls.push(`${method} ${path.split("?")[0]}`);
     const answer = (value: unknown) => value as T;
-    if (method === "GET" && path === "/sites/tieryourlife/channels/live") {
+    if (method === "GET" && path === `/sites/${site}/channels/live`) {
       return answer({ release: { version: versionOf(releases[0]!) } });
     }
-    if (method === "GET" && path.startsWith("/sites/tieryourlife/channels/live/releases")) {
+    if (method === "GET" && path.startsWith(`/sites/${site}/channels/live/releases`)) {
       return answer({
         releases: releases.slice(0, 2).map((name) => ({ version: versionOf(name) })),
       });
@@ -103,8 +108,8 @@ function fakeHosting(options: { lose?: boolean; deployDuring?: "populate" | "rel
         })),
       });
     }
-    if (method === "POST" && path === "/sites/tieryourlife/versions") {
-      const name = `sites/tieryourlife/versions/m${++made}`;
+    if (method === "POST" && path === `/sites/${site}/versions`) {
+      const name = `sites/${site}/versions/m${++made}`;
       versions.set(name, {
         config: (body as { config: Record<string, unknown> }).config,
         files: {},
@@ -126,7 +131,7 @@ function fakeHosting(options: { lose?: boolean; deployDuring?: "populate" | "rel
       versions.get(path.slice(1).split("?")[0]!)!.status = "FINALIZED";
       return answer({});
     }
-    if (method === "POST" && path.startsWith("/sites/tieryourlife/releases?versionName=")) {
+    if (method === "POST" && path.startsWith(`/sites/${site}/releases?versionName=`)) {
       const name = decodeURIComponent(path.split("versionName=")[1]!);
       assert.equal(versions.get(name)?.status, "FINALIZED");
       if (options.deployDuring === "release") {
@@ -136,6 +141,8 @@ function fakeHosting(options: { lose?: boolean; deployDuring?: "populate" | "rel
       releases.unshift(name);
       return answer({});
     }
+    // Another site, never released: nothing kept on its CDN.
+    if (method === "GET" && /^\/sites\/[^/]+\/channels\/live$/.test(path)) return answer({});
     throw new Error(`unexpected ${method} ${path}`);
   };
   return { call, versions, releases, calls };
@@ -155,6 +162,37 @@ describe("a takedown's cards' copies", () => {
     ]);
     assert.deepEqual(copiesOf(["users/u1/p", "published/list-1", 7, "published/a/b/c"]), []);
     assert.deepEqual(copiesOf(undefined), []);
+  });
+});
+
+describe("the pictures' own site", () => {
+  it("is purged with the site's own, each released again with its own files", async () => {
+    const own = fakeHosting();
+    const pictures = fakeHosting({}, PICTURES_HOSTING_SITE);
+    const call: HostingCall = (method, path, body) =>
+      path.includes(`sites/${PICTURES_HOSTING_SITE}/`)
+        ? pictures.call(method, path, body)
+        : own.call(method, path, body);
+    const clock = { now: T };
+    const { store } = memoryStore(clock);
+    const removed: string[] = [];
+    assert.equal(
+      await onPurgeRequest(T, ["published/list-1/p1"], {
+        store,
+        call,
+        copies: { remove: async (path: string) => void removed.push(path) },
+        now: () => clock.now,
+        sleep: async (ms: number) => {
+          clock.now += ms;
+        },
+        log: () => undefined,
+      }),
+      "run",
+    );
+    assert.equal(own.releases.length, 2);
+    assert.equal(pictures.releases.length, 2);
+    assert.match(pictures.releases[0]!, /^sites\/tieryourlife-img\/versions\/m/);
+    assert.deepEqual(PURGED_SITES, ["tieryourlife", PICTURES_HOSTING_SITE]);
   });
 });
 

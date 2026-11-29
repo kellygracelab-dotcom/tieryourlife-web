@@ -14,7 +14,12 @@ import {
   type PageMeta,
   type SectionNames,
 } from "./og";
-import { publishedSrcSet, storedPublicMedia } from "./publicMedia";
+import {
+  PICTURES_ORIGIN,
+  publishedSrcSet,
+  srcSetOnPicturesSite,
+  storedPublicMedia,
+} from "./publicMedia";
 import { AS_WRITTEN, offeredLocales, previewLocale, translatorFor, wordsFor } from "./previewWords";
 import {
   fromStoredRows,
@@ -431,9 +436,10 @@ export const PRELOAD_SIZES = "(max-width: 1199px) 52px, 64px";
  * with the cards in the list's order, its own board still empty; on a live
  * check the first picture waited 0.25 s on a computer and 0.5 s on a phone for
  * the scripts. Only the list's own copies: their srcset is the tile's, word
- * for word. No href, so a browser that reads no imagesrcset asks for nothing.
+ * for word, at the pictures' own site as the page asks there (publicMedia.ts).
+ * No href, so a browser that reads no imagesrcset asks for nothing.
  */
-export function cardPreloads(items: readonly unknown[]): string[] {
+export function cardPreloads(items: readonly unknown[], origin = PICTURES_ORIGIN): string[] {
   const stored = items
     .map((item) => {
       const url = (item as { imageUrl?: unknown } | null)?.imageUrl;
@@ -444,7 +450,7 @@ export function cardPreloads(items: readonly unknown[]): string[] {
     .slice(0, PRELOADED_CARDS)
     .map(
       (path) =>
-        `<link rel="preload" as="image" imagesrcset="${escapeHtml(publishedSrcSet(path))}" imagesizes="${PRELOAD_SIZES}" />`,
+        `<link rel="preload" as="image" imagesrcset="${escapeHtml(srcSetOnPicturesSite(publishedSrcSet(path), origin))}" imagesizes="${PRELOAD_SIZES}" />`,
     );
 }
 

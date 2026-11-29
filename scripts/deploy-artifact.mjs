@@ -26,7 +26,9 @@ if (
   config.functions.length !== 1 ||
   config.functions[0].source !== "functions" ||
   config.functions[0].codebase !== "web" ||
-  config.hosting.length !== 1 ||
+  // The site, and the pictures' own site, which deploy-pictures-site.mjs releases.
+  config.hosting.length !== 2 ||
+  config.hosting[1].target !== "img" ||
   config.hosting[0].target !== "web" ||
   config.hosting[0].public !== "dist" ||
   JSON.stringify(rc.targets.tieryourlife.hosting.web) !== '["tieryourlife"]'

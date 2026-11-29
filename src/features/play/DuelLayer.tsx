@@ -427,6 +427,8 @@ function Slot({ card, keyName, hint, picture, state, leaving, onPick }: SlotProp
               src={src}
               alt=""
               decoding="async"
+              // The pair on the screen before the next ones (duelPictures.ts).
+              fetchPriority="high"
               ref={image}
               onLoad={() => setCame(src)}
             />

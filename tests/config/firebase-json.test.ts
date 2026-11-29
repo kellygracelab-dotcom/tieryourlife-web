@@ -33,10 +33,15 @@ describe("firebase.json", () => {
     expect(codebases[0]?.source).toBe("functions");
   });
 
-  it("deploys one site, the web target, from the Vite build", () => {
-    expect(hosting).toHaveLength(1);
+  it("deploys the site, the web target, from the Vite build, and the pictures' own site", () => {
+    expect(hosting).toHaveLength(2);
     expect(hosting[0]?.target).toBe("web");
     expect(hosting[0]?.public).toBe("dist");
+    // Only /img, by the same function: released when this changes, its CDN kept (QA N1, 29.11).
+    expect(hosting[1]?.target).toBe("img");
+    expect(hosting[1]?.rewrites).toEqual([
+      { source: "/img/**", function: { functionId: "web", region: "europe-west1" } },
+    ]);
   });
 
   it("routes the proxy paths to the backend functions in their region before the catch-all", () => {

@@ -26,6 +26,14 @@ import { CARD_WIDTHS } from "./publicMedia";
 
 export const CDN_DOC = "config/webCdn";
 const SITE = "tieryourlife";
+/**
+ * The pictures' own Hosting site (publicMedia.ts PICTURES_SITE): /img is kept
+ * on its CDN too, so a takedown purges both. Until its first release it has
+ * nothing kept, and nothing to purge.
+ */
+export const PICTURES_HOSTING_SITE = "tieryourlife-img";
+export const PURGED_SITES: readonly string[] = [SITE, PICTURES_HOSTING_SITE];
+const NO_RELEASE = "Hosting has no live release";
 const HOSTING_API = "https://firebasehosting.googleapis.com/v1beta1";
 /** The one header a purge changes. */
 export const PURGE_MARK = "/__cdn-purge";
@@ -184,10 +192,10 @@ export function markedConfig(config: VersionOf["config"], now: number): VersionO
   };
 }
 
-async function liveVersion(call: HostingCall): Promise<VersionOf> {
-  const channel = await call<Channel>("GET", `/sites/${SITE}/channels/live`);
+async function liveVersion(call: HostingCall, site: string): Promise<VersionOf> {
+  const channel = await call<Channel>("GET", `/sites/${site}/channels/live`);
   const version = channel.release?.version;
-  if (version?.name === undefined) throw new Error("Hosting has no live release");
+  if (version?.name === undefined) throw new Error(NO_RELEASE);
   return version.config === undefined ? call<VersionOf>("GET", `/${version.name}`) : version;
 }
 
@@ -211,12 +219,13 @@ async function filesOf(call: HostingCall, version: string): Promise<Record<strin
  */
 async function releaseMarked(
   call: HostingCall,
+  site: string,
   base: VersionOf,
   live: string,
   now: number,
 ): Promise<string> {
   const files = await filesOf(call, base.name);
-  const made = await call<{ name: string }>("POST", `/sites/${SITE}/versions`, {
+  const made = await call<{ name: string }>("POST", `/sites/${site}/versions`, {
     config: markedConfig(base.config, now),
   });
   const paths = Object.keys(files);
@@ -235,8 +244,8 @@ async function releaseMarked(
   }
   await call("PATCH", `/${made.name}?update_mask=status`, { status: "FINALIZED" });
   // A deploy that came meanwhile is not taken back: purge on top of it instead.
-  if ((await liveVersion(call)).name !== live) return "";
-  await call("POST", `/sites/${SITE}/releases?versionName=${encodeURIComponent(made.name)}`, {
+  if ((await liveVersion(call, site)).name !== live) return "";
+  await call("POST", `/sites/${site}/releases?versionName=${encodeURIComponent(made.name)}`, {
     message: "CDN purge: published pictures deleted",
   });
   return made.name;
@@ -253,20 +262,24 @@ export interface Purged {
  * the release a newer live version starts it over, and after it one that
  * came in between is purged on top of again.
  */
-export async function purgeCdn(call: HostingCall, now: () => number): Promise<Purged> {
+export async function purgeCdn(
+  call: HostingCall,
+  now: () => number,
+  site: string = SITE,
+): Promise<Purged> {
   // What to copy, and what must still be live when the copy goes out.
-  let base = await liveVersion(call);
+  let base = await liveVersion(call, site);
   let live = base.name;
   for (let round = 1; round <= 3; round++) {
-    const made = await releaseMarked(call, base, live, now());
+    const made = await releaseMarked(call, site, base, live, now());
     if (made === "") {
-      base = await liveVersion(call);
+      base = await liveVersion(call, site);
       live = base.name;
       continue;
     }
     const { releases = [] } = await call<{ releases?: { version?: VersionOf }[] }>(
       "GET",
-      `/sites/${SITE}/channels/live/releases?pageSize=2`,
+      `/sites/${site}/channels/live/releases?pageSize=2`,
     );
     const before = releases[1]?.version;
     if (releases[0]?.version?.name === made && before?.name === live) {
@@ -277,7 +290,7 @@ export async function purgeCdn(call: HostingCall, now: () => number): Promise<Pu
       base = await versionWithConfig(call, before);
       live = made;
     } else {
-      base = await liveVersion(call);
+      base = await liveVersion(call, site);
       live = base.name;
     }
   }
@@ -336,6 +349,8 @@ export interface PurgeDeps {
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   log: (entry: Record<string, unknown>) => void;
+  /** The Hosting sites whose CDN keeps /img; PURGED_SITES when left out. */
+  sites?: readonly string[];
 }
 
 /** The cards' copies of the deleted files (pictures.ts): a takedown's copies in other lists' folders too. */
@@ -417,10 +432,25 @@ export async function onPurgeRequest(
   return "run";
 }
 
+/** Each site's CDN purged in turn: the site's own first, what it purged said. */
+async function purgeSites(deps: PurgeDeps): Promise<Purged> {
+  const [first = SITE, ...rest] = deps.sites ?? PURGED_SITES;
+  const purged = await purgeCdn(deps.call, deps.now, first);
+  for (const site of rest) {
+    try {
+      await purgeCdn(deps.call, deps.now, site);
+    } catch (error) {
+      // Not released yet: nothing is kept there.
+      if (!(error instanceof Error && error.message === NO_RELEASE)) throw error;
+    }
+  }
+  return purged;
+}
+
 async function purgeWithRetries(deps: PurgeDeps): Promise<Purged> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await purgeCdn(deps.call, deps.now);
+      return await purgeSites(deps);
     } catch (error) {
       const refused =
         error instanceof HostingError && (error.status === 401 || error.status === 403);
