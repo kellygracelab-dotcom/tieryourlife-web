@@ -2,12 +2,14 @@ import {
   useContext,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
 } from "react";
 import { mediaSrc } from "../../functions/src/publicMedia";
 import { useCoverSizes } from "./coverSizes";
+import { isTurnOpen, PictureTurn, screenPictureAsked } from "./pictureTurn";
 import { PrivatePictureOwner } from "./privatePictureOwner";
 import { privatePicturePath } from "../lib/privatePictureRef";
 
@@ -57,10 +59,35 @@ function PrivateImage({ path, loading, ref, ...props }: ImageProps & { path: str
   );
 }
 
-function PublicImage({ ref, sizes, ...props }: ImageProps) {
+function PublicImage({ ref, sizes, src, srcSet, ...props }: ImageProps) {
   const image = useRef<HTMLImageElement>(null);
   useImperativeHandle(ref, () => image.current!, []);
-  return <img {...props} ref={image} sizes={useCoverSizes(image, sizes)} />;
+  // A card's or a tile's below the screen is not asked for until those on it
+  // have come; one on it counts until it has come or failed (pictureTurn.ts).
+  const turn = useContext(PictureTurn);
+  const held = turn === "later";
+  useLayoutEffect(() => {
+    const element = image.current;
+    if (turn !== "now" || src === undefined || element === null || isTurnOpen()) return;
+    if (element.complete && element.naturalWidth > 0) return;
+    const done = screenPictureAsked();
+    element.addEventListener("load", done);
+    element.addEventListener("error", done);
+    return () => {
+      element.removeEventListener("load", done);
+      element.removeEventListener("error", done);
+      done();
+    };
+  }, [turn, src]);
+  return (
+    <img
+      {...props}
+      ref={image}
+      src={held ? undefined : src}
+      srcSet={held ? undefined : srcSet}
+      sizes={useCoverSizes(image, sizes)}
+    />
+  );
 }
 
 export function MediaImage({ src, ...props }: ImageProps) {

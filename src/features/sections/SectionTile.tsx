@@ -1,4 +1,6 @@
+import { useRef, type RefObject } from "react";
 import { Link } from "react-router";
+import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { plural, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { ALL_SECTIONS_PATH, sectionPath, sectionStyle, type Section } from "./model";
@@ -18,6 +20,10 @@ interface SectionTileProps {
  * its proposer sees, says so.
  */
 export function SectionTile({ section, row = false, onOpen }: SectionTileProps) {
+  // A tile beside the screen, in a phone's row, takes its picture after those on it (pictureTurn.ts).
+  const tile = useRef<HTMLElement>(null);
+  const turn = useTurn(tile);
+  const style = sectionStyle(section, 480, turn === "now");
   const waiting = section.status === "pending";
   const className = [
     "section-tile",
@@ -42,19 +48,29 @@ export function SectionTile({ section, row = false, onOpen }: SectionTileProps) 
       </span>
     </>
   );
-  return onOpen === undefined ? (
-    <Link className={className} to={sectionPath(section.id)} style={sectionStyle(section)}>
-      {inside}
-    </Link>
-  ) : (
-    <button
-      type="button"
-      className={`${className} section-tile--button`}
-      style={sectionStyle(section)}
-      onClick={onOpen}
-    >
-      {inside}
-    </button>
+  return (
+    <PictureTurn value={turn}>
+      {onOpen === undefined ? (
+        <Link
+          ref={tile as RefObject<HTMLAnchorElement>}
+          className={className}
+          to={sectionPath(section.id)}
+          style={style}
+        >
+          {inside}
+        </Link>
+      ) : (
+        <button
+          ref={tile as RefObject<HTMLButtonElement>}
+          type="button"
+          className={`${className} section-tile--button`}
+          style={style}
+          onClick={onOpen}
+        >
+          {inside}
+        </button>
+      )}
+    </PictureTurn>
   );
 }
 

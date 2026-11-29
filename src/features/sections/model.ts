@@ -394,11 +394,18 @@ export function servedPicture(url: string, width: PictureWidth = 480): string {
   return stored !== null && RESIZABLE.test(stored) ? `/img/${width}/${stored}` : mediaSrc(url);
 }
 
-/** The tile's own colours, light and dark, and its picture when it has one, at the width drawn. */
-export function sectionStyle(section: Section, width: PictureWidth = 480): CSSProperties {
+/**
+ * The tile's own colours, light and dark, and its picture when it has one, at
+ * the width drawn; without it while the picture waits its turn (pictureTurn.ts).
+ */
+export function sectionStyle(
+  section: Section,
+  width: PictureWidth = 480,
+  withPicture = true,
+): CSSProperties {
   // A picture with a focus is drawn by SectionBackdrop instead: a background cannot be cut by the frame.
   const picture =
-    section.picture === null || section.pictureFocus !== null
+    !withPicture || section.picture === null || section.pictureFocus !== null
       ? null
       : servedPicture(section.picture, width);
   return {
