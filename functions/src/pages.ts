@@ -392,6 +392,26 @@ export function listMeta(
   };
 }
 
+/**
+ * How long each step of a page took, as a Server-Timing header: a slow first
+ * answer can be read from the browser without the server's logs.
+ */
+export function stepTimes(now: () => number = () => performance.now()) {
+  const started = now();
+  const steps: string[] = [];
+  return {
+    step<T>(name: string, work: Promise<T>): Promise<T> {
+      const done = () => steps.push(`${name};dur=${Math.round(now() - started)}`);
+      work.then(done, done);
+      return work;
+    },
+    tell(response: Response): void {
+      steps.push(`total;dur=${Math.round(now() - started)}`);
+      response.setHeader("Server-Timing", steps.join(", "));
+    },
+  };
+}
+
 /** A page whose words follow the reader's language says so to the caches between. */
 const varyByLanguage = (response: Response, offered: readonly string[]): void => {
   if (offered.length > 0) response.setHeader("Vary", "Accept-Language");
@@ -399,21 +419,38 @@ const varyByLanguage = (response: Response, offered: readonly string[]): void =>
 
 export async function listPage(request: Request, response: Response, id: string): Promise<void> {
   const host = SITE_HOST;
-  const html = await loadShell(host);
+  // The shell and the list are asked for together, not one after the other:
+  // a region's first reader after a quiet while waited 3 s for this page
+  // (Coordinator, 29.11). How long each took goes out with the page.
+  const timing = stepTimes();
+  const shellAsked = timing.step("shell", loadShell(host));
+  const listAsked = LIST_ID.test(id)
+    ? // Asked inside a promise: Firestore that throws at once is a failed read too.
+      timing.step("list", (async () => getFirestore().collection(PUBLISHED).doc(id).get())())
+    : Promise.resolve(null);
+  // Read below; a shell that fails first must not leave it unheard.
+  listAsked.catch(() => undefined);
+  const html = await shellAsked;
   let data: StoredList | null;
   try {
-    const doc = LIST_ID.test(id) ? await getFirestore().collection(PUBLISHED).doc(id).get() : null;
+    const doc = await listAsked;
     data = doc?.exists ? (doc.data() as StoredList) : null;
   } catch (error) {
+    timing.tell(response);
     return sendBare(response, html, error);
   }
   // A hidden or missing list gets the bare shell: the page will say so itself,
   // and a chat gets nothing to unfurl.
-  if (data === null || data.underReview === true) return send(response, html);
+  if (data === null || data.underReview === true) {
+    timing.tell(response);
+    return send(response, html);
+  }
 
   const list = listPayload(id, data);
   const locale = listLocale(data, askedOf(request));
-  const meta = listMeta(host, id, data, locale, await sectionNames(list.category));
+  const names = await timing.step("section", sectionNames(list.category));
+  timing.tell(response);
+  const meta = listMeta(host, id, data, locale, names);
   varyByLanguage(response, offeredLocales(data.translations, data.names));
   send(response, renderPage(html, meta, { kind: "list", list }, cardPreloads(list.items)));
 }
