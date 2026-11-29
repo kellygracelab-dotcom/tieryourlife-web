@@ -18,6 +18,7 @@ import {
   rankingMeta,
   rankingVersion,
   resetShellForTests,
+  stepTimes,
   EMULATOR_SHELL,
   SHELL_TIMEOUT_MS,
 } from "../src/pages";
@@ -507,5 +508,31 @@ describe("cardPreloads", () => {
           `${window} px at ${density}x`,
         );
     }
+  });
+});
+
+// Coordinator, 29.11: a list's page took 3 s after a quiet while; its steps
+// go out with it, to be read from the browser.
+describe("stepTimes", () => {
+  it("tells how long each step took from the start, and the whole, as Server-Timing", async () => {
+    let at = 1_000;
+    const timing = stepTimes(() => at);
+    let finish!: () => void;
+    const slow = new Promise<void>((resolve) => (finish = resolve));
+    const shell = timing.step("shell", slow);
+    at = 1_040.4;
+    await timing.step("list", Promise.resolve("doc"));
+    at = 1_300;
+    finish();
+    await shell;
+    // A step that failed is timed too, and its failure is still the caller's.
+    await assert.rejects(timing.step("section", Promise.reject(new Error("down"))));
+    at = 1_310;
+    const headers: Record<string, string> = {};
+    timing.tell({ setHeader: (name: string, value: string) => (headers[name] = value) } as never);
+    assert.equal(
+      headers["Server-Timing"],
+      "list;dur=40, shell;dur=300, section;dur=300, total;dur=310",
+    );
   });
 });
