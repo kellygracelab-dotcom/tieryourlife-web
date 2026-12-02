@@ -9,6 +9,32 @@ const uids = () => {
 };
 
 describe("parseBoard", () => {
+  // Audit WB09 (AVW 3, 03.12): read from the account with no owner yet, a card
+  // named by its photo's id alone keeps its focus; a card with no picture has none.
+  it("keeps a card's focus when its own photo comes by id alone, and none without a picture", () => {
+    const board = addToPool(
+      newBoard("b1", "Films", 1, uids()),
+      [{ title: "Dune", imageUrl: null }],
+      2,
+      () => "card",
+    );
+    const focus = { x: 0.2, y: 0.8, zoom: 2 };
+    const [card] = board.items;
+    const read = (item: Record<string, unknown>) =>
+      parseBoard({ ...board, items: [{ ...card, ...item }] })?.items[0];
+    expect(read({ pictureId: "photo-test", imageUrl: null, pictureFocus: focus })).toMatchObject({
+      pictureId: "photo-test",
+      imageUrl: null,
+      pictureFocus: focus,
+    });
+    expect(
+      read({ pictureId: null, imageUrl: "https://x/d.jpg", pictureFocus: focus }),
+    ).toMatchObject({ pictureFocus: focus });
+    expect(read({ pictureId: null, imageUrl: null, pictureFocus: focus })).not.toHaveProperty(
+      "pictureFocus",
+    );
+  });
+
   it("reads a smart game only with its tiers, 1 to its cards, and keeps them", () => {
     const board = newBoard("b1", "Films", 1, uids());
     const game = {

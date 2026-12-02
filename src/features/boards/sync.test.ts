@@ -859,6 +859,42 @@ describe("syncBoards", () => {
     expect(JSON.stringify(sent)).not.toContain("pictures/gallery-1");
   });
 
+  // Audit WB09 (AVW 3, 03.12): a card's own photo comes from the phone by id
+  // alone, its address looked up here; the focus chosen there stays on it,
+  // through the lookup and the next write, and goes back to the phone as it was.
+  it("keeps the focus of a card's own photo that comes by id alone, there and back", async () => {
+    const { repository, account, run } = setUp();
+    const focus = { x: 0.2, y: 0.8, zoom: 2 };
+    const theirs = films("theirs", "From the phone");
+    const [first, ...rest] = theirs.items;
+    account.holds({
+      ...theirs,
+      items: [{ ...first!, pictureId: "photo-test", imageUrl: null, pictureFocus: focus }, ...rest],
+    });
+    const resolvePicture = vi.fn((id: string) => Promise.resolve(`https://pictures/${id}`));
+    await run({ resolvePicture });
+    const card = repository.get("theirs")!.items.find((item) => item.uid === first!.uid)!;
+    expect(card).toMatchObject({ pictureId: "photo-test", pictureFocus: focus });
+    expect(card.imageUrl).toBe("https://pictures/photo-test");
+
+    repository.save(rename(repository.get("theirs")!, "Mine now", 5000));
+    await run({ resolvePicture });
+    const sent = account.keeps.at(-1)!.request.items.find((item) => item.uid === first!.uid)!;
+    expect(sent).toMatchObject({ pictureId: "photo-test", pictureFocus: focus });
+
+    // Put back in the middle here, it goes as null: the phone takes it off too.
+    const board = repository.get("theirs")!;
+    repository.save({
+      ...rename(board, "Mine again", 6000),
+      items: board.items.map((item) =>
+        item.uid === first!.uid ? { ...item, pictureFocus: undefined } : item,
+      ),
+    });
+    await run({ resolvePicture });
+    const cleared = account.keeps.at(-1)!.request.items.find((item) => item.uid === first!.uid)!;
+    expect(cleared.pictureFocus).toBeNull();
+  });
+
   // CONTRACT, Cover focus: it travels with the board, null for the middle.
   it("brings down a cover's focus and sends it back, null once it is the middle again", async () => {
     const { repository, account, run } = setUp();
