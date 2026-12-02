@@ -236,15 +236,24 @@ function itemOf(
     credit: creditOf(item.credit),
     // Boards kept before attributions travelled have none, and load as they were.
     ...attributionField(imageUrl, item.attribution),
-    ...pictureFocusField(imageUrl, item.pictureFocus),
+    ...pictureFocusField(imageUrl, text(item.pictureId), item.pictureFocus),
     source: source === "TMDB" || source === "GENERATED" ? source : "MANUAL",
     deletedAt: time(item.deletedAt),
   };
 }
 
-/** A card's focus, read with care: only on a card with a picture. */
-function pictureFocusField(imageUrl: string | null, raw: unknown): { pictureFocus?: CoverFocus } {
-  const focus = imageUrl === null ? null : focusOf(raw);
+/**
+ * A card's focus, read with care: only on a card with a picture. A photo of
+ * the person's own from the account comes by its id alone, its address looked
+ * up later: its focus stays, or the next write would send none and take it off
+ * the phone too (audit WB09, AVW 3, 03.12).
+ */
+function pictureFocusField(
+  imageUrl: string | null,
+  pictureId: string | null,
+  raw: unknown,
+): { pictureFocus?: CoverFocus } {
+  const focus = imageUrl === null && pictureId === null ? null : focusOf(raw);
   return focus === null ? {} : { pictureFocus: focus };
 }
 
