@@ -24,7 +24,6 @@ import { FoundTopicTiles } from "../features/sections/TopicTiles";
 import { sectionsStore, useSections, type SectionsStore } from "../features/sections/useSections";
 import { findTopics, loadTopic, noteSearchMiss } from "../lib/api";
 import { useResource } from "../lib/useResource";
-import { useWidthClass } from "../lib/useWidthClass";
 import { fill, plural, strings } from "../strings";
 import { fillNodes } from "../strings/fillNodes";
 import { Chip } from "../ui/Chip";
@@ -250,13 +249,13 @@ export function SearchPage({
 
   // Once per search that found nothing anywhere: the address follows the
   // typing only after its pause, so this is not every keystroke.
-  // From 600 px the bar's field is the search and the page's box is not
-  // drawn. Arriving with the focus nowhere (the home page's box went with its
-  // page), the heading takes it; arriving from the bar's field, it stays there.
-  const wide = useWidthClass() !== "compact";
+  // Where the page's box is drawn it takes the focus on arrival. From 720 px
+  // the bar's field is the search and the box is hidden: arriving with the
+  // focus nowhere (the home page's box went with its page), the heading takes
+  // it; arriving from the bar's field, it stays there.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (wide && (document.activeElement === null || document.activeElement === document.body)) {
+    if (document.activeElement === null || document.activeElement === document.body) {
       heading.current?.focus({ preventScroll: true });
     }
     // Only on arrival: later searches keep the focus where the person put it.
@@ -277,7 +276,7 @@ export function SearchPage({
         value={typed}
         onChange={setTyped}
         onSubmit={send}
-        autoFocus={!wide}
+        autoFocus
         place={scope?.name ?? null}
         onEverywhere={() => narrow({ category: undefined, topic: undefined })}
       />

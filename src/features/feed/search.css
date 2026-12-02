@@ -23,6 +23,46 @@
   outline: none;
 }
 
+/*
+ * The browser's own grey was 3.97:1 on the light field and 3.60:1 on the
+ * dark one. --ink-dim keeps 5.9:1 and 9.7:1, and stays light enough on a
+ * palette's dark field, where --ink-faint fell to 4.4:1 (audit WU10, 03.12).
+ */
+.search-box input::placeholder {
+  color: var(--ink-dim);
+  opacity: 1;
+}
+
+/*
+ * The magnifier sends the words, as Enter does: a round target around the
+ * icon, as the cross has, with the icon where it stood before.
+ */
+.search-box__go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -4px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.search-box__go:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.search-box__go:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 /* The site draws its own cross, the same on every browser. */
 .search-box input::-webkit-search-cancel-button {
   appearance: none;
