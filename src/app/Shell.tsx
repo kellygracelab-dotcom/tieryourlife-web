@@ -522,6 +522,9 @@ export function Shell() {
             <Link
               className="top__search-link"
               to={searchPathOf("", scope)}
+              // Straight to the box, with no slide: letters typed during the
+              // page's move went to this link and were lost (audit WU15, 03.12).
+              viewTransition={false}
               aria-label={
                 scope === null
                   ? strings.nav.search

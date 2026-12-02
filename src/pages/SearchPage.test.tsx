@@ -402,6 +402,19 @@ describe("SearchPage", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 
+  it("gives the focus to its own box wherever CSS draws it, at any width (audit WU15)", async () => {
+    // jsdom lays nothing out: here the box is drawn, as below 720 px.
+    const drawn = vi
+      .spyOn(HTMLInputElement.prototype, "getClientRects")
+      .mockReturnValue({ length: 1 } as DOMRectList);
+    try {
+      open("/search?q=anime");
+      expect(within(screen.getByRole("main")).getByRole("searchbox")).toHaveFocus();
+    } finally {
+      drawn.mockRestore();
+    }
+  });
+
   it("follows what is typed after a pause", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const router = open("/search?q=anime");

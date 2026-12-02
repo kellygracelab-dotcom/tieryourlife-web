@@ -151,6 +151,28 @@ describe("HomePage", () => {
     expect(await screen.findByText("Nothing published yet")).toBeInTheDocument();
   });
 
+  it("searches from the magnifier as from Enter, to the same results (audit WU03)", async () => {
+    mocks.loadFeed.mockResolvedValue({ lists: [], nextCursor: null });
+    const resultsOf = async (send: (box: HTMLElement) => Promise<void>) => {
+      const router = createMemoryRouter(routes, { initialEntries: ["/"] });
+      const { unmount } = render(<RouterProvider router={router} />);
+      const box = screen.getByRole("searchbox");
+      await userEvent.type(box, " studio ghibli ");
+      await send(box);
+      await waitFor(() => expect(router.state.location.pathname).toBe("/search"));
+      const at = router.state.location.pathname + router.state.location.search;
+      unmount();
+      return at;
+    };
+    const pressed = await resultsOf(async () => {
+      // The magnifier is a button with a name, not a picture beside the field.
+      await userEvent.click(screen.getByRole("button", { name: "Search lists" }));
+    });
+    const entered = await resultsOf((box) => userEvent.type(box, "{Enter}"));
+    expect(pressed).toBe("/search?q=studio%20ghibli");
+    expect(entered).toBe(pressed);
+  });
+
   it("leads a section's old address to its new one", async () => {
     mocks.loadFeed.mockResolvedValue({ lists: [], nextCursor: null });
     open("/c/books");

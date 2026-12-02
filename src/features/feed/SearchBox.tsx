@@ -1,4 +1,4 @@
-import { useRef, type FormEvent } from "react";
+import { useLayoutEffect, useRef, type FormEvent } from "react";
 import { fill, strings } from "../../strings";
 import { ClearButton } from "../../ui/ClearButton";
 import { Icon } from "../../ui/Icon";
@@ -9,6 +9,10 @@ interface SearchBoxProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit: (value: string) => void;
+  /**
+   * Takes the focus on arrival, but only where it is drawn: from 720 px the
+   * search page hides its box for the bar's field (SearchPage.css).
+   */
   autoFocus?: boolean;
   /** The section or topic the search keeps to, by name; a chip says it. */
   place?: string | null;
@@ -29,14 +33,28 @@ export function SearchBox({
     event.preventDefault();
     onSubmit(value.trim());
   };
+  // The field CSS draws is the one the typing goes to, at every width: a
+  // breakpoint copied here was 600 against the CSS's 720, and on a tablet the
+  // first letters went nowhere (audit WU15, 03.12). Before paint, as the
+  // autofocus attribute did.
+  useLayoutEffect(() => {
+    const input = field.current;
+    if (autoFocus && input !== null && input.getClientRects().length > 0) input.focus();
+    // Only on arrival: later the focus stays where the person put it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const scoped = place !== null && onEverywhere !== undefined;
+  const label = scoped ? fill(strings.nav.searchIn, { place }) : strings.nav.search;
   const everywhere = () => {
     field.current?.focus();
     onEverywhere?.();
   };
   return (
     <form className="search-box" role="search" onSubmit={submit}>
-      <Icon name="search" />
+      {/* The magnifier one sees is pressed too, and goes where Enter goes (audit WU03, 03.12). */}
+      <button type="submit" className="search-box__go" aria-label={label} title={label}>
+        <Icon name="search" />
+      </button>
       {scoped && <ScopeChip name={place} onClear={everywhere} />}
       <input
         ref={field}
@@ -45,7 +63,6 @@ export function SearchBox({
         placeholder={strings.home.searchPlaceholder}
         aria-label={scoped ? fill(strings.nav.searchIn, { place }) : strings.home.searchPlaceholder}
         autoComplete="off"
-        autoFocus={autoFocus}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== "Backspace" || value !== "" || !scoped) return;
