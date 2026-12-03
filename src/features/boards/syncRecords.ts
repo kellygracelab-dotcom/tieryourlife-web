@@ -64,6 +64,8 @@ export interface SyncRecords {
    * with it after a reload, so the next visit never reads it as thrown away.
    */
   remember(record: SyncedBoard, forVisit?: boolean): void;
+  /** The agreement about a board as the disk has it; one held for the visit only is none. */
+  onDisk(uid: string): SyncedBoard | null;
   forget(uid: string): void;
   lastSyncedAt(): number | null;
   markSynced(at: number): void;
@@ -100,6 +102,11 @@ export function syncRecords(store: KeyValueStore, accountUid: string): SyncRecor
           },
         },
       }));
+    },
+    onDisk: (uid) => {
+      if (visit.has(uid)) return null;
+      const record = read(store, accountUid).records[uid];
+      return record === undefined ? null : { uid, ...record };
     },
     forget: (uid) => {
       visit.delete(uid);

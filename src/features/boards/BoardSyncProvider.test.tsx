@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import type { AccountAction } from "../../api/client";
 import { StrictMode, useEffect, useState } from "react";
 import userEvent from "@testing-library/user-event";
@@ -12,7 +12,7 @@ import { boardOwners } from "./owners";
 import { readBackUp } from "./syncRecords";
 import { BoardSyncProvider } from "./BoardSyncProvider";
 import { publishedEntryOf, useBoardSync } from "./boardSync";
-import { newBoard, type Board } from "./model";
+import { addToPool, newBoard, type Board } from "./model";
 import { boardsRepository } from "./repository";
 import type { BoardsApi } from "./sync";
 import { syncRecords } from "./syncRecords";
@@ -427,11 +427,121 @@ describe("BoardSyncProvider", () => {
     expect(forgotten.sort()).toEqual(["a", "b", "c"]);
     // Only the account's copies go: every other device keeps its boards.
     expect(removals).toEqual(["cloud", "cloud", "cloud"]);
-    expect(indexReads).toEqual([null, "2"]);
+    // One whole run first, to have every board here, then the copies to delete.
+    expect(indexReads).toEqual([null, "2", null, "2"]);
     expect(readBackUp(store, "me")).toBe(false);
     expect(syncRecords(store, "me").all()).toEqual([]);
     // The boards themselves stay: off means the copy is gone, not the boards.
     expect(repository.all()).toHaveLength(3);
+  });
+
+  // Audit WB05/W05 (03.12): turnOffDuringFirstDownloadKeepsRecoverableCopy.
+  it("switched off during the first download, deletes no copy before its board is on this browser's disk", async () => {
+    const store = memoryStore();
+    const cards = addToPool(
+      newBoard("a", "A", 1, uids()),
+      [
+        { title: "X", imageUrl: null },
+        { title: "Y", imageUrl: null },
+      ],
+      2,
+      uids(),
+    );
+    const played: KeptBoard = {
+      ...theirBoard("a", "A"),
+      ...cards,
+      play: {
+        kind: "swiss",
+        count: 2,
+        seed: 7,
+        refine: false,
+        ids: cards.items.map((item) => item.uid),
+        history: [[0, 1, 0]],
+        round: 1,
+        startedAt: 5,
+      },
+    };
+    const { api, forgotten, kept, releaseIndex } = fakeApi([played], { holdIndexAfter: 0 });
+    show(signedIn, { children: null, repository: boardsRepository(store), store, api });
+    await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("in syncing"));
+
+    // Off while the first download is still waiting for the account's index.
+    await userEvent.click(screen.getByRole("button", { name: "stop" }));
+    for (let i = 0; i < 5; i++) {
+      act(releaseIndex);
+      await settle();
+    }
+    await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("off"));
+    expect(forgotten).toEqual(["a"]);
+    expect(kept.get("a")?.deleted).toBe(true);
+    // A cold start reads the board, its game too, from the disk alone.
+    const cold = boardsRepository(store).get("a");
+    expect(cold?.title).toBe("A");
+    expect(cold?.play).toMatchObject({ kind: "swiss", history: [[0, 1, 0]] });
+  });
+
+  it("deletes nothing and stays on when a board of the account cannot be kept on this browser's disk", async () => {
+    const disk = memoryStore();
+    const held = new Map<string, string>();
+    // The browser's disk is full for boards: kept for the visit only, gone with the tab.
+    const store = {
+      read: (key: string) => held.get(key) ?? disk.read(key),
+      write: (key: string, value: string) => {
+        if (key.startsWith("tyl:board:")) {
+          held.set(key, value);
+          return false;
+        }
+        return disk.write(key, value);
+      },
+      remove: (key: string) => {
+        held.delete(key);
+        disk.remove(key);
+      },
+      keys: () => [...new Set([...(disk.keys?.() ?? []), ...held.keys()])],
+      heldOnly: (key: string) => held.has(key),
+    };
+    const { api, forgotten, kept } = fakeApi([theirBoard("a", "A")]);
+    show(signedIn, { children: null, repository: boardsRepository(store), store, api });
+    await waitFor(() => expect(boardsRepository(store).get("a")).not.toBeNull());
+
+    await userEvent.click(screen.getByRole("button", { name: "stop" }));
+    await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("failed"));
+    expect(screen.getByTestId("probe")).toHaveTextContent("on");
+    expect(forgotten).toEqual([]);
+    expect(kept.get("a")?.deleted).toBe(false);
+    expect(readBackUp(store, "me")).toBe(true);
+  });
+
+  // Audit WB05/W07 (03.12): backupOffIsRespectedAcrossTabs.
+  it("a tab left open never backs up again what another tab of the browser switched off", async () => {
+    const store = memoryStore();
+    const repository = boardsRepository(store);
+    const { api, keeps, kept } = fakeApi([theirBoard("a", "A")]);
+    const deps = { children: null, repository, store, api };
+    // Two tabs of one browser: one store, one account.
+    const first = render(tree(signedIn, deps));
+    const second = render(tree(signedIn, deps));
+    await waitFor(() => expect(syncRecords(store, "me").all()).toHaveLength(1));
+    await settle();
+    const [one, two] = screen.getAllByTestId("probe");
+    await waitFor(() => expect(two).toHaveTextContent("in idle - on"));
+    const before = keeps.length;
+
+    await userEvent.click(within(first.container).getByRole("button", { name: "stop" }));
+    await waitFor(() => expect(one).toHaveTextContent("off"));
+    expect(kept.get("a")?.deleted).toBe(true);
+
+    // The second tab comes back online, and changes a board, with its switch as it last saw it.
+    act(() => window.dispatchEvent(new Event("online")));
+    act(() => repository.save({ ...repository.get("a")!, title: "A2", editedAt: 9 }));
+    await settle();
+    await settle();
+    expect(keeps).toHaveLength(before);
+    expect(kept.get("a")?.deleted).toBe(true);
+    // The browser tells the other tabs that the switch moved; the second one shows it.
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "tyl:backup@me" })));
+    expect(two).toHaveTextContent("off");
+    second.unmount();
   });
 
   it("a failed delete leaves the switch on, in the store and on screen, with the error to retry", async () => {
