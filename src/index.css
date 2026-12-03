@@ -65,7 +65,7 @@ p {
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url("/fonts/material-symbols-outlined.woff2?v=d14fe35b01") format("woff2");
+  src: url("/fonts/material-symbols-outlined.woff2?v=8de0aa40d3") format("woff2");
 }
 
 .ms {
@@ -153,6 +153,38 @@ p {
 
 .dialog--narrow {
   width: min(360px, 100%);
+}
+
+/*
+ * A dialog whose title and body scroll above buttons that stay (the rules,
+ * designer 03.12): taller than the window, a line sits over the buttons and
+ * the last 40 px fade out until the end is reached.
+ */
+.dialog--scrolls {
+  overflow: hidden;
+  padding: 0;
+}
+
+.dialog__reading {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 24px 8px;
+}
+
+.dialog--scrolls .dialog__actions {
+  margin-top: 0;
+  padding: 16px 24px 24px;
+}
+
+.dialog--overflows .dialog__actions {
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+.dialog--more .dialog__reading {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
 }
 
 .dialog__bar {

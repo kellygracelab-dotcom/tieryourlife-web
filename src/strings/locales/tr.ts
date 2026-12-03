@@ -1992,7 +1992,7 @@ const tr: Translation = {
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {
     title: "TierYourLife’ta paylaştıkların için kurallar",
-    intro: "Sana ait herhangi bir şey herkese açık olmadan önce bu kuralları oku ve kabul et.",
+    intro: "Senden bir şey herkese açık olmadan önce lütfen bu kuralları oku ve kabul et.",
     rule1:
       "Yayımladığın her şey (listeler, sıralamalar, içlerindeki kartlar ve görseller, konu ve bölüm adları, üzerlerindeki adın ve fotoğrafın) herkese açıktır: herkes görebilir, senin adınla.",
     rule2:
@@ -2004,7 +2004,7 @@ const tr: Translation = {
     rule6: "Spam, dolandırıcılık ve başkasının kimliğine bürünme yok.",
     rule7:
       "Bu kuralları ihlal eden her şeyi bildir. Ekip bunu gizleyebilir ya da kaldırabilir ve bir hesabın paylaşım yapmasını engelleyebilir.",
-    accept: "Kabul et ve devam et",
+    accept: "Kabul ediyorum",
     accepting: "Kabul ediliyor…",
     notNow: "Şimdi değil",
     failed: "Kurallar kabul edilemedi. Bağlantını kontrol edip tekrar dene.",

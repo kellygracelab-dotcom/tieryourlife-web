@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { errorOf } from "../../api/errors";
 import { strings } from "../../strings";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
+import { Icon } from "../../ui/Icon";
 import { type AcceptShown, setRulesAsker } from "../../lib/rulesGate";
 import "./rules.css";
 
@@ -10,25 +11,37 @@ interface Asking {
   answer: (accepted: boolean) => void;
 }
 
-/** The rules, numbered, as the contract words them in the page's language. */
+/**
+ * The rules as the contract words them, in the page's language (designer's
+ * variant A, 03.12): the first, that it is public under one's name, on a
+ * tinted card; the others with an icon each, the four "No …" closer together.
+ * The words are the rules version's; only their look is the site's.
+ */
 export function RulesText() {
-  const all = [
-    strings.rules.rule1,
-    strings.rules.rule2,
-    strings.rules.rule3,
-    strings.rules.rule4,
-    strings.rules.rule5,
-    strings.rules.rule6,
-    strings.rules.rule7,
-  ];
+  const no = [strings.rules.rule3, strings.rules.rule4, strings.rules.rule5, strings.rules.rule6];
   return (
     <>
-      <p>{strings.rules.intro}</p>
-      <ol className="rules__list">
-        {all.map((rule) => (
-          <li key={rule}>{rule}</li>
+      <p className="rules__intro">{strings.rules.intro}</p>
+      <ul className="rules__list">
+        <li className="rules__rule rules__rule--lead">
+          <Icon name="public" className="rules__icon" />
+          <span>{strings.rules.rule1}</span>
+        </li>
+        <li className="rules__rule">
+          <Icon name="image" className="rules__icon" />
+          <span>{strings.rules.rule2}</span>
+        </li>
+        {no.map((rule) => (
+          <li key={rule} className="rules__rule rules__rule--no">
+            <Icon name="block" className="rules__icon" />
+            <span>{rule}</span>
+          </li>
         ))}
-      </ol>
+        <li className="rules__rule">
+          <Icon name="flag" className="rules__icon" />
+          <span>{strings.rules.rule7}</span>
+        </li>
+      </ul>
     </>
   );
 }
@@ -81,6 +94,8 @@ export function RulesHost() {
       busyLabel={strings.rules.accepting}
       cancelLabel={strings.rules.notNow}
       busy={busy}
+      tone="plain"
+      scrolls
       trouble={
         failed ? (
           <p className="rules__failed" role="alert">

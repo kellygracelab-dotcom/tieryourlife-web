@@ -39,6 +39,13 @@ describe("the rules dialog (audit WB10)", () => {
     expect(dialog).toHaveTextContent(strings.rules.rule1);
     expect(dialog).toHaveTextContent(strings.rules.rule7);
     expect(send).not.toHaveBeenCalled();
+    // Accepting is no danger (designer's variant A, 03.12): the filled button, the rules unnumbered.
+    expect(screen.getByRole("button", { name: strings.rules.accept })).toHaveClass("btn--filled");
+    expect(screen.getByRole("button", { name: strings.rules.accept })).not.toHaveClass(
+      "dialog__danger",
+    );
+    expect(dialog.querySelector("ol")).toBeNull();
+    expect(dialog).toHaveTextContent(strings.rules.intro);
     await user.click(screen.getByRole("button", { name: strings.rules.accept }));
     await expect(sent).resolves.toBe("sent");
     expect(deps.accept).toHaveBeenCalledWith("2026-12-03", undefined);
