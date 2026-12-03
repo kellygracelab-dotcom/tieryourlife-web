@@ -279,7 +279,7 @@ describe("ListPage report and hide", () => {
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Report" }));
     expect(mocks.report).toHaveBeenCalledWith("abc", { reason: "hate", note: null });
-    const receipt = screen.getByRole("dialog", { name: "Reported, and hidden for you" });
+    const receipt = await screen.findByRole("dialog", { name: "Reported, and hidden for you" });
     expect(hiddenStore.read(HIDDEN_KEY)).toContain('"abc"');
     expect(hiddenStore.read(HIDDEN_KEY)).toContain('"u1"');
     // The box was ticked: the receipt does not offer it again.
@@ -324,9 +324,13 @@ describe("ListPage report and hide", () => {
       screen.getByRole("checkbox", { name: "Also hide everything from danylo" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Report" }));
-    // Out of sight while the report is on its way.
+    // Out of sight while the report is on its way, and no receipt before the server answers.
     expect(screen.getByRole("heading", { level: 2, name: /You hid/ })).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Reported, and hidden for you" })).toBeVisible();
+    expect(screen.queryByRole("dialog", { name: "Reported, and hidden for you" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sending…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
 
     await act(async () => fail(new ApiFailure({ kind: "unavailable" })));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -355,7 +359,9 @@ describe("ListPage report and hide", () => {
     await userEvent.click(screen.getByRole("button", { name: "Report this list" }));
     await userEvent.click(screen.getByRole("radio", { name: "Spam or advertising" }));
     await userEvent.click(screen.getByRole("button", { name: "Report" }));
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    // The reader goes back while the report is still on its way: no receipt was shown.
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    await act(() => router.navigate("/"));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
 
     // The list page and its snackbar are gone; the site says it.
@@ -420,7 +426,9 @@ describe("ListPage report and hide", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Report" }));
     expect(mocks.report).toHaveBeenCalledWith("abc", { reason: "other", note: null });
     expect(signIn).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog", { name: "Reported, and hidden for you" })).toBeVisible();
+    expect(
+      await screen.findByRole("dialog", { name: "Reported, and hidden for you" }),
+    ).toBeVisible();
   });
 
   it("hides from the menu and leaves, and copies the link", async () => {

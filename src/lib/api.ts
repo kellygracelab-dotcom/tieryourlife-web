@@ -39,6 +39,8 @@ import type {
   RankingsPage,
   ShownRanking,
   ReportRequest,
+  ReportTarget,
+  SubjectTarget,
   SuggestedAuthor,
   AddedCard,
 } from "../api/community";
@@ -48,7 +50,7 @@ import * as moderation from "../api/moderation";
 import * as pictures from "../api/pictures";
 import type { LinkAnswer, LinkAsk, PictureAsk, PicturePage } from "../api/pictures";
 import type { LinkQuota } from "../api/linkQuota";
-import type { BanLength, QueuedList } from "../api/moderation";
+import type { BanLength, ReportsQueue, SubjectDecision } from "../api/moderation";
 import * as rank from "../api/rank";
 import * as sections from "../api/sections";
 import type { SectionProposal, SectionStats, Topic } from "../api/sections";
@@ -284,7 +286,17 @@ export const refreshPublishedAuthor = (): Promise<{ updated: number }> =>
 export const report = (id: string, request: ReportRequest): Promise<void> =>
   community.report(api, id, request);
 
-export const loadReports = (): Promise<{ reports: QueuedList[] }> => moderation.loadReports(api);
+/** A report about a ranking, a person or their face (CONTRACT, since 03.12.2026). */
+export const reportSubject = (target: ReportTarget, request: ReportRequest): Promise<void> =>
+  community.reportSubject(api, target, request);
+
+export const loadReports = (): Promise<ReportsQueue> => moderation.loadReports(api);
+
+export const settleSubject = (
+  target: SubjectTarget,
+  decision: SubjectDecision,
+  ban: BanLength | null = null,
+): Promise<void> => moderation.settleSubject(api, target, decision, ban);
 
 export const followState = (authorUid: string): Promise<FollowState> =>
   community.followState(api, authorUid);

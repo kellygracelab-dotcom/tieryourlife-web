@@ -9,7 +9,7 @@ import { intentStoreForTests } from "../features/community/afterSignIn";
 import { HIDDEN_KEY } from "../features/community/hidden";
 import type { FollowDeps } from "../features/community/useFollow";
 import { useHiddenStoreForTests } from "../features/community/useHidden";
-import { report } from "../lib/api";
+import { report, reportSubject } from "../lib/api";
 import { memoryStore } from "../lib/storage";
 import { sayOnTheSite, siteNotice } from "../ui/siteNotice";
 import { ProfilePage } from "./ProfilePage";
@@ -22,6 +22,7 @@ vi.mock("../lib/api", () => ({
   followAuthor: vi.fn(),
   unfollowAuthor: vi.fn(),
   report: vi.fn(),
+  reportSubject: vi.fn(),
 }));
 
 const list = (id: string): ListSummary => ({
@@ -347,6 +348,73 @@ describe("ProfilePage", () => {
     expect(await screen.findByRole("link", { name: /List a/ })).toBeInTheDocument();
   });
 
+  // Audit WB11: a person and their face are reported to staff, and the receipt
+  // comes only once the server took the report.
+  it("reports the person and their photo from the menu, the receipt only after the server took it", async () => {
+    load.mockResolvedValue({
+      lists: [{ ...list("a"), authorPhotoUrl: "https://img/face.jpg" }],
+      nextCursor: null,
+    });
+    let accept: () => void = () => undefined;
+    vi.mocked(reportSubject).mockReset();
+    vi.mocked(reportSubject).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          accept = resolve;
+        }),
+    );
+    open();
+    await screen.findByRole("link", { name: /List a/ });
+    await userEvent.click(screen.getByLabelText("More options"));
+    await userEvent.click(screen.getByRole("button", { name: "Report Someone Nice" }));
+    const form = screen.getByRole("dialog", { name: "Report Someone Nice" });
+    await userEvent.click(within(form).getByRole("radio", { name: "Hate or harassment" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Report" }));
+    expect(reportSubject).toHaveBeenCalledExactlyOnceWith(
+      { kind: "author", uid: "u2" },
+      { reason: "hate", note: null },
+    );
+    // On its way: the form waits, busy, and nothing says it was reported.
+    expect(screen.queryByRole("dialog", { name: "Reported" })).toBeNull();
+    expect(within(form).getByRole("button", { name: "Sending…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await act(async () => accept());
+    const receipt = await screen.findByRole("dialog", { name: "Reported" });
+    await userEvent.click(within(receipt).getByRole("button", { name: "Done" }));
+    // Nothing is hidden by it: staff decide.
+    expect(screen.getByRole("link", { name: /List a/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText("More options"));
+    await userEvent.click(screen.getByRole("button", { name: "Report Someone Nice’s photo" }));
+    const photo = screen.getByRole("dialog", { name: "Report Someone Nice’s photo" });
+    await userEvent.click(within(photo).getByRole("radio", { name: "Sexual content" }));
+    await userEvent.click(within(photo).getByRole("button", { name: "Report" }));
+    expect(reportSubject).toHaveBeenLastCalledWith(
+      { kind: "avatar", uid: "u2" },
+      { reason: "sexual", note: null },
+    );
+    await act(async () => accept());
+    expect(await screen.findByRole("dialog", { name: "Reported" })).toBeInTheDocument();
+  });
+
+  it("offers no photo report without a face, and says plainly when nothing is left to report", async () => {
+    vi.mocked(reportSubject).mockReset();
+    vi.mocked(reportSubject).mockRejectedValue(new ApiFailure({ kind: "notFound" }));
+    open();
+    await screen.findByRole("link", { name: /List a/ });
+    await userEvent.click(screen.getByLabelText("More options"));
+    expect(screen.queryByRole("button", { name: /photo/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Report Someone Nice" }));
+    const form = screen.getByRole("dialog", { name: "Report Someone Nice" });
+    await userEvent.click(within(form).getByRole("radio", { name: "Spam or advertising" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Report" }));
+    expect(await screen.findByText("There’s nothing here to report any more.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("offers Hide and Report on each card, as the app's long press does", async () => {
     open();
     await screen.findByRole("link", { name: /List a/ });
@@ -424,8 +492,12 @@ describe("ProfilePage", () => {
     const form = screen.getByRole("dialog", { name: "Report this list" });
     await userEvent.click(within(form).getByRole("radio", { name: "Spam or advertising" }));
     await userEvent.click(within(form).getByRole("button", { name: "Report" }));
-    const receipt = await screen.findByRole("dialog", { name: "Reported, and hidden for you" });
-    await userEvent.click(within(receipt).getByRole("button", { name: "Done" }));
+    // No receipt while the server has not answered: the form waits, busy (audit WB11).
+    expect(screen.queryByRole("dialog", { name: "Reported, and hidden for you" })).toBeNull();
+    expect(within(form).getByRole("button", { name: "Sending…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await act(() => router.navigate("/settings"));
     expect(await screen.findByText("Settings page")).toBeInTheDocument();
     await act(async () => refuse(new Error("offline")));

@@ -79,6 +79,7 @@ import {
   listAtHand,
   preloadNeedsAccount,
   report as sendReport,
+  reportSubject as sendSubjectReport,
   unpublish as unpublishList,
 } from "../lib/api";
 import { isEditorial, isEditorialAuthor } from "../lib/editorial";
@@ -99,6 +100,7 @@ import { wantsMine, wantsResume, wantsSave } from "../features/started/started";
 import { usePlay } from "../features/play/usePlay";
 import type { PlayCard, PlayTier } from "../features/play/board";
 import { AuthorTools, VisitorTools, type Report, type Unpublish } from "./ListPageMenus";
+import { useReporting, type ReportSubject } from "../features/community/useReporting";
 import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
 import "./ListPage.css";
 import { siteOrigin } from "../lib/links";
@@ -294,6 +296,8 @@ const OwnBoard = lazy(
 
 interface ListPageProps {
   report?: Report;
+  /** Where somebody's ranking is reported to staff. */
+  reportSubject?: ReportSubject;
   unpublish?: Unpublish;
   /** Where "Save to my lists" puts the copy; the browser's own boards unless told otherwise. */
   repository?: BoardsRepository;
@@ -365,6 +369,7 @@ export function ListPage(props: ListPageProps) {
 function OpenList({
   list,
   report = sendReport,
+  reportSubject = sendSubjectReport,
   unpublish = unpublishList,
   repository,
   onListChanged,
@@ -461,6 +466,8 @@ function OpenList({
   const rankings = useRankings(list.id);
   // Brief, and gone at the board's next action; the long Undo of a replaced Mine stays.
   const { notice, setNotice, done: clearNotice, acted } = useBoardNotice();
+  // Somebody's ranking reported from the sheet (audit WB11): the page stays, the sheet too.
+  const rankingReports = useReporting({ report, reportSubject, notify: setNotice });
   // The shape the board took on a wide screen, so the header lays itself out
   // to match, and a place in the header for the bar while the pool is under.
   const [boardDock, setBoardDock] = useState<Dock | null>(null);
@@ -1218,9 +1225,16 @@ function OpenList({
           showingMine={shown === "mine" && !peeking}
           onChoose={choose}
           onWithdraw={() => withdraw()}
+          onReport={(ranking) =>
+            rankingReports.startSubject({
+              target: { kind: "ranking", listId: list.id, uid: ranking.uid },
+              name: readerName(ranking.authorName),
+            })
+          }
           onClose={() => setSheet(false)}
         />
       )}
+      {rankingReports.dialog}
       <Snackbar notice={notice} onDone={clearNotice} onBoard />
     </article>
   );

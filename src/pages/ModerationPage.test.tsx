@@ -3,11 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiFailure } from "../api/errors";
-import type { QueuedList } from "../api/moderation";
+import type { QueuedList, QueuedSubject } from "../api/moderation";
 import { SessionContext, type Session } from "../app/session";
 import { resetModeratorForTests } from "../features/moderation/useModerator";
 import { agoText, reasonCounts } from "../features/moderation/queue";
 import { ModerationPage, type LeaveUp, type LoadQueue, type TakeDown } from "./ModerationPage";
+import type { SettleSubject } from "./ModerationPageSubjects";
 
 vi.mock("../lib/api", () => ({
   report: vi.fn(),
@@ -18,6 +19,8 @@ vi.mock("../lib/api", () => ({
   loadReports: vi.fn(),
   takeDownList: vi.fn(),
   leaveListUp: vi.fn(),
+  reportSubject: vi.fn(),
+  settleSubject: vi.fn(),
 }));
 
 const member: Session["account"] = {
@@ -46,12 +49,13 @@ const queued = (listId: string, extra: Partial<QueuedList> = {}): QueuedList => 
 const load = vi.fn<LoadQueue>();
 const takeDown = vi.fn<TakeDown>();
 const leaveUp = vi.fn<LeaveUp>();
+const settle = vi.fn<SettleSubject>();
 
 const open = (account: Session["account"] = member) => {
   const routes: RouteObject[] = [
     {
       path: "/mod",
-      element: <ModerationPage load={load} takeDown={takeDown} leaveUp={leaveUp} />,
+      element: <ModerationPage load={load} takeDown={takeDown} leaveUp={leaveUp} settle={settle} />,
     },
   ];
   render(
@@ -72,6 +76,7 @@ beforeEach(() => {
   load.mockReset();
   takeDown.mockReset();
   leaveUp.mockReset();
+  settle.mockReset();
   resetModeratorForTests();
   localStorage.clear();
 });
@@ -310,5 +315,184 @@ describe("ModerationPage", () => {
     load.mockRejectedValueOnce(new ApiFailure({ kind: "offline" }));
     open({ ...member, uid: "mod2" });
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the reports");
+  });
+});
+
+const subject = (
+  kind: QueuedSubject["kind"],
+  uid: string,
+  extra: Partial<QueuedSubject> = {},
+): QueuedSubject => ({
+  kind,
+  target:
+    kind === "ranking"
+      ? { kind, listId: "abc", uid }
+      : kind === "author"
+        ? { kind, uid }
+        : { kind, uid },
+  listId: kind === "ranking" ? "abc" : null,
+  uid,
+  name: "olena",
+  photoUrl: null,
+  reasons: ["hate", "hate"],
+  notes: ["Slurs"],
+  reportCount: 2,
+  newestAtMs: Date.now(),
+  gone: false,
+  ...extra,
+});
+
+// Audit WB33: reports about a ranking, a person or a face, decided each on its own.
+describe("ModerationPage: rankings, people and photos", () => {
+  const rowOf = (name: string) =>
+    within(screen.getByRole("list", { name: "Rankings, people and photos" }))
+      .getAllByRole("listitem")
+      .find((row) => within(row).queryByRole("heading", { name }) !== null)!;
+
+  it("shows each apart from the lists: what it is, whose, why, how often, and a ranking gone since", async () => {
+    load.mockResolvedValue({
+      reports: [queued("l1")],
+      subjects: [
+        subject("ranking", "u5", { gone: true }),
+        subject("author", "u6", { name: "maks" }),
+        subject("avatar", "u7", { name: "", photoUrl: "https://img/face.jpg" }),
+      ],
+    });
+    open();
+    expect(await screen.findByText("1 list · 9 reports")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("list", { name: "Reports" })).getAllByRole("listitem"),
+    ).toHaveLength(1);
+    const ranking = rowOf("olena’s ranking");
+    expect(ranking).toHaveTextContent("Ranking");
+    expect(ranking).toHaveTextContent("2 reports");
+    expect(ranking).toHaveTextContent("2 · Hate or harassment");
+    expect(ranking).toHaveTextContent("Slurs");
+    expect(ranking).toHaveTextContent("Withdrawn since");
+    expect(within(ranking).getByRole("link", { name: "Open list" })).toHaveAttribute(
+      "href",
+      "/l/abc",
+    );
+    const person = rowOf("maks");
+    expect(person).toHaveTextContent("Person");
+    expect(within(person).getByRole("button", { name: "Ban" })).toBeInTheDocument();
+    expect(within(person).getByRole("link", { name: "Open profile" })).toHaveAttribute(
+      "href",
+      "/u/u6",
+    );
+    const photo = rowOf("Someone");
+    expect(photo).toHaveTextContent("Photo");
+    expect(within(photo).getByRole("button", { name: "Remove the photo" })).toBeInTheDocument();
+  });
+
+  it("shows only lists for a server that sends no subjects", async () => {
+    load.mockResolvedValue({ reports: [queued("l1")] });
+    open();
+    expect(await screen.findByText("1 list · 3 reports")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Rankings, people and photos" })).toBeNull();
+  });
+
+  it("dismisses a ranking with its target as given, and the row goes", async () => {
+    const ranking = subject("ranking", "u5");
+    load.mockResolvedValue({ reports: [], subjects: [ranking, subject("author", "u6")] });
+    settle.mockResolvedValue(undefined);
+    open();
+    await screen.findByRole("list", { name: "Rankings, people and photos" });
+    await userEvent.click(
+      within(rowOf("olena’s ranking")).getByRole("button", { name: "Dismiss" }),
+    );
+    expect(settle).toHaveBeenCalledExactlyOnceWith(ranking.target, "dismiss", null);
+    expect(await screen.findByText("Dismissed. Its reports are cleared.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "olena’s ranking" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "olena" })).toBeInTheDocument();
+  });
+
+  it("removes a photo with a ban chosen inline, or with none", async () => {
+    load.mockResolvedValue({
+      reports: [],
+      subjects: [subject("avatar", "u7"), subject("ranking", "u5")],
+    });
+    settle.mockResolvedValue(undefined);
+    open();
+    await screen.findByRole("list", { name: "Rankings, people and photos" });
+    await userEvent.click(within(rowOf("olena")).getByRole("button", { name: "Remove the photo" }));
+    const panel = screen.getByRole("group", { name: "Take it down. Ban the author?" });
+    expect(within(panel).getByRole("button", { name: "No ban" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(within(panel).getByRole("button", { name: "A month" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Remove the photo" }));
+    expect(settle).toHaveBeenCalledExactlyOnceWith(
+      { kind: "avatar", uid: "u7" },
+      "takedown",
+      "month",
+    );
+    expect(await screen.findByText("Taken down. olena banned for a month.")).toBeInTheDocument();
+
+    await userEvent.click(
+      within(rowOf("olena’s ranking")).getByRole("button", { name: "Withdraw the ranking" }),
+    );
+    const again = screen.getByRole("group", { name: "Take it down. Ban the author?" });
+    await userEvent.click(within(again).getByRole("button", { name: "Withdraw the ranking" }));
+    expect(settle).toHaveBeenLastCalledWith(
+      { kind: "ranking", listId: "abc", uid: "u5" },
+      "takedown",
+      null,
+    );
+    expect(await screen.findByText("Ranking withdrawn.")).toBeInTheDocument();
+  });
+
+  it("takes a person down only by a ban, a week unless chosen, and forever asked once more", async () => {
+    load.mockResolvedValue({ reports: [], subjects: [subject("author", "u6")] });
+    settle.mockResolvedValue(undefined);
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Ban" }));
+    const panel = screen.getByRole("group", { name: "Ban olena for how long?" });
+    expect(within(panel).queryByRole("button", { name: "No ban" })).toBeNull();
+    expect(within(panel).getByRole("button", { name: "A week" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(within(panel).getByRole("button", { name: "Forever" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Ban" }));
+    const confirm = screen.getByRole("dialog", { name: "Ban olena forever?" });
+    expect(settle).not.toHaveBeenCalled();
+    await userEvent.click(within(confirm).getByRole("button", { name: "Ban forever" }));
+    expect(settle).toHaveBeenCalledExactlyOnceWith(
+      { kind: "author", uid: "u6" },
+      "takedown",
+      "forever",
+    );
+    expect(await screen.findByText("olena banned forever.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing to review")).toBeInTheDocument();
+  });
+
+  it("keeps a row whose decision did not go, sends the same again, and says staff are the owner's", async () => {
+    load.mockResolvedValue({
+      reports: [],
+      subjects: [subject("author", "u6"), subject("ranking", "u5", { name: "maks" })],
+    });
+    settle.mockRejectedValueOnce(new ApiFailure({ kind: "unavailable" }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Ban" }));
+    const panel = screen.getByRole("group", { name: "Ban olena for how long?" });
+    await userEvent.click(within(panel).getByRole("button", { name: "A month" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Ban" }));
+    const person = rowOf("olena");
+    expect(await within(person).findByRole("alert")).toHaveTextContent("nothing changed");
+    settle.mockResolvedValueOnce(undefined);
+    await userEvent.click(within(person).getByRole("button", { name: "Try again" }));
+    expect(settle).toHaveBeenNthCalledWith(2, { kind: "author", uid: "u6" }, "takedown", "month");
+    expect(await screen.findByText("olena banned for a month.")).toBeInTheDocument();
+
+    settle.mockRejectedValueOnce(new ApiFailure({ kind: "targetIsModerator" }));
+    const ranking = rowOf("maks’s ranking");
+    await userEvent.click(within(ranking).getByRole("button", { name: "Dismiss" }));
+    expect(await within(ranking).findByRole("alert")).toHaveTextContent(
+      "This is staff: only the owner can act on it.",
+    );
+    expect(within(ranking).queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "maks’s ranking" })).toBeInTheDocument();
   });
 });

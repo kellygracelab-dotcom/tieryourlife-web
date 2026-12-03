@@ -29,6 +29,8 @@ interface RankingsSheetProps {
   showingMine?: boolean;
   onChoose: (ranking: ReaderRanking | null) => void;
   onWithdraw: () => void;
+  /** Reports somebody else's ranking to staff; no Report where not given. */
+  onReport?: (ranking: ReaderRanking) => void;
   onClose: () => void;
 }
 
@@ -118,6 +120,26 @@ function LikeButton({
       onClick={onPress}
     >
       <Icon name="thumb_up" />
+    </button>
+  );
+}
+
+/**
+ * Reporting somebody's ranking to staff (audit WB11): a flag beside its like,
+ * opening the report dialog over the sheet.
+ */
+function ReportButton({ name, onPress }: { name: string | null; onPress: () => void }) {
+  const label =
+    name === null ? strings.rankings.reportUnnamed : fill(strings.rankings.report, { name });
+  return (
+    <button
+      type="button"
+      className="rankings__report"
+      aria-label={label}
+      title={label}
+      onClick={onPress}
+    >
+      <Icon name="flag" />
     </button>
   );
 }
@@ -226,6 +248,7 @@ export function RankingsSheet({
   showingMine = false,
   onChoose,
   onWithdraw,
+  onReport,
   onClose,
 }: RankingsSheetProps) {
   const titleId = useId();
@@ -342,11 +365,17 @@ export function RankingsSheet({
                         </button>
                       )
                     ) : gone ? null : (
-                      <LikeButton
-                        name={name}
-                        liked={ranking.likedByMe === true}
-                        onPress={() => (signedIn ? like(ranking.uid) : askSignIn(ranking.uid))}
-                      />
+                      <>
+                        <LikeButton
+                          name={name}
+                          liked={ranking.likedByMe === true}
+                          onPress={() => (signedIn ? like(ranking.uid) : askSignIn(ranking.uid))}
+                        />
+                        {/* Nobody reports the author's own placing here: it is the list's. */}
+                        {onReport !== undefined && ranking.uid !== list.authorUid && (
+                          <ReportButton name={name} onPress={() => onReport(ranking)} />
+                        )}
+                      </>
                     )
                   }
                 />

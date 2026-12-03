@@ -1,15 +1,22 @@
 import { MediaImage } from "../ui/MediaImage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorOf } from "../api/errors";
-import { BAN_LENGTHS, type BanLength, type QueuedList } from "../api/moderation";
+import {
+  BAN_LENGTHS,
+  type BanLength,
+  type QueuedList,
+  type QueuedSubject,
+  type ReportsQueue,
+} from "../api/moderation";
 import { useSession } from "../app/session";
 import { REASON_TEXT } from "../features/community/reasons";
 import { noteAdminDecision } from "../features/admin/useAdminCounts";
 import { BAN_TEXT, BANNED_FOR, ForeverDialog } from "../features/moderation/bans";
 import { noteReports } from "../features/moderation/useModerator";
 import { useResource } from "../lib/useResource";
-import { leaveListUp, loadReports, takeDownList } from "../lib/api";
-import { agoText, reasonCounts } from "../features/moderation/queue";
+import { leaveListUp, loadReports, settleSubject, takeDownList } from "../lib/api";
+import { SubjectCard, type SettleSubject } from "./ModerationPageSubjects";
+import { agoText, reasonCounts, subjectKey } from "../features/moderation/queue";
 import { localStorageStore } from "../lib/storage";
 import { fill, plural, strings } from "../strings";
 import { Button } from "../ui/Button";
@@ -18,7 +25,7 @@ import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
 import "./ModerationPage.css";
 import { usePageTitle } from "../app/pageTitle";
 
-export type LoadQueue = () => Promise<{ reports: QueuedList[] }>;
+export type LoadQueue = () => Promise<ReportsQueue>;
 export type TakeDown = (id: string, ban: BanLength | null) => Promise<void>;
 export type LeaveUp = (id: string) => Promise<void>;
 
@@ -26,6 +33,7 @@ interface ModerationPageProps {
   load?: LoadQueue;
   takeDown?: TakeDown;
   leaveUp?: LeaveUp;
+  settle?: SettleSubject;
 }
 
 /** Notes shown before "Show N more notes". */
@@ -285,15 +293,19 @@ function Queue({
   load,
   takeDown,
   leaveUp,
+  settle,
 }: {
   uid: string;
   load: LoadQueue;
   takeDown: TakeDown;
   leaveUp: LeaveUp;
+  settle: SettleSubject;
 }) {
   const loadFor = useCallback(() => load(), [load]);
   const { state, retry } = useResource(uid, loadFor);
   const [gone, setGone] = useState<readonly string[]>([]);
+  // Rankings, people and faces decided here, by their row's key.
+  const [settled, setSettled] = useState<readonly string[]>([]);
   const [blur, setBlur] = useState(readBlur);
   const [now] = useState(() => Date.now());
   const [notice, setNotice] = useState<SnackbarNotice | null>(null);
@@ -311,6 +323,17 @@ function Queue({
     const titles = queue.current?.querySelectorAll<HTMLElement>(".queue__title") ?? [];
     (titles[Math.min(at, titles.length - 1)] ?? count.current)?.focus();
   }, [gone]);
+  const subjectQueue = useRef<HTMLUListElement>(null);
+  const subjectLeft = useRef<number | null>(null);
+  useEffect(() => {
+    const at = subjectLeft.current;
+    subjectLeft.current = null;
+    if (at === null) return;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active.isConnected) return;
+    const titles = subjectQueue.current?.querySelectorAll<HTMLElement>(".queue__title") ?? [];
+    (titles[Math.min(at, titles.length - 1)] ?? count.current)?.focus();
+  }, [settled]);
 
   const toggleBlur = () => {
     const next = !blur;
@@ -345,7 +368,14 @@ function Queue({
   }
 
   const items = state.value.reports.filter((item) => !gone.includes(item.listId));
-  const reports = items.reduce((sum, item) => sum + item.reportCount, 0);
+  // An older backend sends no `subjects`: only lists are in its queue.
+  const subjects: QueuedSubject[] = (state.value.subjects ?? []).filter(
+    (item) => !settled.includes(subjectKey(item)),
+  );
+  const reports =
+    items.reduce((sum, item) => sum + item.reportCount, 0) +
+    subjects.reduce((sum, item) => sum + item.reportCount, 0);
+  const nothing = items.length === 0 && subjects.length === 0;
 
   const onDone = (id: string, text: string) => {
     const rest = items.filter((item) => item.listId !== id);
@@ -356,11 +386,18 @@ function Queue({
     setNotice({ text });
   };
 
+  const onSettled = (key: string, text: string) => {
+    subjectLeft.current = subjects.findIndex((item) => subjectKey(item) === key);
+    setSettled((keys) => [...keys, key]);
+    noteAdminDecision();
+    setNotice({ text });
+  };
+
   return (
     <>
       <div className="mod__head">
         <p ref={count} className="mod__count" tabIndex={-1}>
-          {items.length === 0
+          {nothing
             ? strings.mod.nothingPending
             : `${plural(strings.mod.listCount, items.length)} · ${plural(strings.mod.reportCount, reports)}`}
         </p>
@@ -375,26 +412,48 @@ function Queue({
           />
         </label>
       </div>
-      {items.length === 0 ? (
+      {nothing ? (
         <div className="mod__empty">
           <Icon name="shield" className="mod__empty-icon" />
           <p className="mod__empty-title">{strings.mod.emptyTitle}</p>
           <p className="mod__empty-body">{strings.mod.emptyBody}</p>
         </div>
       ) : (
-        <ul ref={queue} className="queue" aria-label={strings.mod.title}>
-          {items.map((item) => (
-            <QueueCard
-              key={item.listId}
-              item={item}
-              blur={blur}
-              now={now}
-              takeDown={takeDown}
-              leaveUp={leaveUp}
-              onDone={(text) => onDone(item.listId, text)}
-            />
-          ))}
-        </ul>
+        items.length > 0 && (
+          <ul ref={queue} className="queue" aria-label={strings.mod.title}>
+            {items.map((item) => (
+              <QueueCard
+                key={item.listId}
+                item={item}
+                blur={blur}
+                now={now}
+                takeDown={takeDown}
+                leaveUp={leaveUp}
+                onDone={(text) => onDone(item.listId, text)}
+              />
+            ))}
+          </ul>
+        )
+      )}
+      {subjects.length > 0 && (
+        <>
+          <h3 className="mod__subjects-title">{strings.mod.subjectsTitle}</h3>
+          <ul ref={subjectQueue} className="queue" aria-label={strings.mod.subjectsTitle}>
+            {subjects.map((item) => {
+              const key = subjectKey(item);
+              return (
+                <SubjectCard
+                  key={key}
+                  item={item}
+                  blur={blur}
+                  now={now}
+                  settle={settle}
+                  onDone={(text) => onSettled(key, text)}
+                />
+              );
+            })}
+          </ul>
+        </>
       )}
       <Snackbar notice={notice} onDone={clearNotice} />
     </>
@@ -413,6 +472,7 @@ export function ModerationPage({
   load = loadReports,
   takeDown = takeDownList,
   leaveUp = leaveListUp,
+  settle = settleSubject,
 }: ModerationPageProps) {
   usePageTitle(strings.mod.title, { inBar: false });
   const { account } = useSession();
@@ -422,7 +482,13 @@ export function ModerationPage({
       <h2 className="mod__title">{strings.mod.title}</h2>
       {account?.kind === "guest" && <NotAvailable />}
       {account?.kind === "signedIn" && (
-        <Queue uid={account.uid} load={load} takeDown={takeDown} leaveUp={leaveUp} />
+        <Queue
+          uid={account.uid}
+          load={load}
+          takeDown={takeDown}
+          leaveUp={leaveUp}
+          settle={settle}
+        />
       )}
     </section>
   );

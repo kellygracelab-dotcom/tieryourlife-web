@@ -97,6 +97,43 @@ describe("ReportDialog", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // Audit WB11: the receipt only once the server took it; until then the form waits.
+  it("waits while the report is on its way: Report busy, nothing sent twice, no receipt", async () => {
+    const props = { authorName: "danylo", send: vi.fn(), onClose: vi.fn() };
+    const { rerender } = render(<ReportDialog state="open" {...props} />);
+    const form = screen.getByRole("dialog", { name: "Report this list" });
+    await userEvent.click(within(form).getByRole("radio", { name: "Spam or advertising" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Report" }));
+    rerender(<ReportDialog state="sending" {...props} />);
+    const busy = within(form).getByRole("button", { name: "Sending…" });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(within(form).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    // The choice stays while it waits.
+    expect(within(form).getByRole("radio", { name: "Spam or advertising" })).toBeChecked();
+    await userEvent.click(busy);
+    expect(props.send).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: "Reported, and hidden for you" })).toBeNull();
+  });
+
+  it("says what a person's report is about, and that nothing is hidden by it", async () => {
+    const words = {
+      title: "Report olena",
+      body: "Tell us what’s wrong. You can add a note.",
+      byHand: "A person reads every report and decides what happens.",
+      sentTitle: "Reported",
+      sentBody: "Thank you. Nothing changes until a person has looked at it.",
+    };
+    const props = { authorName: "olena", send: vi.fn(), onClose: vi.fn(), words };
+    const { rerender } = render(<ReportDialog state="open" {...props} />);
+    expect(screen.getByRole("dialog", { name: "Report olena" })).toHaveTextContent(
+      "decides what happens",
+    );
+    rerender(<ReportDialog state="sent" {...props} />);
+    expect(screen.getByRole("dialog", { name: "Reported" })).toHaveTextContent(
+      "Nothing changes until a person has looked at it.",
+    );
+  });
+
   it("asks nobody to sign in: a guest's report goes as an account's does", async () => {
     const { send } = open("open");
     expect(screen.queryByRole("dialog", { name: /sign in/i })).toBeNull();
