@@ -1984,4 +1984,25 @@ export const en = {
     openInCommunity: "Open in Community",
     settings: "Publishing settings",
   },
+  // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
+  rules: {
+    title: "Rules for what you post on TierYourLife",
+    intro: "Before anything of yours goes public, read and accept these rules.",
+    rule1:
+      "What you publish (lists, rankings, the cards and pictures in them, topic and section names, your name and photo on them) is public: anybody can see it, under your name.",
+    rule2:
+      "Post only what you may share: your own photographs, or pictures whose owner or licence allows it. Never anybody’s private details (an address, a phone number, a private photo).",
+    rule3: "No sexual content or nudity.",
+    rule4:
+      "No hate, harassment or bullying: nothing that attacks or demeans people for who they are, and no threats.",
+    rule5: "No graphic violence, and nothing that promotes self-harm, terrorism or crime.",
+    rule6: "No spam, scams or impersonation.",
+    rule7:
+      "Report anything that breaks these rules. The team may hide or remove it and may stop an account from posting.",
+    accept: "Accept and continue",
+    accepting: "Accepting…",
+    notNow: "Not now",
+    failed: "The rules could not be accepted. Check the connection and try again.",
+    declined: "Nothing was made public. It goes out once you accept the rules for public content.",
+  },
 } as const;

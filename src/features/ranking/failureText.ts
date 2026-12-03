@@ -25,6 +25,9 @@ export function rankFailureText(error: ApiError): string {
     case "sourceChanged":
     case "conflict":
       return strings.rank.failedChanged;
+    case "rulesNotAccepted":
+    case "rulesChanged":
+      return strings.rules.declined;
     case "banned":
       return rankBanText(error.until);
     default:

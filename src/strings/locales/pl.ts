@@ -2196,6 +2196,29 @@ const pl: Translation = {
     openInCommunity: "Otwórz w społeczności",
     settings: "Ustawienia publikacji",
   },
+  // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
+  rules: {
+    title: "Zasady dotyczące tego, co publikujesz w TierYourLife",
+    intro: "Zanim cokolwiek od Ciebie stanie się publiczne, przeczytaj i zaakceptuj te zasady.",
+    rule1:
+      "To, co publikujesz (listy, rankingi, karty i obrazy w nich, nazwy tematów i sekcji, Twoje imię i zdjęcie przy nich), jest publiczne: każdy może to zobaczyć, pod Twoim imieniem.",
+    rule2:
+      "Publikuj tylko to, co wolno Ci udostępniać: własne zdjęcia lub obrazy, na które pozwala ich właściciel albo licencja. Nigdy prywatnych danych kogokolwiek (adresu, numeru telefonu, prywatnego zdjęcia).",
+    rule3: "Żadnych treści seksualnych ani nagości.",
+    rule4:
+      "Żadnej nienawiści, nękania ani prześladowania: nic, co atakuje lub poniża ludzi za to, kim są, i żadnych gróźb.",
+    rule5:
+      "Żadnej drastycznej przemocy i niczego, co promuje samookaleczanie, terroryzm lub przestępstwa.",
+    rule6: "Żadnego spamu, oszustw ani podszywania się.",
+    rule7:
+      "Zgłaszaj wszystko, co łamie te zasady. Zespół może to ukryć lub usunąć i może zablokować kontu możliwość publikowania.",
+    accept: "Zaakceptuj i kontynuuj",
+    accepting: "Akceptowanie…",
+    notNow: "Nie teraz",
+    failed: "Nie udało się zaakceptować zasad. Sprawdź połączenie i spróbuj ponownie.",
+    declined:
+      "Nic nie zostało opublikowane. Pojawi się, gdy zaakceptujesz zasady dotyczące treści publicznych.",
+  },
 };
 
 export default pl;

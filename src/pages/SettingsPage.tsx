@@ -20,6 +20,7 @@ import { DataCard } from "../features/boards/DataCard";
 import { owners } from "../features/boards/owners";
 import { PHONE, useMedia } from "../features/play/media";
 import { forgetKeptOf } from "../features/ranking/kept";
+import { forgetRulesOf } from "../lib/rulesGate";
 import { useHidden } from "../features/community/useHidden";
 import { useSession, useShowFace } from "../app/session";
 import { SignInButton } from "../app/SignInButton";
@@ -387,6 +388,7 @@ export function SettingsPage({
     if (account?.kind === "signedIn") {
       owners.forget(account.uid);
       forgetKeptOf(localStorageStore, account.uid);
+      forgetRulesOf(account.uid);
     }
     await signOut().catch(() => undefined);
     await navigate("/", { state: { accountDeleted: true } });
