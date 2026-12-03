@@ -266,7 +266,12 @@ describe("api", () => {
     ["withdrawListRanking", () => withdrawListRanking("abc"), "DELETE", "/lists/abc/rankings/mine"],
     ["takeDownList", () => takeDownList("abc", "week"), "POST", "/lists/abc/takedown"],
     ["leaveListUp", () => leaveListUp("abc"), "POST", "/lists/abc/dismiss"],
-    ["eraseMyAccount", () => eraseMyAccount(), "DELETE", "/boards/account"],
+    [
+      "eraseMyAccount",
+      () => eraseMyAccount({ uid: "u1", isCurrent: () => true, idToken: async () => "t" }),
+      "DELETE",
+      "/boards/account",
+    ],
   ] as const)("%s goes through the one client", async (_, call, method, path) => {
     mocks.request.mockClear();
     await call();
