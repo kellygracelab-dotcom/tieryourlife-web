@@ -191,20 +191,20 @@ test("keeps local edits after PUBLICATION_CHANGED and retries the same publicati
   await showRankedList(page, hasTouch);
   await expect(header.locator(".publish-button__word")).toHaveText("Update");
   let refusedBody: unknown;
-  await page.route(
-    "**/lists/L1",
-    async (route) => {
-      refusedBody = route.request().postDataJSON();
-      return route.fulfill({
-        status: 409,
-        json: {
-          code: "PUBLICATION_CHANGED",
-          error: "The list changed while publishing. Try again.",
-        },
-      });
-    },
-    { times: 1 },
-  );
+  let refused = false;
+  await page.route("**/lists/L1", async (route) => {
+    // Only the Update is refused, once: a read of the list on the way goes on as it would.
+    if (refused || route.request().method() !== "POST") return route.fallback();
+    refused = true;
+    refusedBody = route.request().postDataJSON();
+    return route.fulfill({
+      status: 409,
+      json: {
+        code: "PUBLICATION_CHANGED",
+        error: "The list changed while publishing. Try again.",
+      },
+    });
+  });
   // Update goes from the header in the background; refused, Update is there
   // again with one line and Try again, no window (publish-update-speed BRIEF, 4).
   await press(header, hasTouch);

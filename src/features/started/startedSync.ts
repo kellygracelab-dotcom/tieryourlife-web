@@ -12,7 +12,13 @@ import { decodeGame, encodeGame, EXPIRES_AFTER, playKey } from "../play/savedGam
 import { fromSynced, toSynced } from "../play/syncedGames";
 import { KEPT_PREFIX } from "../ranking/kept";
 import { draftKey, type Draft } from "../tierboard/draft";
-import { listGameBoardKey, startedIdsOf } from "../../lib/startedKeys";
+import {
+  listGameBoardKey,
+  startedGoneAt,
+  startedGoneIdsOf,
+  startedGoneKey,
+  startedIdsOf,
+} from "../../lib/startedKeys";
 
 /**
  * The begun lists of a signed-in person, kept with the account so Continue is
@@ -27,6 +33,10 @@ import { listGameBoardKey, startedIdsOf } from "../../lib/startedKeys";
 const POOL = "pool";
 /** A list's game, as `uid` keeps it here. */
 const gameKey = (listId: string, uid: string) => playKey(listGameBoardKey(listId, uid));
+/** This device's copy is the account's: taken in or sent up from here, not taken away or put aside. */
+const claimed = (known: Known | undefined): known is Known =>
+  known !== undefined && !known.removed && !known.aside && known.pushed !== undefined;
+
 /** What this device knows of the account's copies, per account. */
 export const startedSyncKey = (uid: string) => `tyl:started-sync:${uid}`;
 
@@ -240,6 +250,14 @@ export async function syncStarted({
     if (!stillWanted()) throw new Stop();
     store.write(startedSyncKey(uid), JSON.stringify(memory));
   };
+  /** When the list left Continue here, while the account has not heard it (audit WB15: W10). */
+  const goneAt = (listId: string) => startedGoneAt(store, listId, uid);
+  /** The account heard it, or the list is back in Continue: when it left is no longer kept. */
+  const settled = (listId: string) => {
+    if (goneAt(listId) === null) return;
+    if (!stillWanted()) throw new Stop();
+    store.remove(startedGoneKey(listId, uid));
+  };
 
   /** The account's record taken in here; `forced` when this device's version lost a write. */
   const takeIn = (record: StartedRecord, forced: boolean) => {
@@ -258,7 +276,22 @@ export async function syncStarted({
         memory.lists[listId] = { ...known, updatedAt: record.updatedAt };
         return;
       }
+      // Out of Continue here later than that change there: the removal goes up next, over it (audit WB15: W10).
+      const left = goneAt(listId);
+      if (
+        left !== null &&
+        claimed(known) &&
+        here?.shown !== true &&
+        !isTombstone(record) &&
+        left >= record.changedAt
+      ) {
+        memory.lists[listId] = { ...known, updatedAt: record.updatedAt };
+        return;
+      }
     }
+    // Out of Continue here earlier than that change there: the later change is kept, and said so.
+    const undone = goneAt(listId) !== null && claimed(known) && here?.shown !== true;
+    settled(listId);
     if (isTombstone(record)) {
       if (here !== null && here.shown) {
         removeHere(store, uid, listId);
@@ -278,7 +311,9 @@ export async function syncStarted({
     report.changed = true;
     const after = localOf(store, uid, listId, saved, now);
     // A version of this device's gave way: a write of its that lost, or one shown here that changed there.
-    if (forced || (here !== null && here.shown && here.print !== after?.print)) report.replaced++;
+    if (forced || undone || (here !== null && here.shown && here.print !== after?.print)) {
+      report.replaced++;
+    }
     memory.lists[listId] = { updatedAt: record.updatedAt, pushed: after?.print ?? "" };
   };
 
@@ -300,6 +335,17 @@ export async function syncStarted({
   };
 
   try {
+    // A list that left Continue here since the last run keeps when, the first time a run sees it:
+    // a read after an offline removal compares it with the account's changes (audit WB15: W10).
+    for (const [listId, known] of Object.entries(memory.lists)) {
+      if (!claimed(known) || goneAt(listId) !== null) continue;
+      const here = localOf(store, uid, listId, saved, now);
+      if (here?.shown === true) continue;
+      if (!stillWanted()) throw new Stop();
+      const at = here !== null && here.print !== known.pushed ? here.content.changedAt : now;
+      store.write(startedGoneKey(listId, uid), String(at));
+    }
+
     const page = await api.load(memory.since);
     for (const record of [...page.started, ...page.removed].sort(
       (a, b) => a.updatedAt - b.updatedAt,
@@ -310,11 +356,17 @@ export async function syncStarted({
     remember();
 
     // This account's begun lists only: another person's on this browser are never sent up as its (audit WB03).
-    const ids = new Set([...startedIdsOf(store, uid), ...Object.keys(memory.lists)]);
+    const ids = new Set([
+      ...startedIdsOf(store, uid),
+      ...Object.keys(memory.lists),
+      ...startedGoneIdsOf(store, uid),
+    ]);
     for (const listId of ids) {
       const here = localOf(store, uid, listId, saved, now);
       const known = memory.lists[listId];
       if (here !== null && here.shown) {
+        // Back in Continue here (Undo, or begun again): its removal is not to go up.
+        settled(listId);
         if (known !== undefined && !known.removed && !known.aside && known.pushed === here.print) {
           continue;
         }
@@ -327,18 +379,20 @@ export async function syncStarted({
         remember();
         continue;
       }
-      // Gone from Continue here, there still: it goes there too, saying why.
-      if (known === undefined || known.removed || known.aside || known.pushed === undefined) {
+      // Gone from Continue here, there still: it goes there too, saying why and when.
+      if (!claimed(known)) {
+        settled(listId);
         continue;
       }
       const reason = here?.reason ?? "discard";
       try {
-        const answer = await api.forget(listId, reason, known.updatedAt, now);
+        const answer = await api.forget(listId, reason, known.updatedAt, goneAt(listId) ?? now);
         memory.lists[listId] = { updatedAt: answer.updatedAt, removed: true };
       } catch (failure) {
         lost(failure, listId, null);
       }
       remember();
+      settled(listId);
     }
   } catch (reason) {
     if (!(reason instanceof Stop) && failureOf(reason) === null) throw reason;

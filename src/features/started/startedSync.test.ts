@@ -13,7 +13,7 @@ import { decodeGame, encodeGame, playKey } from "../play/savedGames";
 import { KEPT_PREFIX } from "../ranking/kept";
 import { draftKey } from "../tierboard/draft";
 import { listGameBoardKey } from "../../lib/startedKeys";
-import { startedLists } from "./started";
+import { discardStarted, startedLists } from "./started";
 import { startedSyncKey, syncStarted, type StartedApi } from "./startedSync";
 
 const UID = "u1";
@@ -268,6 +268,104 @@ describe("the account's Continue", () => {
     begin(site, "a", 3, NOW + 1);
     await run(site, server.api);
     expect(server.calls).toContain("PUT a null");
+  });
+});
+
+// Audit WB15/W10 (03.12): a Discard or a completion made offline came back with the connection.
+describe("a list taken out of Continue while offline", () => {
+  /** The site and the phone with list "a" begun on the site and taken in by the phone. */
+  async function bothHave() {
+    const server = account();
+    const site = memoryStore();
+    const phone = memoryStore();
+    begin(site, "a", 3, NOW);
+    await run(site, server.api);
+    await run(phone, server.api);
+    return { server, site, phone };
+  }
+
+  /** The phone changes the list at `at` while the site is offline, and its change reaches the account. */
+  async function phoneEdits(server: ReturnType<typeof account>, phone: KeyValueStore, at: number) {
+    server.failWith(null);
+    begin(phone, "a", 4, at);
+    await run(phone, server.api);
+  }
+
+  /** Every way of looking: both devices after the run, a second pass, and a cold open of each store. */
+  async function everywhere(server: ReturnType<typeof account>, ...stores: KeyValueStore[]) {
+    const seen: string[][] = [];
+    for (let pass = 0; pass < 2; pass++) {
+      for (const store of stores) {
+        await run(store, server.api);
+        seen.push(shown(store));
+      }
+    }
+    // A fresh device reading the account, and each store read again by a sync that starts anew.
+    const fresh = memoryStore();
+    await run(fresh, server.api);
+    seen.push(shown(fresh));
+    return seen;
+  }
+
+  it("offlineDiscardOrCompletionReachesEveryDevice", async () => {
+    // Discarded offline at NOW + 20; the phone's change at NOW + 10 is earlier and lands meanwhile.
+    {
+      const { server, site, phone } = await bothHave();
+      server.failWith({ kind: "offline" });
+      discardStarted(site, "a", UID, NOW + 20);
+      expect((await run(site, server.api)).stopped).toBe(true);
+      await phoneEdits(server, phone, NOW + 10);
+      await run(site, server.api);
+      expect(server.records.get("a")).toMatchObject({ removed: "discard" });
+      expect(await everywhere(server, site, phone)).toEqual([[], [], [], [], []]);
+    }
+    // Completed offline (every card placed at NOW + 20); the same earlier change lands meanwhile.
+    {
+      const { server, site, phone } = await bothHave();
+      server.failWith({ kind: "offline" });
+      begin(site, "a", 10, NOW + 20);
+      expect((await run(site, server.api)).stopped).toBe(true);
+      await phoneEdits(server, phone, NOW + 10);
+      await run(site, server.api);
+      expect(server.records.get("a")).toMatchObject({ removed: "done" });
+      expect(await everywhere(server, site, phone)).toEqual([[], [], [], [], []]);
+    }
+    // A change on the phone after the Discard is the later one: it stays, on both.
+    {
+      const { server, site, phone } = await bothHave();
+      server.failWith({ kind: "offline" });
+      discardStarted(site, "a", UID, NOW + 20);
+      await run(site, server.api);
+      await phoneEdits(server, phone, NOW + 30);
+      await run(site, server.api);
+      expect(server.records.get("a")).toMatchObject({ placed: 4 });
+      expect(await everywhere(server, site, phone)).toEqual([
+        ["a:4"],
+        ["a:4"],
+        ["a:4"],
+        ["a:4"],
+        ["a:4"],
+      ]);
+    }
+  });
+
+  it("keeps a list whose offline Discard was undone, and sends nothing of the Discard", async () => {
+    const { server, site, phone } = await bothHave();
+    server.failWith({ kind: "offline" });
+    const undo = discardStarted(site, "a", UID, NOW + 20);
+    await run(site, server.api);
+    undo();
+    server.failWith(null);
+    server.calls.length = 0;
+    await run(site, server.api);
+    expect(server.calls.filter((call) => !call.startsWith("GET"))).toEqual([]);
+    expect(await everywhere(server, site, phone)).toEqual([
+      ["a:3"],
+      ["a:3"],
+      ["a:3"],
+      ["a:3"],
+      ["a:3"],
+    ]);
   });
 });
 

@@ -6,6 +6,8 @@ import {
   moveStartedIn,
   settleStartedOwners,
   STARTED_SYNC_PREFIX,
+  startedGoneIdsOf,
+  startedGoneKey,
   startedIdsOf,
   startedKeysOf,
 } from "../../lib/startedKeys";
@@ -81,8 +83,12 @@ describe("whose begun lists are whose (audit WB03, W02)", () => {
     begun(store, "x", "a1", true);
     begun(store, "x", "b2");
     memoryOf(store, "a1", { x: { updatedAt: 1 } });
+    store.write(startedGoneKey("y", "a1"), "5");
+    store.write(startedGoneKey("y", "b2"), "5");
     forgetStartedOf(store, "a1");
     expect(startedIdsOf(store, "a1")).toEqual([]);
+    expect(startedGoneIdsOf(store, "a1")).toEqual([]);
+    expect(startedGoneIdsOf(store, "b2")).toEqual(["y"]);
     expect(store.read("play:list@a1:x")).toBeNull();
     expect(store.read(`${STARTED_SYNC_PREFIX}a1`)).toBeNull();
     expect(startedIdsOf(store, "b2")).toEqual(["x"]);
