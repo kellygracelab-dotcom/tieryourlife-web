@@ -1953,6 +1953,28 @@ const tr: Translation = {
     openInCommunity: "Toplulukta aç",
     settings: "Yayın ayarları",
   },
+  // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
+  rules: {
+    title: "TierYourLife’ta paylaştıkların için kurallar",
+    intro: "Sana ait herhangi bir şey herkese açık olmadan önce bu kuralları oku ve kabul et.",
+    rule1:
+      "Yayımladığın her şey (listeler, sıralamalar, içlerindeki kartlar ve görseller, konu ve bölüm adları, üzerlerindeki adın ve fotoğrafın) herkese açıktır: herkes görebilir, senin adınla.",
+    rule2:
+      "Yalnızca paylaşma hakkın olanı paylaş: kendi fotoğrafların veya sahibinin ya da lisansının izin verdiği görseller. Hiçbir zaman kimsenin özel bilgilerini (adres, telefon numarası, özel bir fotoğraf) paylaşma.",
+    rule3: "Cinsel içerik ve çıplaklık yok.",
+    rule4:
+      "Nefret, taciz ve zorbalık yok: insanlara kim oldukları için saldıran ya da onları aşağılayan hiçbir şey ve tehdit yok.",
+    rule5: "Aşırı şiddet yok ve kendine zarar vermeyi, terörü ya da suçu özendiren hiçbir şey yok.",
+    rule6: "Spam, dolandırıcılık ve başkasının kimliğine bürünme yok.",
+    rule7:
+      "Bu kuralları ihlal eden her şeyi bildir. Ekip bunu gizleyebilir ya da kaldırabilir ve bir hesabın paylaşım yapmasını engelleyebilir.",
+    accept: "Kabul et ve devam et",
+    accepting: "Kabul ediliyor…",
+    notNow: "Şimdi değil",
+    failed: "Kurallar kabul edilemedi. Bağlantını kontrol edip tekrar dene.",
+    declined:
+      "Hiçbir şey herkese açılmadı. Herkese açık içerik kurallarını kabul ettiğinde yayımlanır.",
+  },
 };
 
 export default tr;

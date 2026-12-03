@@ -32,6 +32,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { ScopeChip } from "../ui/ScopeChip";
 import { sayOnTheSite, siteNotice, subscribeToSiteNotice } from "../ui/siteNotice";
+import { RulesHost } from "../features/rules/RulesDialog";
 import { SiteSnackbar } from "../ui/Snackbar";
 import { documentTitleOf, PageTitleContext, TITLE_AFTER_PX, type PageName } from "./pageTitle";
 import { useScrollCatchUp } from "./scrollCatchUp";
@@ -602,6 +603,8 @@ export function Shell() {
       {(location.pathname === "/b/new" ||
         !/^\/(b\/|l\/|admin(?:\/|$)|s$)/.test(location.pathname)) && <ShellBackGuard />}
       <SiteSnackbar notice={outlived} onDone={clearSiteNotice} />
+      {/* Asked before anything of one's own first goes public (audit WB10). */}
+      <RulesHost />
     </div>
   );
 }

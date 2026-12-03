@@ -1,0 +1,14 @@
+.rules__list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-inline-start: 1.4em;
+}
+
+.rules__failed {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--error) 16%, var(--surface));
+  color: var(--ink);
+}
