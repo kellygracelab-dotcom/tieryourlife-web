@@ -1945,7 +1945,7 @@ describe("BoardPage: one's own list from its ⋮ menu", () => {
     expect(within(ask).getByRole("button", { name: "Cancel" })).toHaveFocus();
     await userEvent.click(within(ask).getByRole("button", { name: "Take it down" }));
     await waitFor(() => expect(repository.get("films")?.publishedId).toBeNull());
-    expect(publishing.unpublish).toHaveBeenCalledWith("L1");
+    expect(publishing.unpublish).toHaveBeenCalledWith("L1", expect.objectContaining({ uid: "me" }));
     await waitFor(() => expect(said()).toHaveTextContent("Unpublished. The link no longer works."));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(headerPublish()).toHaveAccessibleName("Publish");
@@ -1989,7 +1989,9 @@ describe("BoardPage: one's own list from its ⋮ menu", () => {
     await act(async () => undefined);
     expect(unpublish).not.toHaveBeenCalled();
     await act(async () => answer({ id: "L1" }));
-    await waitFor(() => expect(unpublish).toHaveBeenCalledWith("L1"));
+    await waitFor(() =>
+      expect(unpublish).toHaveBeenCalledWith("L1", expect.objectContaining({ uid: "me" })),
+    );
     await waitFor(() => expect(repository.get("films")?.publishedId).toBeNull());
     expect(republish).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Updated in Community")).toBeNull();

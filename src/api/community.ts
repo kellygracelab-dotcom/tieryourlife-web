@@ -286,8 +286,15 @@ export interface AddedCard {
 }
 
 /** Takes the caller's own placing of a list down; the backend answers 204 either way. */
-export function withdrawListRanking(client: ApiClient, listId: string): Promise<void> {
-  return client.request<void>("DELETE", `/lists/${encodeURIComponent(listId)}/rankings/mine`);
+export function withdrawListRanking(
+  client: ApiClient,
+  listId: string,
+  action?: AccountAction,
+): Promise<void> {
+  const path = `/lists/${encodeURIComponent(listId)}/rankings/mine`;
+  return action === undefined
+    ? client.request<void>("DELETE", path)
+    : client.request<void>("DELETE", path, { action });
 }
 
 export interface SuggestedAuthor {

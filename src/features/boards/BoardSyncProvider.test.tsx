@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import type { AccountAction } from "../../api/client";
 import { StrictMode, useEffect, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -487,6 +488,33 @@ describe("BoardSyncProvider", () => {
     expect(syncRecords(store, "me").all()).toEqual([]);
     expect(syncRecords(store, "me").lastSyncedAt()).toBeNull();
     expect(screen.getByTestId("probe")).toHaveTextContent("in idle - on");
+  });
+
+  // Audit WB02/W03 (03.12): the account's side of a run is made from the
+  // sign-in of the account it runs for; with another one here, nothing is asked.
+  it("makes each run's calls from the sign-in of its own account, and runs none without it", async () => {
+    const store = memoryStore();
+    const repository = boardsRepository(store);
+    repository.save(newBoard("a", "A", 1, uids()));
+    const { api, keeps } = fakeApi();
+    const action: AccountAction = { uid: "me", isCurrent: () => true, idToken: async () => "t" };
+    const captureAction = vi.fn((uid: string) => (uid === "me" ? action : null));
+    const madeFor = vi.fn((_given: AccountAction) => api);
+    show(signedIn, { children: null, repository, store, api: madeFor, captureAction });
+    await waitFor(() => expect(keeps).toHaveLength(1));
+    expect(captureAction).toHaveBeenCalledWith("me");
+    expect(madeFor).toHaveBeenCalledWith(action);
+    cleanup();
+
+    // Signed in as somebody else by the time it would start: nothing goes out.
+    const nobody = vi.fn((_uid: string) => null);
+    const elsewhere = fakeApi();
+    const made = vi.fn((_given: AccountAction) => elsewhere.api);
+    show(signedIn, { children: null, repository, store, api: made, captureAction: nobody });
+    await settle();
+    expect(nobody).toHaveBeenCalledWith("me");
+    expect(made).not.toHaveBeenCalled();
+    expect(elsewhere.keeps).toEqual([]);
   });
 
   it("switching off stops after the answer in flight when another account signs in meanwhile", async () => {
