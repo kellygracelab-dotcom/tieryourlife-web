@@ -9,7 +9,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import type { AccountAction } from "../../api/client";
+import { errorOf } from "../../api/errors";
 import { useSession } from "../../app/session";
+import { captureAccountAction } from "../../lib/accountAction";
 import { forgetBoard, keepBoard, loadBoardIndex, loadKeptBoard, loadMyLists } from "../../lib/api";
 import { ownPictureRef } from "../../lib/privatePictureRef";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
@@ -54,17 +57,24 @@ const withoutPlay = (boards: readonly Board[]): Map<string, string> =>
 const sameBoards = (one: Map<string, string>, other: Map<string, string>): boolean =>
   one.size === other.size && [...one].every(([uid, text]) => other.get(uid) === text);
 
-const siteApi: BoardsApi = {
-  index: (after) => loadBoardIndex(after),
-  board: (uid) => loadKeptBoard(uid),
-  keep: (uid, request) => keepBoard(uid, request),
-  forget: (uid, removal) => forgetBoard(uid, removal),
+/**
+ * The account's side for one run, every call as the account the run started
+ * for: its token, a retry's refreshed one included, is that sign-in's, and a
+ * call once somebody else is signed in is not sent. A write that outlived a
+ * change of account went out with the next account's token before, and that
+ * account kept the board (audit WB02/W03, 03.12).
+ */
+export const siteApiFor = (action: AccountAction): BoardsApi => ({
+  index: (after) => loadBoardIndex(after, action),
+  board: (uid) => loadKeptBoard(uid, action),
+  keep: (uid, request) => keepBoard(uid, request, action),
+  forget: (uid, removal) => forgetBoard(uid, removal, action),
   published: () =>
-    loadMyLists().then(
+    loadMyLists(action).then(
       ({ lists }) => lists.map(publishedEntryOf),
       () => null,
     ),
-};
+});
 
 /** Where one of the person's own pictures can be seen from: the file in their folder. */
 const resolveOwnPicture = (uid: string) => (pictureId: string) =>
@@ -75,7 +85,10 @@ interface BoardSyncProviderProps {
   repository?: BoardsRepository;
   store?: KeyValueStore;
   owners?: BoardOwners;
-  api?: BoardsApi;
+  /** The account's side: as it is, or made for each run from the sign-in it started under. */
+  api?: BoardsApi | ((action: AccountAction) => BoardsApi);
+  /** The sign-in a run belongs to; none when the account here is no longer `uid`. */
+  captureAction?: (uid: string) => AccountAction | null;
   resolvePicture?: (uid: string) => (pictureId: string) => Promise<string | null>;
   deviceName?: string | null;
   now?: () => number;
@@ -126,7 +139,9 @@ async function stopBackingUp({
     const { forgetAccountCopies, SyncCancelled } = await engine();
     // A deletion stopped because the account changed under it, as the caller is told it.
     await forgetAccountCopies(api, records, stillMine).catch((reason: unknown) => {
-      throw reason instanceof SyncCancelled ? new AccountChanged() : reason;
+      throw reason instanceof SyncCancelled || errorOf(reason).kind === "notSignedIn"
+        ? new AccountChanged()
+        : reason;
     });
   }
   keepBackUp(store, uid, false);
@@ -175,7 +190,8 @@ function ForAccount({
   // that outlived a sign-out still lands with the account it belongs to.
   repository = uid === null ? owners.boards : owners.of(uid),
   store = localStorageStore,
-  api = siteApi,
+  api = siteApiFor,
+  captureAction = captureAccountAction,
   resolvePicture = resolveOwnPicture,
   deviceName = typeof navigator === "undefined" ? null : deviceNameOf(navigator.userAgent),
   now = Date.now,
@@ -186,6 +202,13 @@ function ForAccount({
   publish: (controls: { uid: string | null; value: BoardSyncControls }) => void;
 }) {
   const [backUp, setBackUpState] = useState(() => uid === null || readBackUp(store, uid));
+  // The account's side for what starts now, bound to the sign-in that is this
+  // mount's account; none once another is here.
+  const accountApi = useCallback((): BoardsApi | null => {
+    if (typeof api !== "function") return api;
+    const action = uid === null ? null : captureAction(uid);
+    return action === null ? null : api(action);
+  }, [api, captureAction, uid]);
   // The switch as it is now, not as the render a run was made in saw it: a
   // timer set before switching off calls that render's run, and it fired
   // between the end of switching off and the next render. The copy just
@@ -235,14 +258,17 @@ function ForAccount({
       again.current = true;
       return running.current;
     }
+    const sides = accountApi();
+    if (sides === null) return Promise.resolve();
     const started = epoch.current;
     const stillWanted = () => mounted.current && epoch.current === started;
-    setStatus("syncing");
     const promise = oneTabAtATime(async () => {
+      // Once this tab has its turn: a run waiting for another tab's is not yet syncing.
+      if (stillWanted()) setStatus("syncing");
       const { syncBoards } = await engine();
       return syncBoards({
         repository,
-        api,
+        api: sides,
         records,
         deviceName,
         now,
@@ -282,7 +308,7 @@ function ForAccount({
       });
     running.current = promise;
     return promise;
-  }, [uid, records, backUp, repository, api, deviceName, now, resolvePicture]);
+  }, [uid, records, backUp, repository, accountApi, deviceName, now, resolvePicture]);
   useEffect(() => {
     runAgain.current = run;
   }, [run]);
@@ -347,11 +373,15 @@ function ForAccount({
   const moveIn = useCallback(async () => {
     if (question === null) return;
     // Both sets survive in use; only the two have to be tellable apart first.
-    const theirs = await accountTitles(api).catch(() => new Set<string>());
+    const sides = accountApi();
+    const theirs =
+      sides === null
+        ? new Set<string>()
+        : await accountTitles(sides).catch(() => new Set<string>());
     owners.moveIn(question.owner, (title) =>
       theirs.has(title) ? markedTitle(title, strings.sync.fromThisDevice) : null,
     );
-  }, [question, api, owners]);
+  }, [question, accountApi, owners]);
 
   const turnOn = useCallback(() => {
     if (uid !== null) keepBackUp(store, uid, true);
@@ -362,6 +392,9 @@ function ForAccount({
 
   const turnOff = useCallback(() => {
     if (uid === null) return Promise.resolve();
+    // Deleting the account's copies is that account's: not asked as anybody else.
+    const sides = accountApi();
+    if (sides === null) return Promise.reject(new AccountChanged());
     // Nothing more goes up from here, and a run in flight stops at its next check.
     stopping.current = true;
     epoch.current++;
@@ -369,7 +402,7 @@ function ForAccount({
       store,
       uid,
       records,
-      api,
+      api: sides,
       stillMine: bound(),
       inFlight: running.current,
       onRunEnded: () => setStatus("idle"),
@@ -383,7 +416,7 @@ function ForAccount({
     }).finally(() => {
       stopping.current = false;
     });
-  }, [store, uid, records, api, bound]);
+  }, [store, uid, records, accountApi, bound]);
 
   const setBackUp = useCallback((on: boolean) => (on ? turnOn() : turnOff()), [turnOn, turnOff]);
 

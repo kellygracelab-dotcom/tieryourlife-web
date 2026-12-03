@@ -292,8 +292,15 @@ export interface MyList extends ListSummary {
 }
 
 /** The lists this account published from the app, newest first; the backend orders them. */
-export async function loadMyLists(client: ApiClient): Promise<{ lists: MyList[] }> {
-  const mine = await client.request<{ lists: MyList[] }>("GET", "/lists/mine");
+export async function loadMyLists(
+  client: ApiClient,
+  action?: AccountAction,
+): Promise<{ lists: MyList[] }> {
+  // Bound to a sync run's account when given: another's lists would unlink this one's boards.
+  const mine =
+    action === undefined
+      ? await client.request<{ lists: MyList[] }>("GET", "/lists/mine")
+      : await client.request<{ lists: MyList[] }>("GET", "/lists/mine", { action });
   return {
     ...mine,
     lists: (mine.lists ?? []).map((list) => {
@@ -437,8 +444,12 @@ export function republish(
 }
 
 /** Takes the list out of the feed and off its address; the backend answers 204 either way. */
-export function unpublish(client: ApiClient, id: string): Promise<void> {
-  return client.request<void>("DELETE", `/lists/${encodeURIComponent(id)}`);
+/** Bound to `action`'s account when given: a take-down never goes out as another (audit WB02/W04). */
+export function unpublish(client: ApiClient, id: string, action?: AccountAction): Promise<void> {
+  const path = `/lists/${encodeURIComponent(id)}`;
+  return action === undefined
+    ? client.request<void>("DELETE", path)
+    : client.request<void>("DELETE", path, { action });
 }
 
 export function recordTake(

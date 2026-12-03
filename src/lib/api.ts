@@ -169,7 +169,8 @@ export const rankingStillThere = (code: string): Promise<boolean> =>
     },
   );
 
-export const loadMyLists = (): Promise<{ lists: MyList[] }> => lists.loadMyLists(api);
+export const loadMyLists = (action?: AccountAction): Promise<{ lists: MyList[] }> =>
+  lists.loadMyLists(api, action);
 
 // The catalogues answer in the language the page is in. Once the hour's or
 // the day's searches are used up, nothing more is asked until the time given.
@@ -250,7 +251,8 @@ export const republish = (
   action?: AccountAction,
 ): Promise<Published> => warmed(changing(id, lists.republish(api, id, request, action)));
 
-export const unpublish = (id: string): Promise<void> => changing(id, lists.unpublish(api, id));
+export const unpublish = (id: string, action?: AccountAction): Promise<void> =>
+  changing(id, lists.unpublish(api, id, action));
 
 export const refreshPublishedAuthor = (): Promise<{ updated: number }> =>
   account.refreshPublishedAuthor(api);
@@ -274,8 +276,8 @@ export const loadListRankings = (
   after: string | null = null,
 ): Promise<RankingsPage> => community.loadListRankings(api, listId, after);
 
-export const withdrawListRanking = (listId: string): Promise<void> =>
-  community.withdrawListRanking(api, listId);
+export const withdrawListRanking = (listId: string, action?: AccountAction): Promise<void> =>
+  community.withdrawListRanking(api, listId, action);
 
 /**
  * A reader's finished placing, among the list's rankings where the app shows
@@ -369,16 +371,25 @@ export const leaveListUp = (id: string): Promise<void> => moderation.leaveListUp
 
 export const eraseMyAccount = (): Promise<void> => account.eraseMyAccount(api);
 
-export const loadBoardIndex = (after: string | null = null): Promise<KeptBoardIndex> =>
-  boards.loadBoardIndex(api, after);
+export const loadBoardIndex = (
+  after: string | null = null,
+  action?: AccountAction,
+): Promise<KeptBoardIndex> => boards.loadBoardIndex(api, after, action);
 
-export const loadKeptBoard = (uid: string): Promise<KeptBoard> => boards.loadKeptBoard(api, uid);
+export const loadKeptBoard = (uid: string, action?: AccountAction): Promise<KeptBoard> =>
+  boards.loadKeptBoard(api, uid, action);
 
-export const keepBoard = (uid: string, request: KeepBoardRequest): Promise<boards.KeptAnswer> =>
-  boards.keepBoard(api, uid, request);
+export const keepBoard = (
+  uid: string,
+  request: KeepBoardRequest,
+  action?: AccountAction,
+): Promise<boards.KeptAnswer> => boards.keepBoard(api, uid, request, action);
 
-export const forgetBoard = (uid: string, removal: boards.Removal): Promise<void> =>
-  boards.forgetBoard(api, uid, removal);
+export const forgetBoard = (
+  uid: string,
+  removal: boards.Removal,
+  action?: AccountAction,
+): Promise<void> => boards.forgetBoard(api, uid, removal, action);
 
 // The colour the site is drawn in, kept by the account the same as on the phone.
 export const loadColourSetting = (): Promise<settings.ColourChoice | null> =>

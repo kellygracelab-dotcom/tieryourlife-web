@@ -7,7 +7,7 @@ import {
   loadKeptBoard,
   type KeepBoardRequest,
 } from "./boards";
-import type { ApiClient } from "./client";
+import { createApiClient, type AccountAction, type ApiClient, type FetchLike } from "./client";
 import { parseApiError } from "./errors";
 
 function recordingClient(result: unknown) {
@@ -90,5 +90,81 @@ describe("boards", () => {
       board: { uid: "x" },
     });
     expect(parseApiError(409, "{}")).toEqual({ kind: "conflict" });
+  });
+});
+
+// Audit WB02/W03 (03.12): a sync run's write belongs to the account it started
+// for. Refused once and asked again after the person switched accounts, it is
+// not sent again with the next account's token, nor at all.
+describe("boards bound to the account a sync run started for", () => {
+  const body: KeepBoardRequest = {
+    basedOn: 1,
+    deviceName: "Chrome",
+    fingerprint: "f",
+    title: "Films",
+    category: null,
+    coverImageUrl: null,
+    coverImageUrls: [],
+    displayMode: "classic",
+    tiers: [],
+    items: [],
+  } as unknown as KeepBoardRequest;
+
+  it("never sends a board's write again as another account (boardRetryPreservesOriginalAccount)", async () => {
+    const sent: { url: string; authorization: string | undefined }[] = [];
+    let current = "A";
+    const fetch: FetchLike = (url, init) => {
+      sent.push({
+        url,
+        authorization: (init.headers as Record<string, string>).Authorization,
+      });
+      // The first try is turned away as the token expires; meanwhile B signs in.
+      current = "B";
+      return Promise.resolve(
+        new Response(JSON.stringify({ code: "UNAUTHENTICATED" }), { status: 401 }),
+      );
+    };
+    const sharedToken = vi.fn(async () => `token-${current}`);
+    const client = createApiClient({
+      fetch,
+      appCheckToken: async () => "check",
+      idToken: sharedToken,
+    });
+    const action: AccountAction = {
+      uid: "A",
+      isCurrent: () => current === "A",
+      idToken: async () => "token-A",
+    };
+    await expect(keepBoard(client, "films", body, action)).rejects.toMatchObject({
+      error: { kind: "notSignedIn" },
+    });
+    expect(sent).toEqual([
+      { url: expect.stringContaining("/boards/films"), authorization: "Bearer token-A" },
+    ]);
+    // Whoever is signed in now never lent a token to it.
+    expect(sharedToken).not.toHaveBeenCalled();
+
+    // Without the binding, as before, the retry went out as B.
+    sent.length = 0;
+    current = "A";
+    await expect(keepBoard(client, "films", body)).rejects.toBeDefined();
+    expect(sent.map((one) => one.authorization)).toEqual(["Bearer token-A", "Bearer token-B"]);
+  });
+
+  it("binds reads, writes and deletions alike, and leaves unbound calls as they were", async () => {
+    const request = vi.fn(async () => ({ uid: "a", revision: 1, boards: [], next: null }));
+    const client: ApiClient = { request: request as ApiClient["request"] };
+    const action: AccountAction = { uid: "A", isCurrent: () => true, idToken: async () => "t" };
+    await loadBoardIndex(client, null, action);
+    expect(request).toHaveBeenLastCalledWith("GET", "/boards", { query: {}, action });
+    await loadKeptBoard(client, "a", action);
+    expect(request).toHaveBeenLastCalledWith("GET", "/boards/a", { action });
+    await keepBoard(client, "a", body, action);
+    expect(request).toHaveBeenLastCalledWith("PUT", "/boards/a", { body, action });
+    await forgetBoard(client, "a", "forever", action);
+    expect(request).toHaveBeenLastCalledWith("DELETE", "/boards/a", {
+      query: { removal: "forever" },
+      action,
+    });
   });
 });

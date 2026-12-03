@@ -1,5 +1,5 @@
 import type { CoverFocus } from "./coverFocus";
-import type { ApiClient } from "./client";
+import type { AccountAction, ApiClient } from "./client";
 import type { PictureAttribution } from "./pictureAttribution";
 
 /**
@@ -186,17 +186,33 @@ export interface KeptBoardIndex {
   next: string | null;
 }
 
+/*
+ * Each of these may be bound to the account a sync run started for (`action`):
+ * its token, a retry's refreshed one included, is that account's, and a call
+ * once another account is here is not sent at all (audit WB02/W03, 03.12).
+ */
+const as = (action: AccountAction | undefined) => (action === undefined ? {} : { action });
+
 export function loadBoardIndex(
   client: ApiClient,
   after: string | null = null,
+  action?: AccountAction,
 ): Promise<KeptBoardIndex> {
   return client.request<KeptBoardIndex>("GET", "/boards", {
     query: after === null ? {} : { after },
+    ...as(action),
   });
 }
 
-export function loadKeptBoard(client: ApiClient, uid: string): Promise<KeptBoard> {
-  return client.request<KeptBoard>("GET", `/boards/${encodeURIComponent(uid)}`);
+export function loadKeptBoard(
+  client: ApiClient,
+  uid: string,
+  action?: AccountAction,
+): Promise<KeptBoard> {
+  const path = `/boards/${encodeURIComponent(uid)}`;
+  return action === undefined
+    ? client.request<KeptBoard>("GET", path)
+    : client.request<KeptBoard>("GET", path, { action });
 }
 
 /**
@@ -238,11 +254,12 @@ export async function keepBoard(
   client: ApiClient,
   uid: string,
   request: KeepBoardRequest,
+  action?: AccountAction,
 ): Promise<KeptAnswer> {
   const answer = await client.request<{ uid: string; revision: number; copies?: unknown }>(
     "PUT",
     `/boards/${encodeURIComponent(uid)}`,
-    { body: request },
+    { body: request, ...as(action) },
   );
   const copies = copiesOf(answer.copies);
   return {
@@ -253,8 +270,14 @@ export async function keepBoard(
 }
 
 /** Leaves a marker rather than nothing, saying why, so the other devices know what to do with theirs. */
-export function forgetBoard(client: ApiClient, uid: string, removal: Removal): Promise<void> {
+export function forgetBoard(
+  client: ApiClient,
+  uid: string,
+  removal: Removal,
+  action?: AccountAction,
+): Promise<void> {
   return client.request<void>("DELETE", `/boards/${encodeURIComponent(uid)}`, {
     query: { removal },
+    ...as(action),
   });
 }

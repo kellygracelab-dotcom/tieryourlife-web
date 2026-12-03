@@ -44,7 +44,7 @@ export type RepublishBoard = (
   request: PublishRequest,
   action: AccountAction,
 ) => Promise<Published>;
-export type UnpublishBoard = (id: string) => Promise<void>;
+export type UnpublishBoard = (id: string, action?: AccountAction) => Promise<void>;
 
 export interface PublishingDeps {
   publish: PublishBoard;
@@ -52,7 +52,7 @@ export interface PublishingDeps {
   unpublish: UnpublishBoard;
   loadOriginal?: typeof loadListAsWritten;
   /** Takes one's ranking of a list down; the site's own unless told otherwise. */
-  withdraw?: (listId: string) => Promise<unknown>;
+  withdraw?: (listId: string, action?: AccountAction) => Promise<unknown>;
   /** Puts one's ranking of a list among its Rankings (K3); the site's own unless told otherwise. */
   rank?: typeof keepListRanking;
 }
@@ -400,15 +400,22 @@ export function publicationActions(
   // Down, the board is one's own again: the name publishing put on it goes, or
   // Your lists would take it for a copy of somebody else's. A ranking down
   // keeps the author's name: the cards are still theirs.
-  const down = () => {
+  const down = (action: AccountAction) => {
+    // Another account here by now: its section has no such board, and the
+    // board this page held would be kept there as its own (audit WB02/W04).
+    if (!action.isCurrent()) return false;
     const at = now();
     const was = latest();
     keep(was.rankingOf !== null ? setRanking(was, null, at) : setPublished(was, null, null, at));
     onPublished("unpublished", null);
+    return true;
   };
   const takeDown: PublicationActions["takeDown"] = async () => {
     const current = latest();
     if (!isOut(current) || publishing === null) return false;
+    // Taken down as the account that pressed it, and kept only while it is still here.
+    const action = me === null ? null : captureAccountAction(me.uid);
+    if (action === null || !action.isCurrent()) return false;
     // An Update on its way stops (BRIEF, 6): no more tries, and its answer is
     // not kept. A request already sent is let finish first, or the server
     // could write the list back after taking it down.
@@ -418,19 +425,16 @@ export function publicationActions(
     setFailure(null);
     try {
       if (current.rankingOf !== null) {
-        await (publishing.withdraw ?? withdrawListRanking)(current.rankingOf);
+        await (publishing.withdraw ?? withdrawListRanking)(current.rankingOf, action);
       } else if (current.publishedId !== null) {
-        await publishing.unpublish(current.publishedId);
+        await publishing.unpublish(current.publishedId, action);
       }
-      down();
-      return true;
+      return down(action);
     } catch (reason: unknown) {
+      if (!action.isCurrent()) return false;
       // Already gone is what was asked for.
       const error = errorOf(reason);
-      if (error.kind === "notFound") {
-        down();
-        return true;
-      }
+      if (error.kind === "notFound") return down(action);
       setFailure({ error, on: "takeDown" });
       return false;
     } finally {

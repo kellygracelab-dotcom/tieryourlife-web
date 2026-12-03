@@ -812,7 +812,7 @@ describe("PublishWindow: copies and rankings", () => {
     await userEvent.click(win().getAllByRole("button", { name: "Take it down" }).at(-1)!);
     await waitFor(() => expect(outStatus("In Rankings")).toBeNull());
     expect(go("Show in Rankings")).toBeEnabled();
-    expect(withdraw).toHaveBeenCalledExactlyOnceWith("SRC");
+    expect(withdraw).toHaveBeenCalledExactlyOnceWith("SRC", expect.objectContaining({ uid: "me" }));
     expect(unpublish).not.toHaveBeenCalled();
     expect(held).toMatchObject({ publishedId: null, rankingOf: null, authorName: "Olena" });
   });
@@ -1044,6 +1044,43 @@ describe("PublishWindow: a list out", () => {
     expect(win().getByRole("button", { name: "Update" })).toBeVisible();
   });
 
+  // Audit WB02/W04 (03.12): a take-down that ends after another account came
+  // keeps nothing: that account's Your lists has no such board, and the board
+  // this window held would have been kept there as its own. Gone already, too.
+  const takeItDown = async () => {
+    await userEvent.click(win().getByRole("button", { name: "Take it down" }));
+    await userEvent.click(
+      within(screen.getByRole("group", { name: "Take Films down?" })).getByRole("button", {
+        name: "Take it down",
+      }),
+    );
+  };
+
+  it("keeps nothing of a late take-down once another account is here", async () => {
+    const answer = deferred<void>();
+    const unpublish = vi.fn(() => answer.promise);
+    show(outBehind(), signedIn, { unpublish });
+    await takeItDown();
+    expect(unpublish).toHaveBeenCalledWith("L1", expect.objectContaining({ uid: "me" }));
+    actionAuth.currentUser = actionUser("someone-else");
+    await act(async () => answer.resolve());
+    expect(held.publishedId).toBe("L1");
+    expect(published).not.toHaveBeenCalled();
+  });
+
+  it("keeps nothing of a late 'already gone' once another account is here", async () => {
+    const unpublish = vi.fn(() => {
+      actionAuth.currentUser = actionUser("someone-else");
+      return Promise.reject(new ApiFailure({ kind: "notFound" }));
+    });
+    show(outBehind(), signedIn, { unpublish });
+    await takeItDown();
+    await waitFor(() => expect(unpublish).toHaveBeenCalled());
+    await act(async () => Promise.resolve());
+    expect(held.publishedId).toBe("L1");
+    expect(published).not.toHaveBeenCalled();
+  });
+
   it("asks before taking it down, from Take it down", async () => {
     const unpublish = vi.fn(() => Promise.resolve());
     show(outBehind(), signedIn, { unpublish });
@@ -1071,7 +1108,7 @@ describe("PublishWindow: a list out", () => {
     expect(confirm).toHaveClass("dialog__danger");
     await userEvent.click(confirm);
     await waitFor(() => expect(outStatus()).toBeNull());
-    expect(unpublish).toHaveBeenCalledWith("L1");
+    expect(unpublish).toHaveBeenCalledWith("L1", expect.objectContaining({ uid: "me" }));
     // One's own again: no name of somebody else's on it, nothing published.
     expect(held).toMatchObject({ publishedId: null, publishedEditedAt: null, authorName: null });
     expect(published).toHaveBeenCalledWith("unpublished", null);
