@@ -268,6 +268,31 @@
   color: var(--on-primary-container);
 }
 
+/* Reporting somebody's ranking (audit WB11): the like's size, quieter, after it. */
+.rankings__report {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-inline-end: 12px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.rankings__report:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.rankings__like:has(+ .rankings__report) {
+  margin-inline-end: 0;
+}
+
 /* A guest's like asks them to sign in, in the sheet where they pressed. */
 .rankings__ask--sign-in {
   background: color-mix(in srgb, var(--link) 8%, var(--surface));

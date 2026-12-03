@@ -347,6 +347,8 @@ export interface AdminCounts {
   awaitingApproval?: number;
   /** Updates held for staff (CONTRACT, 29.11.2026); absent from an older backend. */
   updatesAwaiting?: number;
+  /** Reports about rankings, people and faces (CONTRACT, 03.12.2026); absent from an older backend. */
+  subjectReports?: number;
 }
 
 /** How much waits for an admin: open reports, proposals and lists to approve. */

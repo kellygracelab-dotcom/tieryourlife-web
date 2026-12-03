@@ -354,3 +354,9 @@
     margin-inline-start: 0;
   }
 }
+
+/* Rankings, people and faces, apart from the lists above them (audit WB33). */
+.mod__subjects-title {
+  margin: var(--space-2) 0 0;
+  font: var(--text-title);
+}

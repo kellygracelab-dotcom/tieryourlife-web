@@ -10,10 +10,10 @@ import { isAuthorHidden } from "../features/community/hidden";
 import { SignInDialog } from "../features/community/SignInDialog";
 import { followFailureText, useFollow, type FollowDeps } from "../features/community/useFollow";
 import { useHidden } from "../features/community/useHidden";
-import { useReporting, type Report } from "../features/community/useReporting";
+import { useReporting, type Report, type ReportSubject } from "../features/community/useReporting";
 import { FeedGrid } from "../features/feed/FeedGrid";
 import { useFeed, type LoadFeed } from "../features/feed/useFeed";
-import { report as sendReport } from "../lib/api";
+import { report as sendReport, reportSubject as sendSubjectReport } from "../lib/api";
 import { isEditorialAuthor } from "../lib/editorial";
 import { fill, strings } from "../strings";
 import { Button } from "../ui/Button";
@@ -35,6 +35,7 @@ interface ProfilePageProps {
   load?: LoadFeed;
   follow?: FollowDeps;
   report?: Report;
+  reportSubject?: ReportSubject;
 }
 
 type Asking = "closed" | "open" | "busy";
@@ -47,7 +48,12 @@ export function ProfilePage(props: ProfilePageProps) {
   return isEditorialAuthor(uid) ? <NotFoundPage /> : <AuthorProfile {...props} />;
 }
 
-function AuthorProfile({ load, follow, report = sendReport }: ProfilePageProps) {
+function AuthorProfile({
+  load,
+  follow,
+  report = sendReport,
+  reportSubject = sendSubjectReport,
+}: ProfilePageProps) {
   const { uid = "" } = useParams();
   const location = useLocation();
   const hint = (location.state as { author?: AuthorHint } | null)?.author ?? null;
@@ -134,7 +140,9 @@ function AuthorProfile({ load, follow, report = sendReport }: ProfilePageProps) 
 
   // Each card's Report, as the app's long press offers it: one dialog for the
   // page, so it outlives the card it hides and the author hidden with it.
-  const reporting = useReporting({ report, notify: setNotice });
+  // The person and their face are reported from the head's menu, to staff (audit WB11).
+  const reporting = useReporting({ report, reportSubject, notify: setNotice });
+  const faceShown = photoUrl !== null && photoUrl !== brokenFace;
 
   // Unhide goes as it is pressed; the menu it stands in for comes back and takes the focus.
   const head = useRef<HTMLElement>(null);
@@ -152,10 +160,10 @@ function AuthorProfile({ load, follow, report = sendReport }: ProfilePageProps) 
   return (
     <section className="profile">
       <header className="profile__head" ref={head}>
-        {photoUrl !== null && photoUrl !== brokenFace ? (
+        {faceShown ? (
           <MediaImage
             className="profile__face"
-            src={photoUrl}
+            src={photoUrl ?? undefined}
             alt=""
             referrerPolicy="no-referrer"
             onError={() => setBrokenFace(photoUrl)}
@@ -191,6 +199,30 @@ function AuthorProfile({ load, follow, report = sendReport }: ProfilePageProps) 
                 {fill(strings.profile.hideAuthor, { name })}
               </button>
             </li>
+            <li>
+              <button
+                type="button"
+                className="menu__action"
+                onClick={() =>
+                  reporting.startSubject({ target: { kind: "author", uid }, name: known })
+                }
+              >
+                {fill(strings.profile.reportPerson, { name })}
+              </button>
+            </li>
+            {faceShown && (
+              <li>
+                <button
+                  type="button"
+                  className="menu__action"
+                  onClick={() =>
+                    reporting.startSubject({ target: { kind: "avatar", uid }, name: known })
+                  }
+                >
+                  {fill(strings.profile.reportPhoto, { name })}
+                </button>
+              </li>
+            )}
           </Menu>
         )}
       </header>

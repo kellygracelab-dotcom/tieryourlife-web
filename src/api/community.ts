@@ -42,6 +42,35 @@ export function report(client: ApiClient, id: string, request: ReportRequest): P
   });
 }
 
+/**
+ * What a report is about (CONTRACT, Reports addressed to a person or a thing
+ * of theirs, since 03.12.2026): a list, somebody's ranking of a list, a
+ * person, or the face they are shown with now.
+ */
+export type ReportTarget =
+  | { kind: "list"; listId: string }
+  | { kind: "ranking"; listId: string; uid: string }
+  | { kind: "author"; uid: string }
+  | { kind: "avatar"; uid: string };
+
+/** A report about a person or a thing of theirs: everything but a list, which has its own. */
+export type SubjectTarget = Exclude<ReportTarget, { kind: "list" }>;
+
+/**
+ * Files a report about anything a person can report, a guest too: 204 once
+ * filed. 404 NOT_FOUND when there is nothing there to report any more; nothing
+ * is hidden by it, staff decide.
+ */
+export function reportSubject(
+  client: ApiClient,
+  target: ReportTarget,
+  request: ReportRequest,
+): Promise<void> {
+  return client.request<void>("POST", "/lists/report", {
+    body: { target, reason: request.reason, note: request.note },
+  });
+}
+
 export interface FollowState {
   following: boolean;
   followers: number;

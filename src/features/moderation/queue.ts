@@ -1,3 +1,4 @@
+import type { QueuedSubject } from "../../api/moderation";
 import type { ReportReason } from "../../api/community";
 import { plural, strings } from "../../strings";
 
@@ -20,4 +21,9 @@ export function agoText(atMs: number, nowMs: number): string {
   if (days <= 0) return strings.mod.today;
   if (days === 1) return strings.mod.yesterday;
   return plural(strings.mod.daysAgo, days);
+}
+
+/** One row's own key: the same person may be in the queue for their face and for themselves. */
+export function subjectKey(item: QueuedSubject): string {
+  return JSON.stringify([item.target.kind, item.listId ?? "", item.target.uid]);
 }

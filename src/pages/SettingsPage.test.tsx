@@ -41,6 +41,7 @@ vi.mock("../lib/api", () => ({
   suggestedAuthors: vi.fn(() => new Promise(() => undefined)),
   loadReports: vi.fn(() => new Promise(() => undefined)),
   report: vi.fn(),
+  reportSubject: vi.fn(),
   loadMyLists: vi.fn(),
   refreshPublishedAuthor: vi.fn(),
   eraseMyAccount: vi.fn(),
