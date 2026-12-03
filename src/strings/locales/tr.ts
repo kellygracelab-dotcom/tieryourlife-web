@@ -444,8 +444,10 @@ const tr: Translation = {
     unavailableTitle: "Bu liste kullanılamıyor",
     unavailableBody:
       "Yayından kaldırıldı ya da birinin incelemesini bekliyor. Bağlantıyı gönderen kişi yanlış bir şey yapmadı.",
-    unverifiedTitle: "Sitenin bu kopyası doğrulanamadı",
-    unverifiedBody: "Liste hâlâ orada. Normal bir tarayıcı penceresinde açmayı deneyin.",
+    unverifiedTitle: "Bu tarayıcı doğrulanamadı",
+    unverifiedBody:
+      "Reklam engelleyici veya sıkı gizlilik ayarları doğrulamayı engelleyebilir, bu yüzden liste burada açılamıyor. Sayfayı yeniden açın ya da başka bir tarayıcı deneyin.",
+    reload: "Sayfayı yeniden aç",
     offlineTitle: "Bağlantı yok",
     offlineBody: "Hiçbir şey kaybolmadı. Çevrimiçi olduğunuzda tekrar deneyin.",
     failedTitle: "Bu liste açılamadı",

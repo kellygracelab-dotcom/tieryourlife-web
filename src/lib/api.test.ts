@@ -80,7 +80,10 @@ describe("api", () => {
 
   it("loads a list through that client", async () => {
     await expect(loadList("abc")).resolves.toMatchObject({ id: "abc" });
-    expect(mocks.request).toHaveBeenCalledWith("GET", "/lists/abc", { auth: "reader" });
+    expect(mocks.request).toHaveBeenCalledWith("GET", "/lists/abc", {
+      auth: "reader",
+      appCheckWaitMs: 5_000,
+    });
   });
 
   it("takes what the page already carries without asking the network", async () => {
@@ -112,7 +115,10 @@ describe("api", () => {
     await expect(loadList("nameless")).resolves.toMatchObject({ title: "From HTML" });
     expect(mocks.request).not.toHaveBeenCalled();
     await loadList("nameless", true);
-    expect(mocks.request).toHaveBeenCalledWith("GET", "/lists/nameless", { auth: "reader" });
+    expect(mocks.request).toHaveBeenCalledWith("GET", "/lists/nameless", {
+      auth: "reader",
+      appCheckWaitMs: 5_000,
+    });
   });
 
   it("asks the network for its author's own list: an Update of it may wait for a moderator", async () => {
@@ -123,7 +129,10 @@ describe("api", () => {
     expect(listAtHand("embedded", true)).toMatchObject({ title: "From HTML" });
     expect(listAtHand("nameless", true)).toBeUndefined();
     await loadList("embedded", true);
-    expect(mocks.request).toHaveBeenCalledWith("GET", "/lists/embedded", { auth: "reader" });
+    expect(mocks.request).toHaveBeenCalledWith("GET", "/lists/embedded", {
+      auth: "reader",
+      appCheckWaitMs: 5_000,
+    });
   });
 
   it("loads a page of the feed for a query", async () => {

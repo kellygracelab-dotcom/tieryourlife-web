@@ -460,8 +460,10 @@ const ptBR: Translation = {
     unavailableTitle: "Esta lista não está disponível",
     unavailableBody:
       "Ela foi removida ou está esperando alguém analisar. Quem mandou o link não fez nada de errado.",
-    unverifiedTitle: "Não foi possível verificar esta cópia do site",
-    unverifiedBody: "A lista continua lá. Tente abrir em uma janela normal do navegador.",
+    unverifiedTitle: "Não foi possível verificar este navegador",
+    unverifiedBody:
+      "Um bloqueador de anúncios ou configurações de privacidade rígidas podem impedir a verificação, então a lista não pode ser aberta aqui. Abra a página de novo ou tente outro navegador.",
+    reload: "Abrir a página de novo",
     offlineTitle: "Sem conexão",
     offlineBody: "Nada foi perdido. Tente de novo quando voltar a ficar online.",
     failedTitle: "Não foi possível abrir esta lista",

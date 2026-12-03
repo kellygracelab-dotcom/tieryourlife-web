@@ -459,8 +459,10 @@ const es: Translation = {
     unavailableTitle: "Esta lista no está disponible",
     unavailableBody:
       "Fue retirada o está esperando a que alguien la revise. Quien te envió el enlace no hizo nada malo.",
-    unverifiedTitle: "No se pudo verificar esta copia del sitio",
-    unverifiedBody: "La lista sigue ahí. Prueba a abrirla en una ventana normal del navegador.",
+    unverifiedTitle: "No se pudo verificar este navegador",
+    unverifiedBody:
+      "Un bloqueador de anuncios o una configuración de privacidad estricta pueden impedir la verificación, así que la lista no puede abrirse aquí. Abre la página de nuevo o prueba con otro navegador.",
+    reload: "Abrir la página de nuevo",
     offlineTitle: "Sin conexión",
     offlineBody: "No se perdió nada. Inténtalo de nuevo cuando vuelvas a estar en línea.",
     failedTitle: "No se pudo abrir esta lista",
