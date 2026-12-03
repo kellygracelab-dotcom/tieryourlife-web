@@ -22,6 +22,7 @@ import type { Upload } from "../editor/AddCardBox";
 import type { LoadTopics } from "./PublishPickers";
 import { PublishWindow } from "./PublishWindow";
 import type { FindTopic } from "./topic";
+import { markPublishedRevision, publishedRevisionOf, revisionToGoOver } from "./publishedRevision";
 import type { OnPublished, PublishingDeps } from "./usePublication";
 
 const uids = () => {
@@ -65,6 +66,8 @@ const idle: PublishingDeps = {
   publish: () => Promise.reject(new Error("not expected")),
   republish: () => Promise.reject(new Error("not expected")),
   unpublish: () => Promise.reject(new Error("not expected")),
+  // A server that says no revision: an Update is not checked, as before (audit WB08).
+  readRevision: () => Promise.resolve(undefined),
 };
 
 // What keeping one's ranking of a list answers.
@@ -1200,6 +1203,107 @@ describe("PublishWindow: a list out", () => {
     expect(held.publishedId).toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent("This list isn’t published anymore.");
     expect(close).not.toHaveBeenCalled();
+  });
+
+  // Audit WB08/W06 (03.12): regularUpdateCarriesReadRevision.
+  describe("an Update stands on the list's revision this browser last sent", () => {
+    const changedTo = (revision: number) =>
+      new ApiFailure(parseApiError(409, JSON.stringify({ code: "LIST_CHANGED", revision })));
+    const baseOf = (call: unknown[] | undefined) =>
+      (call?.[1] as { baseRevision?: number } | undefined)?.baseRevision;
+
+    it("sends the revision it last sent, then the one each Update wrote, a held one too", async () => {
+      markPublishedRevision("films", 3);
+      const republish = vi
+        .fn<PublishingDeps["republish"]>()
+        .mockResolvedValueOnce({ id: "L1", revision: 4, updateUnderReview: true })
+        .mockResolvedValueOnce({ id: "L1", revision: 5 });
+      show(outBehind(), signedIn, { republish });
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
+      expect(baseOf(republish.mock.calls[0])).toBe(3);
+      await waitFor(() => expect(publishedRevisionOf("films")).toBe(4));
+
+      touch();
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
+      expect(baseOf(republish.mock.calls[1])).toBe(4);
+      await waitFor(() => expect(publishedRevisionOf("films")).toBe(5));
+    });
+
+    it("keeps the changes when another device updated the list first, and goes over it only when pressed again", async () => {
+      markPublishedRevision("films", 1);
+      const republish = vi
+        .fn<PublishingDeps["republish"]>()
+        .mockRejectedValueOnce(changedTo(2))
+        .mockResolvedValueOnce({ id: "L1", revision: 3 });
+      const board = outBehind();
+      show(board, signedIn, { republish });
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "This list may have been updated somewhere else since this browser last sent it.",
+      );
+      expect(baseOf(republish.mock.calls[0])).toBe(1);
+      // Nothing of the board was lost, and it is still behind its list.
+      expect(held.editedAt).toBe(board.editedAt);
+      expect(held.items).toEqual(board.items);
+      expect(held.publishedEditedAt).toBe(100);
+      expect(publishedRevisionOf("films")).toBe(1);
+
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
+      expect(baseOf(republish.mock.calls[1])).toBe(2);
+      await waitFor(() => expect(publishedRevisionOf("films")).toBe(3));
+      // Over that revision once: the next Update stands on the one it wrote.
+      expect(revisionToGoOver("films")).toBeNull();
+    });
+
+    it("stands a board with no revision here on the list as it went out, and asks once the list was updated since", async () => {
+      const readRevision = vi.fn<(id: string) => Promise<number | undefined>>();
+      const republish = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 2 }));
+      readRevision.mockResolvedValueOnce(1);
+      show(outBehind(), signedIn, { republish, readRevision });
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
+      expect(readRevision).toHaveBeenCalledWith("L1");
+      expect(baseOf(republish.mock.calls[0])).toBe(1);
+      cleanup();
+
+      // Updated since, from somewhere this browser cannot tell: nothing goes until pressed again.
+      window.localStorage.clear();
+      readRevision.mockResolvedValueOnce(4);
+      republish.mockClear();
+      show(outBehind(), signedIn, { republish, readRevision });
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("may have been updated");
+      expect(republish).not.toHaveBeenCalled();
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
+      expect(baseOf(republish.mock.calls[0])).toBe(4);
+    });
+
+    it("sends an Update on no revision when the list cannot be read, as before revisions were kept", async () => {
+      const readRevision = vi.fn<(id: string) => Promise<number | undefined>>(() =>
+        Promise.reject(new Error("offline")),
+      );
+      const republish = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 5 }));
+      show(outBehind(), signedIn, { republish, readRevision });
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
+      expect(baseOf(republish.mock.calls[0])).toBeUndefined();
+      await waitFor(() => expect(publishedRevisionOf("films")).toBe(5));
+    });
+
+    it("forgets the revision when the list comes down", async () => {
+      markPublishedRevision("films", 7);
+      const unpublish = vi.fn<PublishingDeps["unpublish"]>(async () => undefined);
+      show(outBehind(), signedIn, { unpublish });
+      await userEvent.click(win().getByRole("button", { name: "Take it down" }));
+      const confirm = await screen.findAllByRole("button", { name: "Take it down" });
+      await userEvent.click(confirm[confirm.length - 1]!);
+      await waitFor(() => expect(held.publishedId).toBeNull());
+      expect(publishedRevisionOf("films")).toBeNull();
+    });
   });
 
   it("says why a public list with no cards cannot be sent, and still lets it be taken down", async () => {

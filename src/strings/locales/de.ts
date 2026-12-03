@@ -402,6 +402,8 @@ const de: Translation = {
     failedCategory: "Diese Rubrik nimmt keine Listen mehr an. Wähle unter Rubrik eine andere.",
     publicationChanged:
       "Die veröffentlichte Liste wurde während der Aktualisierung geändert. Deine Änderungen sind auf diesem Gerät gespeichert. Versuche erneut, die Liste zu veröffentlichen.",
+    updateChangedElsewhere:
+      "Diese Liste wurde möglicherweise woanders geändert, seit dieser Browser sie zuletzt gesendet hat. Deine Änderungen bleiben hier erhalten: Drücke noch einmal „Aktualisieren“, um sie an die Stelle der Liste zu setzen, oder öffne die Liste zuerst, um sie dir anzusehen.",
     weeklyPublicationLimit:
       "Du hast das Veröffentlichungslimit für 7 Tage erreicht. Ab {date} kannst du wieder eine Liste veröffentlichen.",
     failedTooMany:

@@ -397,6 +397,8 @@ export const en = {
     failedCategory: "This section no longer takes lists. Choose another one under Section.",
     publicationChanged:
       "The published list changed during the update. Your edits are saved on this device. Try publishing again.",
+    updateChangedElsewhere:
+      "This list may have been updated somewhere else since this browser last sent it. Your changes are kept here: press Update again to put them in its place, or open the list first to see it.",
     weeklyPublicationLimit:
       "You’ve reached the 7-day publishing limit. You can publish your next list on {date}.",
     failedTooMany:

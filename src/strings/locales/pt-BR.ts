@@ -406,6 +406,8 @@ const ptBR: Translation = {
     failedCategory: "Esta seção não aceita mais listas. Escolha outra em Seção.",
     publicationChanged:
       "A lista publicada mudou durante a atualização. Suas alterações estão salvas neste dispositivo. Tente publicar novamente.",
+    updateChangedElsewhere:
+      "Esta lista pode ter sido atualizada em outro lugar desde a última vez que este navegador a enviou. Suas alterações foram mantidas aqui: toque em “Atualizar” de novo para colocá-las no lugar da lista, ou abra a lista antes para vê-la.",
     weeklyPublicationLimit:
       "Você atingiu o limite de publicações em 7 dias. Poderá publicar outra lista a partir de {date}.",
     failedTooMany:

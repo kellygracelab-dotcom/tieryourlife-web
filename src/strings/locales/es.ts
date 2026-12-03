@@ -405,6 +405,8 @@ const es: Translation = {
     failedCategory: "Esta sección ya no admite listas. Elige otra en Sección.",
     publicationChanged:
       "La lista publicada cambió durante la actualización. Tus cambios están guardados en este dispositivo. Intenta publicarla de nuevo.",
+    updateChangedElsewhere:
+      "Es posible que esta lista se haya actualizado en otro lugar desde la última vez que este navegador la envió. Tus cambios se conservan aquí: pulsa “Actualizar” otra vez para ponerlos en su lugar, o abre primero la lista para verla.",
     weeklyPublicationLimit:
       "Has alcanzado el límite de publicaciones de los últimos 7 días. Podrás publicar otra lista a partir del {date}.",
     failedTooMany:

@@ -65,6 +65,8 @@ export interface Account {
   calls: string[];
   /** Bodies of the publish and republish requests, in order. */
   publishes: unknown[];
+  /** Each published list's revision, as the proxy answers it. */
+  revisions: Map<string, number>;
   /** Usage statistics batches the site sent (POST /lists/stats). */
   usageBatches: unknown[];
   /** The next calls to these, by "METHOD /path", answer with this status instead. */
@@ -262,12 +264,16 @@ async function mockAccount(page: Page, account: Account): Promise<void> {
         const listId = `L${account.published.size + 1}`;
         account.publishes.push(body());
         account.published.set(listId, body());
-        return json(route, 200, { id: listId });
+        account.revisions.set(listId, 1);
+        return json(route, 200, { id: listId, revision: 1 });
       }
       if (id !== undefined && verb === undefined && method === "POST") {
         account.publishes.push(body());
         account.published.set(id, body());
-        return json(route, 200, { id });
+        // Each write moves the list's revision on, as the proxy's (CONTRACT, List revision).
+        const revision = (account.revisions.get(id) ?? 1) + 1;
+        account.revisions.set(id, revision);
+        return json(route, 200, { id, revision });
       }
       if (id !== undefined && verb === undefined && method === "DELETE") {
         account.published.delete(id);
@@ -405,6 +411,7 @@ export async function signIn(
     followedLists: seed.followedLists ?? [],
     calls: [],
     publishes: [],
+    revisions: new Map(),
     usageBatches: [],
     failNext: new Map(),
     photoUrl: null,
