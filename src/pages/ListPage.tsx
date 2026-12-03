@@ -35,6 +35,7 @@ import {
 } from "../features/community/rankings";
 import type { AccountAction } from "../api/client";
 import { captureAccountAction } from "../lib/accountAction";
+import { listGameBoardKey, startedOwner } from "../lib/startedKeys";
 import { RankingOffer, settleRankingOffer } from "../features/boards/RankingOffer";
 import { useBoards } from "../features/boards/useBoards";
 import { copyOfList, mineOfCopy } from "../features/boards/listCopies";
@@ -630,45 +631,52 @@ function OpenList({
     () => localGames(localStorageStore, Date.now, `${list.updatedAt}:${list.items.length}`),
     [list.updatedAt, list.items.length],
   );
-  const play = usePlay(`list:${list.id}`, playCards, playTiers, localStorageStore, {
-    title: list.title,
-    theirs: true,
-    // A house list has no author for the picker to name.
-    house: editorial,
-    // Until the visitor places a card themselves, the tiers are the author's.
-    placedByAuthor: mineRows === null,
-    games,
-    notify: setNotice,
-    // The end window's ways on (artboard 35): Mine as a picture, and Mine among the list's rankings.
-    share: () => {
-      void shareBoard(
-        mineList,
-        loadPlacedDraft(localStorageStore, scopeOf(list)) ?? [],
-        `${siteOrigin()}/l/${encodeURIComponent(list.id)}`,
-      ).then(
-        (how) => {
-          if (how === "saved") setNotice({ text: strings.boards.imageSaved });
-        },
-        () => setNotice({ text: strings.rank.downloadFailed }),
-      );
+  const play = usePlay(
+    listGameBoardKey(list.id, startedOwner()),
+    playCards,
+    playTiers,
+    localStorageStore,
+    {
+      title: list.title,
+      theirs: true,
+      // A house list has no author for the picker to name.
+      house: editorial,
+      // Until the visitor places a card themselves, the tiers are the author's.
+      placedByAuthor: mineRows === null,
+      games,
+      notify: setNotice,
+      // The end window's ways on (artboard 35): Mine as a picture, and Mine among the list's rankings.
+      share: () => {
+        void shareBoard(
+          mineList,
+          loadPlacedDraft(localStorageStore, scopeOf(list)) ?? [],
+          `${siteOrigin()}/l/${encodeURIComponent(list.id)}`,
+        ).then(
+          (how) => {
+            if (how === "saved") setNotice({ text: strings.boards.imageSaved });
+          },
+          () => setNotice({ text: strings.rank.downloadFailed }),
+        );
+      },
+      rankings: { signedIn: account?.kind === "signedIn", show: () => void showToOthers() },
+      // The game ends on Mine, its result one step of the board's history:
+      // Undo puts Mine back as it was before the game, and again brings the
+      // game's arrangement back.
+      onApply: (rows) => {
+        const beforeRows = mineRows ?? author.rows;
+        const placed = new Set(beforeRows.flat());
+        const was =
+          loadDraft(localStorageStore, scopeOf(list)) ?? list.tiers.map((): number[] => []);
+        putInMine(
+          rows.map((row) => row.map(Number)),
+          undefined,
+          [...mineOrder.filter((i) => !placed.has(i)), ...beforeRows.flat()],
+          was,
+        );
+        setAfterGame(true);
+      },
     },
-    rankings: { signedIn: account?.kind === "signedIn", show: () => void showToOthers() },
-    // The game ends on Mine, its result one step of the board's history:
-    // Undo puts Mine back as it was before the game, and again brings the
-    // game's arrangement back.
-    onApply: (rows) => {
-      const beforeRows = mineRows ?? author.rows;
-      const placed = new Set(beforeRows.flat());
-      const was = loadDraft(localStorageStore, scopeOf(list)) ?? list.tiers.map((): number[] => []);
-      putInMine(
-        rows.map((row) => row.map(Number)),
-        undefined,
-        [...mineOrder.filter((i) => !placed.has(i)), ...beforeRows.flat()],
-        was,
-      );
-      setAfterGame(true);
-    },
-  });
+  );
   // Resume game in "Continue" (audit B1): back into the game saved here, once, as the page opens.
   const resumeAsked = useRef(wantsResume(location.state));
   useEffect(() => {

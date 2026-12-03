@@ -2,9 +2,7 @@ import type { KeyValueStore } from "../../lib/storage";
 import { decodeGame, EXPIRES_AFTER, playKey } from "../play/savedGames";
 import type { Draft } from "../tierboard/draft";
 import { KEPT_PREFIX } from "../ranking/kept";
-
-/** Where a draft of somebody else's list is kept: tyl:draft:{list id}. */
-const DRAFT_PREFIX = "tyl:draft:";
+import { listGameBoardKey, startedIdsOf, startedKeysOf, startedOwner } from "../../lib/startedKeys";
 
 /** What the list's page reads from Resume game: go straight back into the saved game. */
 export const RESUME_GAME = { resumeGame: true } as const;
@@ -32,8 +30,12 @@ export const wantsSave = (state: unknown): boolean =>
  * Discard my arrangement in a begun list's menu (artboard 39): the draft and
  * a game saved over it go, and the function it gives back puts both back (Undo).
  */
-export function discardStarted(store: KeyValueStore, listId: string): () => void {
-  const keys = [`${DRAFT_PREFIX}${listId}`, playKey(`list:${listId}`)];
+export function discardStarted(
+  store: KeyValueStore,
+  listId: string,
+  owner: string | null = startedOwner(store),
+): () => void {
+  const keys = startedKeysOf(listId, owner);
   const kept = keys.map((key) => [key, store.read(key)] as const);
   for (const key of keys) store.remove(key);
   return () => {
@@ -107,8 +109,8 @@ function picturesOf(draft: Partial<Draft>): string[] {
 }
 
 /** A game kept for the list's page, still within its month. */
-function hasGame(store: KeyValueStore, listId: string, now: number): boolean {
-  const text = store.read(playKey(`list:${listId}`));
+function hasGame(store: KeyValueStore, listId: string, owner: string | null, now: number): boolean {
+  const text = store.read(playKey(listGameBoardKey(listId, owner)));
   if (text === null) return false;
   const saved = decodeGame(text);
   return saved !== null && now - saved.savedAt <= EXPIRES_AFTER;
@@ -124,13 +126,13 @@ export function startedLists(
   store: KeyValueStore,
   saved: ReadonlySet<string>,
   now: number = Date.now(),
+  /** Whose: the one shown now. Another person's begun lists on this browser are not theirs (audit WB03). */
+  owner: string | null = startedOwner(store),
 ): Started[] {
   const found: Started[] = [];
-  for (const key of store.keys?.() ?? []) {
-    if (!key.startsWith(DRAFT_PREFIX)) continue;
-    const listId = key.slice(DRAFT_PREFIX.length);
+  for (const listId of startedIdsOf(store, owner)) {
     if (saved.has(listId) || store.read(`${KEPT_PREFIX}${listId}`) !== null) continue;
-    const draft = readDraft(store.read(key));
+    const draft = readDraft(store.read(startedKeysOf(listId, owner)[0]));
     if (draft === null || draft.listId !== listId || typeof draft.title !== "string") continue;
     if (!Array.isArray(draft.rows) || typeof draft.itemCount !== "number") continue;
     const placed = draft.rows.reduce(
@@ -146,7 +148,7 @@ export function startedLists(
       category: typeof draft.category === "string" ? draft.category : null,
       placed: Math.min(placed, draft.itemCount),
       total: draft.itemCount,
-      game: hasGame(store, listId, now),
+      game: hasGame(store, listId, owner, now),
       savedAt: typeof draft.savedAt === "number" ? draft.savedAt : 0,
     });
   }

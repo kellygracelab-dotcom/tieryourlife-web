@@ -12,6 +12,7 @@ import { newGame } from "../play/game";
 import { decodeGame, encodeGame, playKey } from "../play/savedGames";
 import { KEPT_PREFIX } from "../ranking/kept";
 import { draftKey } from "../tierboard/draft";
+import { listGameBoardKey } from "../../lib/startedKeys";
 import { startedLists } from "./started";
 import { startedSyncKey, syncStarted, type StartedApi } from "./startedSync";
 
@@ -87,7 +88,7 @@ function account() {
 /** A list of ten cards in three tiers begun on a device, `placed` of them placed. */
 function begin(store: KeyValueStore, id: string, placed: number, at: number, game = false) {
   store.write(
-    draftKey(id),
+    draftKey(id, UID),
     JSON.stringify({
       listId: id,
       updatedAt: 7,
@@ -102,7 +103,7 @@ function begin(store: KeyValueStore, id: string, placed: number, at: number, gam
   );
   if (game) {
     store.write(
-      playKey(`list:${id}`),
+      playKey(listGameBoardKey(id, UID)),
       encodeGame(newGame("hill", ["3", "4", "5"], EVERYTHING, 1, at), at, "7:10"),
     );
   }
@@ -112,7 +113,7 @@ const run = (store: KeyValueStore, api: StartedApi, saved: ReadonlySet<string> =
   syncStarted({ store, uid: UID, api, saved, now: NOW + 60_000, startedRecordOf });
 
 const shown = (store: KeyValueStore) =>
-  startedLists(store, new Set(), NOW + 60_000).map((one) => `${one.listId}:${one.placed}`);
+  startedLists(store, new Set(), NOW + 60_000, UID).map((one) => `${one.listId}:${one.placed}`);
 
 describe("the account's Continue", () => {
   it("sends a list begun here with its game, then nothing while nothing changes", async () => {
@@ -141,8 +142,8 @@ describe("the account's Continue", () => {
     const report = await run(site, server.api);
     expect(report).toMatchObject({ replaced: 0, changed: true });
     expect(shown(site)).toEqual(["got:3"]);
-    expect(startedLists(site, new Set(), NOW + 60_000)[0]?.game).toBe(true);
-    const game = decodeGame(site.read(playKey("list:got"))!);
+    expect(startedLists(site, new Set(), NOW + 60_000, UID)[0]?.game).toBe(true);
+    const game = decodeGame(site.read(playKey(listGameBoardKey("got", UID)))!);
     expect(game?.game.ids).toEqual(["3", "4", "5"]);
     expect(game?.snapshot).toBe("7:10");
     // Taken in, not sent back.
@@ -158,20 +159,22 @@ describe("the account's Continue", () => {
     begin(site, "a", 3, NOW, true);
     await run(site, server.api);
     await run(phone, server.api);
-    const kept = [draftKey("a"), playKey("list:a")].map((key) => [key, site.read(key)!] as const);
+    const kept = [draftKey("a", UID), playKey(listGameBoardKey("a", UID))].map(
+      (key) => [key, site.read(key)!] as const,
+    );
     for (const [key] of kept) site.remove(key);
     await run(site, server.api);
     expect(server.calls).toContain(`DELETE a discard ${NOW + 1}`);
     await run(phone, server.api);
     expect(shown(phone)).toEqual([]);
-    expect(phone.read(playKey("list:a"))).toBeNull();
+    expect(phone.read(playKey(listGameBoardKey("a", UID)))).toBeNull();
     // Undo: the draft and the game put back here go up over the tombstone.
     for (const [key, text] of kept) site.write(key, text);
     await run(site, server.api);
     expect(server.calls).toContain(`PUT a ${NOW + 2}`);
     await run(phone, server.api);
     expect(shown(phone)).toEqual(["a:3"]);
-    expect(phone.read(playKey("list:a"))).not.toBeNull();
+    expect(phone.read(playKey(listGameBoardKey("a", UID)))).not.toBeNull();
   });
 
   it("says why a list left Continue: saved to one's own, or every card placed", async () => {
@@ -265,5 +268,42 @@ describe("the account's Continue", () => {
     begin(site, "a", 3, NOW + 1);
     await run(site, server.api);
     expect(server.calls).toContain("PUT a null");
+  });
+});
+
+// Audit WB03/W02 (03.12): one browser, A then B. What A began is A's alone.
+describe("the begun lists of another person on this browser", () => {
+  it("are never sent up as this account's, nor shown in its Continue", async () => {
+    const server = account();
+    const site = memoryStore();
+    // A began two lists here; a guest before anybody, one more.
+    for (const [owner, id] of [
+      ["a1", "theirs"],
+      ["a1", "both"],
+      [null, "guests"],
+    ] as const) {
+      site.write(
+        draftKey(id, owner),
+        JSON.stringify({
+          listId: id,
+          updatedAt: 7,
+          itemCount: 10,
+          title: `List ${id}`,
+          savedAt: NOW,
+          rows: [[0, 1], [], []],
+        }),
+      );
+    }
+    begin(site, "both", 3, NOW);
+    await run(site, server.api);
+    expect([...server.records.keys()]).toEqual(["both"]);
+    expect(server.records.get("both")).toMatchObject({ rows: [[0, 1, 2], [], []] });
+    expect(shown(site)).toEqual(["both:3"]);
+    // A's own stay as they were, for A.
+    expect(
+      startedLists(site, new Set(), NOW + 60_000, "a1")
+        .map((one) => one.listId)
+        .sort(),
+    ).toEqual(["both", "theirs"]);
   });
 });

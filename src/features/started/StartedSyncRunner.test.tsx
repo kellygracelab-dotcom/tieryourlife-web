@@ -77,8 +77,8 @@ describe("Continue with the account", () => {
     sayOnTheSite(null);
     const server = fakeApi([phoneList([[3, 7], [1], [], [12], []], 5, 10)]);
     const store = show(me, server.api);
-    await waitFor(() => expect(store.read(draftKey("got"))).not.toBeNull());
-    expect(JSON.parse(store.read(draftKey("got"))!)).toMatchObject({
+    await waitFor(() => expect(store.read(draftKey("got", "me"))).not.toBeNull());
+    expect(JSON.parse(store.read(draftKey("got", "me"))!)).toMatchObject({
       rows: [[3, 7], [1], [], [12], []],
     });
     expect(siteNotice()).toBeNull();
@@ -93,7 +93,7 @@ describe("Continue with the account", () => {
     const store = show(me, server.api);
     await waitFor(() => expect(server.calls).toEqual(["GET "]));
     store.write(
-      draftKey("a"),
+      draftKey("a", "me"),
       JSON.stringify({
         listId: "a",
         updatedAt: 1,
