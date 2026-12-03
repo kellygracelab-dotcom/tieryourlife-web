@@ -456,9 +456,10 @@ const de: Translation = {
     unavailableTitle: "Diese Liste ist nicht verfügbar",
     unavailableBody:
       "Sie wurde entfernt oder wartet darauf, dass sich jemand sie ansieht. Wer dir den Link geschickt hat, hat nichts falsch gemacht.",
-    unverifiedTitle: "Diese Kopie der Seite ließ sich nicht überprüfen",
+    unverifiedTitle: "Dieser Browser konnte nicht geprüft werden",
     unverifiedBody:
-      "Die Liste ist noch da. Versuch, sie in einem normalen Browserfenster zu öffnen.",
+      "Ein Werbeblocker oder strenge Datenschutzeinstellungen können die Prüfung verhindern, deshalb lässt sich die Liste hier nicht öffnen. Öffne die Seite noch einmal oder versuch es in einem anderen Browser.",
+    reload: "Seite noch einmal öffnen",
     offlineTitle: "Keine Verbindung",
     offlineBody: "Nichts ist verloren. Versuch es erneut, sobald du wieder online bist.",
     failedTitle: "Diese Liste ließ sich nicht öffnen",

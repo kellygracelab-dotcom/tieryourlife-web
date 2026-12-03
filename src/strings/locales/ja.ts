@@ -446,8 +446,10 @@ const ja: Translation = {
     tryAgain: "もう一度試す",
     unavailableTitle: "このリストは利用できません",
     unavailableBody: "取り下げられたか、確認待ちです。リンクを送った人に落ち度はありません。",
-    unverifiedTitle: "このサイトのコピーを検証できませんでした",
-    unverifiedBody: "リスト自体は残っています。通常のブラウザーウィンドウで開いてみてください。",
+    unverifiedTitle: "このブラウザを確認できませんでした",
+    unverifiedBody:
+      "広告ブロッカーや厳しいプライバシー設定が確認を妨げることがあるため、ここではリストを開けません。ページをもう一度開くか、別のブラウザをお試しください。",
+    reload: "ページをもう一度開く",
     offlineTitle: "接続がありません",
     offlineBody: "内容は失われていません。オンラインに戻ってからもう一度お試しください。",
     failedTitle: "このリストを開けませんでした",

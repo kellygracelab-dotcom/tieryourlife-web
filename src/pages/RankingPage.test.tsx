@@ -296,12 +296,15 @@ describe("RankingPage", () => {
     },
   );
 
-  it("explains an unverified copy and retries after a dropped connection", async () => {
+  it("says the browser could not be checked, with the page to open again, and retries after a dropped connection", async () => {
     load.mockRejectedValueOnce(new ApiFailure({ kind: "appUnverified" }));
     open();
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      "This copy of the site could not be verified",
+      "Couldn’t check this browser",
     );
+    // Audit WB13: the ranking is not said to be gone; opening the page again is the way on.
+    expect(screen.getByRole("button", { name: "Open the page again" })).toBeInTheDocument();
+    cleanup();
 
     load.mockRejectedValueOnce(new ApiFailure({ kind: "offline" })).mockResolvedValueOnce(ranking);
     open("zzzzzzzz");

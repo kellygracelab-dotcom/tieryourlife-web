@@ -1493,12 +1493,18 @@ describe("ListPage for its author", () => {
     },
   );
 
-  it("explains an unverified copy of the site and offers no retry", async () => {
+  // Audit WB13 (BU04, WU01; 03.12): the check comes before the list is read, so
+  // nothing is said of the list, and there is a way on: the page opened afresh,
+  // whose own HTML carries a public list, or the front page.
+  it("says an unchecked browser without a word of the list, and offers the page afresh or home", async () => {
     refuse({ kind: "appUnverified" });
     open();
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      "This copy of the site could not be verified",
+      "Couldn’t check this browser",
     );
+    expect(document.body).not.toHaveTextContent(/still there/);
+    expect(screen.getByRole("button", { name: "Open the page again" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the front page" })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 

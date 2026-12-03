@@ -470,9 +470,10 @@ const fr: Translation = {
     unavailableTitle: "Cette liste n’est pas disponible",
     unavailableBody:
       "Elle a été retirée ou attend que quelqu’un l’examine. La personne qui vous a envoyé le lien n’a rien fait de mal.",
-    unverifiedTitle: "Cette copie du site n’a pas pu être vérifiée",
+    unverifiedTitle: "Impossible de vérifier ce navigateur",
     unverifiedBody:
-      "La liste est toujours là. Essayez de l’ouvrir dans une fenêtre de navigateur ordinaire.",
+      "Un bloqueur de publicité ou des réglages de confidentialité stricts peuvent empêcher la vérification, la liste ne peut donc pas s’ouvrir ici. Rouvrez la page ou essayez un autre navigateur.",
+    reload: "Rouvrir la page",
     offlineTitle: "Pas de connexion",
     offlineBody: "Rien n’est perdu. Réessayez une fois de retour en ligne.",
     failedTitle: "Impossible d’ouvrir cette liste",

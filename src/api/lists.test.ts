@@ -124,7 +124,10 @@ describe("lists", () => {
 
     await expect(loadList(client, "a b")).resolves.toMatchObject({ id: "a b" });
 
-    expect(request).toHaveBeenCalledWith("GET", "/lists/a%20b", { auth: "reader" });
+    expect(request).toHaveBeenCalledWith("GET", "/lists/a%20b", {
+      auth: "reader",
+      appCheckWaitMs: 5_000,
+    });
   });
 
   it("reads a card's focus only on a card with a picture, and only in range", async () => {

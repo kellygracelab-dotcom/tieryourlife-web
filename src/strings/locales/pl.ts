@@ -467,8 +467,10 @@ const pl: Translation = {
     unavailableTitle: "Ta lista jest niedostępna",
     unavailableBody:
       "Została usunięta z publikacji albo czeka, aż ktoś ją sprawdzi. Osoba, która przysłała ci link, nie zrobiła nic złego.",
-    unverifiedTitle: "Nie udało się zweryfikować tej kopii strony",
-    unverifiedBody: "Lista wciąż istnieje. Spróbuj otworzyć ją w zwykłym oknie przeglądarki.",
+    unverifiedTitle: "Nie udało się sprawdzić tej przeglądarki",
+    unverifiedBody:
+      "Sprawdzanie może zablokować bloker reklam lub ścisłe ustawienia prywatności, więc lista się tu nie otworzy. Otwórz stronę ponownie albo spróbuj w innej przeglądarce.",
+    reload: "Otwórz stronę ponownie",
     offlineTitle: "Brak połączenia",
     offlineBody: "Nic nie przepadło. Spróbuj ponownie, gdy wrócisz do sieci.",
     failedTitle: "Nie udało się otworzyć tej listy",

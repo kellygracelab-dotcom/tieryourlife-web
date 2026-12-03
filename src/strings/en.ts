@@ -446,8 +446,12 @@ export const en = {
     unavailableTitle: "This list isn’t available",
     unavailableBody:
       "It was taken down or is waiting for someone to look at it. Whoever sent you the link did nothing wrong.",
-    unverifiedTitle: "This copy of the site could not be verified",
-    unverifiedBody: "The list is still there. Try opening it in a regular browser window.",
+    // The check came before the list was read: nothing is known of the list,
+    // and nothing is said of it (audit WB13: BU04, WU01, 03.12).
+    unverifiedTitle: "Couldn’t check this browser",
+    unverifiedBody:
+      "An ad blocker or strict privacy settings can stop the check, so the list can’t open here. Open the page again, or try another browser.",
+    reload: "Open the page again",
     offlineTitle: "No connection",
     offlineBody: "Nothing was lost. Try again once you are back online.",
     failedTitle: "Could not open this list",

@@ -26,18 +26,21 @@ export interface TroubleWords {
 }
 
 /**
- * Gone, an install the backend does not trust, offline, or anything else.
- * Only the last two offer Try again: asking again does not bring back what
- * is gone or make an install trusted.
+ * Gone, a browser the backend could not check, offline, or anything else.
+ * Gone leads home; an unchecked browser opens the page afresh; the last two
+ * offer Try again.
  */
 export function ListPageTrouble({
   error,
   retry,
   words,
+  reload = () => window.location.reload(),
 }: {
   error: ApiError;
   retry: () => void;
   words: TroubleWords;
+  /** Opens the page afresh, from the server: its HTML carries a public list. */
+  reload?: () => void;
 }) {
   if (error.kind === "notFound") {
     return (
@@ -50,11 +53,20 @@ export function ListPageTrouble({
       </section>
     );
   }
+  // The browser's check failed before the list was read: nothing is said of
+  // the list, and the page opened afresh brings a public one from its own HTML,
+  // which needs no check (audit WB13: WU01, BU04, 03.12).
   if (error.kind === "appUnverified") {
     return (
       <section className="list-page list-page--trouble">
         <h1>{strings.list.unverifiedTitle}</h1>
         <p>{strings.list.unverifiedBody}</p>
+        <Button variant="filled" icon="refresh" onClick={reload}>
+          {strings.list.reload}
+        </Button>
+        <Button variant="text" href="/">
+          {strings.list.home}
+        </Button>
       </section>
     );
   }
