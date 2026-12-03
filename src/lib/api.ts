@@ -400,7 +400,8 @@ export const takeDownList = (id: string, ban: BanLength | null): Promise<void> =
 
 export const leaveListUp = (id: string): Promise<void> => moderation.leaveListUp(api, id);
 
-export const eraseMyAccount = (): Promise<void> => account.eraseMyAccount(api);
+export const eraseMyAccount = (action: AccountAction): Promise<void> =>
+  account.eraseMyAccount(api, action);
 
 export const loadBoardIndex = (
   after: string | null = null,

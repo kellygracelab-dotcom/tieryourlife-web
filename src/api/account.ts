@@ -1,4 +1,4 @@
-import type { ApiClient } from "./client";
+import type { AccountAction, ApiClient } from "./client";
 
 /**
  * Puts the name and face from the ID token onto every list the account
@@ -11,9 +11,12 @@ export function refreshPublishedAuthor(client: ApiClient): Promise<{ updated: nu
 /**
  * Everything the backend holds about the account, and the account itself,
  * gone: boards, published lists and their pictures, follows, the Auth user.
+ * Only the account that confirmed it: the request and its retry carry that
+ * sign-in's token, and neither goes once somebody else is signed in here
+ * (audit WB01, W01, 03.12).
  */
-export function eraseMyAccount(client: ApiClient): Promise<void> {
-  return client.request<void>("DELETE", "/boards/account");
+export function eraseMyAccount(client: ApiClient, action: AccountAction): Promise<void> {
+  return client.request<void>("DELETE", "/boards/account", { action });
 }
 
 export interface AdoptedGuest {
