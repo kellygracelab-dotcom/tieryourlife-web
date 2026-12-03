@@ -807,6 +807,31 @@ describe("syncBoards", () => {
       expect(today.repository.all()).toHaveLength(2);
     });
 
+    it("sends theirs up as a copy before ours goes over it when the browser would not keep the copy, so a tab closed at once loses neither (audit WB06: W08)", async () => {
+      const account = fakeAccount();
+      let refusing = false;
+      // Only the copy does not fit: the board itself and the records do.
+      const full = fullFor((key) => refusing && key.includes(":new-"));
+      const today = full.visit();
+      today.repository.save(films());
+      await runOn(today, account.api);
+
+      const theirs = account.kept.get("films")!;
+      account.kept.set("films", { ...theirs, revision: 2, title: "Theirs", fingerprint: "else" });
+      today.repository.save(rename(today.repository.get("films")!, "Mine", 2000));
+      refusing = true;
+      // One run, and the tab is closed: what was held for the visit is gone.
+      await runOn(today, account.api);
+      const tomorrow = full.visit();
+
+      const onDisk = tomorrow.repository.all().map((board) => board.title);
+      const inAccount = [...account.kept.values()]
+        .filter((entry) => !entry.deleted)
+        .map((entry) => entry.title);
+      expect(account.kept.get("films")?.title).toBe("Mine");
+      expect([...onDisk, ...inAccount]).toContain("Theirs");
+    });
+
     it("never agrees about an edit the browser would not keep, so the next visit takes the account's newer version", async () => {
       const account = fakeAccount();
       let refusing = false;

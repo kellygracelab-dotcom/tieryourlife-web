@@ -914,6 +914,13 @@ async function adopt(
   const fingerprint = asCopy ? null : await fingerprintOf(board);
   check(deps);
   keep(deps, board);
+  if (asCopy) {
+    // Their work lives only in this copy once ours goes up over theirs. One
+    // the browser holds for the visit alone, its storage full, goes to the
+    // account first: a tab closed after this run loses neither (audit WB06: W08).
+    if (!deps.repository.kept(board.uid)) await send(board.uid, null, deps, fingerprintOf);
+    return;
+  }
   if (fingerprint === null) return;
   agree(deps, {
     uid: board.uid,
