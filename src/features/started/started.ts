@@ -2,7 +2,13 @@ import type { KeyValueStore } from "../../lib/storage";
 import { decodeGame, EXPIRES_AFTER, playKey } from "../play/savedGames";
 import type { Draft } from "../tierboard/draft";
 import { KEPT_PREFIX } from "../ranking/kept";
-import { listGameBoardKey, startedIdsOf, startedKeysOf, startedOwner } from "../../lib/startedKeys";
+import {
+  listGameBoardKey,
+  startedGoneKey,
+  startedIdsOf,
+  startedKeysOf,
+  startedOwner,
+} from "../../lib/startedKeys";
 
 /** What the list's page reads from Resume game: go straight back into the saved game. */
 export const RESUME_GAME = { resumeGame: true } as const;
@@ -29,17 +35,23 @@ export const wantsSave = (state: unknown): boolean =>
 /**
  * Discard my arrangement in a begun list's menu (artboard 39): the draft and
  * a game saved over it go, and the function it gives back puts both back (Undo).
+ * An account's Discard keeps when it was made until the account hears it, so
+ * an earlier change of another device's, read after an offline Discard, does
+ * not bring the list back (audit WB15: W10).
  */
 export function discardStarted(
   store: KeyValueStore,
   listId: string,
   owner: string | null = startedOwner(store),
+  now: number = Date.now(),
 ): () => void {
   const keys = startedKeysOf(listId, owner);
   const kept = keys.map((key) => [key, store.read(key)] as const);
   for (const key of keys) store.remove(key);
+  if (owner !== null) store.write(startedGoneKey(listId, owner), String(now));
   return () => {
     for (const [key, text] of kept) if (text !== null) store.write(key, text);
+    if (owner !== null) store.remove(startedGoneKey(listId, owner));
   };
 }
 

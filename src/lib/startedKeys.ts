@@ -70,10 +70,36 @@ export function moveStartedIn(store: KeyValueStore, owner: string): void {
   for (const listId of startedIdsOf(store, null)) moveStarted(store, listId, null, owner);
 }
 
+const STARTED_GONE_PREFIX = "tyl:started-gone@";
+
+/**
+ * When an account's begun list left Continue here (Discard, every card
+ * placed, saved to one's own), kept until the account has heard it (audit
+ * WB15: W10): offline, a change of another device's that came earlier would
+ * otherwise bring it back, or keep it in Continue there.
+ */
+export const startedGoneKey = (listId: string, owner: string): string =>
+  `${STARTED_GONE_PREFIX}${owner}:${listId}`;
+
+/** The lists `owner` took out of Continue here that the account has not heard of yet, by id. */
+export const startedGoneIdsOf = (store: KeyValueStore, owner: string): string[] => {
+  const prefix = `${STARTED_GONE_PREFIX}${owner}:`;
+  return keysWith(store, prefix).map((key) => key.slice(prefix.length));
+};
+
+/** When `owner` took the list out of Continue here, or null when the account has heard it. */
+export function startedGoneAt(store: KeyValueStore, listId: string, owner: string): number | null {
+  const at = Number(store.read(startedGoneKey(listId, owner)) ?? NaN);
+  return Number.isSafeInteger(at) && at >= 0 ? at : null;
+}
+
 /** An account deleted: its begun lists and what its sync knew go from this browser too. */
 export function forgetStartedOf(store: KeyValueStore, owner: string): void {
   for (const listId of startedIdsOf(store, owner)) {
     for (const key of startedKeysOf(listId, owner)) store.remove(key);
+  }
+  for (const listId of startedGoneIdsOf(store, owner)) {
+    store.remove(startedGoneKey(listId, owner));
   }
   store.remove(`${STARTED_SYNC_PREFIX}${owner}`);
 }
