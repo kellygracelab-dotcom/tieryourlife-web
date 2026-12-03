@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import type { PublishedList } from "../../api/types";
 import type { KeyValueStore } from "../../lib/storage";
 import { BoardFrameContext } from "./boardFrame";
+import { startedChanged } from "../../lib/startedChanges";
 import { RankingBoard } from "./RankingBoard";
 
 const list: PublishedList = {
@@ -239,6 +240,48 @@ describe("RankingBoard", () => {
       window.dispatchEvent(new StorageEvent("storage", { key: "tyl:draft:abc", newValue: other }));
     });
     expect(progress()).toHaveTextContent("2 of 3 placed");
+  });
+
+  it("draws what Continue's sync brings down in this tab before the next move here (audit WB04: W09)", async () => {
+    const store = memoryStore();
+    render(
+      <MemoryRouter>
+        <RankingBoard list={list} store={store} />
+      </MemoryRouter>,
+    );
+    await userEvent.click(card("Ex Machina"));
+    await userEvent.keyboard("1");
+    expect(progress()).toHaveTextContent("1 of 3 placed");
+
+    // The phone's version comes down: Climax in S, the pool in its own order.
+    // Same tab, so no storage event: only the sync's word that Continue changed.
+    store.write(
+      "tyl:draft:abc",
+      JSON.stringify({
+        listId: "abc",
+        updatedAt: 0,
+        itemCount: 3,
+        poolOrder: [1, 0],
+        rows: [[2], []],
+      }),
+    );
+    act(() => startedChanged(false));
+    expect(within(tierList("S")).getByRole("button", { name: "Climax" })).toBeInTheDocument();
+    const tray = within(document.querySelector(".pool__items")!);
+    expect(tray.getAllByRole("button").map((tile) => tile.getAttribute("aria-label"))).toEqual([
+      "The Witch",
+      "Ex Machina",
+    ]);
+
+    // The next move here stands on that version, not on the one drawn before it.
+    await userEvent.click(card("Ex Machina"));
+    await userEvent.keyboard("2");
+    const kept = JSON.parse(store.data.get("tyl:draft:abc")!) as {
+      rows: number[][];
+      poolOrder?: number[];
+    };
+    expect(kept.rows).toEqual([[2], [0]]);
+    expect(kept.poolOrder).toEqual([1, 0]);
   });
 
   it("moves a picked card along its row with the arrow keys", async () => {

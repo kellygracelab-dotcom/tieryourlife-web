@@ -43,6 +43,7 @@ import { CardCredit, CardFocusing } from "./cardCredit";
 import { flyIn } from "./flight";
 import { carried, DOUBLE_TAP_MS, type DragState } from "./drag";
 import { draftKey, loadDraft, loadPoolOrder, saveDraft, scopeOf } from "./draft";
+import { subscribeStarted } from "../../lib/startedChanges";
 import {
   canUndo,
   init,
@@ -523,17 +524,17 @@ function useBoard(
     list.items.length,
     list.tiers.length,
   ]);
-  // The same list ranked in another tab: its moves are drawn here too, or
-  // the next move here would write over them unseen. Rows kept for another
-  // version of the list are that tab's business.
+  // The same list ranked in another tab, or brought down from the account
+  // in this one (Continue's sync, audit WB04: W09): its moves are drawn here
+  // too, or the next move here would write over them unseen. Rows kept for
+  // another version of the list are that tab's business.
   const shown = useRef(state);
   useEffect(() => {
     shown.current = state;
   });
   useEffect(() => {
     if (seeded) return;
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== draftKey(list.id)) return;
+    const drawKept = () => {
       const theirs = loadDraft(store, scope);
       const poolOrder = loadPoolOrder(store, scope);
       if (
@@ -550,8 +551,16 @@ function useBoard(
         poolOrder,
       });
     };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === draftKey(list.id)) drawKept();
+    };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    // This tab's own sync changes storage without a storage event.
+    const unsubscribe = subscribeStarted(drawKept);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      unsubscribe();
+    };
     // The scope is derived from these fields of the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, seeded, list.id, list.updatedAt, list.items.length, list.tiers.length]);
