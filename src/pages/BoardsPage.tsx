@@ -487,10 +487,15 @@ export function BoardsPage({
     const tookDown = new Set<string>();
     const down = await Promise.all(
       going.map((board) =>
-        takenDown(board, async (id) => {
-          await unpublish(id);
-          tookDown.add(id);
-        }),
+        takenDown(
+          board,
+          async (id) => {
+            await unpublish(id);
+            tookDown.add(id);
+          },
+          undefined,
+          repository,
+        ),
       ),
     );
     const at = now();
@@ -509,9 +514,9 @@ export function BoardsPage({
         ? [
             trashedNotice(
               trashed.map((board) => board.uid),
-              trashed.some(
-                (board) => board.publishedId !== null && tookDown.has(board.publishedId),
-              ),
+              // A copy taken down only lets its board go, so any taken down was a trashed one's,
+              // a list a first publish brought after the press too (audit WB07).
+              tookDown.size > 0,
             ),
           ]
         : []),

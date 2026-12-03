@@ -535,6 +535,49 @@ describe("BoardPage", () => {
     });
   });
 
+  describe("deleted while its first publish is on its way (audit WB07)", () => {
+    const publishThenDelete = async (unpublish: PublishingDeps["unpublish"]) => {
+      const repository = boardsRepository(memoryStore());
+      repository.save({ ...filmBoard(), category: "film_tv" });
+      let answer: (published: { id: string; topicId: null }) => void = () => undefined;
+      const publishing: PublishingDeps = {
+        ...noPublishing,
+        publish: vi.fn(
+          () => new Promise<{ id: string; topicId: null }>((resolve) => (answer = resolve)),
+        ),
+        unpublish,
+      };
+      const router = open(repository, "/b/films", { publishing, account: member });
+      await userEvent.click(headerPublish()!);
+      await userEvent.click(within(publishWindow()).getByRole("button", { name: "Publish" }));
+      expect(headerPublish()).toHaveTextContent("Publishing…");
+      await userEvent.click(screen.getByLabelText("More about this list"));
+      await userEvent.click(screen.getByRole("button", { name: "Delete list" }));
+      await act(async () => answer({ id: "L1", topicId: null }));
+      return { repository, router };
+    };
+
+    it("takes down the list the publish brings once it arrives, then sends the board to the trash", async () => {
+      const unpublish = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
+      const { repository, router } = await publishThenDelete(unpublish);
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/b"));
+      expect(unpublish).toHaveBeenCalledExactlyOnceWith("L1");
+      expect(repository.get("films")).toMatchObject({ publishedId: null });
+      expect(repository.get("films")?.deletedAt).not.toBeNull();
+    });
+
+    it("keeps the board out of the trash, still knowing its list, and says so when that list cannot be taken down", async () => {
+      const unpublish = vi.fn<(id: string) => Promise<void>>(() =>
+        Promise.reject(new ApiFailure({ kind: "offline" })),
+      );
+      const { repository, router } = await publishThenDelete(unpublish);
+      await vi.waitFor(() => expect(said()).toHaveTextContent("Kept, not deleted"));
+      expect(unpublish).toHaveBeenCalledExactlyOnceWith("L1");
+      expect(repository.get("films")).toMatchObject({ deletedAt: null, publishedId: "L1" });
+      expect(router.state.location.pathname).toBe("/b/films");
+    });
+  });
+
   it("makes a new board with the phone's five tiers, and keeps it only once it is touched", async () => {
     const repository = boardsRepository(memoryStore());
     const router = open(repository, "/b/fresh?new=777");
