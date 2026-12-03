@@ -21,6 +21,7 @@ import { DataCard } from "../features/boards/DataCard";
 import { owners } from "../features/boards/owners";
 import { PHONE, useMedia } from "../features/play/media";
 import { forgetKeptOf } from "../features/ranking/kept";
+import { forgetRulesOf } from "../lib/rulesGate";
 import { useHidden } from "../features/community/useHidden";
 import { useSession, useShowFace } from "../app/session";
 import { SignInButton } from "../app/SignInButton";
@@ -410,6 +411,7 @@ export function SettingsPage({
     // sign into it again, and the next person must not read them as theirs.
     owners.forget(action.uid);
     forgetKeptOf(localStorageStore, action.uid);
+    forgetRulesOf(action.uid);
     // Another account signed in while it went is left as it is, signed in.
     if (!action.isCurrent()) return;
     await signOut().catch(() => undefined);

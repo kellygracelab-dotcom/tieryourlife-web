@@ -2015,6 +2015,30 @@ const de: Translation = {
     openInCommunity: "In der Community öffnen",
     settings: "Veröffentlichung",
   },
+  // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
+  rules: {
+    title: "Regeln für das, was du auf TierYourLife veröffentlichst",
+    intro: "Bevor etwas von dir öffentlich wird, lies und akzeptiere diese Regeln.",
+    rule1:
+      "Was du veröffentlichst (Listen, Rankings, die Karten und Bilder darin, Themen- und Abschnittsnamen, dein Name und dein Foto dabei), ist öffentlich: Jeder kann es sehen, unter deinem Namen.",
+    rule2:
+      "Veröffentliche nur, was du teilen darfst: deine eigenen Fotos oder Bilder, deren Inhaber oder Lizenz es erlaubt. Niemals private Angaben über jemanden (eine Adresse, eine Telefonnummer, ein privates Foto).",
+    rule3: "Keine sexuellen Inhalte und keine Nacktheit.",
+    rule4:
+      "Kein Hass, keine Belästigung und kein Mobbing: nichts, was Menschen für das angreift oder herabwürdigt, was sie sind, und keine Drohungen.",
+    rule5:
+      "Keine explizite Gewalt und nichts, was Selbstverletzung, Terrorismus oder Straftaten fördert.",
+    rule6: "Kein Spam, keine Betrügereien und keine Identitätstäuschung.",
+    rule7:
+      "Melde alles, was gegen diese Regeln verstößt. Das Team kann es ausblenden oder entfernen und einem Konto das Veröffentlichen untersagen.",
+    accept: "Akzeptieren und weiter",
+    accepting: "Wird akzeptiert…",
+    notNow: "Jetzt nicht",
+    failed:
+      "Die Regeln konnten nicht akzeptiert werden. Prüfe die Verbindung und versuche es erneut.",
+    declined:
+      "Nichts wurde veröffentlicht. Es geht raus, sobald du die Regeln für öffentliche Inhalte akzeptierst.",
+  },
 };
 
 export default de;

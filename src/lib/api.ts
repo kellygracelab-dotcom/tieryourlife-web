@@ -55,7 +55,9 @@ import type { SectionProposal, SectionStats, Topic } from "../api/sections";
 import type { MyRankings, Ranking, TierWords } from "../api/rank";
 import type { FeedPage, FeedQuery, ListSummary, PublishedList } from "../api/types";
 import { currentLocale } from "../strings";
-import { tokenProviders } from "./firebase";
+import { getFirebaseAuth, tokenProviders } from "./firebase";
+import * as rules from "../api/rules";
+import { withRules, type RulesDeps } from "./rulesGate";
 import { noteListChanged } from "./listChanges";
 import { preloadedList, preloadedRanking } from "./preload";
 import { rememberedSearch } from "./searchMemory";
@@ -230,8 +232,25 @@ const warmed = (call: Promise<Published>): Promise<Published> =>
     return answer;
   });
 
+/** The account signed in here now, for a public contribution made without an action. */
+const signedInUid = (): string | null => {
+  try {
+    const user = getFirebaseAuth().currentUser;
+    return user === null || user.isAnonymous ? null : user.uid;
+  } catch {
+    return null;
+  }
+};
+
+/** The rules for public content, accepted before each public contribution (audit WB10). */
+const rulesDeps: RulesDeps = {
+  load: (action) => rules.loadRules(api, action),
+  accept: (version, action) => rules.acceptRules(api, version, action),
+  currentUid: signedInUid,
+};
+
 export const publish = (request: PublishRequest, action?: AccountAction): Promise<Published> =>
-  warmed(lists.publish(api, request, action));
+  withRules(() => warmed(lists.publish(api, request, action)), rulesDeps, action);
 
 /** The call, and then word that the list is no longer as any page last read it; gone already, too. */
 const changing = async <T>(id: string, call: Promise<T>): Promise<T> => {
@@ -249,13 +268,18 @@ export const republish = (
   id: string,
   request: PublishRequest,
   action?: AccountAction,
-): Promise<Published> => warmed(changing(id, lists.republish(api, id, request, action)));
+): Promise<Published> =>
+  withRules(
+    () => warmed(changing(id, lists.republish(api, id, request, action))),
+    rulesDeps,
+    action,
+  );
 
 export const unpublish = (id: string, action?: AccountAction): Promise<void> =>
   changing(id, lists.unpublish(api, id, action));
 
 export const refreshPublishedAuthor = (): Promise<{ updated: number }> =>
-  account.refreshPublishedAuthor(api);
+  withRules(() => account.refreshPublishedAuthor(api), rulesDeps, undefined, false);
 
 export const report = (id: string, request: ReportRequest): Promise<void> =>
   community.report(api, id, request);
@@ -291,16 +315,23 @@ export const keepListRanking = (
   own?: { addedCards: readonly AddedCard[]; tierLabels?: readonly (string | null)[] },
 ): Promise<ShownRanking> => {
   const added = own?.addedCards ?? [];
-  return community.keepListRanking(
-    api,
-    list.id,
-    {
-      version: list.updatedAt,
-      tierLabels:
-        own?.tierLabels === undefined ? list.tiers.map((tier) => tier.label) : [...own.tierLabels],
-      rows: community.rowsOf(rows, list.tiers.length, list.items.length + added.length),
-      ...(added.length === 0 ? {} : { addedCards: [...added] }),
-    },
+  return withRules(
+    () =>
+      community.keepListRanking(
+        api,
+        list.id,
+        {
+          version: list.updatedAt,
+          tierLabels:
+            own?.tierLabels === undefined
+              ? list.tiers.map((tier) => tier.label)
+              : [...own.tierLabels],
+          rows: community.rowsOf(rows, list.tiers.length, list.items.length + added.length),
+          ...(added.length === 0 ? {} : { addedCards: [...added] }),
+        },
+        action,
+      ),
+    rulesDeps,
     action,
   );
 };
@@ -337,7 +368,7 @@ export const unfollowSection = (id: string): Promise<{ following: false }> =>
   sections.unfollowSection(api, id);
 
 export const proposeSection = (proposal: SectionProposal): Promise<SectionStats> =>
-  sections.proposeSection(api, proposal);
+  withRules(() => sections.proposeSection(api, proposal), rulesDeps);
 
 export const loadProposalRoom = (): Promise<sections.ProposalRoom> =>
   sections.loadProposalRoom(api);
@@ -477,7 +508,8 @@ export const loadTopicQueue = (): Promise<{ topics: PendingTopic[] }> => admin.l
 export const decideTopic = (id: string, decision: TopicDecision): Promise<void> =>
   admin.decideTopic(api, id, decision);
 
-export const createTopic = (draft: TopicDraft): Promise<Topic> => admin.createTopic(api, draft);
+export const createTopic = (draft: TopicDraft): Promise<Topic> =>
+  withRules(() => admin.createTopic(api, draft), rulesDeps);
 
 export const editTopic = (id: string, draft: TopicChanges): Promise<Topic> =>
   admin.editTopic(api, id, draft);

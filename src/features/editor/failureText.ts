@@ -44,6 +44,9 @@ export function failureText(
     }
     case "sourceChanged":
       return strings.rank.failedChanged;
+    case "rulesNotAccepted":
+    case "rulesChanged":
+      return strings.rules.declined;
     case "publicationChanged":
       return strings.new.publicationChanged;
     case "tooManyLists":

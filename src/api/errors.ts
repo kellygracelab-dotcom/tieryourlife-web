@@ -1,4 +1,5 @@
 import { quotaOf, type LinkQuota } from "./linkQuota";
+import { rulesOf, type RulesState } from "./rules";
 
 export type ApiError =
   | { kind: "appUnverified" }
@@ -29,6 +30,14 @@ export type ApiError =
   | { kind: "updateChanged"; revision?: number }
   /** Three topics of the person's own wait for a moderator: a publish cannot propose a fourth. */
   | { kind: "tooManyTopics" }
+  /**
+   * 403 RULES_NOT_ACCEPTED (CONTRACT, Rules for public content): a public
+   * contribution waits until the account accepts the rules in force, `rules`.
+   * Also the site's own word when the person closed the rules unaccepted.
+   */
+  | { kind: "rulesNotAccepted"; rules: RulesState | null }
+  /** 409 RULES_CHANGED: the rules accepted are not the ones in force now, `rules`. */
+  | { kind: "rulesChanged"; rules: RulesState | null }
   /** At the ceiling of followed sections or topics (200): one has to go first. */
   | { kind: "tooManyFollowing" }
   /** An account keeps so many boards, and this would be one more. */
@@ -129,6 +138,8 @@ interface ErrorBody {
   /** 409 of a photo's Undo: the photo uploaded since, which stays. */
   photo?: unknown;
   code?: unknown;
+  /** The rules in force, on RULES_NOT_ACCEPTED and RULES_CHANGED. */
+  rules?: unknown;
   id?: unknown;
   why?: unknown;
   detail?: unknown;
@@ -248,10 +259,15 @@ export function parseApiError(
         return { kind: "banned", until: typeof body.until === "number" ? body.until : null };
       }
       if (code === "TARGET_IS_MODERATOR") return { kind: "targetIsModerator" };
+      if (code === "RULES_NOT_ACCEPTED") {
+        return { kind: "rulesNotAccepted", rules: rulesOf(body.rules ?? null) };
+      }
       return code === "NOT_YOURS" ? { kind: "notYours" } : { kind: "notSignedIn" };
     case 404:
       return { kind: "notFound" };
     case 409: {
+      if (code === "RULES_CHANGED")
+        return { kind: "rulesChanged", rules: rulesOf(body.rules ?? null) };
       if (code === "LIST_CHANGED") {
         const revision = indexOrNull(body.revision);
         return revision === null ? { kind: "sourceChanged" } : { kind: "sourceChanged", revision };
