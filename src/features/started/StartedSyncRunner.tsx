@@ -42,9 +42,9 @@ function lookOf(store: KeyValueStore, repository: BoardsRepository) {
   let drafts = "";
   let games = "";
   for (const key of (store.keys?.() ?? []).sort()) {
-    if (key.startsWith("tyl:draft:") || key.startsWith("tyl:ranking:")) {
+    if (key.startsWith("tyl:draft") || key.startsWith("tyl:ranking:")) {
       drafts += `${key}=${store.read(key) ?? ""}\n`;
-    } else if (key.startsWith("play:list:")) games += `${key}=${store.read(key) ?? ""}\n`;
+    } else if (key.startsWith("play:list")) games += `${key}=${store.read(key) ?? ""}\n`;
   }
   return { drafts: drafts + [...savedOf(repository)].sort().join(","), games };
 }

@@ -1,6 +1,7 @@
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { BOARD_PREFIX, boardsRepository, type BoardsRepository } from "./repository";
 import { BACKUP_KEY, backUpKey, SYNC_PREFIX, syncKey } from "./syncRecords";
+import { forgetStartedOf, moveStartedIn, settleStartedOwners } from "../../lib/startedKeys";
 
 /**
  * Whose boards this browser shows, the way the phone has done since its
@@ -170,6 +171,8 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
     }
     of(null).reread();
     of(to).reread();
+    // The lists begun with them go too: one person's work, boards and begun lists alike (audit WB03).
+    moveStartedIn(store, to);
     ask(null);
   };
 
@@ -197,6 +200,10 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
     arrived({ owner: next, guestUid }) {
       const before = store.read(OWNER_KEY);
       if (!settled) settle(next);
+      // The begun lists from before they had owners get theirs, once (audit WB03).
+      const accounts = new Set(keysWith(SYNC_PREFIX).map((key) => key.slice(SYNC_PREFIX.length)));
+      for (const key of keysWith("tyl:board@")) accounts.add(key.slice(10, key.indexOf(":", 10)));
+      settleStartedOwners(store, next, [...accounts]);
       if (next === null) {
         // A new guest on a browser that still holds an earlier guest's boards
         // (one kept here by somebody who signed into an account, then out)
@@ -233,6 +240,7 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
       for (const key of keysWith(accountBoardPrefix(gone))) store.remove(key);
       store.remove(syncKey(gone));
       store.remove(backUpKey(gone));
+      forgetStartedOf(store, gone);
       of(gone).reread();
     },
   };

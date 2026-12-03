@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn, writeSignedUser } from "./signedIn";
+import { ME, signIn, writeSignedUser } from "./signedIn";
 import { gate, list, mockBackend } from "./fixtures";
 
 const source = {
@@ -22,8 +22,9 @@ async function visit(page: Page, placed: number, signedIn = false) {
     r.fulfill({ json: { rankings: [], nextCursor: null } }),
   );
   await page.addInitScript(
-    ({ source, placed }) => {
-      const key = "tyl:draft:" + source.id;
+    ({ source, placed, owner }) => {
+      // Begun lists are kept per owner (audit WB03): the signed-in reader's under their uid.
+      const key = (owner === null ? "tyl:draft:" : `tyl:draft@${owner}:`) + source.id;
       if (placed && !localStorage.getItem(key))
         localStorage.setItem(
           key,
@@ -35,7 +36,7 @@ async function visit(page: Page, placed: number, signedIn = false) {
           }),
         );
     },
-    { source, placed },
+    { source, placed, owner: signedIn ? ME.uid : null },
   );
   await page.goto("/l/abc");
   await expect(page.getByRole("heading", { name: source.title })).toBeVisible();
@@ -105,7 +106,7 @@ test("the author's arrangement starts no offer; placing every card of a saved co
   await expect(offer(page)).toHaveCount(0);
 });
 
-test("a second tab's sign-in requires a new ranking decision while the reader's GET is pending", async ({
+test("a second tab's sign-in while the reader's GET is pending sends nothing of the first reader's as the second's", async ({
   page,
   context,
 }) => {
@@ -118,6 +119,10 @@ test("a second tab's sign-in requires a new ranking decision while the reader's 
   await expect(show).toBeVisible();
   const sentBy: string[] = [];
   await page.route("**/lists/abc/rankings/mine", async (route) => {
+    // Only a ranking sent is counted; asking for one's own finds none.
+    if (route.request().method() !== "PUT") {
+      return route.fulfill({ status: 404, json: { code: "NOT_FOUND" } });
+    }
     const token = route.request().headers().authorization!.split(".")[1]!;
     const uid = JSON.parse(Buffer.from(token, "base64url").toString()).sub as string;
     sentBy.push(uid);
@@ -146,20 +151,16 @@ test("a second tab's sign-in requires a new ranking decision while the reader's 
       name: "Second Reader",
       email: "second@example.test",
     });
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => localStorage.getItem('tyl:ranking-offer:["second-reader","abc"]')),
-        { timeout: 12000 },
-      )
-      .toBe("seen");
+    // The cards placed were the first reader's: the second reader's board here
+    // is their own, begun by nobody, so there is nothing of theirs to show
+    // (audit WB03, W02) and nothing of the first reader's goes as theirs.
+    await expect(offer(page)).toHaveCount(0, { timeout: 12000 });
   } finally {
     release.resolve();
     await other.close();
   }
-  await expect(show).toBeEnabled();
+  // The author's arrangement, and a version of their own still to start.
+  await expect(page.getByText("Move a card to start your version.")).toBeVisible();
+  await expect(offer(page)).toHaveCount(0);
   expect(sentBy).toEqual([]);
-  await show.click();
-  await expect(page.getByText("Your ranking is in the list’s rankings")).toBeVisible();
-  expect(sentBy).toEqual(["second-reader"]);
 });

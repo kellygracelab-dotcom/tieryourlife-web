@@ -12,6 +12,7 @@ import { decodeGame, encodeGame, EXPIRES_AFTER, playKey } from "../play/savedGam
 import { fromSynced, toSynced } from "../play/syncedGames";
 import { KEPT_PREFIX } from "../ranking/kept";
 import { draftKey, type Draft } from "../tierboard/draft";
+import { listGameBoardKey, startedIdsOf } from "../../lib/startedKeys";
 
 /**
  * The begun lists of a signed-in person, kept with the account so Continue is
@@ -24,8 +25,8 @@ import { draftKey, type Draft } from "../tierboard/draft";
 
 /** A game's tiers are their places in the list, its pool this. */
 const POOL = "pool";
-const DRAFT_PREFIX = "tyl:draft:";
-const gameKey = (listId: string) => playKey(`list:${listId}`);
+/** A list's game, as `uid` keeps it here. */
+const gameKey = (listId: string, uid: string) => playKey(listGameBoardKey(listId, uid));
 /** What this device knows of the account's copies, per account. */
 export const startedSyncKey = (uid: string) => `tyl:started-sync:${uid}`;
 
@@ -110,18 +111,19 @@ const printOf = ({ changedAt: _changedAt, ...rest }: StartedContent): string =>
 /** This device's draft of a list, and the game over it, as the account would keep them. */
 function localOf(
   store: KeyValueStore,
+  uid: string,
   listId: string,
   saved: ReadonlySet<string>,
   now: number,
 ): Local | null {
-  const draft = parse(store.read(draftKey(listId)));
+  const draft = parse(store.read(draftKey(listId, uid)));
   if (draft === null || draft.listId !== listId || typeof draft.title !== "string") return null;
   const { rows, itemCount, updatedAt } = draft;
   if (!isCount(itemCount) || !isCount(updatedAt) || !Array.isArray(rows)) return null;
   if (!rows.every((row) => Array.isArray(row) && row.every(isCount))) return null;
   let play = null;
   let gameAt = 0;
-  const text = store.read(gameKey(listId));
+  const text = store.read(gameKey(listId, uid));
   const game = text === null ? null : decodeGame(text);
   if (
     game !== null &&
@@ -159,7 +161,7 @@ function localOf(
 }
 
 /** The account's begun list put here: the draft and the game, as the list's page reads them. */
-function writeHere(store: KeyValueStore, list: StartedList): void {
+function writeHere(store: KeyValueStore, uid: string, list: StartedList): void {
   const draft: Draft = {
     listId: list.listId,
     updatedAt: list.listVersion,
@@ -173,11 +175,11 @@ function writeHere(store: KeyValueStore, list: StartedList): void {
     rows: list.rows.map((row) => [...row]),
     ...(list.labels === undefined ? {} : { labels: list.labels }),
   };
-  store.write(draftKey(list.listId), JSON.stringify(draft));
-  if (list.play === null) store.remove(gameKey(list.listId));
+  store.write(draftKey(list.listId, uid), JSON.stringify(draft));
+  if (list.play === null) store.remove(gameKey(list.listId, uid));
   else
     store.write(
-      gameKey(list.listId),
+      gameKey(list.listId, uid),
       encodeGame(
         fromSynced(list.play, POOL),
         list.changedAt,
@@ -186,9 +188,9 @@ function writeHere(store: KeyValueStore, list: StartedList): void {
     );
 }
 
-function removeHere(store: KeyValueStore, listId: string): void {
-  store.remove(draftKey(listId));
-  store.remove(gameKey(listId));
+function removeHere(store: KeyValueStore, uid: string, listId: string): void {
+  store.remove(draftKey(listId, uid));
+  store.remove(gameKey(listId, uid));
 }
 
 export interface StartedSyncReport {
@@ -243,7 +245,7 @@ export async function syncStarted({
   const takeIn = (record: StartedRecord, forced: boolean) => {
     if (!stillWanted()) throw new Stop();
     const { listId } = record;
-    const here = localOf(store, listId, saved, now);
+    const here = localOf(store, uid, listId, saved, now);
     const known = memory.lists[listId];
     if (!forced) {
       if (known !== undefined && known.updatedAt === record.updatedAt) return;
@@ -259,7 +261,7 @@ export async function syncStarted({
     }
     if (isTombstone(record)) {
       if (here !== null && here.shown) {
-        removeHere(store, listId);
+        removeHere(store, uid, listId);
         report.changed = true;
         // Continued here, taken away there meanwhile: said, as any version of this device's that lost.
         if (forced) report.replaced++;
@@ -272,9 +274,9 @@ export async function syncStarted({
       memory.lists[listId] = { updatedAt: record.updatedAt, aside: true };
       return;
     }
-    writeHere(store, record);
+    writeHere(store, uid, record);
     report.changed = true;
-    const after = localOf(store, listId, saved, now);
+    const after = localOf(store, uid, listId, saved, now);
     // A version of this device's gave way: a write of its that lost, or one shown here that changed there.
     if (forced || (here !== null && here.shown && here.print !== after?.print)) report.replaced++;
     memory.lists[listId] = { updatedAt: record.updatedAt, pushed: after?.print ?? "" };
@@ -307,14 +309,10 @@ export async function syncStarted({
     }
     remember();
 
-    const ids = new Set([
-      ...(store.keys?.() ?? [])
-        .filter((key) => key.startsWith(DRAFT_PREFIX))
-        .map((key) => key.slice(DRAFT_PREFIX.length)),
-      ...Object.keys(memory.lists),
-    ]);
+    // This account's begun lists only: another person's on this browser are never sent up as its (audit WB03).
+    const ids = new Set([...startedIdsOf(store, uid), ...Object.keys(memory.lists)]);
     for (const listId of ids) {
-      const here = localOf(store, listId, saved, now);
+      const here = localOf(store, uid, listId, saved, now);
       const known = memory.lists[listId];
       if (here !== null && here.shown) {
         if (known !== undefined && !known.removed && !known.aside && known.pushed === here.print) {

@@ -1,5 +1,6 @@
 import type { PublishedList } from "../../api/types";
 import type { KeyValueStore } from "../../lib/storage";
+import { draftPrefixOf, startedOwner } from "../../lib/startedKeys";
 import type { Rows } from "./model";
 
 /** The parts of a list a draft is only valid for. A republish changes them. */
@@ -59,7 +60,9 @@ export const scopeOf = (list: PublishedList): DraftScope => ({
     .slice(0, CONTINUE_PICTURES),
 });
 
-export const draftKey = (listId: string): string => `tyl:draft:${listId}`;
+/** Where the draft of a list is kept for `owner`: the one shown now unless told (audit WB03). */
+export const draftKey = (listId: string, owner: string | null = startedOwner()): string =>
+  `${draftPrefixOf(owner)}${listId}`;
 
 /** A tier's word from somebody, or null: a blank one is no word. */
 const wordOf = (label: unknown): string | null =>
@@ -133,7 +136,7 @@ export function parseDraft(text: string | null, scope: DraftScope): Rows | null 
 }
 
 export function loadDraft(store: KeyValueStore, scope: DraftScope): Rows | null {
-  return parseDraft(store.read(draftKey(scope.id)), scope);
+  return parseDraft(store.read(draftKey(scope.id, startedOwner(store))), scope);
 }
 
 /** The draft once anything in it is placed: a board only opened keeps empty rows, and that is nobody's ranking. */
@@ -147,7 +150,7 @@ export function loadPoolOrder(
   store: KeyValueStore,
   scope: DraftScope,
 ): readonly number[] | undefined {
-  const draft = draftFor(store.read(draftKey(scope.id)), scope);
+  const draft = draftFor(store.read(draftKey(scope.id, startedOwner(store))), scope);
   const order = draft?.poolOrder;
   return draft?.itemCount === scope.itemCount &&
     Array.isArray(order) &&
@@ -159,7 +162,10 @@ export function loadPoolOrder(
 }
 
 export function loadDraftLabels(store: KeyValueStore, scope: DraftScope): TierLabels | null {
-  const labels: unknown = draftFor(store.read(draftKey(scope.id)), scope)?.labels;
+  const labels: unknown = draftFor(
+    store.read(draftKey(scope.id, startedOwner(store))),
+    scope,
+  )?.labels;
   return Array.isArray(labels) && labels.length === scope.tierCount && someWords(labels)
     ? labels.map(wordOf)
     : null;
@@ -177,11 +183,14 @@ export function saveDraft(
   poolOrder = loadPoolOrder(store, scope),
 ): void {
   const words = labels === undefined ? loadDraftLabels(store, scope) : labels;
-  store.write(draftKey(scope.id), serializeDraft(scope, rows, words, poolOrder));
+  store.write(
+    draftKey(scope.id, startedOwner(store)),
+    serializeDraft(scope, rows, words, poolOrder),
+  );
 }
 
 export function clearDraft(store: KeyValueStore, listId: string): void {
-  store.remove(draftKey(listId));
+  store.remove(draftKey(listId, startedOwner(store)));
 }
 
 /** The list under the words Mine's tiers wear; the list itself while they are its own. */
