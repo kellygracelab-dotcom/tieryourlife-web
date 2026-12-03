@@ -416,6 +416,8 @@ const fr: Translation = {
       "Cette rubrique n’accepte plus de listes. Choisissez-en une autre dans Rubrique.",
     publicationChanged:
       "La liste publiée a changé pendant la mise à jour. Tes modifications sont enregistrées sur cet appareil. Réessaie de la publier.",
+    updateChangedElsewhere:
+      "Cette liste a peut-être été modifiée ailleurs depuis le dernier envoi de ce navigateur. Tes modifications sont conservées ici : appuie de nouveau sur « Mettre à jour » pour les mettre à sa place, ou ouvre d’abord la liste pour la voir.",
     weeklyPublicationLimit:
       "Tu as atteint la limite de publication sur 7 jours. Tu pourras publier une autre liste à partir du {date}.",
     failedTooMany:

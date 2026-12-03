@@ -395,6 +395,8 @@ const tr: Translation = {
     failedCategory: "Bu bölüm artık liste kabul etmiyor. Bölüm alanından başka birini seçin.",
     publicationChanged:
       "Yayımlanan liste güncelleme sırasında değişti. Düzenlemelerin bu cihazda kayıtlı. Tekrar yayımlamayı dene.",
+    updateChangedElsewhere:
+      "Bu liste, bu tarayıcı onu en son gönderdiğinden beri başka bir yerde güncellenmiş olabilir. Düzenlemelerin burada duruyor: listenin yerine koymak için “Güncelle”ye tekrar bas ya da önce listeyi açıp bak.",
     weeklyPublicationLimit:
       "Son 7 gün için yayın sınırına ulaştın. {date} itibarıyla yeni bir liste yayınlayabilirsin.",
     failedTooMany:

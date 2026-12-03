@@ -78,6 +78,8 @@ const noPublishing: PublishingDeps = {
   republish: () => Promise.reject(new Error("no publishing here")),
   unpublish: () => Promise.reject(new Error("no publishing here")),
   loadOriginal: () => Promise.reject(new Error("no lists here")),
+  // A server that says no revision: an Update is not checked, as before (audit WB08).
+  readRevision: () => Promise.resolve(undefined),
 };
 const member: Session["account"] = {
   kind: "signedIn",

@@ -413,6 +413,8 @@ const pl: Translation = {
     failedCategory: "Ten dział nie przyjmuje już list. Wybierz inny w polu Dział.",
     publicationChanged:
       "Opublikowana lista zmieniła się w trakcie aktualizacji. Twoje zmiany są zapisane na tym urządzeniu. Spróbuj opublikować listę ponownie.",
+    updateChangedElsewhere:
+      "Ta lista mogła zostać zmieniona gdzie indziej od chwili, gdy ta przeglądarka ostatnio ją wysłała. Twoje zmiany zostają tutaj: naciśnij „Aktualizuj” jeszcze raz, aby zastąpić nimi listę, albo najpierw otwórz listę, żeby ją zobaczyć.",
     weeklyPublicationLimit:
       "Limit publikacji w ciągu 7 dni został osiągnięty. Kolejną listę możesz opublikować od {date}.",
     failedTooMany:

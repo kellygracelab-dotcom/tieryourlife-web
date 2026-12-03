@@ -103,6 +103,9 @@ export interface PublishWindowProps {
 function failureOf(failure: PublishFailure, board: Board): string {
   if (failure.on === "takeDown") return strings.list.deleteFailed;
   if (failure.on === "update" && failure.error.kind === "notFound") return strings.new.listGone;
+  if (failure.on === "update" && failure.error.kind === "sourceChanged") {
+    return strings.new.updateChangedElsewhere;
+  }
   if (failure.ranking !== undefined) return rankingFailureText(failure.error, failure.ranking);
   if (failure.error.kind === "invalid" && failure.error.code === "TOPIC_UNAVAILABLE") {
     return strings.boards.topicUnavailable;
