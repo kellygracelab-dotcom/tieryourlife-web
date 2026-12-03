@@ -8,6 +8,7 @@ arrow_downward
 arrow_upward
 auto_awesome
 autorenew
+block
 bookmark
 bookmarks
 category
@@ -43,6 +44,7 @@ grid_view
 group
 headphones
 history
+image
 inbox
 info
 install_mobile

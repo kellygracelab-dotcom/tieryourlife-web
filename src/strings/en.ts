@@ -2025,7 +2025,7 @@ export const en = {
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {
     title: "Rules for what you post on TierYourLife",
-    intro: "Before anything of yours goes public, read and accept these rules.",
+    intro: "Before anything of yours goes public, please read and accept these rules.",
     rule1:
       "What you publish (lists, rankings, the cards and pictures in them, topic and section names, your name and photo on them) is public: anybody can see it, under your name.",
     rule2:
@@ -2037,7 +2037,7 @@ export const en = {
     rule6: "No spam, scams or impersonation.",
     rule7:
       "Report anything that breaks these rules. The team may hide or remove it and may stop an account from posting.",
-    accept: "Accept and continue",
+    accept: "I accept",
     accepting: "Accepting…",
     notNow: "Not now",
     failed: "The rules could not be accepted. Check the connection and try again.",

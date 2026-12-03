@@ -2054,7 +2054,7 @@ const de: Translation = {
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {
     title: "Regeln für das, was du auf TierYourLife veröffentlichst",
-    intro: "Bevor etwas von dir öffentlich wird, lies und akzeptiere diese Regeln.",
+    intro: "Bevor etwas von dir öffentlich wird, lies bitte diese Regeln und stimme ihnen zu.",
     rule1:
       "Was du veröffentlichst (Listen, Rankings, die Karten und Bilder darin, Themen- und Abschnittsnamen, dein Name und dein Foto dabei), ist öffentlich: Jeder kann es sehen, unter deinem Namen.",
     rule2:
@@ -2067,7 +2067,7 @@ const de: Translation = {
     rule6: "Kein Spam, keine Betrügereien und keine Identitätstäuschung.",
     rule7:
       "Melde alles, was gegen diese Regeln verstößt. Das Team kann es ausblenden oder entfernen und einem Konto das Veröffentlichen untersagen.",
-    accept: "Akzeptieren und weiter",
+    accept: "Ich stimme zu",
     accepting: "Wird akzeptiert…",
     notNow: "Jetzt nicht",
     failed:

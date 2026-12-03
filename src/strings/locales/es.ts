@@ -2117,7 +2117,7 @@ const es: Translation = {
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {
     title: "Normas para lo que publicas en TierYourLife",
-    intro: "Antes de que algo tuyo se haga público, lee y acepta estas normas.",
+    intro: "Antes de que algo tuyo sea público, lee y acepta estas normas.",
     rule1:
       "Lo que publicas (listas, rankings, las tarjetas y las imágenes que contienen, nombres de temas y secciones, tu nombre y tu foto en ellos) es público: cualquiera puede verlo, con tu nombre.",
     rule2:
@@ -2130,7 +2130,7 @@ const es: Translation = {
     rule6: "Nada de spam, estafas ni suplantación de identidad.",
     rule7:
       "Denuncia todo lo que incumpla estas normas. El equipo puede ocultarlo o eliminarlo y puede impedir que una cuenta publique.",
-    accept: "Aceptar y continuar",
+    accept: "Acepto",
     accepting: "Aceptando…",
     notNow: "Ahora no",
     failed: "No se pudieron aceptar las normas. Comprueba la conexión e inténtalo de nuevo.",

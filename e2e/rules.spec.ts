@@ -42,10 +42,8 @@ async function mockRules(page: Page): Promise<{ accepted: unknown[] }> {
   return seen;
 }
 
-test("shows the rules before the first list goes public, and publishes once they are accepted", async ({
-  page,
-  hasTouch,
-}) => {
+/** Signs in, starts a list and presses Publish: the rules are asked. */
+async function askRules(page: Page, hasTouch: boolean) {
   const account = await signIn(page);
   const rules = await mockRules(page);
 
@@ -65,9 +63,18 @@ test("shows the rules before the first list goes public, and publishes once they
   const publishButton = window.getByRole("button", { name: "Publish", exact: true });
   await press(publishButton, hasTouch);
 
-  // The rules, every one of them, before anything goes.
   const asked = page.getByRole("dialog", { name: "Rules for what you post on TierYourLife" });
   await expect(asked).toBeVisible();
+  return { account, rules, window, publishButton, asked };
+}
+
+test("shows the rules before the first list goes public, and publishes once they are accepted", async ({
+  page,
+  hasTouch,
+}) => {
+  const { account, rules, window, publishButton, asked } = await askRules(page, hasTouch);
+
+  // The rules, every one of them, before anything goes.
   await expect(asked.getByRole("listitem")).toHaveCount(7);
   await expect(asked).toContainText("No sexual content or nudity.");
   await shot(page, `rules-${hasTouch ? "phone" : "desktop"}`);
@@ -83,8 +90,85 @@ test("shows the rules before the first list goes public, and publishes once they
 
   // Accepted: the version shown is kept with the account, then the list goes.
   await press(publishButton, hasTouch);
-  await press(asked.getByRole("button", { name: "Accept and continue" }), hasTouch);
+  await press(asked.getByRole("button", { name: "I accept" }), hasTouch);
   await expect(page.locator(".snackbar")).toContainText("Your list is live");
   expect(rules.accepted).toEqual([{ version: VERSION }]);
   expect(account.publishes).toHaveLength(1);
 });
+
+/** WCAG's contrast of two sRGB colours given as CSS rgb() strings. */
+function contrast(a: string, b: string): number {
+  const luminance = (colour: string) => {
+    const [r, g, bl] = colour
+      .match(/[\d.]+/g)!
+      .slice(0, 3)
+      .map((v) => {
+        const c = Number(v) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+  };
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+/*
+ * The designer's variant A (03.12): the same words, the first on a tinted
+ * card, I accept a filled button rather than a dangerous one. On a phone
+ * of 412 x 915 it fits whole; on 320 x 640 it scrolls, a line over the
+ * buttons and the last lines fading until the end is reached.
+ */
+test("draws the rules as variant A, fitting a phone and scrolling with a fade on a small one", async ({
+  page,
+  hasTouch,
+}) => {
+  const { asked } = await askRules(page, hasTouch);
+  // The phone's window, with the rules open: they are laid out again in it.
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect(asked.locator("ol")).toHaveCount(0);
+  const lead = asked.getByRole("listitem").first();
+  await expect(lead).toContainText("is public: anybody can see it, under your name.");
+  await expect(lead).toHaveClass(/rules__rule--lead/);
+  await expect(asked.locator(".rules__rule--no")).toHaveCount(4);
+  const accept = asked.getByRole("button", { name: "I accept" });
+  await expect(accept).toHaveClass(/btn--filled/);
+  await expect(accept).not.toHaveClass(/dialog__danger/);
+  await expect(asked).toContainText("Before anything of yours goes public, please read");
+  await expect(asked).not.toHaveClass(/dialog--overflows/);
+  await shot(page, `rules-a-412-${hasTouch ? "touch" : "mouse"}`);
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(asked).toHaveClass(/dialog--overflows/);
+  await expect(asked).toHaveClass(/dialog--more/);
+  await shot(page, `rules-a-320-${hasTouch ? "touch" : "mouse"}`);
+  await asked.locator(".dialog__reading").evaluate((reading) => {
+    reading.scrollTop = reading.scrollHeight;
+  });
+  await expect(asked).not.toHaveClass(/dialog--more/);
+  await expect(asked).toHaveClass(/dialog--overflows/);
+  await expect(accept).toBeInViewport();
+});
+
+/* The first rule's card in the site's tokens: lavender, and every ready colour's palette. */
+for (const scheme of ["light", "dark"] as const) {
+  for (const name of ["lavender", "matcha", "peach", "sky"]) {
+    test(`the first rule's card reads at 4.5:1 in ${name}, ${scheme}`, async ({
+      page,
+      hasTouch,
+    }) => {
+      test.skip(test.info().project.name !== "desktop", "colours, not a device");
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.addInitScript((name) => {
+        localStorage.setItem("tyl:colour", JSON.stringify({ name, hue: null, changedAt: 1 }));
+      }, name);
+      const { asked } = await askRules(page, hasTouch);
+      await expect(page.locator("style#tyl-colour")).toHaveCount(name === "lavender" ? 0 : 1);
+      const { ink, card } = await asked.locator(".rules__rule--lead").evaluate((element) => ({
+        ink: getComputedStyle(element).color,
+        card: getComputedStyle(element).backgroundColor,
+      }));
+      expect(contrast(ink, card)).toBeGreaterThanOrEqual(4.5);
+      await shot(page, `rules-a-${name}-${scheme}`);
+    });
+  }
+}

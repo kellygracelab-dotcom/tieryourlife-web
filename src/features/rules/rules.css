@@ -1,8 +1,40 @@
+/* Designer's variant A (03.12): the same words, the first on a tinted card, an icon by each. */
+.rules__intro {
+  margin: 0;
+}
+
 .rules__list {
   display: grid;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding-inline-start: 1.4em;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rules__rule {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.rules__icon {
+  font-size: 20px;
+  line-height: 20px;
+}
+
+/* It is public, under one's name: the one that matters most. */
+.rules__rule--lead {
+  margin-bottom: 4px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+/* The four "No …" stand closer together. */
+.rules__rule--no + .rules__rule--no {
+  margin-top: -6px;
 }
 
 .rules__failed {
@@ -11,4 +43,8 @@
   border-radius: 12px;
   background: color-mix(in srgb, var(--error) 16%, var(--surface));
   color: var(--ink);
+}
+
+.dialog--scrolls .rules__failed {
+  margin: 12px 24px 0;
 }
