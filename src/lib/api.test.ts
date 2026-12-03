@@ -53,6 +53,8 @@ import {
   loadMyRankings,
   loadRanking,
   loadReports,
+  reportSubject,
+  settleSubject,
   noteTake,
   findPictures,
   keepPicture,
@@ -258,6 +260,18 @@ describe("api", () => {
     ["refreshPublishedAuthor", () => refreshPublishedAuthor(), "PATCH", "/lists"],
     ["report", () => report("abc", { reason: "spam", note: null }), "POST", "/lists/abc/report"],
     ["loadReports", () => loadReports(), "GET", "/lists/reports"],
+    [
+      "reportSubject",
+      () => reportSubject({ kind: "author", uid: "u1" }, { reason: "spam", note: null }),
+      "POST",
+      "/lists/report",
+    ],
+    [
+      "settleSubject",
+      () => settleSubject({ kind: "avatar", uid: "u1" }, "dismiss"),
+      "POST",
+      "/lists/report/settle",
+    ],
     ["followState", () => followState("u1"), "GET", "/lists/follow/u1"],
     ["followAuthor", () => followAuthor("u1"), "POST", "/lists/follow/u1"],
     ["unfollowAuthor", () => unfollowAuthor("u1"), "DELETE", "/lists/follow/u1"],
@@ -266,7 +280,12 @@ describe("api", () => {
     ["withdrawListRanking", () => withdrawListRanking("abc"), "DELETE", "/lists/abc/rankings/mine"],
     ["takeDownList", () => takeDownList("abc", "week"), "POST", "/lists/abc/takedown"],
     ["leaveListUp", () => leaveListUp("abc"), "POST", "/lists/abc/dismiss"],
-    ["eraseMyAccount", () => eraseMyAccount(), "DELETE", "/boards/account"],
+    [
+      "eraseMyAccount",
+      () => eraseMyAccount({ uid: "u1", isCurrent: () => true, idToken: async () => "t" }),
+      "DELETE",
+      "/boards/account",
+    ],
   ] as const)("%s goes through the one client", async (_, call, method, path) => {
     mocks.request.mockClear();
     await call();

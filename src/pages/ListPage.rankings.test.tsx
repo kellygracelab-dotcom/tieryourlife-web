@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   loadListAsWritten: vi.fn<(id: string) => Promise<PublishedList>>(),
   likeListRanking:
     vi.fn<(listId: string, uid: string, like: boolean) => Promise<{ likedByMe: boolean }>>(),
+  reportSubject: vi.fn<(target: unknown, request: unknown) => Promise<void>>(),
   signIn: vi.fn(async () => ({ kind: "cancelled" as const })),
 }));
 vi.mock("../lib/api", async () => ({
@@ -42,6 +43,7 @@ vi.mock("../lib/api", async () => ({
   keepListRanking: mocks.keepListRanking,
   loadListAsWritten: mocks.loadListAsWritten,
   likeListRanking: mocks.likeListRanking,
+  reportSubject: mocks.reportSubject,
   followState: vi.fn(async () => ({ following: false, followers: 0 })),
 }));
 
@@ -151,6 +153,7 @@ beforeEach(() => {
   mocks.loadListAsWritten.mockResolvedValue(list);
   mocks.likeListRanking.mockReset();
   mocks.likeListRanking.mockImplementation(async (_l, _u, like) => ({ likedByMe: like }));
+  mocks.reportSubject.mockReset();
   mocks.signIn.mockClear();
   useHiddenStoreForTests(memoryStore());
 });
@@ -1040,6 +1043,54 @@ describe("ListPage: showing one's ranking to others", () => {
     expect(like).toHaveAttribute("aria-pressed", "false");
     expect(mocks.likeListRanking).toHaveBeenLastCalledWith("abc", "u5", false);
     expect(sheet).not.toHaveTextContent(/\d+ likes?/i);
+  });
+
+  // Audit WB11: somebody's ranking is reported to staff by its list and its reader.
+  it("reports somebody's ranking from its row, never one's own or the author's, the receipt after the server", async () => {
+    mocks.loadListRankings.mockResolvedValue({
+      rankings: [{ ...reader("u1", "danylo"), isAuthor: true }, olena, me],
+      nextCursor: null,
+    });
+    let accept: () => void = () => undefined;
+    mocks.reportSubject.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          accept = resolve;
+        }),
+    );
+    openAs();
+    const sheet = await openSheet();
+    const flag = await within(sheet).findByRole("button", { name: "Report olena’s ranking" });
+    expect(within(sheet).getAllByRole("button", { name: /^Report / })).toHaveLength(1);
+    await userEvent.click(flag);
+    const form = screen.getByRole("dialog", { name: "Report this ranking" });
+    await userEvent.click(within(form).getByRole("radio", { name: "Spam or advertising" }));
+    await userEvent.type(within(form).getByLabelText("Anything to add (optional)"), "ads");
+    await userEvent.click(within(form).getByRole("button", { name: "Report" }));
+    expect(mocks.reportSubject).toHaveBeenCalledExactlyOnceWith(
+      { kind: "ranking", listId: "abc", uid: "u5" },
+      { reason: "spam", note: "ads" },
+    );
+    expect(screen.queryByRole("dialog", { name: "Reported" })).toBeNull();
+    await act(async () => accept());
+    const receipt = await screen.findByRole("dialog", { name: "Reported" });
+    await userEvent.click(within(receipt).getByRole("button", { name: "Done" }));
+    // The page and the sheet stay: only a list's own report leaves its page.
+    expect(screen.getByRole("dialog", { name: "Rankings" })).toBeInTheDocument();
+  });
+
+  it("says a ranking withdrawn since cannot be reported, with no receipt", async () => {
+    mocks.reportSubject.mockRejectedValue(new ApiFailure({ kind: "notFound" }));
+    openAs();
+    const sheet = await openSheet();
+    await userEvent.click(
+      await within(sheet).findByRole("button", { name: "Report olena’s ranking" }),
+    );
+    const form = screen.getByRole("dialog", { name: "Report this ranking" });
+    await userEvent.click(within(form).getByRole("radio", { name: "Something else" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Report" }));
+    expect(await screen.findByText("There’s nothing here to report any more.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Reported" })).toBeNull();
   });
 
   it("takes a like back and says why when the hour's likes are used up", async () => {

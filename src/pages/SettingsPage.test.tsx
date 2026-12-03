@@ -30,6 +30,8 @@ import {
   type UploadFace,
 } from "./SettingsPage";
 import { sayOnTheSite, siteNotice } from "../ui/siteNotice";
+import { captureAccountAction } from "../lib/accountAction";
+import { actionUser, deferred } from "../test/actionAccount";
 import { tipsOff, tipWanted, useTipsStoreForTests } from "../ui/tipMemory";
 
 vi.mock("../lib/api", () => ({
@@ -39,6 +41,7 @@ vi.mock("../lib/api", () => ({
   suggestedAuthors: vi.fn(() => new Promise(() => undefined)),
   loadReports: vi.fn(() => new Promise(() => undefined)),
   report: vi.fn(),
+  reportSubject: vi.fn(),
   loadMyLists: vi.fn(),
   refreshPublishedAuthor: vi.fn(),
   eraseMyAccount: vi.fn(),
@@ -76,6 +79,11 @@ const rename = vi.fn<Rename>();
 const face = vi.fn<Face>();
 const refreshAuthor = vi.fn<RefreshAuthor>();
 const erase = vi.fn<Erase>();
+// Firebase's sign-in as the page reads it at a press: changed before React hears of it.
+const firebaseAuth: { currentUser: ReturnType<typeof actionUser> | null } = {
+  currentUser: actionUser("u1"),
+};
+const captureAction = (uid: string) => captureAccountAction(uid, firebaseAuth);
 const upload = vi.fn<UploadFace>();
 const makeFace = vi.fn<MakeFace>();
 const loadPhoto = vi.fn<LoadPhoto>();
@@ -119,6 +127,7 @@ const open = (
           cut={cut}
           refreshAuthor={refreshAuthor}
           erase={erase}
+          captureAction={captureAction}
           {...(share === undefined ? {} : { share })}
         />
       ),
@@ -168,6 +177,7 @@ beforeEach(() => {
   refreshAuthor.mockReset();
   refreshAuthor.mockResolvedValue({ updated: 0 });
   erase.mockReset();
+  firebaseAuth.currentUser = actionUser("u1");
   loadPhoto.mockReset();
   loadPhoto.mockResolvedValue(null);
   removePhoto.mockReset();
@@ -859,6 +869,64 @@ describe("SettingsPage", () => {
     // The next person on this browser never reads, nor claims, the deleted account's ranking.
     expect(window.localStorage.getItem("tyl:ranking:l1")).toBeNull();
     expect(window.localStorage.getItem("tyl:ranking:l2")).not.toBeNull();
+  });
+
+  // Audit WB01/W01 (03.12): eraseConfirmationIsBoundToOriginalSession.
+  it("deletes only the account that confirmed it, and leaves the one signed in since as it is", async () => {
+    const answer = deferred<void>();
+    erase.mockReturnValue(answer.promise);
+    window.localStorage.setItem(
+      "tyl:ranking:l1",
+      JSON.stringify({ code: "aaaaaaaa", claimToken: "t", claimedBy: "u1" }),
+    );
+    window.localStorage.setItem(
+      "tyl:ranking:l3",
+      JSON.stringify({ code: "cccccccc", claimToken: "t", claimedBy: "u2" }),
+    );
+    const { session, router } = open();
+    await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete for good" }));
+    expect(erase).toHaveBeenCalledTimes(1);
+    expect(erase.mock.calls[0]![0].uid).toBe("u1");
+
+    // B signs in on another tab while A's deletion is on its way.
+    firebaseAuth.currentUser = actionUser("u2");
+    await act(async () => answer.resolve());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // B stays signed in, on the page, with its own things.
+    expect(session.signOut).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/settings");
+    expect(window.localStorage.getItem("tyl:ranking:l3")).not.toBeNull();
+    // A is gone on the server, so its things go from here too.
+    expect(window.localStorage.getItem("tyl:ranking:l1")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("calls the deletion off, quietly, once the account that confirmed it is no longer here", async () => {
+    const answer = deferred<void>();
+    erase.mockImplementation(() =>
+      answer.promise.then(() => {
+        throw new ApiFailure({ kind: "notSignedIn" });
+      }),
+    );
+    const { session } = open();
+    await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete for good" }));
+    firebaseAuth.currentUser = actionUser("u2");
+    await act(async () => answer.resolve());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(session.signOut).not.toHaveBeenCalled();
+  });
+
+  it("sends no deletion when another account is signed in by the time Delete for good is pressed", async () => {
+    const { session } = open();
+    await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    firebaseAuth.currentUser = actionUser("u2");
+    await userEvent.click(screen.getByRole("button", { name: "Delete for good" }));
+    expect(erase).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(session.signOut).not.toHaveBeenCalled();
   });
 
   it("says when the account was not deleted, in the card, with the dialog gone", async () => {

@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import type { AccountAction } from "../api/client";
 import { useNavigate } from "react-router";
 import {
   FaceSection,
@@ -37,6 +38,7 @@ import {
 import { type CutFace, cutFaceOnCanvas, uploadPicture } from "../lib/pictures";
 import { renameAccount, rereadProfile, setFace } from "../lib/profile";
 import { appIsLive, FEEDBACK_EMAIL, onApple, playUrl, siteOrigin } from "../lib/links";
+import { captureAccountAction } from "../lib/accountAction";
 import { localStorageStore } from "../lib/storage";
 import { setUsageOn, useUsageOn } from "../lib/usageSwitch";
 import { fill, strings } from "../strings";
@@ -59,7 +61,9 @@ export type {
 } from "../features/account/FaceSection";
 export type { Rename } from "../features/account/NameSection";
 export type RefreshAuthor = () => Promise<unknown>;
-export type Erase = () => Promise<void>;
+export type Erase = (action: AccountAction) => Promise<void>;
+/** The sign-in a confirmation belongs to, or null when it is no longer the one here. */
+export type CaptureAction = (uid: string) => AccountAction | null;
 
 interface SettingsPageProps {
   load?: LoadLists;
@@ -75,6 +79,7 @@ interface SettingsPageProps {
   reread?: () => Promise<void>;
   refreshAuthor?: RefreshAuthor;
   erase?: Erase;
+  captureAction?: CaptureAction;
   share?: ShareSite;
 }
 
@@ -292,26 +297,44 @@ function DeleteDialog({
 }
 
 function LeaveCard({
+  uid,
   onSignOut,
   erase,
+  captureAction,
   onErased,
 }: {
+  uid: string;
   onSignOut: () => void;
   erase: Erase;
-  onErased: () => Promise<void>;
+  captureAction: CaptureAction;
+  onErased: (action: AccountAction) => Promise<void>;
 }) {
   const [deleting, setDeleting] = useState<Deleting>("closed");
   const [failed, setFailed] = useState(false);
   const closeDelete = useCallback(() => setDeleting("closed"), []);
 
+  // Delete for good belongs to the account that pressed it: its sign-in is
+  // taken at the press and the deletion, its retry included, goes as that
+  // account or not at all. Somebody else signed in meanwhile is never deleted,
+  // nor signed out (audit WB01, W01, 03.12).
   const onDelete = () => {
+    const action = captureAction(uid);
+    if (action === null) {
+      setDeleting("closed");
+      return;
+    }
     setDeleting("busy");
     setFailed(false);
-    erase().then(
-      () => onErased(),
+    erase(action).then(
+      () => {
+        // The one who pressed it leaves with the page; anybody else here stays on it.
+        if (!action.isCurrent()) setDeleting("closed");
+        return onErased(action);
+      },
       () => {
         setDeleting("closed");
-        setFailed(true);
+        // Called off because the account changed: nothing to report to the one here now.
+        if (action.isCurrent()) setFailed(true);
       },
     );
   };
@@ -359,6 +382,7 @@ export function SettingsPage({
   reread = rereadProfile,
   refreshAuthor = refreshPublishedAuthor,
   erase = eraseMyAccount,
+  captureAction = captureAccountAction,
   share = shareSite,
 }: SettingsPageProps) {
   usePageTitle(strings.settings.title, { inBar: false });
@@ -382,14 +406,14 @@ export function SettingsPage({
 
   // The backend has removed the user already; this ends the session on this
   // device, brings a guest back and says so once on the front page.
-  const onErased = async () => {
+  const onErased = async (action: AccountAction) => {
     // The account is gone, and so are its boards and rankings here: nobody can
     // sign into it again, and the next person must not read them as theirs.
-    if (account?.kind === "signedIn") {
-      owners.forget(account.uid);
-      forgetKeptOf(localStorageStore, account.uid);
-      forgetRulesOf(account.uid);
-    }
+    owners.forget(action.uid);
+    forgetKeptOf(localStorageStore, action.uid);
+    forgetRulesOf(action.uid);
+    // Another account signed in while it went is left as it is, signed in.
+    if (!action.isCurrent()) return;
     await signOut().catch(() => undefined);
     await navigate("/", { state: { accountDeleted: true } });
   };
@@ -470,7 +494,13 @@ export function SettingsPage({
       <PrivacyCard />
 
       {account?.kind === "signedIn" && (
-        <LeaveCard onSignOut={() => void signOut()} erase={erase} onErased={onErased} />
+        <LeaveCard
+          uid={account.uid}
+          onSignOut={() => void signOut()}
+          erase={erase}
+          captureAction={captureAction}
+          onErased={onErased}
+        />
       )}
     </div>
   );

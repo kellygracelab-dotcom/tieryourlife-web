@@ -7,6 +7,7 @@ import {
   suggestedAuthors,
   REPORT_REASONS,
   report,
+  reportSubject,
   unfollowAuthor,
   withdrawListRanking,
   rowsOf,
@@ -46,6 +47,33 @@ describe("community", () => {
       "other",
       "wrong_category",
     ]);
+  });
+
+  // CONTRACT, Reports addressed to a person or a thing of theirs (03.12.2026).
+  it("files a report about a ranking, a person or their face to one address, with its target", async () => {
+    const { client, request } = recordingClient(undefined);
+    await expect(
+      reportSubject(
+        client,
+        { kind: "ranking", listId: "abc", uid: "u5" },
+        { reason: "hate", note: "Slurs in the tier names" },
+      ),
+    ).resolves.toBeUndefined();
+    expect(request).toHaveBeenCalledWith("POST", "/lists/report", {
+      body: {
+        target: { kind: "ranking", listId: "abc", uid: "u5" },
+        reason: "hate",
+        note: "Slurs in the tier names",
+      },
+    });
+    await reportSubject(client, { kind: "author", uid: "u5" }, { reason: "spam", note: null });
+    expect(request).toHaveBeenLastCalledWith("POST", "/lists/report", {
+      body: { target: { kind: "author", uid: "u5" }, reason: "spam", note: null },
+    });
+    await reportSubject(client, { kind: "avatar", uid: "u5" }, { reason: "sexual", note: null });
+    expect(request).toHaveBeenLastCalledWith("POST", "/lists/report", {
+      body: { target: { kind: "avatar", uid: "u5" }, reason: "sexual", note: null },
+    });
   });
 
   it("reads, starts and ends following an author, escaping the uid", async () => {

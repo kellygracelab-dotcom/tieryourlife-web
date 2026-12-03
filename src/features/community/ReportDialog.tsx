@@ -8,11 +8,33 @@ import { Icon } from "../../ui/Icon";
 import { useModal } from "../../ui/useModal";
 import "./report.css";
 
-/** No sign-in and no wait: the list is hidden as the report goes, and the receipt comes at once. */
-export type ReportState = "closed" | "open" | "sent";
+/**
+ * No sign-in: a guest reports too. The form stays, its Report busy, while the
+ * report is on its way, and becomes the receipt only once the server took it.
+ */
+export type ReportState = "closed" | "open" | "sending" | "sent";
+
+/** What the dialog says of what is reported: a list's words unless told otherwise. */
+export interface ReportWords {
+  title: string;
+  body: string;
+  byHand: string;
+  sentTitle: string;
+  sentBody: string;
+}
+
+const LIST_WORDS: ReportWords = {
+  title: strings.report.title,
+  body: strings.report.body,
+  byHand: strings.report.byHand,
+  sentTitle: strings.report.sentTitle,
+  sentBody: strings.report.sentBody,
+};
 
 interface ReportDialogProps {
   state: ReportState;
+  /** A list's words when not given. */
+  words?: ReportWords;
   /** Whose lists the person may hide along with this one; nobody's when the list has no author. */
   authorName: string | null;
   /** Sends the complaint; the caller decides what happens after. */
@@ -88,7 +110,15 @@ export function ReportDialog(props: ReportDialogProps) {
   return props.state === "closed" ? null : <OpenReportDialog {...props} />;
 }
 
-function OpenReportDialog({ state, authorName, send, onHideAuthor, onClose }: ReportDialogProps) {
+function OpenReportDialog({
+  state,
+  words = LIST_WORDS,
+  authorName,
+  send,
+  onHideAuthor,
+  onClose,
+}: ReportDialogProps) {
+  const sending = state === "sending";
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [hideAuthor, setHideAuthor] = useState(false);
@@ -98,9 +128,9 @@ function OpenReportDialog({ state, authorName, send, onHideAuthor, onClose }: Re
       <Modal key="sent" labelledBy="report-sent-title" onClose={onClose}>
         <Icon name="check_circle" className="report__sent-icon" />
         <h2 id="report-sent-title" className="dialog__title report__sent-title">
-          {strings.report.sentTitle}
+          {words.sentTitle}
         </h2>
-        <p className="dialog__body">{strings.report.sentBody}</p>
+        <p className="dialog__body">{words.sentBody}</p>
         <div className="dialog__actions">
           {authorName !== null && !hideAuthor && onHideAuthor !== undefined && (
             <Button onClick={onHideAuthor}>
@@ -123,15 +153,15 @@ function OpenReportDialog({ state, authorName, send, onHideAuthor, onClose }: Re
       initial="input[type='radio']"
       onClose={onClose}
       onSubmit={() => {
-        if (reason !== null) {
+        if (reason !== null && !sending) {
           send(reason, note.trim() || null, hideAuthor && authorName !== null);
         }
       }}
     >
       <h2 id="report-title" className="dialog__title">
-        {strings.report.title}
+        {words.title}
       </h2>
-      <p className="dialog__body">{strings.report.body}</p>
+      <p className="dialog__body">{words.body}</p>
       <fieldset className="report__reasons">
         <legend className="report__legend">{strings.report.why}</legend>
         {OFFERED_REASONS.map((option) => (
@@ -179,11 +209,20 @@ function OpenReportDialog({ state, authorName, send, onHideAuthor, onClose }: Re
           <span>{fill(strings.report.hideAuthor, { name: authorName })}</span>
         </label>
       )}
-      <p className="report__footnote">{strings.report.byHand}</p>
+      <p className="report__footnote">{words.byHand}</p>
       <div className="dialog__actions">
-        <Button onClick={onClose}>{strings.report.cancel}</Button>
-        <button type="submit" className="btn dialog__danger" disabled={reason === null}>
-          <span>{strings.report.send}</span>
+        <Button onClick={onClose} disabled={sending}>
+          {strings.report.cancel}
+        </Button>
+        {/* Busy, not greyed, while it goes: a greyed button would drop the focus to the page. */}
+        <button
+          type="submit"
+          className="btn dialog__danger"
+          disabled={reason === null}
+          aria-disabled={sending || undefined}
+          aria-busy={sending || undefined}
+        >
+          <span>{sending ? strings.report.sending : strings.report.send}</span>
         </button>
       </div>
     </Modal>
