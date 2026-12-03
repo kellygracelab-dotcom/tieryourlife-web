@@ -180,8 +180,14 @@
   text-overflow: ellipsis;
 }
 
+/*
+ * As the search page's box: --ink-dim at full strength, 6.0:1 and 9.6:1
+ * on every colour's fields, where --ink-faint had 5.2:1 and 5.0:1, and a browser that
+ * fades placeholders by itself does not fade this one.
+ */
 .top__search input::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-dim);
+  opacity: 1;
 }
 
 /* The site draws its own cross, the same on every browser. */
