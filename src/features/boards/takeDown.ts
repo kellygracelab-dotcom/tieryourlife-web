@@ -2,6 +2,7 @@ import { errorOf } from "../../api/errors";
 import { withdrawListRanking } from "../../lib/api";
 import type { UnpublishBoard } from "./BoardSettings";
 import { setPublished, type Board } from "./model";
+import { sendsOver } from "./publicationRuns";
 import type { BoardsRepository } from "./repository";
 
 /**
@@ -12,12 +13,20 @@ import type { BoardsRepository } from "./repository";
  * and this one only lets its board go, as the phone skips a list published by
  * another account. Any other refusal answers false, and the board stays where
  * it is.
+ *
+ * A publish or a ranking of the board still on its way is waited for first,
+ * and the board read again from `repository` once it is over, so a list its
+ * first publish brings after the press comes down as an earlier one would
+ * (audit WB07). One waiting for a connection answers false at once.
  */
 export async function takenDown(
-  board: Board,
+  given: Board,
   unpublish: UnpublishBoard,
   withdraw: (listId: string) => Promise<unknown> = withdrawListRanking,
+  repository?: Pick<BoardsRepository, "get">,
 ): Promise<boolean> {
+  if (!(await sendsOver(given.uid))) return false;
+  const board = repository?.get(given.uid) ?? given;
   // Out as a ranking: it comes down from the list it sits beside, as on the phone.
   if (board.rankingOf !== null) {
     try {

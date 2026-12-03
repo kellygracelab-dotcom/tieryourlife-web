@@ -1063,7 +1063,7 @@ function OpenBoard({
       return;
     }
     trashing.current = true;
-    const down = await takenDown(latest(), publishing.unpublish);
+    const down = await takenDown(latest(), publishing.unpublish, undefined, repository);
     trashing.current = false;
     if (!down) {
       setNotice({ text: strings.trash.stillPublic });

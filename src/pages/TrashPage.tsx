@@ -117,7 +117,7 @@ export function TrashPage({
     focusRow.current = rowOf(entry);
     close();
     setBusy(true);
-    const down = await takenDown(entry.board, unpublish);
+    const down = await takenDown(entry.board, unpublish, undefined, repository);
     // The row goes before the rows wake, so the focus moves past it, not into it.
     if (down) repository.remove(entry.board.uid);
     else stillPublic();
@@ -131,7 +131,9 @@ export function TrashPage({
     close();
     const trashed = boards.filter((board) => board.deletedAt !== null);
     setBusy(true);
-    const down = await Promise.all(trashed.map((board) => takenDown(board, unpublish)));
+    const down = await Promise.all(
+      trashed.map((board) => takenDown(board, unpublish, undefined, repository)),
+    );
     const kept = new Set(trashed.filter((_, index) => !down[index]).map((board) => board.uid));
     const current = repository.all();
     for (const board of current) {

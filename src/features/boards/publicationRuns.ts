@@ -135,6 +135,35 @@ export function useSending(board: string): "publishing" | "updating" | null {
   return null;
 }
 
+/**
+ * Every send of a board over, for a delete that has to know what a send
+ * brought (audit WB07): a first publish answered after the delete would leave
+ * its list public with no board behind it. True once none is on its way;
+ * false at once while one waits for a connection, since nothing could be
+ * taken down then either.
+ */
+export function sendsOver(board: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    let stop: (() => unknown) | null = null;
+    const check = () => {
+      let busy = false;
+      for (const [key, run] of runs) {
+        if (!key.startsWith(`${board}:`) || run.busy === "idle") continue;
+        if (run.waiting) return finish(false);
+        busy = true;
+      }
+      if (!busy) finish(true);
+    };
+    const finish = (over: boolean) => {
+      stop?.();
+      stop = () => undefined;
+      resolve(over);
+    };
+    check();
+    stop ??= subscribeRuns(check);
+  });
+}
+
 /** The key a board's run is kept under, for the account that sends it. */
 export const runKey = (board: string, account: string | null | undefined): string =>
   `${board}:${account ?? ""}`;
