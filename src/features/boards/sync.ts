@@ -112,6 +112,19 @@ export class SyncCancelled extends Error {
   }
 }
 
+/**
+ * Switching the back-up off would have deleted the only copy of these boards:
+ * the account has them at a revision this browser has not kept on its disk.
+ */
+export class NotKeptHere extends Error {
+  readonly uids: readonly string[];
+  constructor(uids: readonly string[]) {
+    super(`not kept here: ${uids.join(", ")}`);
+    this.name = "NotKeptHere";
+    this.uids = uids;
+  }
+}
+
 /** The lifecycle boundary: every side effect of a run stands behind this. */
 function check(deps: SyncDeps): void {
   if (deps.stillWanted !== undefined && !deps.stillWanted()) throw new SyncCancelled();
@@ -391,13 +404,22 @@ export async function liveEntriesOf(api: BoardsApi): Promise<KeptBoardEntry[]> {
  * Stops with `SyncCancelled` once no longer wanted. A forget the account
  * already answered is still written down: the marker exists, and a record
  * left behind would discard the board on the next sign-in.
+ *
+ * Nothing goes unless every one of them is on this browser's disk as the
+ * account has it (`keptHere`): the account's copy may be the only one, a
+ * board this browser had not brought down yet or could not keep, and a
+ * marker in its place would lose it with its game (audit WB05, W05, 03.12).
+ * Short of that, `NotKeptHere` and the account keeps them all.
  */
 export async function forgetAccountCopies(
   api: BoardsApi,
   records: SyncRecords,
   stillWanted: () => boolean,
+  keptHere: (entry: KeptBoardEntry) => boolean,
 ): Promise<void> {
   const live = await liveEntriesOf(api);
+  const missing = live.filter((entry) => !keptHere(entry));
+  if (missing.length > 0) throw new NotKeptHere(missing.map((entry) => entry.uid));
   for (const entry of live) {
     if (!stillWanted()) throw new SyncCancelled();
     // Only the account's copy goes: every device keeps its own.

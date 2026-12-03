@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import type { KeptBoardEntry } from "../../api/boards";
 import type { AccountAction } from "../../api/client";
 import { errorOf } from "../../api/errors";
 import { useSession } from "../../app/session";
@@ -35,7 +36,7 @@ import { owners as siteOwners, type BoardOwners, type GuestBoardsQuestion } from
 import { markedTitle, type Board } from "./model";
 import type { BoardsRepository } from "./repository";
 import type { BoardsApi } from "./sync";
-import { keepBackUp, readBackUp, syncRecords, type SyncRecords } from "./syncRecords";
+import { backUpKey, keepBackUp, readBackUp, syncRecords, type SyncRecords } from "./syncRecords";
 import { nextUid } from "./useBoards";
 import { oneTabAtATime } from "./oneTab";
 import "./boards.css";
@@ -109,23 +110,34 @@ const engine = () => import("./sync");
  * Bound to the mount it started in: should the account change under it,
  * nothing more is asked of the account (its calls go out as whoever is
  * signed in now), the switch stays on, and the caller hears `AccountChanged`.
+ *
+ * Nor may off lose a board. One more whole run first brings down what the
+ * account has and this browser has not, the first download cut short by the
+ * switch included; a copy goes only once its board is on this browser's disk
+ * as the account has it. Short of that, nothing goes and the switch stays on
+ * (audit WB05, W05, 03.12).
  */
 async function stopBackingUp({
   store,
   uid,
   records,
+  repository,
   api,
   stillMine,
   inFlight,
+  bringHome,
   onRunEnded,
   onOff,
 }: {
   store: KeyValueStore;
   uid: string;
   records: SyncRecords | null;
+  repository: BoardsRepository;
   api: BoardsApi;
   stillMine: () => boolean;
   inFlight: Promise<void> | null;
+  /** One whole run with the account, as this mount's; false when it was cut short. */
+  bringHome: (stillMine: () => boolean) => Promise<boolean>;
   /** The run in flight ended without reporting, as a cancelled run does. */
   onRunEnded: () => void;
   onOff: () => void;
@@ -137,11 +149,26 @@ async function stopBackingUp({
   if (!stillMine()) throw new AccountChanged();
   if (records !== null) {
     const { forgetAccountCopies, SyncCancelled } = await engine();
-    // A deletion stopped because the account changed under it, as the caller is told it.
-    await forgetAccountCopies(api, records, stillMine).catch((reason: unknown) => {
-      throw reason instanceof SyncCancelled || errorOf(reason).kind === "notSignedIn"
+    const changedUnder = (reason: unknown) =>
+      reason instanceof SyncCancelled || errorOf(reason).kind === "notSignedIn"
         ? new AccountChanged()
         : reason;
+    // One tab at a time, as runs go: another tab's run never writes between the check and the deletion.
+    await oneTabAtATime(async () => {
+      if (
+        !(await bringHome(stillMine).catch((reason: unknown) =>
+          Promise.reject(changedUnder(reason)),
+        ))
+      ) {
+        throw new AccountChanged();
+      }
+      // On the disk, at the revision the account has: a board held for this visit only would go with the tab.
+      const keptHere = (entry: KeptBoardEntry) =>
+        repository.kept(entry.uid) && records.onDisk(entry.uid)?.revision === entry.revision;
+      // A deletion stopped because the account changed under it, as the caller is told it.
+      await forgetAccountCopies(api, records, stillMine, keptHere).catch((reason: unknown) => {
+        throw changedUnder(reason);
+      });
     });
   }
   keepBackUp(store, uid, false);
@@ -250,21 +277,10 @@ function ForAccount({
     };
   }, []);
 
-  const run = useCallback((): Promise<void> => {
-    if (uid === null || records === null || !backUp || !backUpNow.current || stopping.current) {
-      return Promise.resolve();
-    }
-    if (running.current !== null) {
-      again.current = true;
-      return running.current;
-    }
-    const sides = accountApi();
-    if (sides === null) return Promise.resolve();
-    const started = epoch.current;
-    const stillWanted = () => mounted.current && epoch.current === started;
-    const promise = oneTabAtATime(async () => {
-      // Once this tab has its turn: a run waiting for another tab's is not yet syncing.
-      if (stillWanted()) setStatus("syncing");
+  /** One whole run of the engine for this account, as the given side of it. */
+  const syncWith = useCallback(
+    async (sides: BoardsApi, stillWanted: () => boolean) => {
+      if (uid === null || records === null) throw new AccountChanged();
       const { syncBoards } = await engine();
       return syncBoards({
         repository,
@@ -276,6 +292,35 @@ function ForAccount({
         resolvePicture: resolvePicture(uid),
         stillWanted,
       });
+    },
+    [uid, records, repository, deviceName, now, resolvePicture],
+  );
+
+  const run = useCallback((): Promise<void> => {
+    if (uid === null || records === null || !backUp || !backUpNow.current || stopping.current) {
+      return Promise.resolve();
+    }
+    if (!readBackUp(store, uid)) {
+      // Another tab switched it off: so it is here too. The screen hears it
+      // from the browser's storage event.
+      backUpNow.current = false;
+      return Promise.resolve();
+    }
+    if (running.current !== null) {
+      again.current = true;
+      return running.current;
+    }
+    const sides = accountApi();
+    if (sides === null) return Promise.resolve();
+    const started = epoch.current;
+    // Switched off in another tab of this browser: that tab's word stands,
+    // and a run here would bring the copies it deleted back (audit WB05, W07).
+    const stillWanted = () =>
+      mounted.current && epoch.current === started && readBackUp(store, uid);
+    const promise = oneTabAtATime(() => {
+      // Once this tab has its turn: a run waiting for another tab's is not yet syncing.
+      if (stillWanted()) setStatus("syncing");
+      return syncWith(sides, stillWanted);
     })
       .then(
         (report) => {
@@ -308,7 +353,7 @@ function ForAccount({
       });
     running.current = promise;
     return promise;
-  }, [uid, records, backUp, repository, accountApi, deviceName, now, resolvePicture]);
+  }, [uid, records, backUp, store, accountApi, syncWith]);
   useEffect(() => {
     runAgain.current = run;
   }, [run]);
@@ -322,6 +367,19 @@ function ForAccount({
     if (uid !== null && backUp && lastSyncedAt === null) return;
     tidyCopies(repository, store, uid, now());
   }, [uid, backUp, lastSyncedAt, repository, store, now]);
+
+  // The switch moved in another tab of this browser: the same here, at once.
+  useEffect(() => {
+    if (uid === null) return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== backUpKey(uid)) return;
+      const on = readBackUp(store, uid);
+      backUpNow.current = on;
+      setBackUpState(on);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [uid, store]);
 
   // On sign-in, or with a page that opens signed in.
   useEffect(() => {
@@ -402,9 +460,12 @@ function ForAccount({
       store,
       uid,
       records,
+      repository,
       api: sides,
       stillMine: bound(),
       inFlight: running.current,
+      bringHome: (stillMine) =>
+        syncWith(sides, stillMine).then((report) => !report.cancelled && stillMine()),
       onRunEnded: () => setStatus("idle"),
       onOff: () => {
         // Off before `stopping` lets go, so no run of an older render starts in between.
@@ -416,7 +477,7 @@ function ForAccount({
     }).finally(() => {
       stopping.current = false;
     });
-  }, [store, uid, records, accountApi, bound]);
+  }, [store, uid, records, repository, accountApi, bound, syncWith]);
 
   const setBackUp = useCallback((on: boolean) => (on ? turnOn() : turnOff()), [turnOn, turnOff]);
 
