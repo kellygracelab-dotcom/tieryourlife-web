@@ -263,10 +263,12 @@ export function SearchPage({
       <Link to={sectionPath(filters.category)}>{name}</Link>
     );
   const noLists = results.status === "ready" && results.lists.length === 0;
+  // No lists match the words, and no section or topic is there to show
+  // instead: said as it is, also when the topics could not be read.
+  const noMatch = searching && noLists && topics.length === 0 && named.length === 0;
   // Nothing only when every part has answered that it has nothing: topics
   // that could not be read are not none, and no "empty search" is told (audit WU14).
-  const nothing =
-    searching && noLists && found.status === "ready" && topics.length === 0 && named.length === 0;
+  const nothing = noMatch && found.status === "ready";
   // Something besides the lists answered, or failed to: no "0 lists" line under it.
   const besides = named.length > 0 || topics.length > 0 || topicsFailed;
 
@@ -348,8 +350,16 @@ export function SearchPage({
           </Chip>
         ))}
       </div>
-      {nothing ? (
+      {noMatch ? (
         <>
+          {found.status === "failed" && (
+            <section className="search__topics" aria-labelledby="search-topics">
+              <h2 id="search-topics" className="search__subtitle">
+                {strings.sections.topics}
+              </h2>
+              <TopicsTrouble retry={found.retry} />
+            </section>
+          )}
           <div className="search__empty">
             <p className="search__empty-title">{fill(strings.search.nothing, { q: filters.q })}</p>
             <p className="search__empty-body">{fillNodes(strings.search.browseHint, { where })}</p>

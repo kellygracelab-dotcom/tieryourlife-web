@@ -181,12 +181,13 @@ describe("SearchPage", () => {
     mocks.findTopics.mockRejectedValueOnce(new Error("down"));
     open("/search?q=qwzx");
     // Whatever the page settles on, it is no empty search to tell staff of.
-    await screen.findByText(/Could not load the topics\.|No lists match/);
+    await screen.findAllByText(/Could not load the topics\.|No lists match/);
     await act(() => Promise.resolve());
     expect(mocks.noteSearchMiss).not.toHaveBeenCalled();
     const trouble = screen.getByRole("alert");
     expect(trouble).toHaveTextContent("Could not load the topics.");
-    expect(screen.queryByText(/No lists match/)).toBeNull();
+    // The lists did answer none, which is said as it is, beside the topics' trouble.
+    expect(screen.getByText(/No lists match/)).toBeInTheDocument();
     expect(screen.queryByText("Nothing published yet")).toBeNull();
     // The lists did answer: none of them, as the count says.
     expect(screen.getByText("0 lists")).toBeInTheDocument();
