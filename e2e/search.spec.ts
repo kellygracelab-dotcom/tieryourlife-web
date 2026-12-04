@@ -24,6 +24,9 @@ test("search from the front page, with no order to choose while searching", asyn
     const found = url.searchParams.get("q") === "a24";
     return route.fulfill({ json: { lists: found ? [summary] : [], nextCursor: null } });
   });
+  // The topics cannot be read here, as in CI where no backend answers: no
+  // lists is still said as it is, beside the topics' trouble.
+  await page.route("**/lists/topics?**", (route) => route.abort());
   await page.route("**/fonts.googleapis.com/**", (route) => route.abort());
   await page.route("**/fonts.gstatic.com/**", (route) => route.abort());
 
@@ -50,6 +53,7 @@ test("search from the front page, with no order to choose while searching", asyn
   await box.pressSequentially("nothing here", { delay: 30 });
   await expect(page).toHaveURL(/\/search\?q=nothing\+here$/);
   await expect(page.getByText("No lists match “nothing here”")).toBeVisible();
+  await expect(page.getByText("Could not load the topics.")).toBeVisible();
   const words = asked.map((search) => new URLSearchParams(search).get("q"));
   expect(words.filter((q) => q !== null && q !== "a24" && q !== "nothing here")).toEqual([]);
   await expect(page.getByRole("link", { name: "the front page" })).toHaveAttribute("href", "/");

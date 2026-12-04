@@ -1,5 +1,5 @@
 import { SearchScopeContext, type SearchScope } from "../app/searchScope";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -421,6 +421,7 @@ describe("SectionPage", () => {
 
   it("loads as grey blocks of the page's own shape under the real titles, with no spinner", async () => {
     topics.load.mockReturnValue(new Promise(() => undefined));
+    load.mockReturnValue(new Promise(() => undefined));
     open("/s/games");
     // The header from the sections, at once; under it the blocks it will have.
     expect(await screen.findByRole("heading", { level: 1, name: "Games" })).toBeInTheDocument();
@@ -493,26 +494,72 @@ describe("SectionPage", () => {
     ).toHaveAttribute("href", "/b/new?category=games");
   });
 
-  it("puts the order with the lists, under the topics, after one wait for both", async () => {
+  it("draws the lists as soon as they come, the topics still grey above them until theirs (audit BU10)", async () => {
     let answer: (value: { topics: Topic[] }) => void = () => undefined;
     topics.load.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     open("/s/games");
     expect(await screen.findByRole("heading", { level: 1, name: "Games" })).toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Order" })).toBeNull();
-    await waitFor(() => expect(load).toHaveBeenCalled());
-    // The lists are in, the topics not yet: still the grey page, not the lists alone.
-    expect(screen.queryByText("Nothing published yet")).toBeNull();
+    // The lists are in, the topics not yet: the lists with their order, not held back.
+    expect(await screen.findByText("Nothing published yet")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Order" })).toBeInTheDocument();
+    expect(document.querySelector(".feed--loading")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Topics" })).toBeNull();
-    expect(document.querySelector(".feed--loading")).not.toBeNull();
+    expect(document.querySelectorAll(".section-placeholder__tile")).toHaveLength(5);
+    // No topics are not said while they are still asked for.
+    expect(screen.getByRole("heading", { level: 2, name: "Topics" })).toBeInTheDocument();
 
     answer({ topics: [topic("t2", "Pokémon")] });
     const nav = (await tiles()).getByRole("link", { name: "Pokémon" }).closest("nav")!;
-    expect(document.querySelector(".feed--loading")).toBeNull();
     expect(document.querySelector(".skeleton")).toBeNull();
     // The order sorts only the lists, so it comes after the topics, with them.
     const order = screen.getByRole("combobox", { name: "Order" });
     expect(nav.compareDocumentPosition(order) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Nothing published yet")).toBeInTheDocument();
+  });
+
+  it("says the topics could not be read beside the lists, and asks for them alone again (audit BU10)", async () => {
+    topics.load.mockRejectedValueOnce(new ApiFailure({ kind: "offline" }));
+    open("/s/games");
+    const trouble = await screen.findByRole("alert");
+    expect(trouble).toHaveTextContent("Could not load the topics.");
+    // Not "no topics": no count, and the lists are there all the same.
+    expect(screen.getByRole("heading", { level: 2, name: "Topics" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing published yet")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Lists · 812" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Suggest a topic/ })).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(within(trouble).getByRole("button", { name: "Try again" }));
+    await tiles();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "Topics · 3" })).toBeInTheDocument();
+    expect(topics.load).toHaveBeenCalledTimes(2);
+    // Only the topics were asked again; the lists stayed as they were.
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(topics.mine).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no count of lists the backend has not given, and a counted zero as zero (audit WU02)", async () => {
+    sectionsDeps.load.mockRejectedValueOnce(new ApiFailure({ kind: "offline" }));
+    const router = open("/s/games");
+    expect(await screen.findByText("Nothing published yet")).toBeInTheDocument();
+    await waitFor(() => expect(sectionsDeps.load).toHaveBeenCalledTimes(1));
+    // The nine stand in with zeros that nobody counted: the title has no count at all.
+    expect(screen.getByRole("heading", { level: 2, name: "Lists" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: /Lists · / })).toBeNull();
+
+    // Asked again on the next visit, the backend's count shows.
+    await act(() => router.navigate("/"));
+    await act(() => router.navigate("/s/games"));
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Lists · 812" }),
+    ).toBeInTheDocument();
+
+    // A section the backend counted as empty says so.
+    cleanup();
+    sectionsDeps.load.mockResolvedValue({ sections: [stats("games", { listCount: 0 })] });
+    open("/s/games");
+    expect(await screen.findByRole("heading", { level: 2, name: "Lists · 0" })).toBeInTheDocument();
   });
 
   it("orders by newest on request, in the address", async () => {

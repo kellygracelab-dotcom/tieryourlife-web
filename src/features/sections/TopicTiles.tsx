@@ -3,6 +3,7 @@ import { FocusedPicture } from "../../ui/FocusedPicture";
 import { Link } from "react-router";
 import type { Topic } from "../../api/sections";
 import { fill, plural, strings } from "../../strings";
+import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import {
   builtInSection,
@@ -97,6 +98,21 @@ function useColumns(grid: RefObject<HTMLElement | null>): number {
     return () => observer.disconnect();
   }, [grid]);
   return columns;
+}
+
+/**
+ * The topics could not be read: said where they would be, with another try
+ * for them alone. Not "no topics", which only an answer can say (audit BU10, WU14).
+ */
+export function TopicsTrouble({ retry }: { retry: () => void }) {
+  return (
+    <div className="topics-trouble" role="alert">
+      <p>{strings.boards.topicsFailed}</p>
+      <Button icon="refresh" onClick={retry}>
+        {strings.feed.tryAgain}
+      </Button>
+    </div>
+  );
 }
 
 /**

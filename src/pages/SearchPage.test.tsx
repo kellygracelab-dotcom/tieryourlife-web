@@ -147,16 +147,60 @@ describe("SearchPage", () => {
     expect(await screen.findByRole("link", { name: /Something/ })).toBeInTheDocument();
   });
 
-  it("asks for topics in the section chosen, and waits for them before it shows anything", async () => {
+  it("asks for topics in the section chosen, and shows the lists that came without waiting for them (audit BU10)", async () => {
     let answer: (value: { topics: Topic[] }) => void = () => undefined;
     mocks.findTopics.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     open("/search?q=zel&category=games");
     await waitFor(() => expect(mocks.findTopics).toHaveBeenCalledWith("zel", "games"));
-    await waitFor(() => expect(mocks.loadFeed).toHaveBeenCalled());
-    expect(screen.queryByRole("link", { name: /Something/ })).toBeNull();
-    answer({ topics: [topic("t1", "Zelda")] });
     expect(await screen.findByRole("link", { name: /Something/ })).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Topics" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Topics" })).toBeNull();
+    answer({ topics: [topic("t1", "Zelda")] });
+    expect(await screen.findByRole("navigation", { name: "Topics" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Something/ })).toBeInTheDocument();
+  });
+
+  it("says nothing was found only once the topics have answered none", async () => {
+    let answer: (value: { topics: Topic[] }) => void = () => undefined;
+    mocks.findTopics.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mocks.loadFeed.mockResolvedValue({ lists: [], nextCursor: null });
+    open("/search?q=qwzx");
+    await waitFor(() => expect(mocks.loadFeed).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    // No lists, and the topics not in yet: no answer to give, neither "nothing" nor "0 lists".
+    expect(screen.queryByText(/No lists match/)).toBeNull();
+    expect(screen.queryByText("0 lists")).toBeNull();
+    expect(screen.queryByText("Nothing published yet")).toBeNull();
+    expect(mocks.noteSearchMiss).not.toHaveBeenCalled();
+    answer({ topics: [] });
+    expect(await screen.findByText(/No lists match/)).toBeInTheDocument();
+    await waitFor(() => expect(mocks.noteSearchMiss).toHaveBeenCalledWith("qwzx"));
+  });
+
+  it("does not take topics that could not be read for none, and tells staff of no empty search (audit WU14)", async () => {
+    mocks.loadFeed.mockResolvedValue({ lists: [], nextCursor: null });
+    mocks.findTopics.mockRejectedValueOnce(new Error("down"));
+    open("/search?q=qwzx");
+    // Whatever the page settles on, it is no empty search to tell staff of.
+    await screen.findAllByText(/Could not load the topics\.|No lists match/);
+    await act(() => Promise.resolve());
+    expect(mocks.noteSearchMiss).not.toHaveBeenCalled();
+    const trouble = screen.getByRole("alert");
+    expect(trouble).toHaveTextContent("Could not load the topics.");
+    // The lists did answer none, which is said as it is, beside the topics' trouble.
+    expect(screen.getByText(/No lists match/)).toBeInTheDocument();
+    expect(screen.queryByText("Nothing published yet")).toBeNull();
+    // The lists did answer: none of them, as the count says.
+    expect(screen.getByText("0 lists")).toBeInTheDocument();
+
+    // Another try asks for the topics alone; once they answer none, it is nothing, said once.
+    const searches = () => mocks.loadFeed.mock.calls.filter(([query]) => query.q === "qwzx").length;
+    const before = searches();
+    await userEvent.click(within(trouble).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/No lists match/)).toBeInTheDocument();
+    expect(mocks.findTopics).toHaveBeenCalledTimes(2);
+    expect(searches()).toBe(before);
+    await waitFor(() => expect(mocks.noteSearchMiss).toHaveBeenCalledWith("qwzx"));
+    expect(mocks.noteSearchMiss).toHaveBeenCalledTimes(1);
   });
 
   it("counts topics alone as an answer, and shows them when the lists could not be read", async () => {
@@ -227,11 +271,13 @@ describe("SearchPage", () => {
     expect(mocks.noteSearchMiss).not.toHaveBeenCalled();
   });
 
-  it("searches the lists alone when the topics could not be read", async () => {
+  it("searches the lists alone when the topics could not be read, and says so", async () => {
     mocks.findTopics.mockRejectedValue(new Error("down"));
     open("/search?q=zel");
     expect(await screen.findByRole("link", { name: /Something/ })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Topics" })).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the topics.");
+    expect(mocks.noteSearchMiss).not.toHaveBeenCalled();
   });
 
   it("changes the order and the category through the chips while browsing", async () => {

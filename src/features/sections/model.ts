@@ -104,6 +104,13 @@ export interface Section extends SectionLook {
   builtIn: boolean;
   rank: number | null;
   approvedAt: number;
+  /**
+   * Whether the counts are the backend's word, now or as last read on this
+   * device. One of the nine standing in before the sections have answered, or
+   * when they could not be read, holds zeros only to be drawn: an unknown
+   * count, never a real "0 lists" (audit WU02).
+   */
+  counted: boolean;
   listCount: number;
   lists30d: number;
   newThisWeek: number;
@@ -134,6 +141,7 @@ export function builtInSection(id: Category): Section {
     builtIn: true,
     rank: null,
     approvedAt: 0,
+    counted: false,
     listCount: 0,
     lists30d: 0,
     newThisWeek: 0,
@@ -180,6 +188,7 @@ export function sectionOf(stats: SectionStats, locale: string = currentLocale())
     builtIn: stats.builtIn ?? isCategory(stats.id),
     rank: stats.rank ?? null,
     approvedAt: stats.approvedAt ?? 0,
+    counted: true,
     listCount: stats.listCount,
     lists30d: stats.lists30d ?? 0,
     newThisWeek: stats.newThisWeek,
