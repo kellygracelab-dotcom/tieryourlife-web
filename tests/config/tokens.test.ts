@@ -72,6 +72,30 @@ describe("tokens.css", () => {
     expect(quietText).toEqual([]);
   });
 
+  it("draws a band's small words in --band-words, from each theme's --words-* (AU13)", () => {
+    expect(blockAfter(".band {")).toContain("--band-words: var(--words-light, var(--on-band));");
+    for (const dark of [
+      ':root:not([data-theme="light"]) .band {',
+      ':root[data-theme="dark"] .band {',
+    ]) {
+      expect(blockAfter(dark), dark).toContain("--band-words: var(--words-dark, var(--on-band));");
+    }
+    const rule = (path: string, selector: string) => {
+      const sheet = readFileSync(path, "utf8");
+      const open = sheet.indexOf("{", sheet.indexOf(`${selector} {`));
+      return sheet.slice(open + 1, sheet.indexOf("}", open));
+    };
+    expect(rule("src/features/tierboard/board.css", ".tier__band")).toContain(
+      "color: var(--band-words);",
+    );
+    expect(rule("src/features/boards/boards.css", ".ranked__badge")).toContain(
+      "color: var(--band-words);",
+    );
+    expect(rule("src/features/editor/editor.css", ".tier-dialog__band")).toContain(
+      "color: var(--preview-words, var(--preview-letter));",
+    );
+  });
+
   it("keeps the layout tokens out of the dark blocks: they do not change with the scheme", () => {
     const chosen = declared(blockAfter(':root[data-theme="dark"]'));
     expect(chosen).not.toContain("--space-4");
