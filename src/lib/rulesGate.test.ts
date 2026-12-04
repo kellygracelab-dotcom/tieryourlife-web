@@ -140,23 +140,41 @@ describe("the rules before a public contribution (audit WB10)", () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it("stops nobody while the server does not require them yet, and asks once it refuses", async () => {
+  it("asks before a contribution while the server does not require them yet, as the phone does (QA О1)", async () => {
     const ask = person(true);
     const optional = { ...inForce(null), required: false };
     const gate = deps({ load: vi.fn(() => Promise.resolve(optional)) });
-    const send = vi
-      .fn<() => Promise<string>>()
-      .mockResolvedValueOnce("first")
-      .mockResolvedValueOnce("second")
-      .mockRejectedValueOnce(new ApiFailure({ kind: "rulesNotAccepted", rules: inForce(null) }))
-      .mockResolvedValueOnce("third");
-    await expect(withRules(send, gate)).resolves.toBe("first");
-    await expect(withRules(send, gate)).resolves.toBe("second");
-    expect(gate.load).toHaveBeenCalledTimes(1);
-    expect(ask).not.toHaveBeenCalled();
-    // Required now: the refusal shows them, and the contribution goes once accepted.
-    await expect(withRules(send, gate)).resolves.toBe("third");
+    const send = vi.fn(() => Promise.resolve("sent"));
+    await expect(withRules(send, gate)).resolves.toBe("sent");
+    expect(ask).toHaveBeenCalledWith(optional, expect.any(Function));
+    expect(gate.accept).toHaveBeenCalledWith("2026-12-03", undefined);
+    expect(gate.store.read("tyl:rules@me")).toBe("2026-12-03");
+    // Accepted once: the next contribution goes without asking or reading again.
+    await expect(withRules(send, gate)).resolves.toBe("sent");
     expect(ask).toHaveBeenCalledTimes(1);
+    expect(gate.load).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the contribution back on Not now while the server does not require them yet, and asks again next time (QA О1)", async () => {
+    const ask = person(false);
+    const optional = { ...inForce(null), required: false };
+    const gate = deps({ load: vi.fn(() => Promise.resolve(optional)) });
+    const send = vi.fn(() => Promise.resolve("sent"));
+    const failure = await withRules(send, gate).catch((reason: unknown) => reason);
+    expect(errorOf(failure)).toEqual({ kind: "rulesNotAccepted", rules: optional });
+    await withRules(send, gate).catch(() => undefined);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(send).not.toHaveBeenCalled();
+    expect(gate.accept).not.toHaveBeenCalled();
+  });
+
+  it("does not ask an account that accepted the version in force while the server does not require them (QA О1)", async () => {
+    const ask = person(true);
+    const optional = { ...inForce("2026-12-03"), required: false };
+    const gate = deps({ load: vi.fn(() => Promise.resolve(optional)) });
+    await expect(withRules(() => Promise.resolve("sent"), gate)).resolves.toBe("sent");
+    expect(ask).not.toHaveBeenCalled();
     expect(gate.store.read("tyl:rules@me")).toBe("2026-12-03");
   });
 
