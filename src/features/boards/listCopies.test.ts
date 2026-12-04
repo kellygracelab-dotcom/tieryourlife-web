@@ -186,10 +186,10 @@ describe("a board that lost its tie to the list", () => {
     expect(extraCopies([kept, { ...text, deletedAt: 5 }], new Set())).toEqual([]);
   });
 
-  it("keeps the one edited last of two with no copy, and never empty boards", () => {
+  it("keeps both of two with no copy, as nothing proves them one board, and never empty boards (audit WB16: W11)", () => {
     const older = textOf(kept, "old", 1);
     const newer = textOf(kept, "new", 2);
-    expect(extraCopies([newer, older], new Set()).map((board) => board.uid)).toEqual(["old"]);
+    expect(extraCopies([newer, older], new Set())).toEqual([]);
     const empty = (uid: string) => newBoard(uid, "Untitled list", 1, uids(uid));
     expect(extraCopies([empty("u1"), empty("u2")], new Set())).toEqual([]);
   });
@@ -238,5 +238,77 @@ describe("saving over the copy", () => {
     const renamed = { ...board, tiers: board.tiers.map((tier) => ({ ...tier, label: "X" })) };
     expect(holdsArrangement(renamed, of, [[1]])).toBe(true);
     expect(rearrangeCopy(renamed, of, [[1]], 9)).toBeNull();
+  });
+});
+
+describe("only proven duplicates go to the trash (audit WB16: W11)", () => {
+  /** A board of one's own with the list's cards, as a person could build it: no tie to any list. */
+  const ownBoard = (
+    uid: string,
+    editedAt: number,
+    tiers: (tier: Board["tiers"][number]) => Partial<Board["tiers"][number]> = () => ({}),
+  ): Board => {
+    const board = copy(uid);
+    return {
+      ...board,
+      takenFrom: null,
+      origin: undefined,
+      editedAt,
+      tiers: board.tiers.map((tier) => (tier.isPool ? tier : { ...tier, ...tiers(tier) })),
+    };
+  };
+
+  it("independent boards with the same cards and different criteria or colours both survive the tidy", () => {
+    const store = memoryStore();
+    const repository = boardsRepository(memoryStore());
+    const plain = ownBoard("plain", 1);
+    const criteria = ownBoard("criteria", 2, (tier) => ({ caption: `Why ${tier.label}` }));
+    const colours = ownBoard("colours", 3, () => ({ colorLight: "#123456", colorDark: "#abcdef" }));
+    repository.saveAll([plain, criteria, colours]);
+    expect(tidyCopies(repository, store, "me", 9)).toEqual([]);
+    for (const uid of ["plain", "criteria", "colours"]) {
+      expect(repository.get(uid)?.deletedAt, uid).toBeNull();
+    }
+  });
+
+  it("keeps two boards of one's own even when nothing tells them apart: no list proves them one", () => {
+    expect(extraCopies([ownBoard("a", 1), ownBoard("b", 2)], new Set())).toEqual([]);
+  });
+
+  it("keeps a board of one's own beside a copy of a list when its criteria or colours differ", () => {
+    const kept = copy("kept", list("euro"), [[0], [1]]);
+    const twin = (uid: string, tiers: Partial<Board["tiers"][number]>): Board => ({
+      ...kept,
+      uid,
+      takenFrom: null,
+      origin: undefined,
+      tiers: kept.tiers.map((tier) => (tier.isPool ? tier : { ...tier, ...tiers })),
+    });
+    expect(extraCopies([kept, twin("criteria", { caption: "Mine" })], new Set())).toEqual([]);
+    expect(extraCopies([kept, twin("colours", { colorLight: "#123456" })], new Set())).toEqual([]);
+    // The same in every way, its criteria and colours too: still the copy's text twin.
+    expect(extraCopies([kept, twin("same", {})], new Set()).map((board) => board.uid)).toEqual([
+      "same",
+    ]);
+  });
+
+  it("still tidies a genuine old copy: two copies of one list", () => {
+    const store = memoryStore();
+    const repository = boardsRepository(memoryStore());
+    repository.saveAll([copy("a", list("euro"), [[0], [1]]), copy("b")]);
+    expect(tidyCopies(repository, store, "me", 9)).toEqual(["b"]);
+    expect(repository.get("a")?.deletedAt).toBeNull();
+  });
+
+  it("never trashes again a copy the person brought back, though another device tidied it", () => {
+    // Another device tidied the copy away; this browser gets it in the trash.
+    const store = memoryStore();
+    const repository = boardsRepository(memoryStore());
+    repository.saveAll([copy("a", list("euro"), [[0], [1]]), { ...copy("b"), deletedAt: 5 }]);
+    expect(tidyCopies(repository, store, "me", 9)).toEqual([]);
+    // The person brings it back, here or on that device, and keeps both.
+    repository.save({ ...repository.get("b")!, deletedAt: null });
+    expect(tidyCopies(repository, store, "me", 10)).toEqual([]);
+    expect(repository.get("b")?.deletedAt).toBeNull();
   });
 });

@@ -62,7 +62,9 @@ const words = (value: string | null | undefined): string =>
 
 /**
  * What makes two boards the same list, pictures aside: the title, each tier's
- * word with its cards by title in their order, and the pool's cards.
+ * word, criteria and colours with its cards by title in their order, and the
+ * pool's cards. Criteria and colours count too, so a board the person set up
+ * differently is never taken for a copy (audit WB16: W11).
  */
 function contentOf(board: Board): string {
   const pool = poolTier(board);
@@ -70,6 +72,9 @@ function contentOf(board: Board): string {
     words(board.title),
     rankedTiers(board).map((tier) => [
       words(tier.label),
+      words(tier.caption),
+      tier.colorLight.toLowerCase(),
+      tier.colorDark.toLowerCase(),
       itemsIn(board, tier.uid).map((card) => words(card.title)),
     ]),
     pool === null
@@ -99,9 +104,6 @@ function picturesWithin(board: Board, other: Board): boolean {
   );
 }
 
-const editedLast = (a: Board, b: Board): number =>
-  b.editedAt - a.editedAt || a.uid.localeCompare(b.uid);
-
 /**
  * The copies one too many: for each list saved more than once, every copy
  * but the one kept. A copy out in the list's Rankings is never one of them,
@@ -111,9 +113,10 @@ const editedLast = (a: Board, b: Board): number =>
  * A board that lost its tie to the list is one of them too when it is the
  * same list as a copy (Eurovision in Danylo's lists again, 14.11.2026, a
  * board of text cards from an old Publish): the same title and the same
- * cards by title in the same tiers, and no picture of its own. Two such
- * boards with no copy keep the one edited last. Any difference, and the
- * board stays.
+ * cards by title in the same tiers, the same criteria and colours, and no
+ * picture of its own. Any difference, and the board stays. Boards of one's
+ * own with no copy of a list beside them all stay, however alike: nothing
+ * proves two of them one board (audit WB16: W11).
  */
 export function extraCopies(boards: readonly Board[], spared: ReadonlySet<string>): Board[] {
   const byList = new Map<string, Board[]>();
@@ -139,16 +142,14 @@ export function extraCopies(boards: readonly Board[], spared: ReadonlySet<string
       if (kept.some((copy) => picturesWithin(board, copy))) extra.push(board);
     }
   }
-  for (const group of loose.values()) {
-    if (group.length < 2 || group.some((board) => spared.has(board.uid))) continue;
-    const [keeper, ...rest] = [...group].sort(editedLast);
-    if (keeper === undefined) continue;
-    extra.push(...rest.filter((board) => picturesWithin(board, keeper)));
-  }
   return extra;
 }
 
-/** Where this browser remembers the copies it tidied away for an account, or for nobody. */
+/**
+ * Where this browser remembers the copies it tidied away for an account, or
+ * for nobody, and every board it saw in the trash: one brought back from there
+ * is the person's choice.
+ */
 export const tidiedKey = (owner: string | null): string =>
   "tyl:copies-tidied:" + JSON.stringify([owner]);
 
@@ -165,7 +166,8 @@ function tidiedIn(store: KeyValueStore, owner: string | null): string[] {
  * A list saved twice before saving reused the copy it had (Eurovision in
  * Danylo's lists, 14.11.2026): the extra copies go to the trash, where they
  * can be brought back, and nothing else does. Each is tidied once: brought
- * back, it stays. Returns the uids it moved.
+ * back, it stays, also when another device tidied it and this browser only
+ * saw it in the trash (audit WB16: W11). Returns the uids it moved.
  */
 export function tidyCopies(
   repository: BoardsRepository,
@@ -174,11 +176,18 @@ export function tidyCopies(
   now: number,
 ): string[] {
   const before = tidiedIn(store, owner);
-  const extra = extraCopies(repository.all(), new Set(before));
-  if (extra.length === 0) return [];
-  repository.saveAll(extra.map((board) => trashBoard(board, now)));
+  const boards = repository.all();
+  const known = new Set(before);
+  const seen = boards
+    .filter((board) => board.deletedAt !== null && !known.has(board.uid))
+    .map((board) => board.uid);
+  const spared = new Set([...before, ...seen]);
+  const extra = extraCopies(boards, spared);
+  if (extra.length > 0) repository.saveAll(extra.map((board) => trashBoard(board, now)));
   const uids = extra.map((board) => board.uid);
-  store.write(tidiedKey(owner), JSON.stringify([...before, ...uids]));
+  if (seen.length > 0 || uids.length > 0) {
+    store.write(tidiedKey(owner), JSON.stringify([...before, ...seen, ...uids]));
+  }
   return uids;
 }
 
