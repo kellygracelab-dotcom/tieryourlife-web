@@ -41,6 +41,7 @@ const bar = (
     onSent: vi.fn<HouseBarProps["onSent"]>(),
     onGone: vi.fn(),
     onLoaded: vi.fn<HouseBarProps["onLoaded"]>(),
+    onRefused: vi.fn(),
   };
   render(
     <MemoryRouter>
@@ -184,6 +185,25 @@ describe("the house's Update over a list that may have moved on", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Load the current version" })).toBeNull();
+  });
+
+  it("asks the page to check the role again when the backend refuses the one sending, and only then", async () => {
+    const refused = bar(sendRefusing(new ApiFailure({ kind: "notYours" })), {
+      listId: "h1",
+      base: 3,
+    });
+    await update();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(refused.onRefused).toHaveBeenCalledOnce();
+    cleanup();
+
+    const offline = bar(sendRefusing(new ApiFailure({ kind: "offline" })), {
+      listId: "h1",
+      base: 3,
+    });
+    await update();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(offline.onRefused).not.toHaveBeenCalled();
   });
 });
 

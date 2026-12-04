@@ -154,7 +154,11 @@ import { usePlayBack } from "../features/play/usePlayBack";
 import type { PlayCard, PlayTier } from "../features/play/board";
 import { localStorageStore } from "../lib/storage";
 import type { BoardsPageState } from "./BoardsPage";
-import { useModerator, type LoadReports } from "../features/moderation/useModerator";
+import {
+  recheckModerator,
+  useModerator,
+  type LoadReports,
+} from "../features/moderation/useModerator";
 import { ListPageLoading } from "./ListPageStates";
 import "./ListPage.css";
 import "../features/editor/owner.css";
@@ -333,6 +337,12 @@ const sitePublishing: PublishingDeps = {
  * house. Anyone else following such a link gets a list of their own, kept
  * among their other lists. Until the backend says who this is, such a link
  * waits, since a board touched meanwhile would be kept in the wrong place.
+ *
+ * A board this device keeps for the house opens only while the one here is
+ * staff, asked of the backend for this account, not because this browser
+ * holds the board (audit WB18): after a sign-out, for another account, or
+ * once the role is gone, it is a list not found, read and changed by nobody.
+ * It stays on this device for whoever is staff here again.
  */
 export function BoardPage(props: BoardPageProps) {
   const { uid: routed = "" } = useParams();
@@ -342,11 +352,15 @@ export function BoardPage(props: BoardPageProps) {
   const moderator = useModerator(props.loadReports);
   const own = useBoard(uid, props.repository ?? site);
   const forHouse = useBoard(uid, props.houseRepository ?? houseBoards);
-  const known = own !== null || forHouse !== null;
   const staff = account?.kind === "signedIn" && moderator.status === "yes";
   const unsure =
     account === null || (account.kind === "signedIn" && moderator.status === "unknown");
-  if (!known && !staff && unsure && houseLinkOfParam(params.get(HOUSE_PARAM)) !== null) {
+  // One's own board of the same uid stays one's own, whatever the house keeps.
+  const forHouseOnly = own === null && forHouse !== null;
+  if (forHouseOnly && !staff) {
+    return unsure ? <ListPageLoading note={strings.new.openingList} rows={2} /> : <NotFound />;
+  }
+  if (own === null && !staff && unsure && houseLinkOfParam(params.get(HOUSE_PARAM)) !== null) {
     return <ListPageLoading note={strings.new.openingList} rows={2} />;
   }
   return <OpenBoard {...props} staff={staff} />;
@@ -374,6 +388,7 @@ function OpenBoard({
   house: houseSend,
   houseStore = localStorageStore,
   houseRepository = houseBoards,
+  loadReports,
   staff,
   uid: given,
 }: BoardPageProps & { staff: boolean }) {
@@ -1415,6 +1430,8 @@ function OpenBoard({
           onSent={sentToHouse}
           onGone={houseGone}
           onLoaded={houseLoaded}
+          // Refused as no staff: once the backend says so again, the board closes.
+          onRefused={() => recheckModerator(loadReports)}
         />
       )}
 

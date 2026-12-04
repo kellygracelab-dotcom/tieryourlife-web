@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { errorOf } from "../../api/errors";
 import type { QueuedList } from "../../api/moderation";
 import { useSession } from "../../app/session";
 import { loadReports } from "../../lib/api";
@@ -35,6 +36,32 @@ function settle(uid: string, state: ModeratorState): void {
 /** The queue changed under the moderator's hands; the menu's count follows. */
 export function noteReports(uid: string, reports: QueuedList[]): void {
   settle(uid, { status: "yes", reports });
+}
+
+/**
+ * Something only staff may do was refused: the role may have been taken away
+ * since the backend was asked. It is asked again, and a refusal ends the role
+ * here at once, so whatever only staff may open closes (audit WB18). Anything
+ * else (offline, a busy server) leaves the role as it was.
+ */
+export function recheckModerator(load: LoadReports = loadReports): void {
+  const uid = known.uid;
+  if (uid === null || known.state.status !== "yes" || asking !== null) return;
+  asking = load()
+    .then(
+      ({ reports }) => {
+        if (known.uid === uid) settle(uid, { status: "yes", reports });
+      },
+      (reason: unknown) => {
+        const kind = errorOf(reason).kind;
+        if (known.uid === uid && (kind === "notYours" || kind === "notSignedIn")) {
+          settle(uid, { status: "no" });
+        }
+      },
+    )
+    .finally(() => {
+      asking = null;
+    });
 }
 
 export function resetModeratorForTests(): void {

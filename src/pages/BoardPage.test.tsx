@@ -6,7 +6,7 @@ vi.mock("../lib/firebase", async (original) => ({
 }));
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -20,6 +20,7 @@ import {
   rankedTiers,
   setDisplayMode,
   setPictureFocus,
+  type Board,
 } from "../features/boards/model";
 import { boardsRepository, type BoardsRepository } from "../features/boards/repository";
 import type { PublishingDeps } from "../features/boards/BoardSettings";
@@ -45,7 +46,11 @@ import {
 } from "../features/boards/houseList";
 import { publishRequestOf } from "../features/boards/publish";
 import { markPublishedRevision } from "../features/boards/publishedRevision";
-import { resetModeratorForTests, type LoadReports } from "../features/moderation/useModerator";
+import {
+  noteReports,
+  resetModeratorForTests,
+  type LoadReports,
+} from "../features/moderation/useModerator";
 import { loadPlayScreens } from "../features/play/usePlay";
 import { usage } from "../lib/usage";
 import { BoardPage } from "./BoardPage";
@@ -2178,7 +2183,11 @@ describe("BoardPage: Play", () => {
 
 describe("BoardPage: a house list", () => {
   // Other pages asked about this account already, and the stub never answered them.
-  beforeEach(resetModeratorForTests);
+  // The one here is staff, as the backend said already, unless a test says otherwise.
+  beforeEach(() => {
+    resetModeratorForTests();
+    noteReports("me", []);
+  });
   afterEach(resetModeratorForTests);
   // The owner and the moderators read the reports; anyone else is refused them.
   const staff: LoadReports = () => Promise.resolve({ reports: [] });
@@ -2244,6 +2253,7 @@ describe("BoardPage: a house list", () => {
   });
 
   it("makes an ordinary list of one's own for anyone else who follows a link for a new house list", async () => {
+    resetModeratorForTests();
     const repository = boardsRepository(memoryStore());
     const houseRepository = boardsRepository(memoryStore());
     open(repository, "/b/fresh?new=100&house=new", {
@@ -2313,6 +2323,7 @@ describe("BoardPage: a house list", () => {
     const houseStore = memoryStore();
     const house = sending();
     open(boardsRepository(memoryStore()), "/b/films?house=H2", {
+      account: member,
       house,
       houseStore,
       houseRepository,
@@ -2357,6 +2368,7 @@ describe("BoardPage: a house list", () => {
       load: vi.fn(() => Promise.resolve(asItStands)),
     };
     const router = open(boardsRepository(memoryStore()), "/b/films?house=H1", {
+      account: member,
       house,
       houseStore,
       houseRepository,
@@ -2390,6 +2402,7 @@ describe("BoardPage: a house list", () => {
     linkToHouse("films", "H2", houseStore);
     const share = vi.fn<Share>(() => Promise.resolve());
     open(boardsRepository(memoryStore()), "/b/films", {
+      account: member,
       house: sending(),
       houseStore,
       houseRepository,
@@ -2413,10 +2426,14 @@ describe("BoardPage: a house list", () => {
       replace: vi.fn(() => Promise.reject(new ApiFailure({ kind: "notFound" }))),
       load: vi.fn(() => Promise.reject(new ApiFailure({ kind: "notFound" }))),
     };
+    // Asked again after the refusal, the backend still says this is staff.
+    const loadReports = vi.fn(staff);
     const router = open(boardsRepository(memoryStore()), "/b/films?house=H1", {
+      account: member,
       house,
       houseStore,
       houseRepository,
+      loadReports,
     });
     await userEvent.click(screen.getByRole("button", { name: "Update house list" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -2428,6 +2445,10 @@ describe("BoardPage: a house list", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Only the owner and moderators can publish as the house.",
     );
+    // An editor who still is staff keeps the board and goes on with it.
+    await waitFor(() => expect(loadReports).toHaveBeenCalledOnce());
+    expect(screen.getByRole("region", { name: "House list" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Add a card" })).toBeInTheDocument();
   });
 
   it("lets a board of one's own stay one's own, whatever an older house link says", async () => {
@@ -2448,6 +2469,7 @@ describe("BoardPage: a house list", () => {
     linkToHouse("films", "H1", houseStore);
     const unpublish = vi.fn<(id: string) => Promise<void>>();
     const router = open(repository, "/b/films", {
+      account: member,
       house: sending(),
       houseStore,
       houseRepository,
@@ -2459,6 +2481,135 @@ describe("BoardPage: a house list", () => {
     expect(houseLinkOf("films", houseStore)).toBeNull();
     expect(unpublish).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe("/admin/house");
+  });
+
+  // Audit WB18: a house board kept in this browser opened for whoever came
+  // next, on the strength of being kept here; only the server's publish still
+  // asked for the role.
+  describe("only for the staff here now", () => {
+    const kept = () => {
+      const houseRepository = boardsRepository(memoryStore());
+      const board = { ...filmBoard(), category: "film_tv" };
+      houseRepository.save(board);
+      const houseStore = memoryStore();
+      linkToHouse("films", "H1", houseStore);
+      return { houseRepository, houseStore, board };
+    };
+    const closed = async (houseRepository: BoardsRepository, board: Board) => {
+      expect(await screen.findByRole("heading", { name: "List not found." })).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "House list" })).toBeNull();
+      expect(screen.queryByRole("textbox", { name: "Add a card" })).toBeNull();
+      expect(screen.queryByText("Ex Machina")).toBeNull();
+      // Nothing written over it, and still here for whoever is staff on this device again.
+      expect(houseRepository.get("films")).toEqual(board);
+    };
+
+    it("is a list not found for a guest in the same browser, even at its house address", async () => {
+      resetModeratorForTests();
+      const { houseRepository, houseStore, board } = kept();
+      const house = sending();
+      open(boardsRepository(memoryStore()), "/b/films?house=H1", {
+        house,
+        houseStore,
+        houseRepository,
+        account: { kind: "guest", uid: "g1" },
+      });
+      await closed(houseRepository, board);
+      expect(houseLinkOf("films", houseStore)).toEqual({ listId: "H1" });
+      expect(house.replace).not.toHaveBeenCalled();
+    });
+
+    it("waits for the backend, then is a list not found for an account that is not staff", async () => {
+      resetModeratorForTests();
+      const { houseRepository, houseStore, board } = kept();
+      let refuse: (reason: unknown) => void = () => undefined;
+      open(boardsRepository(memoryStore()), "/b/films", {
+        house: sending(),
+        houseStore,
+        houseRepository,
+        account: { kind: "signedIn", uid: "other", displayName: "Other", photoUrl: null },
+        loadReports: () => new Promise((_, reject) => (refuse = reject)),
+      });
+      // Not shown while the backend has not said who this is.
+      expect(await screen.findByText("Opening the list…")).toBeInTheDocument();
+      expect(screen.queryByText("Ex Machina")).toBeNull();
+      act(() => refuse(new ApiFailure({ kind: "notYours" })));
+      await closed(houseRepository, board);
+    });
+
+    it("closes once the backend refuses the role it had, and keeps the board on this device", async () => {
+      const { houseRepository, houseStore, board } = kept();
+      const house: HouseSending = {
+        ...sending(),
+        replace: vi.fn(() => Promise.reject(new ApiFailure({ kind: "notYours" }))),
+      };
+      const loadReports = vi.fn(notStaff);
+      open(boardsRepository(memoryStore()), "/b/films", {
+        house,
+        houseStore,
+        houseRepository,
+        account: member,
+        loadReports,
+      });
+      expect(screen.getByRole("region", { name: "House list" })).toBeInTheDocument();
+      // The role was taken away meanwhile: the server refuses the update.
+      await userEvent.click(screen.getByRole("button", { name: "Update house list" }));
+      await closed(houseRepository, board);
+      expect(loadReports).toHaveBeenCalledOnce();
+      expect(houseLinkOf("films", houseStore)).toEqual({ listId: "H1" });
+    });
+
+    it("closes an open board at a sign-out or another account, and opens it again for its staff", async () => {
+      const { houseRepository, houseStore, board } = kept();
+      const other: Session["account"] = {
+        kind: "signedIn",
+        uid: "other",
+        displayName: "Other",
+        photoUrl: null,
+      };
+      let switchTo: (account: Session["account"]) => void = () => undefined;
+      function Switching({ page }: { page: ReactElement }) {
+        const [account, setAccount] = useState<Session["account"]>(member);
+        useEffect(() => {
+          switchTo = setAccount;
+        }, []);
+        return (
+          <SessionContext.Provider
+            value={{
+              account,
+              signIn: () => Promise.resolve({ kind: "cancelled" }),
+              signOut: () => Promise.resolve(),
+              refresh: () => undefined,
+            }}
+          >
+            {page}
+          </SessionContext.Provider>
+        );
+      }
+      let asking: Session["account"] = member;
+      const loadReports: LoadReports = () => (asking === member ? staff() : notStaff());
+      open(boardsRepository(memoryStore()), "/b/films", {
+        house: sending(),
+        houseStore,
+        houseRepository,
+        loadReports,
+        session: (page) => <Switching page={page} />,
+      });
+      expect(screen.getByRole("region", { name: "House list" })).toBeInTheDocument();
+
+      act(() => switchTo({ kind: "guest", uid: "g1" }));
+      await closed(houseRepository, board);
+
+      asking = other;
+      act(() => switchTo(other));
+      await closed(houseRepository, board);
+
+      // The staff who kept it signs in again on this device: it is theirs to go on with.
+      asking = member;
+      act(() => switchTo(member));
+      expect(await screen.findByRole("region", { name: "House list" })).toBeInTheDocument();
+      expect(screen.getAllByText("Ex Machina").length).toBeGreaterThan(0);
+    });
   });
 });
 
@@ -2632,6 +2783,12 @@ describe("BoardPage: pictures from links", () => {
 });
 
 describe("BoardPage: the editor's credits on a house list", () => {
+  // A board for the house opens only for staff: the one here is, as the backend said already.
+  beforeEach(() => {
+    resetModeratorForTests();
+    noteReports("me", []);
+  });
+  afterEach(resetModeratorForTests);
   const POSTER = "https://image.tmdb.org/t/p/w500/witch.jpg";
   const pictured = () => {
     const next = uids();
@@ -2667,7 +2824,12 @@ describe("BoardPage: the editor's credits on a house list", () => {
     const houseStore = memoryStore();
     linkToHouse("films", "H1", houseStore);
     const house = sending();
-    open(boardsRepository(memoryStore()), "/b/films", { house, houseStore, houseRepository });
+    open(boardsRepository(memoryStore()), "/b/films", {
+      house,
+      houseStore,
+      houseRepository,
+      account: member,
+    });
 
     const about = await aboutOf("The Witch");
     await userEvent.click(within(about).getByRole("button", { name: "Add credit" }));
@@ -2728,7 +2890,12 @@ describe("BoardPage: the editor's credits on a house list", () => {
         } as unknown as PublishedList,
       }),
     );
-    open(boardsRepository(memoryStore()), "/b/films", { house, houseStore, houseRepository });
+    open(boardsRepository(memoryStore()), "/b/films", {
+      house,
+      houseStore,
+      houseRepository,
+      account: member,
+    });
 
     const about = await aboutOf("The Witch");
     await userEvent.click(within(about).getByRole("button", { name: "Add credit" }));
@@ -2775,7 +2942,12 @@ describe("BoardPage: the editor's credits on a house list", () => {
         } as unknown as PublishedList,
       }),
     );
-    open(boardsRepository(memoryStore()), "/b/films", { house, houseStore, houseRepository });
+    open(boardsRepository(memoryStore()), "/b/films", {
+      house,
+      houseStore,
+      houseRepository,
+      account: member,
+    });
 
     await userEvent.click(await screen.findByRole("button", { name: "Update house list" }));
     await screen.findByText("House list updated");
@@ -2793,7 +2965,12 @@ describe("BoardPage: the editor's credits on a house list", () => {
     const houseStore = memoryStore();
     linkToHouse("films", "H1", houseStore);
     const house = sending();
-    open(boardsRepository(memoryStore()), "/b/films", { house, houseStore, houseRepository });
+    open(boardsRepository(memoryStore()), "/b/films", {
+      house,
+      houseStore,
+      houseRepository,
+      account: member,
+    });
 
     await screen.findByRole("region", { name: "House list" });
     const settings = await openCover();
@@ -2822,6 +2999,7 @@ describe("BoardPage: the editor's credits on a house list", () => {
     const houseStore = memoryStore();
     linkToHouse("films", "H1", houseStore);
     open(boardsRepository(memoryStore()), "/b/films", {
+      account: member,
       house: sending(),
       houseStore,
       houseRepository,
