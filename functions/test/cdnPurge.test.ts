@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import type { Response } from "express";
-import type { Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import {
   PICTURES_HOSTING_SITE,
   PURGED_SITES,
@@ -14,6 +14,7 @@ import {
   cdnKeeps,
   copiesOf,
   done,
+  firestorePurgeRequests,
   forgetKeptForTests,
   markedConfig,
   next,
@@ -480,6 +481,192 @@ describe("the requests waiting for POST /api/cdn-purge", () => {
       result: "refused",
     });
     assert.deepEqual(done, []);
+  });
+});
+
+/**
+ * webCdnPurges as Firestore answers the two reads and the batch: ordered by
+ * one field, or one equality in document id order. A query that would need a
+ * composite index (a filter and an order on other fields) is refused, as
+ * Firestore refuses it until the index is deployed.
+ */
+function purgeNotes(notes: Map<string, Record<string, unknown>>) {
+  type Note = Record<string, unknown>;
+  const at = (value: unknown) => (value as { toMillis: () => number }).toMillis();
+  const snapshotOf = (id: string, note: Note) => ({
+    id,
+    createTime: undefined,
+    get: (field: string) => note[field],
+  });
+  interface Query {
+    where?: [string, unknown];
+    order?: string;
+    max: number;
+  }
+  const query = (shape: Query) => ({
+    where: (field: string, op: string, value: unknown) => {
+      if (op !== "==") throw new Error(`no ${op}`);
+      return query({ ...shape, where: [field, value] });
+    },
+    orderBy: (field: string, direction: string) => {
+      if (field !== "at" || direction !== "desc") throw new Error(`no order ${field} ${direction}`);
+      return query({ ...shape, order: field });
+    },
+    limit: (max: number) => query({ ...shape, max }),
+    get: async () => {
+      if (
+        shape.where !== undefined &&
+        shape.order !== undefined &&
+        shape.where[0] !== shape.order
+      ) {
+        throw new Error("FAILED_PRECONDITION: The query requires an index.");
+      }
+      let rows = [...notes].filter(
+        ([, note]) => shape.where === undefined || note[shape.where[0]] === shape.where[1],
+      );
+      rows =
+        shape.order === undefined
+          ? rows.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+          : rows.sort(([, a], [, b]) => at(b.at) - at(a.at));
+      return { docs: rows.slice(0, shape.max).map(([id, note]) => snapshotOf(id, note)) };
+    },
+  });
+  const db = {
+    collection: (name: string) => {
+      assert.equal(name, "webCdnPurges");
+      return { ...query({ max: Infinity }), doc: (id: string) => ({ id }) };
+    },
+    batch: () => {
+      const writes: [string, Note][] = [];
+      return {
+        update: (ref: { id: string }, data: Note) => void writes.push([ref.id, data]),
+        commit: async () => {
+          for (const [id, data] of writes) {
+            const note = notes.get(id);
+            if (note === undefined) throw new Error(`NOT_FOUND: ${id}`);
+            for (const [field, value] of Object.entries(data)) {
+              if (FieldValue.delete().isEqual(value as FieldValue)) delete note[field];
+              else note[field] = value;
+            }
+          }
+        },
+      };
+    },
+  };
+  return db as unknown as Firestore;
+}
+
+describe("the requests in Firestore", () => {
+  const stamp = (millis: number) => ({ toMillis: () => millis });
+  const depsOf = (
+    clock: { now: number },
+    store: CdnStore,
+    call: HostingCall,
+    removed: string[],
+  ) => ({
+    store,
+    call,
+    copies: { remove: async (path: string) => void removed.push(path) },
+    now: () => clock.now,
+    sleep: async (ms: number) => {
+      clock.now += ms;
+    },
+    log: () => undefined,
+  });
+  /** 250 takedowns after `from`, each carried out a second later, their marks gone. */
+  const carriedOutAfter = (notes: Map<string, Record<string, unknown>>, from: number) => {
+    for (let n = 1; n <= 250; n++) {
+      notes.set(`done-${String(n).padStart(3, "0")}`, {
+        at: stamp(from + n * 60_000),
+        listId: `list-${n}`,
+        reason: "takedown",
+        paths: [`published/list-${n}/p`],
+        doneAt: from + n * 60_000 + 1_000,
+      });
+    }
+  };
+
+  it("an old request still waiting behind more than 200 newer ones carried out is carried out and marked done, and only once", async () => {
+    const notes = new Map<string, Record<string, unknown>>();
+    // Ids are random: this one sorts after the others.
+    notes.set("zz-old", {
+      at: stamp(T),
+      listId: "list-old",
+      reason: "withdrawn",
+      paths: ["published/list-old/p1"],
+      waiting: true,
+    });
+    carriedOutAfter(notes, T);
+    const clock = { now: T + 300 * 60_000 };
+    const { store, box } = memoryStore(clock);
+    const hosting = fakeHosting();
+    const removed: string[] = [];
+    const requests = firestorePurgeRequests(purgeNotes(notes));
+    const deps = depsOf(clock, store, hosting.call, removed);
+
+    assert.deepEqual(await carryOutPurges(requests, deps), { waiting: 1, result: "run" });
+    assert.equal(notes.get("zz-old")?.doneAt, clock.now);
+    assert.equal(notes.get("zz-old")?.waiting, undefined);
+    assert.equal(box.state.wantedAt, T);
+    assert.equal(hosting.releases.length, 2);
+    assert.equal(removed.length, 4);
+    assert.ok(removed.every((path) => path.startsWith("published/list-old/w")));
+
+    // Called again, by the Proxy's next look or by anybody: nothing waits.
+    assert.deepEqual(await carryOutPurges(requests, deps), { waiting: 0, result: "none" });
+    assert.equal(hosting.releases.length, 2);
+    assert.equal(removed.length, 4);
+  });
+
+  it("a request the Proxy wrote again is carried out once, by its new copy, and both are marked done", async () => {
+    const notes = new Map<string, Record<string, unknown>>();
+    const paths = ["published/list-old/p1"];
+    notes.set("old", { at: stamp(T), reason: "withdrawn", paths, reaskedAs: "again" });
+    notes.set("again", {
+      at: stamp(T + 2 * 3_600_000 + 1),
+      reason: "withdrawn",
+      paths,
+      waiting: true,
+      reaskedFrom: "old",
+    });
+    const clock = { now: T + 3 * 3_600_000 };
+    const { store } = memoryStore(clock);
+    const hosting = fakeHosting();
+    const removed: string[] = [];
+    const requests = firestorePurgeRequests(purgeNotes(notes));
+    const deps = depsOf(clock, store, hosting.call, removed);
+
+    assert.deepEqual(await carryOutPurges(requests, deps), { waiting: 1, result: "run" });
+    assert.equal(hosting.releases.length, 2);
+    assert.equal(removed.length, 4);
+    assert.equal(notes.get("old")?.doneAt, clock.now);
+    assert.equal(notes.get("again")?.doneAt, clock.now);
+    assert.equal(notes.get("again")?.waiting, undefined);
+  });
+
+  it("a request the Proxy wrote again whose new copy is already carried out purges nothing and is marked done", async () => {
+    const notes = new Map<string, Record<string, unknown>>();
+    const paths = ["published/list-old/p1"];
+    notes.set("old", { at: stamp(T), reason: "withdrawn", paths, reaskedAs: "again" });
+    notes.set("again", {
+      at: stamp(T + 2 * 3_600_000 + 1),
+      reason: "withdrawn",
+      paths,
+      reaskedFrom: "old",
+      doneAt: T + 2 * 3_600_000 + 9_000,
+    });
+    const clock = { now: T + 3 * 3_600_000 };
+    const { store } = memoryStore(clock);
+    const hosting = fakeHosting();
+    const removed: string[] = [];
+    const requests = firestorePurgeRequests(purgeNotes(notes));
+    const deps = depsOf(clock, store, hosting.call, removed);
+
+    assert.deepEqual(await carryOutPurges(requests, deps), { waiting: 0, result: "none" });
+    assert.equal(hosting.releases.length, 1);
+    assert.deepEqual(removed, []);
+    assert.equal(notes.get("old")?.doneAt, clock.now);
+    assert.deepEqual(await carryOutPurges(requests, deps), { waiting: 0, result: "none" });
   });
 });
 

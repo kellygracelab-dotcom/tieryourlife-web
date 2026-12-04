@@ -1,5 +1,5 @@
 import { applicationDefault } from "firebase-admin/app";
-import type { Firestore } from "firebase-admin/firestore";
+import { FieldValue, type DocumentSnapshot, type Firestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { smallCopyPath, storedCopies, type SmallCopies } from "./pictures";
 import { CARD_WIDTHS } from "./publicMedia";
@@ -473,31 +473,54 @@ const readAt = (value: unknown, fallback: number): number => {
 
 /** What the waiting requests need from Firestore, small enough to fake in a test. */
 export interface PurgeRequests {
-  /** The newest requests not yet carried out: when, and the files deleted. */
-  pending(): Promise<{ id: string; at: number; paths: unknown }[]>;
+  /**
+   * The requests not yet carried out: when, and the files deleted. One the
+   * Proxy wrote again as a new request (`handedOn`) is carried out by that one.
+   */
+  pending(): Promise<{ id: string; at: number; paths: unknown; handedOn?: boolean }[]>;
   carriedOut(ids: readonly string[], at: number): Promise<void>;
 }
 
 // An erased account's request may come in several parts (Proxy #221): the
-// waiting ones are read well past one hour's worth.
-const WAITING_READ = 200;
+// newest are read well past one hour's worth.
+const NEWEST_READ = 200;
+/**
+ * The requests still marked `waiting`, read wherever they stand (Codex audit
+ * WB14, Proxy PX20, 03.12.2026). The newest alone missed an old request behind
+ * more than 200 newer ones carried out, for good. The mark goes when a
+ * request is carried out, here and in the Proxy's hourly look, so these are
+ * the ones still waiting; more than this many wait for the next call. An
+ * equality on one field needs no index of our own; ordered by `at` it would.
+ */
+const MARKED_READ = 200;
+
+const waitingStill = (doc: DocumentSnapshot): boolean =>
+  doc.get("doneAt") === undefined || doc.get("doneAt") === null;
 
 export function firestorePurgeRequests(db: Firestore): PurgeRequests {
   const requests = db.collection(PURGE_REQUESTS);
   return {
     pending: async () => {
-      const page = await requests.orderBy("at", "desc").limit(WAITING_READ).get();
-      return page.docs
-        .filter((doc) => doc.get("doneAt") === undefined)
-        .map((doc) => ({
-          id: doc.id,
-          at: readAt(doc.get("at"), readAt(doc.createTime, Date.now())),
-          paths: doc.get("paths"),
-        }));
+      const [newest, marked] = await Promise.all([
+        requests.orderBy("at", "desc").limit(NEWEST_READ).get(),
+        // Written before the mark (03.12.2026), a request is found among the newest only.
+        requests.where("waiting", "==", true).limit(MARKED_READ).get(),
+      ]);
+      const read = new Map<string, DocumentSnapshot>();
+      for (const doc of [...newest.docs, ...marked.docs]) read.set(doc.id, doc);
+      return [...read.values()].filter(waitingStill).map((doc) => ({
+        id: doc.id,
+        at: readAt(doc.get("at"), readAt(doc.createTime, Date.now())),
+        paths: doc.get("paths"),
+        handedOn: typeof doc.get("reaskedAs") === "string",
+      }));
     },
+    // At most 400 requests, inside a batch's 500 writes. Done again, the same.
     carriedOut: async (ids, at) => {
       const batch = db.batch();
-      for (const id of ids) batch.update(requests.doc(id), { doneAt: at });
+      for (const id of ids) {
+        batch.update(requests.doc(id), { doneAt: at, waiting: FieldValue.delete() });
+      }
       await batch.commit();
     },
   };
@@ -512,14 +535,22 @@ export interface PurgeAnswer {
  * POST /api/cdn-purge, which the Proxy calls after it writes a request: the
  * requests not yet carried out are carried out together. Asked by anybody,
  * it does nothing unless the Proxy has written one, which nobody else can.
- * A purge that fails leaves them waiting for the next call.
+ * A purge that fails leaves them waiting for the next call. A request the
+ * Proxy wrote again after two hours (`reaskedAs`) is carried out by its new
+ * copy, which has the same files: alone it purges nothing, and it is marked
+ * done with the rest.
  */
 export async function carryOutPurges(
   requests: PurgeRequests,
   deps: PurgeDeps,
 ): Promise<PurgeAnswer> {
-  const waiting = await requests.pending();
-  if (waiting.length === 0) return { waiting: 0, result: "none" };
+  const found = await requests.pending();
+  const waiting = found.filter((one) => one.handedOn !== true);
+  const handedOn = found.filter((one) => one.handedOn === true).map((one) => one.id);
+  if (waiting.length === 0) {
+    if (handedOn.length > 0) await requests.carriedOut(handedOn, deps.now());
+    return { waiting: 0, result: "none" };
+  }
   const deletedAt = Math.max(...waiting.map((one) => one.at));
   const result = await onPurgeRequest(
     deletedAt,
@@ -527,10 +558,7 @@ export async function carryOutPurges(
     deps,
   );
   if (result !== "refused") {
-    await requests.carriedOut(
-      waiting.map((one) => one.id),
-      deps.now(),
-    );
+    await requests.carriedOut([...waiting.map((one) => one.id), ...handedOn], deps.now());
   }
   return { waiting: waiting.length, result };
 }
