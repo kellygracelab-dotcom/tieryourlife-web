@@ -13,7 +13,10 @@ const press = (target: Locator, touch: boolean) => (touch ? target.tap() : targe
 /** A phone's one-row head has no room for the view's button: its choices are in ⋮ (artboard 18). */
 const phoneHead = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
 
-async function showRankedList(page: Page, touch: boolean) {
+async function moveTierAndShowRankedList(page: Page, touch: boolean) {
+  // Row order goes to the public list. The ranked display itself is only a local preference.
+  await page.locator(".board > .tier .tier__edit").first().press("Alt+ArrowDown");
+  await expect(page.locator(".board > .tier .tier__label").nth(1)).toHaveText("S");
   if (phoneHead(page)) await press(page.getByLabel("More about this list"), touch);
   else await press(page.getByLabel("Display: Rows"), touch);
   await press(page.getByRole("menuitemradio", { name: /Ranked list/ }), touch);
@@ -100,7 +103,7 @@ test("publishes a board, sends it again and takes it down, and says when a try f
   await shot(page, `publish-${hasTouch ? "phone" : "desktop"}`);
 
   // A change on the board puts the published copy behind; the header's Update sends it at once.
-  await showRankedList(page, hasTouch);
+  await moveTierAndShowRankedList(page, hasTouch);
   await expect(word).toHaveText("Update");
   await press(header, hasTouch);
   await expect(page.locator(".snackbar")).toContainText("Updated");
@@ -188,7 +191,7 @@ test("keeps local edits after PUBLICATION_CHANGED and retries the same publicati
   await expect(page.locator(".snackbar")).toContainText("Your list is live");
 
   // A change on the board, sent while the list changed on the backend.
-  await showRankedList(page, hasTouch);
+  await moveTierAndShowRankedList(page, hasTouch);
   await expect(header.locator(".publish-button__word")).toHaveText("Update");
   let refusedBody: unknown;
   let refused = false;
@@ -243,7 +246,7 @@ test("says a list updated somewhere else as the Publish window does, and goes ov
   await press(publishing.getByRole("button", { name: "Publish", exact: true }), hasTouch);
   await expect(page.locator(".snackbar")).toContainText("Your list is live");
 
-  await showRankedList(page, hasTouch);
+  await moveTierAndShowRankedList(page, hasTouch);
   await expect(header.locator(".publish-button__word")).toHaveText("Update");
   const updates: { baseRevision?: number }[] = [];
   await page.route("**/lists/L1", async (route) => {

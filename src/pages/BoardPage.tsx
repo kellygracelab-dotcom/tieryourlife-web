@@ -23,6 +23,7 @@ import {
   type CardPicture,
   poolTier,
   rankedTiers,
+  reorderTiers,
   rename,
   renameItem,
   putBack,
@@ -679,7 +680,9 @@ function OpenBoard({
   const [afterGame, setAfterGame] = useState(false);
   // The last tier taken away, with its cards, and the tiers it left: the
   // header's Undo can bring it back (night pass W15).
-  const [tierStep, setTierStep] = useState<(RemovedTier & { tiers: string }) | null>(null);
+  const [tierStep, setTierStep] = useState<
+    ((RemovedTier | { order: string[] }) & { tiers: string }) | null
+  >(null);
   const play = usePlay(uid, playCards, playTiers, localStorageStore, {
     title: board?.title || strings.boards.untitled,
     games,
@@ -1018,8 +1021,15 @@ function OpenBoard({
   // The tier actions, each a change to the board; a tier taken away can come
   // back with its cards from the snackbar, and from the header's Undo after it.
   const onTier = (action: EditorAction) => {
-    const change = applyTierAction(latest(), action, now(), nextUid);
+    const before = latest();
+    const change = applyTierAction(before, action, now(), nextUid);
     keep(change.board);
+    if ((action.type === "placeTier" || action.type === "moveTier") && change.board !== before) {
+      setTierStep({
+        order: rankedTiers(before).map((tier) => tier.uid),
+        tiers: tiersKeyOf(change.board),
+      });
+    }
     const removed = change.removed;
     if (removed !== undefined) {
       setTierStep({ ...removed, tiers: tiersKeyOf(change.board) });
@@ -1049,7 +1059,11 @@ function OpenBoard({
       ? null
       : () => {
           setTierStep(null);
-          keep(restoreTier(latest(), tierStep.tier, tierStep.itemUids, now()));
+          keep(
+            "order" in tierStep
+              ? reorderTiers(latest(), tierStep.order, now())
+              : restoreTier(latest(), tierStep.tier, tierStep.itemUids, now()),
+          );
         };
   const editorTiers: EditorTier[] = editorTiersOf(board);
   const closePanel = () => setPanel("none");
