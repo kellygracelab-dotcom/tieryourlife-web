@@ -503,6 +503,8 @@ const tr: Translation = {
     saveMyList: "Listemi kaydet",
     saved: "Kaydedildi",
     savedToMine: "Listelerinize kaydedildi.",
+    savedToMineHere:
+      "Listelerinize kaydedildi. Yalnızca bu tarayıcıda duruyor: her cihazda tutmak için oturum açın.",
     open: "Aç",
     basedOn: "{name} tarafından “{title}” temel alınarak",
     basedOnUnnamed: "“{title}” temel alınarak",

@@ -505,6 +505,8 @@ const ja: Translation = {
     saveMyList: "自分のリストを保存",
     saved: "保存済み",
     savedToMine: "あなたのリストに保存しました。",
+    savedToMineHere:
+      "あなたのリストに保存しました。このブラウザにだけ保存されています。ログインすると、すべての端末で使えます。",
     open: "開く",
     basedOn: "{name}の「{title}」をもとに",
     basedOnUnnamed: "「{title}」をもとに",

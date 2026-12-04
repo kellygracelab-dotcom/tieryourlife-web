@@ -526,6 +526,8 @@ const uk: Translation = {
     saveMyList: "Зберегти мій список",
     saved: "Збережено",
     savedToMine: "Збережено у ваші списки.",
+    savedToMineHere:
+      "Збережено у ваші списки. Він є лише в цьому браузері: увійдіть, щоб він був на всіх пристроях.",
     open: "Відкрити",
     basedOn: "За мотивами «{title}» від {name}",
     basedOnUnnamed: "За мотивами «{title}»",

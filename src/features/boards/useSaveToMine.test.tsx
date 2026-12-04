@@ -3,10 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { PublishedList } from "../../api/types";
+import { GUEST, SessionContext, type Session } from "../../app/session";
+import type { Account } from "../../lib/account";
 import { memoryStore } from "../../lib/storage";
 import { usage } from "../../lib/usage";
 import type { SnackbarNotice } from "../../ui/Snackbar";
 import type { Rows } from "../tierboard/model";
+import { mineOfCopy } from "./listCopies";
 import { itemsIn, liveItems, poolTier, rankedTiers, type Board } from "./model";
 import { boardsRepository, type BoardsRepository } from "./repository";
 import { useSaveToMine, type Shown } from "./useSaveToMine";
@@ -40,11 +43,24 @@ const author = (of: PublishedList): Shown => ({
   rows: [[0], [1]],
   tiers: of.tiers,
 });
-const mine = (of: PublishedList, rows: Rows | null): Shown => ({
+const mine = (of: PublishedList, rows: Rows | null, poolOrder?: readonly number[]): Shown => ({
   whose: "mine",
   rows,
   tiers: of.tiers,
+  ...(poolOrder === undefined ? {} : { poolOrder }),
 });
+
+/** The list with a fourth card, so the pool can hold three in an order of one's own. */
+const four = (): PublishedList => {
+  const of = list();
+  return {
+    ...of,
+    itemCount: 4,
+    items: [...of.items, { title: "D", imageUrl: null, tierIndex: null }],
+  };
+};
+
+const signedIn: Account = { kind: "signedIn", uid: "me", displayName: null, photoUrl: null };
 
 function Harness({
   of,
@@ -67,24 +83,37 @@ function Harness({
   );
 }
 
-function show(of: PublishedList, shown: Shown, repository = boardsRepository(memoryStore())) {
+function show(
+  of: PublishedList,
+  shown: Shown,
+  repository = boardsRepository(memoryStore()),
+  account: Account = GUEST,
+) {
   const notify = vi.fn<(notice: SnackbarNotice) => void>();
   const take = vi.fn(async () => undefined);
+  const session: Session = {
+    account,
+    signIn: () => Promise.resolve({ kind: "failed", code: "no-session" }),
+    signOut: () => Promise.resolve(),
+    refresh: () => undefined,
+  };
   const page = (next: Shown) => (
-    <MemoryRouter>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <Harness of={of} shown={next} repository={repository} notify={notify} take={take} />
-          }
-        />
-        <Route path="/b/:uid" element={<h1>the board</h1>} />
-      </Routes>
-    </MemoryRouter>
+    <SessionContext.Provider value={session}>
+      <MemoryRouter>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <Harness of={of} shown={next} repository={repository} notify={notify} take={take} />
+            }
+          />
+          <Route path="/b/:uid" element={<h1>the board</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </SessionContext.Provider>
   );
-  const { rerender } = render(page(shown));
-  return { repository, notify, take, rerender: (next: Shown) => rerender(page(next)) };
+  const { rerender, unmount } = render(page(shown));
+  return { repository, notify, take, unmount, rerender: (next: Shown) => rerender(page(next)) };
 }
 
 const titlesIn = (board: Board) => [
@@ -94,7 +123,12 @@ const titlesIn = (board: Board) => [
 
 describe("useSaveToMine", () => {
   it("saves the author's arrangement on Author, with the list's cover, and then reads Saved and opens it", async () => {
-    const { repository, notify, take } = show(list("https://img/cover.jpg"), author(list()));
+    const { repository, notify, take } = show(
+      list("https://img/cover.jpg"),
+      author(list()),
+      undefined,
+      signedIn,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     const [board] = repository.all();
     expect(titlesIn(board!)).toEqual([["A"], ["B"], ["C"]]);
@@ -200,5 +234,65 @@ describe("useSaveToMine", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Save" }).at(-1)!);
     expect(repository.all()).toHaveLength(1);
     expect(again.take).not.toHaveBeenCalled();
+  });
+  it("saves a move made only inside the pool over the copy, and reads Saved once the copy holds it (audit WB17: W12)", async () => {
+    const of = four();
+    const { repository, rerender, unmount } = show(of, mine(of, [[0], []], [1, 2, 3]));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const uid = repository.all()[0]!.uid;
+    expect(titlesIn(repository.get(uid)!)).toEqual([["A"], [], ["B", "C", "D"]]);
+
+    // Two pool cards swapped, nothing else: the copy does not hold that yet.
+    rerender(mine(of, [[0], []], [1, 3, 2]));
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(repository.all()).toHaveLength(1);
+    expect(titlesIn(repository.get(uid)!)).toEqual([["A"], [], ["B", "D", "C"]]);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+
+    // The copy read anew, as its board and Mine open it: the same rows and pool.
+    expect(mineOfCopy(repository.get(uid)!, of)).toEqual({ rows: [[0], []], poolOrder: [1, 3, 2] });
+    unmount();
+    show(of, mine(of, [[0], []], [1, 3, 2]), repository);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+  });
+
+  it("saves the pool's new order together with a move into a tier on a repeated Save (audit WB17: W12)", async () => {
+    const of = four();
+    const { repository, rerender, unmount } = show(of, mine(of, [[0], []], [1, 2, 3]));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const uid = repository.all()[0]!.uid;
+
+    // C goes into A, and D moves in front of B in the pool.
+    rerender(mine(of, [[0], [2]], [3, 1]));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(titlesIn(repository.get(uid)!)).toEqual([["A"], ["C"], ["D", "B"]]);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+    expect(mineOfCopy(repository.get(uid)!, of)).toEqual({ rows: [[0], [2]], poolOrder: [3, 1] });
+    unmount();
+    show(of, mine(of, [[0], [2]], [3, 1]), repository);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+  });
+
+  it("keeps the pool's order on a guest's first Save, and tells the guest the copy is in this browser (audit WB17: W12)", async () => {
+    const of = four();
+    const { repository, notify, rerender } = show(of, mine(of, [[0], []], [3, 1, 2]));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(titlesIn(repository.all()[0]!)).toEqual([["A"], [], ["D", "B", "C"]]);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        text: "Saved to your lists. Only this browser has it: sign in to keep it on every device.",
+        action: expect.objectContaining({ text: "Open" }),
+      }),
+    );
+
+    // The repeat goes on the same board in this browser: said once is enough.
+    rerender(mine(of, [[0], []], [1, 2, 3]));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(titlesIn(repository.all()[0]!)).toEqual([["A"], [], ["B", "C", "D"]]);
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: "Saved to your lists." }),
+    );
   });
 });

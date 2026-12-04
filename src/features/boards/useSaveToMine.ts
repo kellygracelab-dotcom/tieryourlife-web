@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useNavigate } from "react-router";
 import type { AccountAction } from "../../api/client";
+import { useSession } from "../../app/session";
 import type { PublishedList, PublishedTier } from "../../api/types";
 import { noteTake } from "../../lib/api";
 import { boardMade } from "../../lib/usageEvents";
@@ -54,9 +55,12 @@ export function useSaveToMine(
   { repository = site, now = Date.now, take = noteTake }: SaveToMineDeps = {},
 ): SaveToMine {
   const navigate = useNavigate();
+  const { account } = useSession();
+  // Without an account the board is kept by this browser alone.
+  const guest = account?.kind === "guest";
   const boards = useBoards(repository);
   const copy = copyOfList(boards, list.id);
-  const saved = copy !== null && holdsArrangement(copy, list, shown.rows);
+  const saved = copy !== null && holdsArrangement(copy, list, shown.rows, shown.poolOrder);
 
   const open = useCallback(
     (uid: string) => void navigate(`/b/${encodeURIComponent(uid)}`),
@@ -65,7 +69,7 @@ export function useSaveToMine(
   const start = useCallback(() => {
     // Read again rather than from the render: a double click finds the board the first one made.
     const kept = copyOfList(repository.all(), list.id);
-    if (kept !== null && holdsArrangement(kept, list, shown.rows)) {
+    if (kept !== null && holdsArrangement(kept, list, shown.rows, shown.poolOrder)) {
       open(kept.uid);
       return;
     }
@@ -78,7 +82,7 @@ export function useSaveToMine(
             nextUid,
             shown.poolOrder,
           )
-        : rearrangeCopy(kept, list, shown.rows, now());
+        : rearrangeCopy(kept, list, shown.rows, now(), shown.poolOrder);
     if (board === null) return;
     if (shown.whose === "mine" && shown.rows !== null) noteRankingEdit(board.uid);
     if (!repository.save(board)) {
@@ -90,14 +94,15 @@ export function useSaveToMine(
     // A board of one's own, taken from somebody's list to rank.
     if (kept === null) boardMade(true);
     notify({
-      text: strings.list.savedToMine,
+      // A guest's first Save says where the board is kept (audit WB17: W12).
+      text: kept === null && guest ? strings.list.savedToMineHere : strings.list.savedToMine,
       // A board saved before had an arrangement of its own: Undo gives it back.
       action:
         kept === null
           ? { text: strings.list.open, onClick: () => open(board.uid) }
           : { text: strings.list.undo, onClick: () => void repository.save(kept) },
     });
-  }, [repository, list, shown, now, take, notify, open]);
+  }, [repository, list, shown, now, take, notify, open, guest]);
 
   return { saved, start };
 }

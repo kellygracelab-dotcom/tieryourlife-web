@@ -1,5 +1,6 @@
 import type { PublishedList } from "../../api/types";
 import type { KeyValueStore } from "../../lib/storage";
+import { poolOf } from "../tierboard/arrange";
 import type { Rows } from "../tierboard/model";
 import {
   arrangeItems,
@@ -204,10 +205,13 @@ export function mineOfCopy(
   const at = sourceIndexes(copy, list);
   const rows = rowsOfSource(copy, list);
   if (at === null || rows === null || !rows.some((row) => row.length > 0)) return null;
+  return { rows, poolOrder: poolOfCopy(copy, at) };
+}
+
+/** The copy's pool as the list's card numbers, in the copy's order. */
+function poolOfCopy(copy: Board, at: ReadonlyMap<string, number>): number[] {
   const pool = poolTier(copy);
-  const poolOrder =
-    pool === null ? [] : itemsIn(copy, pool.uid).flatMap((card) => at.get(card.uid) ?? []);
-  return { rows, poolOrder };
+  return pool === null ? [] : itemsIn(copy, pool.uid).flatMap((card) => at.get(card.uid) ?? []);
 }
 
 /** Rows of a list's card numbers as they read placed: a missing arrangement places nothing. */
@@ -215,35 +219,56 @@ const placedRows = (list: PublishedList, rows: Rows | null): number[][] =>
   list.tiers.map((_, tier) => [...(rows?.[tier] ?? [])]);
 
 /**
- * Whether the copy already holds this arrangement of the list. A copy that is
- * no longer the list's cards and tiers (renamed, a card of one's own added)
- * is the person's own work now, and reads as saved: Save opens it rather than
+ * The pool as the board beside the rows draws it: the cards left over, in
+ * the order given, or else in the list's.
+ */
+const poolShown = (list: PublishedList, rows: Rows | null, poolOrder?: readonly number[]) =>
+  poolOf(placedRows(list, rows), list.items.length, poolOrder);
+
+/**
+ * Whether the copy already holds this arrangement of the list: the same rows,
+ * and the pool in the same order, so a card moved only inside the pool is
+ * something to save too (audit WB17: W12). A copy that is no longer the
+ * list's cards and tiers (renamed, a card of one's own added) is the
+ * person's own work now, and reads as saved: Save opens it rather than
  * putting the list's arrangement over it.
  */
-export function holdsArrangement(copy: Board, list: PublishedList, rows: Rows | null): boolean {
+export function holdsArrangement(
+  copy: Board,
+  list: PublishedList,
+  rows: Rows | null,
+  poolOrder?: readonly number[],
+): boolean {
+  const at = sourceIndexes(copy, list);
   const held = rowsOfSource(copy, list);
-  return held === null || JSON.stringify(held) === JSON.stringify(placedRows(list, rows));
+  if (at === null || held === null) return true;
+  return (
+    JSON.stringify(held) === JSON.stringify(placedRows(list, rows)) &&
+    JSON.stringify(poolOfCopy(copy, at)) === JSON.stringify(poolShown(list, rows, poolOrder))
+  );
 }
 
 /**
- * The same copy with the list's cards placed as these rows say, the cards
- * of its own where they are; null when the copy is no longer the list's.
+ * The same copy with the list's cards placed as these rows say and the pool
+ * in the order shown beside them, the whole arrangement a first Save makes
+ * (audit WB17: W12); null when the copy is no longer the list's.
  */
 export function rearrangeCopy(
   copy: Board,
   list: PublishedList,
   rows: Rows | null,
   now: number,
+  poolOrder?: readonly number[],
 ): Board | null {
   const at = sourceIndexes(copy, list);
   if (at === null) return null;
   const uidOf = new Map([...at].map(([uid, index]) => [index, uid]));
-  const wanted = placedRows(list, rows);
-  const uidRows = rankedTiers(copy).map((_, tier) =>
-    (wanted[tier] ?? []).flatMap((index) => {
+  const uidsOf = (indexes: readonly number[]) =>
+    indexes.flatMap((index) => {
       const uid = uidOf.get(index);
       return uid === undefined ? [] : [uid];
-    }),
-  );
-  return arrangeItems(copy, uidRows, now);
+    });
+  const wanted = placedRows(list, rows);
+  const uidRows = rankedTiers(copy).map((_, tier) => uidsOf(wanted[tier] ?? []));
+  return arrangeItems(copy, uidRows, now, uidsOf(poolShown(list, rows, poolOrder)));
 }

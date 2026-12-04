@@ -561,6 +561,8 @@ const ar: Translation = {
     saveMyList: "حفظ قائمتي",
     saved: "تم الحفظ",
     savedToMine: "تم الحفظ في قوائمك.",
+    savedToMineHere:
+      "تم الحفظ في قوائمك. هذا المتصفح وحده يحتفظ بها: سجّل الدخول لتحتفظ بها على كل أجهزتك.",
     open: "فتح",
     basedOn: "مبني على «{title}» لـ {name}",
     basedOnUnnamed: "مبني على «{title}»",

@@ -510,6 +510,9 @@ export const en = {
     saveMyList: "Save my list",
     saved: "Saved",
     savedToMine: "Saved to your lists.",
+    // A guest's first Save: the board is kept by this browser alone (audit WB17: W12).
+    savedToMineHere:
+      "Saved to your lists. Only this browser has it: sign in to keep it on every device.",
     open: "Open",
     basedOn: "Based on “{title}” by {name}",
     basedOnUnnamed: "Based on “{title}”",

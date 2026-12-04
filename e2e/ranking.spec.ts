@@ -51,6 +51,47 @@ test.describe("ranking a list", () => {
     // Saving the list to one's own is a take, as in the app.
     await expect.poll(() => backend.takes).toBe(1);
   });
+
+  test("a card moved only along the pool is saved over the copy, which opens with that order (audit WB17: W12)", async ({
+    page,
+  }) => {
+    await openList(page);
+    const pool = page.locator(".pool__items [data-item]");
+    const names = () =>
+      pool.evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("aria-label")));
+    await card(page, "Ex Machina").click();
+    await page.keyboard.press("1");
+    await expect(tier(page, "S").getByRole("button", { name: "Ex Machina" })).toBeVisible();
+    await expect(pool).toHaveCount(2);
+    const [first, second] = (await names()) as [string, string];
+
+    // A guest's first Save says the copy is in this browser.
+    await page.getByRole("button", { name: "Save my list" }).first().click();
+    await expect(page.locator(".snackbar")).toContainText(
+      "Saved to your lists. Only this browser has it: sign in to keep it on every device.",
+    );
+    await expect(page.getByRole("button", { name: "Saved" }).first()).toBeVisible();
+
+    // The second card carried in front of the first, nothing else: the copy does not hold that yet.
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const from = await pool.nth(1).boundingBox();
+    const before = await pool.nth(0).boundingBox();
+    if (from === null || before === null) throw new Error("board not laid out");
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 4, before.y + before.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(names).toEqual([second, first]);
+    await page.getByRole("button", { name: "Save my list" }).first().click();
+    const saved = page.getByRole("button", { name: "Saved" }).first();
+    await expect(saved).toBeVisible();
+
+    // The copy opened: Ex Machina in S, and the pool in the order saved.
+    await saved.click();
+    await expect(page).toHaveURL(/\/b\//);
+    await expect(tier(page, "S").getByRole("button", { name: "Ex Machina" })).toBeVisible();
+    await expect.poll(names).toEqual([second, first]);
+  });
 });
 
 test.describe("starting from the author's ranking", () => {
