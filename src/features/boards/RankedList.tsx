@@ -10,7 +10,7 @@ import { MoveSheet } from "../tierboard/MoveSheet";
 import { RenameCard } from "../tierboard/RenameCard";
 import { itemsIn, liveItems, poolTier, rankedTiers, type Board, type BoardItem } from "./model";
 import "./boards.css";
-import { shownLight } from "../../lib/tierColour";
+import { shownLight, smallWordsOn } from "../../lib/tierColour";
 import { cardLabel, hasPicture } from "../../lib/cardText";
 
 interface RankedListProps {
@@ -162,6 +162,8 @@ export function RankedList({ board, onMove, onRemove, onRename, onCredit }: Rank
                     {
                       "--band-light": shownLight(tier.colorLight),
                       "--band-dark": tier.colorDark,
+                      // The badge's words are small: they read at 4.5 to 1, the band's colour kept.
+                      ...smallWordsOn(tier.colorLight, tier.colorDark),
                     } as CSSProperties
                   }
                 >

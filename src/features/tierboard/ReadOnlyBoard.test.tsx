@@ -79,6 +79,31 @@ describe("ReadOnlyBoard", () => {
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
   });
+
+  it("gives a captioned band words that read at 4.5 to 1 and leaves a lone letter white (AU13)", () => {
+    render(
+      <ReadOnlyBoard
+        label="Yours"
+        tiers={[
+          { label: "A", caption: "Really good", colorLight: "#C06A25", colorDark: "#E9A867" },
+          { label: "B", caption: null, colorLight: "#B88A00", colorDark: "#D8C05A" },
+          { label: "S", caption: "Masterpiece", colorLight: "#B03A32", colorDark: "#F1948C" },
+        ]}
+        items={[]}
+        rows={[[], [], []]}
+        pool={[]}
+      />,
+    );
+    const [a, b, s] = [...document.querySelectorAll<HTMLElement>(".tier")];
+    // A's orange keeps its colour; its caption and letter take the near-black.
+    expect(a!.style.getPropertyValue("--band-light")).toBe("#C06A25");
+    expect(a!.style.getPropertyValue("--words-light")).toBe("#121318");
+    expect(a!.style.getPropertyValue("--words-dark")).toBe("#121318");
+    // B with only its letter, large: nothing set, the theme's white stays.
+    expect(b!.style.getPropertyValue("--words-light")).toBe("");
+    // S reads white already.
+    expect(s!.style.getPropertyValue("--words-light")).toBe("#FFFFFF");
+  });
 });
 
 describe("a card one only looks at, and its picture", () => {

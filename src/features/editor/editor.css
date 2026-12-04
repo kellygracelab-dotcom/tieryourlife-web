@@ -827,7 +827,8 @@
   width: 56px;
   padding: 4px;
   background: var(--preview-band);
-  color: var(--preview-letter);
+  /* With a caption, the letter that reads at 4.5 to 1, as the band will draw it (TierDialog). */
+  color: var(--preview-words, var(--preview-letter));
   text-align: center;
 }
 

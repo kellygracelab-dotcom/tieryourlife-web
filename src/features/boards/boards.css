@@ -81,7 +81,8 @@
   border-radius: 8px;
   background: var(--band);
   font: var(--text-label);
-  color: var(--on-band);
+  /* Small words: the letter that reads at 4.5 to 1 on the band (tokens.css). */
+  color: var(--band-words);
   text-align: center;
   overflow-wrap: anywhere;
 }
