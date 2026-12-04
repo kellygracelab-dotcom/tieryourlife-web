@@ -297,3 +297,49 @@ describe("a card whose picture is gone on one's own board", () => {
     expect(card("Red fox")).toHaveClass("tile--name");
   });
 });
+
+// Danylo, live, 04.12: a card's picture went grey again at every move, the
+// card drawn anew in its new row and under the pointer, waiting for a load.
+describe("a card whose picture has come", () => {
+  const pointer = (type: string, target: Element | Window, x: number, y: number) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+    Object.defineProperty(event, "pointerType", { value: "mouse" });
+    return fireEvent(target, event);
+  };
+
+  it("keeps it shown when the card goes to another row and under the pointer as it is carried", async () => {
+    render(
+      <MemoryRouter>
+        <RankingBoard list={list} store={memoryStore()} hitTest={() => null} />
+      </MemoryRouter>,
+    );
+    const shown = () => card("Arctic fox").querySelector("img")!;
+    expect(shown().style.opacity).toBe("0");
+    fireEvent.load(shown());
+    expect(shown().style.opacity).toBe("");
+    // Into the first row: the card there is drawn anew, its picture shown from the start.
+    await userEvent.click(card("Arctic fox"));
+    await userEvent.keyboard("1");
+    const row = screen.getByRole("list", { name: "S" });
+    const moved = within(row).getByRole("button", { name: "Arctic fox" }).querySelector("img")!;
+    expect(moved.style.opacity).toBe("");
+    expect(moved).not.toHaveAttribute("loading", "lazy");
+    // Carried: the ghost under the pointer shows it too.
+    pointer("pointerdown", card("Arctic fox"), 10, 10);
+    pointer("pointermove", window, 40, 40);
+    const ghost = document.querySelector(".ghost img") as HTMLImageElement;
+    expect(ghost).toHaveAttribute("src", "https://img.test/arctic.jpg");
+    expect(ghost.style.opacity).toBe("");
+    pointer("pointerup", window, 40, 40);
+  });
+
+  it("still waits for a picture that has not come, asked for when its turn comes", () => {
+    render(
+      <MemoryRouter>
+        <RankingBoard list={list} store={memoryStore()} />
+      </MemoryRouter>,
+    );
+    expect(card("Red fox").querySelector("img")!.style.opacity).toBe("0");
+    expect(card("Red fox").querySelector("img")).toHaveAttribute("loading", "lazy");
+  });
+});

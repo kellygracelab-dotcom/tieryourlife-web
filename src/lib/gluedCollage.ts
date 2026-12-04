@@ -335,6 +335,32 @@ const remember = (key: string, picture: Blob): string => {
   return url;
 };
 
+/**
+ * How a board's tile last looked whole on this visit: one picture by its
+ * offers (its published collage), or its pictures glued, by key (the glued
+ * picture once drawn, the same mosaic until then).
+ */
+export type BoardLook = { src: string; srcSet?: string; sizes?: string } | { glued: string };
+
+/**
+ * Each board's last whole look, by whose and which: a tile drawn for the
+ * board's changed pictures (a card added or moved) keeps it until its new
+ * one has come, never the grey surface while that is looked for or loaded
+ * (Danylo, live, 04.12).
+ */
+const looks = new Map<string, BoardLook>();
+const boardKeyOf = (owner: string | null, board: string): string =>
+  `${encodeURIComponent(whoOf(owner))}/${encodeURIComponent(board)}/`;
+
+/** The board's last whole look on this visit, or null. */
+export const lookOf = (owner: string | null, board: string): BoardLook | null =>
+  looks.get(boardKeyOf(owner, board)) ?? null;
+
+/** The board's tile has come whole, as [look]. */
+export function lookCame(owner: string | null, board: string, look: BoardLook): void {
+  looks.set(boardKeyOf(owner, board), look);
+}
+
 /** The picture already shown this visit, at once. */
 export const gluedNow = (key: string): string | null => shown.get(key) ?? null;
 
@@ -424,6 +450,7 @@ export function keepGluedOf(owner: string | null): void {
     URL.revokeObjectURL(url);
     shown.delete(key);
   }
+  for (const key of [...looks.keys()]) if (!key.startsWith(mine)) looks.delete(key);
   void shelfNow()
     ?.keepOnly(now)
     .catch(() => undefined);
@@ -435,6 +462,7 @@ export function resetGluedForTests(
 ): void {
   for (const url of shown.values()) URL.revokeObjectURL(url);
   shown.clear();
+  looks.clear();
   failed.clear();
   drawing.clear();
   queue.length = 0;

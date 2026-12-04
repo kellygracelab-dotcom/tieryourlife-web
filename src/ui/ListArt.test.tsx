@@ -465,6 +465,102 @@ describe("ListArt", () => {
       await waitFor(() => expect(shelf.kept.size).toBe(0));
     });
 
+    // Danylo, live, 04.12: films added to a board, its tile on Your lists went
+    // grey and loaded its pictures one by one, its collage drawn anew.
+    it("keeps the board's collage until the one for its changed pictures has come whole, never a grey tile", async () => {
+      objectUrls();
+      laidOut();
+      resetGluedForTests({
+        shelf: keptOn({ [boardKey()]: new Blob(["webp"]) }),
+        drawing: canvas(),
+      });
+      const glue = { owner: "me", board: "board-1" };
+      const first = render(
+        <ListArt cover={null} previews={boardPictures} tierColors={[]} glue={glue} />,
+      );
+      await waitFor(() => expect(first.container.querySelectorAll("img")).toHaveLength(1));
+      const kept = first.container.querySelector("img")!.getAttribute("src");
+      fireEvent.load(first.container.querySelector("img")!);
+      first.unmount();
+      // A film added on the board: Your lists draws its tile for the new pictures.
+      const added = [...boardPictures, "https://img/d.jpg"];
+      const { container } = render(
+        <ListArt cover={null} previews={added} tierColors={[]} glue={glue} />,
+      );
+      // Looking for a picture kept for them: the board's collage meanwhile.
+      expect(container.querySelector(".art")).not.toHaveClass("art--waiting");
+      expect(container.querySelector(".art__before img")).toHaveAttribute("src", kept);
+      // None kept: the new mosaic comes under it, its pictures shown together once all have.
+      await waitFor(() => expect(container.querySelectorAll(".art__cell img")).toHaveLength(4));
+      expect(container.querySelector(".art__before img")).toHaveAttribute("src", kept);
+      expect(container.querySelector(".art--mosaic")).not.toHaveClass("art--waiting");
+      const cells = [...container.querySelectorAll(".art__cell img")];
+      for (const cell of cells.slice(0, 3)) fireEvent.load(cell);
+      expect(container.querySelectorAll(".art__cell.art__shown")).toHaveLength(0);
+      fireEvent.load(cells[3]!);
+      expect(container.querySelectorAll(".art__cell.art__shown")).toHaveLength(4);
+      expect(container.querySelector(".art__before img")).toHaveAttribute("src", kept);
+      // The old one goes once the new one has faded in over it.
+      await waitFor(() => expect(container.querySelector(".art__before")).toBeNull());
+      expect(container.querySelectorAll(".art__cell.art__shown")).toHaveLength(4);
+    });
+
+    it("keeps a published board's collage, the same picture, while its edited pictures are drawn", async () => {
+      objectUrls();
+      laidOut();
+      resetGluedForTests({ shelf: keptOn(), drawing: canvas() });
+      const glue = { owner: "me", board: "board-1" };
+      const view = render(
+        <ListArt
+          cover={null}
+          previews={boardPictures}
+          collage="/img/collage/pub-1.webp?v=5"
+          tierColors={[]}
+          glue={glue}
+        />,
+      );
+      const published = view.container.querySelector("img")!;
+      fireEvent.load(published);
+      // A card added: the board is ahead of its publication, its own pictures drawn instead.
+      view.rerender(
+        <ListArt
+          cover={null}
+          previews={[...boardPictures, "https://img/d.jpg"]}
+          tierColors={[]}
+          glue={glue}
+        />,
+      );
+      expect(view.container.querySelector(".art")).not.toHaveClass("art--waiting");
+      expect(view.container.querySelector(".art__before img")).toBe(published);
+      await waitFor(() =>
+        expect(view.container.querySelectorAll(".art__cell img")).toHaveLength(4),
+      );
+      expect(view.container.querySelector(".art__before img")).toBe(published);
+    });
+
+    it("draws nothing anew when the board changes but its collage's pictures do not", async () => {
+      objectUrls();
+      laidOut();
+      resetGluedForTests({
+        shelf: keptOn({ [boardKey()]: new Blob(["webp"]) }),
+        drawing: canvas(),
+      });
+      const glue = { owner: "me", board: "board-1" };
+      const view = render(
+        <ListArt cover={null} previews={boardPictures} tierColors={[]} glue={glue} />,
+      );
+      await waitFor(() => expect(view.container.querySelectorAll("img")).toHaveLength(1));
+      const glued = view.container.querySelector("img")!;
+      fireEvent.load(glued);
+      // A card moved further down: the first pictures are the same, in the same order.
+      view.rerender(
+        <ListArt cover={null} previews={[...boardPictures]} tierColors={[]} glue={glue} />,
+      );
+      expect(view.container.querySelectorAll("img")).toHaveLength(1);
+      expect(view.container.querySelector("img")).toBe(glued);
+      expect(glued.parentElement).toHaveClass("art__shown");
+    });
+
     it("keeps the cover, one picture or a tile not laid out as they were", () => {
       resetGluedForTests({ shelf: keptOn(), drawing: canvas() });
       const glue = { owner: "me", board: "board-1" };

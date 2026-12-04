@@ -3,6 +3,7 @@ import { isCentre, placedBox, shownFocus, type CoverFocus } from "../lib/coverFo
 import type { Size } from "../lib/framing";
 import { zoomedSizes } from "../lib/pictureSize";
 import { MediaImage } from "./MediaImage";
+import { hasCome, pictureCame, sizeCame } from "./picturesCome";
 import "./FocusedPicture.css";
 
 interface FocusedPictureProps {
@@ -49,11 +50,16 @@ function Placed({
   const box = useRef<HTMLSpanElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const [aspect, setAspect] = useState<number | null>(null);
-  const [size, setSize] = useState<Size | null>(null);
+  // A picture that has come on this visit is drawn again at once, at the size
+  // it came at: a card moved to another row or lifted under the pointer is
+  // drawn anew, and went grey until its load event (Danylo, live, 04.12).
+  const [size, setSize] = useState<Size | null>(() => sizeCame(src));
   // The address a picture has come for. Until then, and for good when it
   // fails, it is not drawn: the box's own surface shows, never the browser's
   // broken-picture frame, which some tiles wore while loading (Danylo, 29.11).
-  const [came, setCame] = useState<string | null>(null);
+  const [came, setCame] = useState<string | null>(() => (hasCome(src) ? src : null));
+  // Drawn again at an address that has come, it is in the browser already.
+  const [cameBefore] = useState(came);
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null) return;
@@ -71,12 +77,13 @@ function Placed({
   // it divided by the density `sizes` gave it, and a read again after
   // `sizes` moved placed the picture a rounding elsewhere, which moved
   // `sizes` again (Pizza styles, 29.11; coverSizes.ts).
-  const sizeRead = useRef<string | null>(null);
+  const sizeRead = useRef<string | null>(size === null ? null : src);
   const loaded = (image: HTMLImageElement) => {
     const { naturalWidth: width, naturalHeight: height } = image;
     if (width > 0 && height > 0 && sizeRead.current !== src) {
       sizeRead.current = src;
       setSize({ width, height });
+      pictureCame(src, { width, height });
     }
     setCame(src);
     onLoad?.();
@@ -119,11 +126,16 @@ function Placed({
         srcSet={srcSet}
         sizes={zoomedSizes(sizes, focus?.zoom)}
         alt={alt}
-        loading={loading}
+        // One in the browser already is asked for at once, not when a lazy
+        // picture's turn comes, which left it empty a frame or more.
+        loading={cameBefore === src ? undefined : loading}
         fetchPriority={fetchPriority}
         draggable={draggable}
         ref={picture}
-        onError={onError}
+        onError={() => {
+          setCame((was) => (was === src ? null : was));
+          onError?.();
+        }}
         style={style}
         onLoad={(event) => loaded(event.currentTarget)}
       />
