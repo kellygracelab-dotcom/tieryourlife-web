@@ -180,8 +180,13 @@ export function collagePictures(data: StoredList): CollagePicture[] {
     },
   );
   if (previews.length < COLLAGE_MIN) return [];
+  return focusedPreviews(previews, data.items);
+}
+
+/** The first valid crop for each stored preview, shared by the renderer and the first screen. */
+export function focusedPreviews(previews: readonly string[], items: unknown): CollagePicture[] {
   const focusByPicture = new Map<string, Focus>();
-  for (const raw of Array.isArray(data.items) ? data.items : []) {
+  for (const raw of Array.isArray(items) ? items : []) {
     const card = raw as { imageUrl?: unknown; pictureFocus?: unknown } | null;
     if (card === null || typeof card !== "object" || typeof card.imageUrl !== "string") continue;
     if (focusByPicture.has(card.imageUrl) || !card.pictureFocus) continue;
@@ -204,7 +209,7 @@ export interface CollageShelf {
   /** A kept collage, or null when there is none (or it cannot be read). */
   read: (path: string) => Promise<Buffer | null>;
   /** Keeps a collage, then lets the list's older ones go. */
-  keep: (path: string, folder: string, webp: Buffer) => Promise<void>;
+  keep: (path: string, folder: string, webp: Buffer, otherScale: string) => Promise<void>;
 }
 
 export interface CollageDeps {
@@ -227,11 +232,18 @@ export function collagePath(
   pictures: readonly CollagePicture[],
   scale: CollageScale = 1,
 ): string {
+  return `${collageFolder(id)}${collageVersion(pictures, scale)}.webp`;
+}
+
+/** The unscaled digest is also the public URL version used by the proxy and its warmer. */
+export function collageVersion(
+  pictures: readonly CollagePicture[],
+  scale: CollageScale = 1,
+): string {
   // The plain size keeps the names its collages were kept under.
   const drawing =
     scale === 1 ? { look: COLLAGE_LOOK, pictures } : { look: COLLAGE_LOOK, pictures, scale };
-  const digest = createHash("sha256").update(JSON.stringify(drawing)).digest("hex").slice(0, 32);
-  return `${collageFolder(id)}${digest}.webp`;
+  return createHash("sha256").update(JSON.stringify(drawing)).digest("hex").slice(0, 32);
 }
 
 type Sharp = typeof import("sharp");
@@ -391,7 +403,7 @@ async function keptOrDrawn(
   );
   if (webp !== null && whole && deps.shelf) {
     await deps.shelf
-      .keep(path, collageFolder(id), webp)
+      .keep(path, collageFolder(id), webp, collagePath(id, pictures, scale === 1 ? 2 : 1))
       .catch((error: unknown) => console.warn("Collage not kept", error));
   }
   return webp;
@@ -417,6 +429,7 @@ export async function sendCollage(
   deps: CollageDeps,
   scale: CollageScale = 1,
   kept: () => Promise<boolean> = async () => false,
+  requestedVersion?: unknown,
 ): Promise<void> {
   const id = name.endsWith(".webp") ? name.slice(0, -".webp".length) : "";
   if (!LIST_ID.test(id)) return notFound(response);
@@ -436,7 +449,16 @@ export async function sendCollage(
   // A browser keeps a version for good; the CDN a week while a deletion purges it, a minute
   // otherwise, as a card's picture (pictures.ts). A minute had the home page's fifteen
   // collages drawn by the function for nearly every visitor: 7-9 s on a phone (28.11).
-  response.setHeader("Cache-Control", (await kept()) ? PUBLISHED_KEPT : PUBLISHED_ORIGINAL);
+  // An older tab may still ask for a digest after the list changes. The URL
+  // remains readable, but current pixels must not be cached under the old digest.
+  const outdated =
+    typeof requestedVersion === "string" &&
+    /^[0-9a-f]{32}$/.test(requestedVersion) &&
+    requestedVersion !== collageVersion(pictures);
+  response.setHeader(
+    "Cache-Control",
+    outdated ? "no-store" : (await kept()) ? PUBLISHED_KEPT : PUBLISHED_ORIGINAL,
+  );
   response.status(200);
   if (head) response.end();
   else response.send(webp);

@@ -13,6 +13,7 @@
 import { mediaSrc } from "../../functions/src/publicMedia";
 import { frameOf, shownFocus, type CoverFocus } from "./coverFocus";
 import { privatePicturePath } from "./privatePictureRef";
+import { pictureCame } from "../ui/picturesCome";
 
 /** How a glued collage is drawn: a change to the drawing makes every kept one new. */
 export const GLUED_LOOK = 1;
@@ -381,6 +382,16 @@ const remember = (key: string, picture: Blob): string => {
   if (earlier !== undefined) URL.revokeObjectURL(earlier);
   shown.delete(key);
   shown.set(key, url);
+  // The tile is still showing the mosaic when the canvas finishes. Decode the
+  // local blob now so the next mount can show the finished image on its first frame.
+  if (typeof Image !== "undefined") {
+    const image = new Image();
+    image.onload = () => {
+      if (shown.get(key) === url)
+        pictureCame(url, { width: image.naturalWidth, height: image.naturalHeight });
+    };
+    image.src = url;
+  }
   while (shown.size > KEPT_MAX) {
     const [oldest, address] = shown.entries().next().value!;
     shown.delete(oldest);
@@ -394,7 +405,9 @@ const remember = (key: string, picture: Blob): string => {
  * offers (its published collage), or its pictures glued, by key (the glued
  * picture once drawn, the same mosaic until then).
  */
-export type BoardLook = { src: string; srcSet?: string; sizes?: string } | { glued: string };
+export type BoardLook =
+  | { src: string; srcSet?: string; sizes?: string; single?: true; focus?: CoverFocus | null }
+  | { glued: string };
 
 /**
  * Each board's last whole look, by whose and which: a tile drawn for the

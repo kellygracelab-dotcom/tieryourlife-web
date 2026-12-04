@@ -13,6 +13,8 @@ import { pictureFailureText, type Upload } from "../editor/AddCardBox";
 import { PictureRows } from "../tierboard/AboutPicture";
 import { CreditForm } from "../tierboard/CreditForm";
 import { titleOf } from "./boardText";
+import { publishedCollageOf } from "./boardCollage";
+import { shownOwner } from "./owners";
 import {
   cardFocusByPicture,
   coverCreditOf,
@@ -68,6 +70,8 @@ function CoverArt({ board }: { board: Board }) {
       focus={coverFocusOf(board)}
       previews={collageOf(board)}
       cellFocus={cardFocusByPicture(board)}
+      collage={publishedCollageOf(board)}
+      glue={{ owner: shownOwner(), board: board.uid }}
       tierColors={rankedTiers(board).map((tier) => tier.colorLight)}
       decorative
     />

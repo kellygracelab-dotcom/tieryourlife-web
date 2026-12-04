@@ -161,6 +161,7 @@ function call(
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
+  query: Record<string, string> = {},
 ): Promise<Answer> {
   const answer: Answer = { status: 0, body: undefined, headers: {} };
   const response = {
@@ -189,6 +190,7 @@ function call(
     method,
     path,
     originalUrl: path,
+    query,
     body,
     header: (name: string) => lower[name.toLowerCase()],
   };
@@ -1013,10 +1015,11 @@ describe("the router", () => {
         },
         shelf: {
           read: async (path) => kept.get(path) ?? null,
-          keep: async (path, folder, webp) => {
+          keep: async (path, folder, webp, otherScale) => {
             kept.set(path, webp);
             for (const name of [...kept.keys()]) {
-              if (name.startsWith(folder) && name !== path) kept.delete(name);
+              if (name.startsWith(folder) && name !== path && name !== otherScale)
+                kept.delete(name);
             }
           },
         },
@@ -1040,10 +1043,24 @@ describe("the router", () => {
       "public, max-age=31536000, s-maxage=60, immutable",
     );
 
-    // Other pictures: drawn again and kept in place of the old one.
+    const url = `/img/collage/${LIST_ID}.webp`;
+    await call(withCollage, "GET", url, undefined, {}, { s: "2" });
+    assert.equal(loads, 6);
+    await call(withCollage, "GET", url);
+    assert.equal(loads, 6);
+    assert.equal(kept.size, 2);
+    const outdated = await call(withCollage, "GET", url, undefined, {}, { v: "0".repeat(32) });
+    assert.equal(outdated.status, 200);
+    assert.equal(outdated.headers["Cache-Control"], "no-store");
+    assert.equal(
+      (await call(withCollage, "GET", url, undefined, {}, { v: "1700000000000" })).status,
+      200,
+    );
+
+    // Other pictures: drawn again and kept in place of the old ones.
     table("publishedLists").set(LIST_ID, { ...LIST, previewImages: previews.slice(0, 2) });
     assert.equal((await call(withCollage, "GET", `/img/collage/${LIST_ID}.webp`)).status, 200);
-    assert.equal(loads, 5);
+    assert.equal(loads, 8);
     assert.equal(kept.size, 1);
 
     // A picture that would not load: sent without it, not kept, tried again next time.

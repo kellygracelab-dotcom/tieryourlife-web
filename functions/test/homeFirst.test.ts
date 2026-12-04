@@ -219,7 +219,11 @@ describe("Community's first screen", () => {
       coverImageUrl: "null",
       previewImages: [stored("published/L1/a"), stored("published/L1/b"), "null"],
       items: [
-        { imageUrl: stored("published/L1/a"), pictureFocus: { x: 0.2, y: 0.3 }, tierIndex: 0 },
+        {
+          imageUrl: stored("published/L1/a"),
+          pictureFocus: { x: 0.2, y: 0.3, zoom: 1.5 },
+          tierIndex: 0,
+        },
         { imageUrl: stored("published/L1/b"), tierIndex: 7 },
       ],
       basedOn: { id: "L0", title: "Dogs", authorUid: "u9" },
@@ -238,8 +242,8 @@ describe("Community's first screen", () => {
       itemCount: 10,
       coverImageUrl: null,
       previewImages: [site("published/L1/a"), site("published/L1/b")],
-      previewFocus: [{ x: 0.2, y: 0.3 }, null],
-      collageUrl: `https://tieryourlife.com/img/collage/L1.webp?v=${NOW - DAY}`,
+      previewFocus: [{ x: 0.2, y: 0.3, zoom: 1.5 }, null],
+      collageUrl: "https://tieryourlife.com/img/collage/L1.webp?v=8c8627559693b3c2c5f2df6f93a80531",
       tierColors: ["#f00"],
       topicId: null,
       topicName: null,

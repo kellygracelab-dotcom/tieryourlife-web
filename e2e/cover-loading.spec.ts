@@ -247,6 +247,74 @@ const gluedKeys = (page: Page) =>
       }),
   );
 
+test("returning from the editor keeps the published cover after adding a seventh picture", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  const urls = pictures("film");
+  const id = "qa-list-1";
+  const cover = `/img/collage/${id}.webp?v=e76906c3`;
+  await boardWith(page, "qa-board", urls);
+  // Set the verified public metadata after the board is seeded, before the app reads it.
+  await page.goto("/b");
+  await page.evaluate(
+    ({ urls, cover, id }) => {
+      const key = "tyl:board:qa-board";
+      const board = JSON.parse(localStorage.getItem(key)!);
+      Object.assign(board, {
+        publishedId: id,
+        publishedEditedAt: 100,
+        editedAt: 100,
+        publishedCollage: {
+          key: JSON.stringify(urls.map((url) => ({ url, focus: null }))),
+          url: cover,
+        },
+      });
+      localStorage.setItem(key, JSON.stringify(board));
+    },
+    { urls, cover, id },
+  );
+  const requests: string[] = [];
+  await page.route("**/img/collage/**", (route) =>
+    route.fulfill({ contentType: "image/png", body: PIXEL }),
+  );
+  await page.route("https://pics.test/**", (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ contentType: "image/png", body: PIXEL });
+  });
+  await page.route("**/lists/pictures?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: "qa-seventh",
+            title: "Seventh film",
+            kind: "movie",
+            source: "tmdb",
+            subtitle: "",
+            thumbUrl: "https://pics.test/7.png",
+            imageUrl: "https://pics.test/7.png",
+          },
+        ],
+        hasMore: false,
+        notices: [],
+      },
+    }),
+  );
+  await page.reload();
+  const tile = page.locator(".board-tile .art").first();
+  await expect(tile.locator(".art__shown img")).toHaveAttribute("src", cover);
+  await page.locator("a.board-tile__main").first().click();
+  await page.getByRole("textbox", { name: "Add a card" }).fill("Seventh film");
+  await page.locator(".cards__pick").first().click();
+  await expect(page.getByRole("button", { name: "Seventh film", exact: true })).toBeVisible();
+  requests.length = 0;
+  await page.goBack();
+  await expect(tile.locator(".art__shown img")).toHaveAttribute("src", cover);
+  await expect(tile.locator("img")).toHaveCount(1);
+  expect(requests.filter((url) => urls.includes(url))).toEqual([]);
+});
+
 // QA, 04.12: a board of four films on Your lists asked for eight pictures,
 // every poster twice and at w500: once by its tile, once more by a fetch()
 // to glue it, the two not sharing the browser's cache.

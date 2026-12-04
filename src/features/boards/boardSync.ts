@@ -75,6 +75,15 @@ export class AccountChanged extends Error {
  */
 export const publishedEntryOf = (list: MyList): PublishedEntry => ({
   id: list.id,
+  ...(Array.isArray(list.previewImages)
+    ? {
+        art: {
+          previewImages: list.previewImages,
+          ...(list.collageUrl === undefined ? {} : { collageUrl: list.collageUrl }),
+          ...(list.previewFocus === undefined ? {} : { previewFocus: list.previewFocus }),
+        },
+      }
+    : {}),
   boardUid: typeof list.boardUid === "string" && list.boardUid !== "" ? list.boardUid : null,
   updatedAt: list.updatedAt,
   itemCount: list.itemCount,
