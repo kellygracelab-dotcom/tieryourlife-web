@@ -1,0 +1,147 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { mockBackend } from "./fixtures";
+
+// The Play picker on a short window and its note on leaving (audit WB20: WU06, WU13).
+const uid = "qa-play-picker";
+const key = "tyl:board:" + uid;
+const title = "Picker fixture";
+const board = {
+  uid,
+  title,
+  tiers: ["S", "A", "B", "Pool"].map((label, i) => ({
+    uid: label,
+    label,
+    isPool: i === 3,
+    position: i,
+  })),
+  items: Array.from({ length: 25 }, (_, i) => ({
+    uid: "c" + i,
+    title: "Card " + i,
+    imageUrl: "/favicon.svg",
+    tierUid: "Pool",
+    position: i,
+    deletedAt: null,
+  })),
+};
+
+async function openBoard(page: Page) {
+  await mockBackend(page);
+  await page.route("**/lists/sections", (r) => r.fulfill({ json: { sections: [] } }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(
+    ({ name, fixture }) => {
+      if (!localStorage.getItem(name)) localStorage.setItem(name, JSON.stringify(fixture));
+    },
+    { name: key, fixture: board },
+  );
+  await page.goto("/b");
+  await page
+    .getByRole("link", { name: new RegExp(title) })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+}
+
+const answered = (page: Page) =>
+  page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).play?.history?.length ?? 0, key);
+const play = (page: Page) => page.locator(".play-button");
+const duel = (page: Page) => page.locator(".duel");
+const picker = (page: Page) => page.locator(".play-sheet");
+
+/** Starts the picker's chosen game, answers `picks` duels and leaves it with the duel's close. */
+async function playAndLeave(page: Page, picks: number) {
+  await play(page).click();
+  await page.locator(".play-start").click();
+  await expect(duel(page)).toBeVisible();
+  for (let i = 0; i < picks; i++) {
+    await page.locator(".duel-card").first().click();
+    await expect.poll(() => answered(page)).toBe(i + 1);
+  }
+  await page.locator("button.duel__icon").first().click();
+  await expect(duel(page)).toHaveCount(0);
+}
+
+const boxOf = async (target: Locator) => {
+  const box = await target.boundingBox();
+  expect(box).not.toBeNull();
+  return box!;
+};
+
+test.describe("shortPickerShowsFirstModeBeforeStart", () => {
+  // A flip phone's short window, in Russian, whose words run longest of the site's.
+  test.use({ locale: "ru-RU", viewport: { width: 360, height: 480 } });
+
+  for (const saved of [false, true]) {
+    test(`the first game is whole and the next ones show before Start ${saved ? "beside a saved game" : "with no saved game"}`, async ({
+      page,
+    }) => {
+      await openBoard(page);
+      if (saved) await playAndLeave(page, 1);
+      await play(page).click();
+      const sheet = picker(page);
+      await expect(sheet).toBeVisible();
+      if (saved) await expect(sheet.getByRole("button", { name: "Продолжить" })).toBeVisible();
+      // The sheet has come up and stands still.
+      await expect
+        .poll(async () => (await boxOf(sheet)).y + (await boxOf(sheet)).height)
+        .toBeCloseTo(480, 0);
+
+      const tiles = sheet.locator("label.play-tile");
+      await expect(tiles).toHaveCount(4);
+      const first = await boxOf(tiles.nth(0));
+      const second = await boxOf(tiles.nth(1));
+      const last = await boxOf(tiles.nth(3));
+      const start = await boxOf(sheet.locator(".play-start"));
+      const view = await boxOf(sheet);
+      // The first game is whole on screen.
+      expect(first.y).toBeGreaterThanOrEqual(view.y);
+      expect(first.y + first.height).toBeLessThanOrEqual(480);
+      // The next one shows under it: there is more to see.
+      expect(second.y).toBeLessThan(480);
+      // Start comes after all four games, not before the others are seen.
+      expect(start.y).toBeGreaterThanOrEqual(last.y + last.height);
+      expect(start.y).toBeGreaterThanOrEqual(480);
+
+      // The last game is reached by scrolling, and Start starts the one chosen.
+      await tiles.nth(3).scrollIntoViewIfNeeded();
+      await tiles.nth(3).click();
+      await expect(sheet.getByRole("radio", { name: /Турнирная сетка/ })).toBeChecked();
+      const startButton = sheet.locator(".play-start");
+      await expect(startButton).toContainText("Турнирная сетка");
+      await startButton.click();
+      await expect(page.getByRole("dialog", { name: "Турнирная сетка" })).toBeVisible();
+      await page.locator(".duel-card").first().click();
+      await expect
+        .poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).play?.kind, key))
+        .toBe("bracket");
+    });
+  }
+});
+
+test("saveHintMatchesFirstAnsweredTurn", async ({ page }) => {
+  await openBoard(page);
+  await play(page).click();
+  // The note says a game is kept from the first pick on, which is what the picker does.
+  await expect(picker(page).locator(".play-kept")).toHaveText(
+    "After your first pick, leave any time — the game is kept.",
+  );
+  await page.keyboard.press("Escape");
+  await expect(picker(page)).toHaveCount(0);
+
+  // Left before the first pick: nothing to resume.
+  await playAndLeave(page, 0);
+  await play(page).click();
+  await expect(picker(page).locator("label.play-tile")).toHaveCount(4);
+  await expect(picker(page).getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await expect(picker(page).locator(".play-saved")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(picker(page)).toHaveCount(0);
+
+  // Left after one pick: the game is kept and resumes at the next duel.
+  await playAndLeave(page, 1);
+  await play(page).click();
+  const resume = picker(page).getByRole("button", { name: "Resume" });
+  await expect(resume).toBeVisible();
+  await resume.click();
+  await expect(page.getByRole("heading", { name: /Duel 2/ })).toBeVisible();
+});

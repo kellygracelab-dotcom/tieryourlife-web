@@ -1400,13 +1400,17 @@ const ptBR: Translation = {
     smart: "Escolha inteligente",
     smartLine:
       "Pergunta só pelos cartões que ainda podem mudar de nível. Quase os mesmos níveis com bem menos duelos.",
+    smartShort: "Melhores níveis, menos duelos",
     swiss: "Ninguém sai",
     swissLine: "Todos jogam todas as rodadas. Mais lento, melhor para preencher os níveis.",
+    swissShort: "Todos jogam todas as rodadas",
     hill: "Rei da colina",
     hillLine: "O vencedor fica e enfrenta o próximo cartão. Rápido; os níveis saem aproximados.",
+    hillShort: "O vencedor fica · níveis aproximados",
     bracket: "Mata-mata",
     bracketLine:
       "Os pares jogam e os vencedores avançam até sobrar um. Rápido; os níveis saem aproximados.",
+    bracketShort: "Eliminatório · níveis aproximados",
     duels: { one: "{n} duelo", many: "{n} duelos", other: "{n} duelos" },
     duelsAbout: {
       one: "cerca de {n} duelo",
@@ -1416,7 +1420,7 @@ const ptBR: Translation = {
     minutes: { other: "{n} min" },
     estimate: "{duels} · {time}",
     lead: "Escolha o melhor de dois cartões. Os níveis se preenchem sozinhos.",
-    kept: "Saia quando quiser: o jogo fica salvo.",
+    kept: "Depois da primeira escolha, saia quando quiser: o jogo fica salvo.",
     savedLine: "{game} · {asked} de {total}",
     startedToday: "Começou hoje",
     startedYesterday: "Começou ontem",

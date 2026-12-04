@@ -1452,13 +1452,17 @@ const pl: Translation = {
     smart: "Sprytny wybór",
     smartLine:
       "Pyta tylko o karty, które mogą jeszcze zmienić poziom. Prawie te same poziomy przy znacznie mniejszej liczbie pojedynków.",
+    smartShort: "Najlepsze poziomy, mniej pojedynków",
     swiss: "Nikt nie odpada",
     swissLine: "Wszystkie grają w każdej rundzie. Wolniej, najlepiej do wypełnienia poziomów.",
+    swissShort: "Każdy gra w każdej rundzie",
     hill: "Król wzgórza",
     hillLine: "Zwycięska karta zostaje i mierzy się z następną. Szybko; poziomy wychodzą zgrubnie.",
+    hillShort: "Zwycięzca zostaje · poziomy przybliżone",
     bracket: "Drabinka",
     bracketLine:
       "Grają pary, zwycięskie karty idą dalej, aż zostanie jedna. Szybko; poziomy wychodzą zgrubnie.",
+    bracketShort: "Pucharowo · poziomy przybliżone",
     duels: {
       one: "{n} pojedynek",
       few: "{n} pojedynki",
@@ -1474,7 +1478,7 @@ const pl: Translation = {
     minutes: { other: "{n} min" },
     estimate: "{duels} · {time}",
     lead: "Wybieraj lepszą z dwóch kart. Poziomy wypełnią się same.",
-    kept: "Możesz wyjść w każdej chwili — gra zostanie zapisana.",
+    kept: "Po pierwszym wyborze możesz wyjść w każdej chwili — gra zostanie zapisana.",
     savedLine: "{game} · {asked} z {total}",
     startedToday: "Rozpoczęta dziś",
     startedYesterday: "Rozpoczęta wczoraj",
