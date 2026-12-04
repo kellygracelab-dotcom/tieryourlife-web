@@ -79,6 +79,8 @@ export interface HouseBarProps {
   onGone: () => void;
   /** The list as it stands now, read for the board to become: the page puts it in the board's place. */
   onLoaded: (list: PublishedList) => void;
+  /** The backend refused the one sending as no staff: the page asks again whether they still are. */
+  onRefused?: () => void;
 }
 
 /** What stands in the bar after a send that did not go out. */
@@ -106,6 +108,7 @@ export function HouseBar({
   onSent,
   onGone,
   onLoaded,
+  onRefused,
 }: HouseBarProps) {
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
@@ -170,6 +173,7 @@ export function HouseBar({
       (reason: unknown) => {
         setBusy(false);
         const error = errorOf(reason);
+        if (error.kind === "notYours" || error.kind === "notSignedIn") onRefused?.();
         if (kind === "replace" && error.kind === "notFound") onGone();
         if (kind === "replace" && error.kind === "sourceChanged") {
           setTrouble({ kind: "changed", loading: false, failed: false });
