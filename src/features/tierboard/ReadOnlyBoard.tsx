@@ -13,7 +13,7 @@ import { useRowFill } from "./rowFill";
 import type { BoardSize } from "./nameFit";
 import "./board.css";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
-import { shownLight } from "../../lib/tierColour";
+import { hasCaption, shownLight, smallWordsOn } from "../../lib/tierColour";
 import { cardLabel } from "../../lib/cardText";
 
 interface ReadOnlyBoardProps {
@@ -162,6 +162,8 @@ export function ReadOnlyBoard({ label, tiers, items, rows, pool }: ReadOnlyBoard
             {
               "--band-light": shownLight(tier.colorLight),
               "--band-dark": tier.colorDark,
+              // A caption is small: the band's words then read at 4.5 to 1, the band's colour kept.
+              ...(hasCaption(tier.caption) ? smallWordsOn(tier.colorLight, tier.colorDark) : {}),
             } as CSSProperties
           }
         >

@@ -17,6 +17,7 @@ import { DOUBLE_TAP_MS } from "../tierboard/drag";
 import { TierCaption, TierLabel } from "../tierboard/TierLabel";
 import { LIMITS, type EditorAction, type EditorTier } from "./model";
 import { TierColours } from "./TierColours";
+import { DARK_LETTER, hasCaption, ON_BAND, smallTextOn } from "../../lib/tierColour";
 import "./editor.css";
 
 /** The counter under a field shows once this few characters are left: the backend's limits are long. */
@@ -138,33 +139,44 @@ export function TierDialog({ tier, mode, canRemove, place, dispatch, onClose }: 
     dispatch({ type: "removeTier", key: tier.key });
     onClose();
   };
-  const preview = (theme: "light" | "dark") => (
-    <figure className={`tier-dialog__theme tier-dialog__theme--${theme}`}>
-      <figcaption className="tier-dialog__theme-name">
-        {theme === "light" ? strings.new.lightColour : strings.new.darkColour}
-      </figcaption>
-      <div
-        className="tier-dialog__preview"
-        style={
-          { "--preview-band": theme === "light" ? colours.light : colours.dark } as CSSProperties
-        }
-        aria-hidden="true"
-      >
-        <span className="tier-dialog__band">
-          <TierLabel
-            className="tier-dialog__letter"
-            label={label}
-            caption={caption.trim().length > 0 ? caption : null}
-            band="preview"
-          />
-          {caption.trim().length > 0 && (
-            // As the board shows it: "Masterpiece" smaller, never "Masterpiec / es" (designer 17.11).
-            <TierCaption className="tier-dialog__caption" caption={caption} band="preview" />
-          )}
-        </span>
-      </div>
-    </figure>
-  );
+  const preview = (theme: "light" | "dark") => {
+    const band = theme === "light" ? colours.light : colours.dark;
+    return (
+      <figure className={`tier-dialog__theme tier-dialog__theme--${theme}`}>
+        <figcaption className="tier-dialog__theme-name">
+          {theme === "light" ? strings.new.lightColour : strings.new.darkColour}
+        </figcaption>
+        <div
+          className="tier-dialog__preview"
+          style={
+            {
+              "--preview-band": band,
+              // With a caption, the words read at 4.5 to 1, as the board will draw them.
+              ...(hasCaption(caption)
+                ? {
+                    "--preview-words": smallTextOn(band, theme === "light" ? ON_BAND : DARK_LETTER),
+                  }
+                : {}),
+            } as CSSProperties
+          }
+          aria-hidden="true"
+        >
+          <span className="tier-dialog__band">
+            <TierLabel
+              className="tier-dialog__letter"
+              label={label}
+              caption={caption.trim().length > 0 ? caption : null}
+              band="preview"
+            />
+            {caption.trim().length > 0 && (
+              // As the board shows it: "Masterpiece" smaller, never "Masterpiec / es" (designer 17.11).
+              <TierCaption className="tier-dialog__caption" caption={caption} band="preview" />
+            )}
+          </span>
+        </div>
+      </figure>
+    );
+  };
 
   return createPortal(
     <div

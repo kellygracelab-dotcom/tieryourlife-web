@@ -73,7 +73,7 @@ import type { BoardSize } from "./nameFit";
 import "./board.css";
 import "./ranking.css";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
-import { shownLight } from "../../lib/tierColour";
+import { hasCaption, shownLight, smallWordsOn } from "../../lib/tierColour";
 import { cardLabel } from "../../lib/cardText";
 
 /** The board as the owner's editor: it starts from what is saved, and Save writes it back. */
@@ -1753,6 +1753,8 @@ const TierRow = memo(function TierRow({
         {
           "--band-light": shownLight(meta.colorLight),
           "--band-dark": meta.colorDark,
+          // A caption is small: the band's words then read at 4.5 to 1, the band's colour kept.
+          ...(hasCaption(meta.caption) ? smallWordsOn(meta.colorLight, meta.colorDark) : {}),
           transform: held?.offset ? `translateY(${held.offset}px)` : undefined,
         } as CSSProperties
       }

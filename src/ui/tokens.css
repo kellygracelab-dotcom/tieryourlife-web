@@ -210,10 +210,16 @@
  * dark rows do not turn to mud. A cover's tier strips are the same for
  * everybody and keep the light colours; Share as image draws in the scheme
  * the person sees (artboard 40, shareImage.ts keeps its own copy of these).
+ *
+ * Small words on a band, a caption, the ranked list's badge, take
+ * --band-words: the theme's letter, or the other one where it reads at 4.5
+ * to 1 and the theme's does not (smallWordsOn in tierColour.ts sets
+ * --words-light and --words-dark). Without them it is the theme's letter.
  */
 .band {
   --band: var(--band-light);
   --band-base: var(--band-light);
+  --band-words: var(--words-light, var(--on-band));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -221,6 +227,7 @@
     --band: var(--band-dark, var(--band-light));
     --band-base: var(--band-dark, var(--band-light));
     --on-band: #121318;
+    --band-words: var(--words-dark, var(--on-band));
   }
 }
 
@@ -228,4 +235,5 @@
   --band: var(--band-dark, var(--band-light));
   --band-base: var(--band-dark, var(--band-light));
   --on-band: #121318;
+  --band-words: var(--words-dark, var(--on-band));
 }
