@@ -12,6 +12,18 @@ async function openPublish(page: Page) {
   await page.locator(".list-head .publish-button").click();
 }
 
+/**
+ * A first public contribution asks for the rules for public content until
+ * the account accepted the version in force, as the phone does (QA О1): a
+ * person new to the proxy accepts them here, and the list goes.
+ */
+async function acceptRules(page: Page) {
+  await page
+    .getByRole("dialog", { name: "Rules for what you post on TierYourLife" })
+    .getByRole("button", { name: "I accept" })
+    .click();
+}
+
 /** The publishing settings of a list out publicly: from Share's card, where Published stood. */
 async function openSettings(page: Page) {
   await page.locator(".list-head .share-button").click();
@@ -57,6 +69,7 @@ test("publishes, is read by a guest, sends an update and takes it down", async (
 
   const word = page.locator(".list-head .publish-button__word");
   await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+  await acceptRules(page);
   await expect(page.locator(".snackbar")).toContainText("Your list is live");
   await upToDate(page);
   const href = await listHref(page, title);
@@ -124,6 +137,7 @@ test("a publish whose answer was lost does not make a second list", async ({ pag
   const window = page.getByRole("dialog", { name: `Publish “${title}”` });
   const publishButton = window.getByRole("button", { name: "Publish", exact: true });
   await publishButton.click();
+  await acceptRules(page);
   // The window goes at once; the lost answer is tried again by itself
   // (publish-update-speed BRIEF, 4): the proxy knows the board and answers
   // with the list it already has, so there is still one.
