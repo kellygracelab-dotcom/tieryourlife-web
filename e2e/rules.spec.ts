@@ -4,23 +4,31 @@ import { shot, signIn } from "./signedIn";
 
 /*
  * The rules for public content (audit WB10, CONTRACT, Rules for public
- * content): once the server requires them, an account's first public
- * contribution shows them, and goes only after the person accepts them.
+ * content): an account's first public contribution shows them whenever
+ * the account has not accepted the version in force, whether or not the
+ * server requires them yet (QA О1), and goes only after the person accepts
+ * them.
  */
 
 const VERSION = "2026-12-03";
 
 const press = (target: Locator, touch: boolean) => (touch ? target.tap() : target.click());
 
-/** The proxy's rules for the account, on top of `signedIn.ts`'s mocks: required, not yet accepted. */
-async function mockRules(page: Page): Promise<{ accepted: unknown[] }> {
+/**
+ * The proxy's rules for the account, on top of `signedIn.ts`'s mocks:
+ * required and not yet accepted unless said otherwise.
+ */
+async function mockRules(
+  page: Page,
+  { required = true, accepted = null as string | null } = {},
+): Promise<{ accepted: unknown[] }> {
   const seen = { accepted: [] as unknown[] };
-  let acceptedVersion: string | null = null;
+  let acceptedVersion = accepted;
   const wire = () => ({
     version: VERSION,
     acceptedVersion,
     acceptedAt: acceptedVersion === null ? null : 1_800_000_000_000,
-    required: true,
+    required,
   });
   await page.route(
     (url) => /\/boards\/settings(\/rules)?$/.test(url.pathname),
@@ -42,10 +50,14 @@ async function mockRules(page: Page): Promise<{ accepted: unknown[] }> {
   return seen;
 }
 
-/** Signs in, starts a list and presses Publish: the rules are asked. */
-async function askRules(page: Page, hasTouch: boolean) {
+/** Signs in, starts a list and presses Publish in its window. */
+async function pressPublish(
+  page: Page,
+  hasTouch: boolean,
+  rulesAre: Parameters<typeof mockRules>[1] = {},
+) {
   const account = await signIn(page);
-  const rules = await mockRules(page);
+  const rules = await mockRules(page, rulesAre);
 
   await page.goto("/b");
   await page.getByRole("link", { name: "New list" }).first().click();
@@ -64,8 +76,14 @@ async function askRules(page: Page, hasTouch: boolean) {
   await press(publishButton, hasTouch);
 
   const asked = page.getByRole("dialog", { name: "Rules for what you post on TierYourLife" });
-  await expect(asked).toBeVisible();
   return { account, rules, window, publishButton, asked };
+}
+
+/** Signs in, starts a list and presses Publish: the rules are asked. */
+async function askRules(page: Page, hasTouch: boolean) {
+  const pressed = await pressPublish(page, hasTouch);
+  await expect(pressed.asked).toBeVisible();
+  return pressed;
 }
 
 test("shows the rules before the first list goes public, and publishes once they are accepted", async ({
@@ -93,6 +111,44 @@ test("shows the rules before the first list goes public, and publishes once they
   await press(asked.getByRole("button", { name: "I accept" }), hasTouch);
   await expect(page.locator(".snackbar")).toContainText("Your list is live");
   expect(rules.accepted).toEqual([{ version: VERSION }]);
+  expect(account.publishes).toHaveLength(1);
+});
+
+test("shows the rules while the server does not require them yet, as the phone does (QA О1)", async ({
+  page,
+  hasTouch,
+}) => {
+  const { account, rules, window, publishButton, asked } = await pressPublish(page, hasTouch, {
+    required: false,
+  });
+  await expect(asked).toBeVisible();
+
+  // Not now keeps this list back, as it does once they are required.
+  await press(asked.getByRole("button", { name: "Not now" }), hasTouch);
+  await expect(asked).toHaveCount(0);
+  await expect(
+    window.getByRole("alert").filter({ hasText: "Nothing was made public." }),
+  ).toBeVisible();
+  expect(account.publishes).toHaveLength(0);
+
+  await press(publishButton, hasTouch);
+  await press(asked.getByRole("button", { name: "I accept" }), hasTouch);
+  await expect(page.locator(".snackbar")).toContainText("Your list is live");
+  expect(rules.accepted).toEqual([{ version: VERSION }]);
+  expect(account.publishes).toHaveLength(1);
+});
+
+test("publishes at once for an account that accepted the version in force (QA О1)", async ({
+  page,
+  hasTouch,
+}) => {
+  const { account, rules, asked } = await pressPublish(page, hasTouch, {
+    required: false,
+    accepted: VERSION,
+  });
+  await expect(page.locator(".snackbar")).toContainText("Your list is live");
+  await expect(asked).toHaveCount(0);
+  expect(rules.accepted).toHaveLength(0);
   expect(account.publishes).toHaveLength(1);
 });
 

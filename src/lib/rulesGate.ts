@@ -5,13 +5,15 @@ import { type KeyValueStore, localStorageStore } from "./storage";
 
 /**
  * The rules for public content before anything of one's own reaches other
- * people (audit WB10, Play 2.1; CONTRACT, Rules for public content). Once
- * the server requires them, the first public contribution from the site (a list, its Update, a ranking,
- * the name and face on one's lists, a topic or section proposed) shows the rules in
- * force, and goes only once the person accepts them; the account keeps the
- * version, the phone's acceptance included. A refusal for them, once the
- * server asks, shows them too and sends the request again. Reading,
- * private boards and everything else never wait for them.
+ * people (audit WB10, Play 2.1; CONTRACT, Rules for public content). The
+ * first public contribution from the site (a list, its Update, a ranking,
+ * the name and face on one's lists, a topic or section proposed) shows the
+ * rules in force whenever the account has not accepted that version, as the
+ * phone does, whether or not the server requires them yet (QA О1); it goes
+ * only once the person accepts them, and the account keeps the version, the
+ * phone's acceptance included. A refusal for them shows them too and sends
+ * the request again. Reading, private boards and everything else never wait
+ * for them.
  */
 
 /**
@@ -70,14 +72,6 @@ async function askAndAccept(
   return asker(rules, accept);
 }
 
-/** Accounts the server did not yet ask for the rules, for this page's life. */
-const notRequired = new WeakMap<KeyValueStore, Set<string>>();
-const notAskedYet = (store: KeyValueStore): Set<string> => {
-  let accounts = notRequired.get(store);
-  if (accounts === undefined) notRequired.set(store, (accounts = new Set()));
-  return accounts;
-};
-
 /** The account has accepted the rules in force, asking the person when it has not. */
 async function ensureRules(
   uid: string,
@@ -85,21 +79,19 @@ async function ensureRules(
   action: AccountAction | undefined,
 ): Promise<void> {
   const store = deps.store ?? localStorageStore;
-  if (store.read(acceptedKey(uid)) !== null || notAskedYet(store).has(uid)) return;
+  if (store.read(acceptedKey(uid)) !== null) return;
   // Unread (a server that does not say them yet, or a failure): the
-  // contribution goes, and the server's refusal shows them if it needs them.
+  // contribution goes, as on the phone, and the server's refusal shows them
+  // if it needs them (QA О1 keeps this).
   const rules = await deps.load(action).catch(() => null);
   if (rules === null) return;
   if (rulesAccepted(rules)) {
     store.write(acceptedKey(uid), rules.version);
     return;
   }
-  // Not required yet: nobody is stopped before the server asks for them;
-  // its refusal, once it does, shows them (withRules).
-  if (!rules.required) {
-    notAskedYet(store).add(uid);
-    return;
-  }
+  // Asked whether or not the server requires them yet, as the phone does:
+  // a version the account has not accepted is shown before anything goes,
+  // and Not now keeps this contribution back (QA О1).
   if (!(await askAndAccept(rules, uid, deps, action))) throw refused(rules);
 }
 
