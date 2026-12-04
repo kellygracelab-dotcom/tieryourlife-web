@@ -45,4 +45,13 @@ describe("the browser shards' image", () => {
     expect(image![1]).toBe(/image: (\S+)\n/.exec(shards)![1]);
     expect(build).not.toContain("playwright install");
   });
+
+  // 04.12: in the image, git refused the checkout as another user's, and the pack step failed on main.
+  it("trusts the checkout in the build job's image before git is asked for the commit", () => {
+    const build = ci.slice(ci.indexOf("\n  build:"), ci.indexOf("\n  browsers:"));
+    const trust = build.indexOf('git config --global --add safe.directory "$GITHUB_WORKSPACE"');
+    expect(trust, "the build job adds its checkout to safe.directory").toBeGreaterThan(-1);
+    expect(trust).toBeLessThan(build.indexOf("release-artifact.mjs pack"));
+    expect(build).toContain('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+  });
 });

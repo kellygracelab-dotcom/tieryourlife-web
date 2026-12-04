@@ -34,6 +34,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # In the container the checkout belongs to another user than the job's,
+      # and git refuses it: the pack step asks git for this push's commit.
+      # Asked here as well, so a pull request's run proves it, not only a push.
+      - name: Trust the checkout
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       # Node 22 rather than the newest: it is what the Cloud Functions in this
       # project run on, so the site and its functions are built the same way.
