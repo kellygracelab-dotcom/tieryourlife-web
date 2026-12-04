@@ -166,6 +166,69 @@ describe("New here? on an empty Your lists", () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  // Audit WU04: the suggestions make an empty list of one's own; a feed that
+  // failed or had nothing left a newcomer no way to a ready list from here.
+  it.each([
+    ["fails", async () => Promise.reject(new ApiFailure({ kind: "offline" }))],
+    ["has none", async () => null],
+  ] as [string, LoadReadyList][])(
+    "emptyShelfKeepsExampleRouteWhenRecommendationFails: when the feed %s, the way to the community's ready lists stands in its place",
+    async (_, load) => {
+      const router = open(
+        boardsRepository(memoryStore()),
+        "/b",
+        undefined,
+        memoryStore(),
+        undefined,
+        memoryStore(),
+        0,
+        load,
+      );
+      expect(
+        await screen.findByRole("heading", { name: "Ready lists from the community" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("New here?")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Browse lists" })).toHaveAttribute("href", "/");
+      // A suggestion still makes one's own list, named and filed.
+      await userEvent.click(screen.getByRole("link", { name: "Films" }));
+      expect(await screen.findByRole("heading", { name: "new board" })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/b/new");
+      expect(new URLSearchParams(router.state.location.search).get("category")).toBe("film_tv");
+    },
+  );
+
+  // Audit BU03: the feed answers late, and the card it brought went in over
+  // the suggestions, moving them under a finger on its way to one.
+  it("readyListArrivalKeepsStarterActionsStable: a late answer lands after the suggestions, which stay as they were", async () => {
+    let answer!: (list: ListSummary | null) => void;
+    const late: LoadReadyList = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    open(
+      boardsRepository(memoryStore()),
+      "/b",
+      undefined,
+      memoryStore(),
+      undefined,
+      memoryStore(),
+      0,
+      late,
+    );
+    const films = await screen.findByRole("link", { name: "Films" });
+    const empty = films.closest(".boards__empty")!;
+    const before = [...empty.children];
+    expect(screen.queryByText("New here?")).toBeNull();
+
+    await act(async () => answer(eurovision));
+    const ready = screen.getByRole("region", { name: "Eurovision winners since 2000" });
+    // The same suggestions, the same nodes in the same places, and the card after them all.
+    expect(screen.getByRole("link", { name: "Films" })).toBe(films);
+    expect([...empty.children].slice(0, before.length)).toEqual(before);
+    expect(empty.lastElementChild).toBe(ready);
+    expect(films.compareDocumentPosition(ready) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("says No lists yet again once the list begun is discarded", async () => {
     const begun = memoryStore();
     begun.write(

@@ -63,6 +63,7 @@ import { ONE_BY_ONE_KEY, OneByOne, OneByOneToggle } from "./OneByOne";
 import { bringsPicture, incomingOf, usePastedPictures, type Incoming } from "../../lib/incoming";
 import { useDock } from "./useDock";
 import { useHeadHeight } from "./useHeadHeight";
+import { usePoolBelow } from "./usePoolBelow";
 import { useFixedDock } from "./useFixedDock";
 import { TRAY_DOTS, useTray } from "./useTray";
 import { CardName, TileCaption } from "./CardName";
@@ -1193,6 +1194,8 @@ export function RankingBoard({
   );
   const picked = selected !== null && left.includes(selected);
   const allPlaced = left.length === 0;
+  // The pool under the window's foot: the count offers the way down to it.
+  const toPool = usePoolBelow(poolBox, !seeded && !(noCards && !wide) && !allPlaced, shown[0]);
   const current = single && selected !== null ? list.items[selected] : undefined;
   const panel =
     current !== undefined && selected !== null ? (
@@ -1262,8 +1265,17 @@ export function RankingBoard({
         .join(" ")}
     >
       {inHead && edit?.owner?.status}
-      <p className="ranking__progress" aria-live="polite">
-        {fill(strings.rank.placed, { n: placedCount(state), total: list.items.length })}
+      <p className="ranking__progress">
+        {/* The count stays for a screen reader while Pick a card stands in its place. */}
+        <span aria-live="polite" className={toPool.below ? "visually-hidden" : undefined}>
+          {fill(strings.rank.placed, { n: placedCount(state), total: list.items.length })}
+        </span>
+        {toPool.below && (
+          <button type="button" className="ranking__to-pool" onClick={toPool.goToPool}>
+            <span>{strings.rank.toPool}</span>
+            <Icon name="arrow_downward" />
+          </button>
+        )}
       </p>
       <div className="ranking__actions">
         <Button

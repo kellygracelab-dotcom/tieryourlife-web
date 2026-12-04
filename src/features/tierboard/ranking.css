@@ -97,6 +97,39 @@
   color: var(--ink-dim);
 }
 
+/*
+ * The count while the pool's cards are all under the window's foot: the way
+ * down to them, as a link reads (designer D01). As tall as Undo beside it.
+ */
+.ranking__to-pool {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin-inline-start: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--link);
+  font: var(--text-label);
+  cursor: pointer;
+}
+
+.ranking__to-pool:hover {
+  background: var(--hover);
+  color: var(--link-hover);
+}
+
+.ranking__to-pool .ms {
+  font-size: 18px;
+}
+
+.ranking__to-pool:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .ranking__actions {
   display: flex;
   gap: 4px;
@@ -1925,33 +1958,57 @@ body:has(> .tip) .pool__hint {
   cursor: text;
 }
 
+/*
+ * Upload and Paste look 32 high, as they did, but each is 44 to a finger
+ * (audit WU12): the button is the whole 44 and its outline is drawn 6 in from
+ * its top and its bottom. The row gives back the 6 above and below, so the
+ * card keeps its look, and wrapped rows touch without overlapping.
+ */
 .first-cards__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0 8px;
+  margin-block: -6px;
 }
 
 .first-cards__chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  min-height: 44px;
   padding: 0 12px;
   border: 0;
-  border-radius: 8px;
   background: none;
-  box-shadow: inset 0 0 0 1px var(--ink-quiet);
   color: var(--ink);
   font: var(--text-label);
   cursor: pointer;
+}
+
+.first-cards__chip::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--ink-quiet);
+  pointer-events: none;
 }
 
 .first-cards__chip .ms {
   font-size: 18px;
 }
 
-.first-cards__field:focus-visible,
+.first-cards__field:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The ring goes round the outline one sees, not the taller box a finger meets. */
 .first-cards__chip:focus-visible {
+  outline: none;
+}
+
+.first-cards__chip:focus-visible::before {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

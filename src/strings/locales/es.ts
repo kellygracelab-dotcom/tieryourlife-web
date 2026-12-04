@@ -632,6 +632,7 @@ const es: Translation = {
   rank: {
     yours: "Tu clasificación",
     placed: "{n} de {total} colocadas",
+    toPool: "Elige una tarjeta",
     left: { one: "Queda {n} tarjeta", many: "Quedan {n} tarjetas", other: "Quedan {n} tarjetas" },
     hintPick: "Elige una tarjeta y luego toca un nivel o pulsa {keys}",
     hintPlace: "Haz clic en un nivel para colocar {name}, o pulsa su número.",
@@ -2105,6 +2106,9 @@ const es: Translation = {
     eyebrow: "¿Eres nuevo?",
     meta: "Una lista ya hecha · {cards}",
     try: "Probar",
+    otherTitle: "Listas ya hechas de la comunidad",
+    otherMeta: "Las más populares, para empezar ya",
+    browse: "Ver listas",
   },
   share: {
     updated: "actualizada el {date}",

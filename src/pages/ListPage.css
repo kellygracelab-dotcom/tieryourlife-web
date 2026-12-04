@@ -677,6 +677,17 @@
   }
 
   /*
+   * A short window (audit WU05): Share took a row of its own under Play and
+   * Save, and the board went further down. The menu's Copy link and Share do
+   * what it does, so here it is left to them.
+   */
+  @media (max-height: 520px) {
+    .list-head--visitor > .list-head__tools > .list-head__share {
+      display: none;
+    }
+  }
+
+  /*
    * The author, the count and Follow in one line: Follow as words at its
    * end, the line the width of the head, the name cut short before them.
    */

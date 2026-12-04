@@ -613,6 +613,7 @@ const tr: Translation = {
   rank: {
     yours: "Sıralamanız",
     placed: "{n} / {total} yerleştirildi",
+    toPool: "Bir kart seçin",
     left: { other: "{n} kart kaldı" },
     hintPick: "Bir kart seçin, sonra bir seviyeye dokunun ya da {keys} tuşuna basın",
     hintPlace: "{name} kartını yerleştirmek için bir seviyeye tıklayın ya da numarasına basın.",
@@ -1980,6 +1981,9 @@ const tr: Translation = {
     eyebrow: "Yeni misiniz?",
     meta: "Hazır bir liste · {cards}",
     try: "Deneyin",
+    otherTitle: "Topluluğun hazır listeleri",
+    otherMeta: "Popüler listeler, hemen başlayın",
+    browse: "Listelere göz atın",
   },
   share: {
     updated: "{date} güncellendi",

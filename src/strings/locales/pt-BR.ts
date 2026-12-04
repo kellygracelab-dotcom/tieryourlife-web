@@ -633,6 +633,7 @@ const ptBR: Translation = {
   rank: {
     yours: "Sua classificação",
     placed: "{n} de {total} colocados",
+    toPool: "Escolha um cartão",
     left: { one: "Falta {n} cartão", many: "Faltam {n} cartões", other: "Faltam {n} cartões" },
     hintPick: "Escolha um cartão, depois toque em um nível ou aperte {keys}",
     hintPlace: "Clique em um nível para colocar {name}, ou aperte o número dele.",
@@ -2091,6 +2092,9 @@ const ptBR: Translation = {
     eyebrow: "Novo por aqui?",
     meta: "Uma lista pronta · {cards}",
     try: "Experimentar",
+    otherTitle: "Listas prontas da comunidade",
+    otherMeta: "As mais populares, para começar já",
+    browse: "Ver listas",
   },
   share: {
     updated: "atualizada em {date}",

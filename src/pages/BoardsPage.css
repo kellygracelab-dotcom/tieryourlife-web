@@ -379,14 +379,17 @@
   text-align: center;
 }
 
-/* New here? (artboard 50): a ready list to try, over the suggestions. */
+/*
+ * New here? (artboard 50): a ready list to try, or the way to the community's
+ * when there is none, under the suggestions: arriving late, it moves nothing (audit BU03).
+ */
 .boards__ready {
   box-sizing: border-box;
   display: grid;
   justify-items: start;
   gap: 4px;
   width: 100%;
-  margin-bottom: 16px;
+  margin-top: 16px;
   padding: 16px;
   border-radius: var(--radius-card);
   background: var(--primary-container);

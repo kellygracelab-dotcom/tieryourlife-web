@@ -234,36 +234,52 @@ const popularReady: LoadReadyList = () =>
 /**
  * New here? (artboard 50): a ready list of the community to try at once, the
  * newcomer's tips waiting on it. Only while one has no list of one's own nor
- * one begun; nothing when the feed has none or does not answer.
+ * one begun. When the feed has none or does not answer, the way to the
+ * community's ready lists stands in its place (audit WU04): the suggestions
+ * make an empty list of one's own, and a newcomer lost the only ready one.
  */
 function ReadyList({ load }: { load: LoadReadyList }) {
-  const [list, setList] = useState<ListSummary | null>(null);
+  // undefined while the feed is asked; null once it had none to offer.
+  const [list, setList] = useState<ListSummary | null | undefined>(undefined);
   useEffect(() => {
     let here = true;
-    void load().then((found) => {
-      if (here) setList(found);
-    });
+    void load().then(
+      (found) => {
+        if (here) setList(found);
+      },
+      () => {
+        if (here) setList(null);
+      },
+    );
     return () => {
       here = false;
     };
   }, [load]);
-  if (list === null) return null;
+  if (list === undefined) return null;
   return (
     <section className="boards__ready" aria-labelledby="ready-title">
       <p className="boards__ready-eyebrow">{strings.readyList.eyebrow}</p>
       <h2 id="ready-title" className="boards__ready-title">
-        <bdi>{titleIn(list, currentLocale())}</bdi>
+        {list === null ? strings.readyList.otherTitle : <bdi>{titleIn(list, currentLocale())}</bdi>}
       </h2>
       <p className="boards__ready-meta">
-        {fill(strings.readyList.meta, { cards: plural(strings.card.items, list.itemCount) })}
+        {list === null
+          ? strings.readyList.otherMeta
+          : fill(strings.readyList.meta, { cards: plural(strings.card.items, list.itemCount) })}
       </p>
-      <Link
-        className="btn btn--tonal boards__ready-try"
-        to={`/l/${encodeURIComponent(list.id)}`}
-        state={TRY_MINE}
-      >
-        <span>{strings.readyList.try}</span>
-      </Link>
+      {list === null ? (
+        <Link className="btn btn--tonal boards__ready-try" to="/">
+          <span>{strings.readyList.browse}</span>
+        </Link>
+      ) : (
+        <Link
+          className="btn btn--tonal boards__ready-try"
+          to={`/l/${encodeURIComponent(list.id)}`}
+          state={TRY_MINE}
+        >
+          <span>{strings.readyList.try}</span>
+        </Link>
+      )}
     </section>
   );
 }
@@ -274,11 +290,12 @@ function ReadyList({ load }: { load: LoadReadyList }) {
  * "No lists yet" under it said the page had nothing while it showed one: then
  * only the suggestions (walkthrough item 8, Danylo, 25.11). On a phone New
  * list is the round button at the corner, not a second one here (item 10).
+ * The ready list comes last: the feed answers late, and over the suggestions
+ * it pushed them down under a finger already on its way (audit BU03).
  */
 function Empty({ ready, begun, phone }: { ready: ReactNode; begun: boolean; phone: boolean }) {
   return (
     <div className="boards__empty">
-      {ready}
       {!begun && (
         <>
           <Icon name="view_list" className="boards__empty-icon" />
@@ -304,6 +321,7 @@ function Empty({ ready, begun, phone }: { ready: ReactNode; begun: boolean; phon
           <span>{strings.boards.newBoard}</span>
         </Link>
       )}
+      {ready}
     </div>
   );
 }
