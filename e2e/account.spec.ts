@@ -226,6 +226,60 @@ test("keeps local edits after PUBLICATION_CHANGED and retries the same publicati
   expect(account.published.get("L1")).toEqual(refusedBody);
 });
 
+// Updated on another device since this browser last sent it: the header says
+// what the Publish window says, and the board goes over that version only
+// from the window's Update, never from Try again or another press of the
+// header's Update, a reload between too (QA З1, audit WB08).
+test("says a list updated somewhere else as the Publish window does, and goes over it only from the window", async ({
+  page,
+  hasTouch,
+}) => {
+  const account = await signIn(page);
+  await newBoard(page, hasTouch, "Films of two devices");
+  const header = page.locator(".list-head .publish-button");
+  await press(header, hasTouch);
+  const publishing = page.getByRole("dialog", { name: "Publish “Films of two devices”" });
+  await press(publishing.getByRole("radio", { name: "Film & TV" }), hasTouch);
+  await press(publishing.getByRole("button", { name: "Publish", exact: true }), hasTouch);
+  await expect(page.locator(".snackbar")).toContainText("Your list is live");
+
+  await showRankedList(page, hasTouch);
+  await expect(header.locator(".publish-button__word")).toHaveText("Update");
+  const updates: { baseRevision?: number }[] = [];
+  await page.route("**/lists/L1", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    updates.push(route.request().postDataJSON() as { baseRevision?: number });
+    // The first Update meets the version another device sent: revision 2.
+    if (updates.length > 1) return route.fallback();
+    return route.fulfill({ status: 409, json: { code: "LIST_CHANGED", revision: 2 } });
+  });
+  const elsewhere =
+    "This list may have been updated somewhere else since this browser last sent it.";
+  const window = page.getByRole("dialog", { name: "Films of two devices" });
+
+  await press(header, hasTouch);
+  await expect(window.getByRole("alert")).toContainText(elsewhere);
+  await expect(page.getByText("Couldn’t update. Your changes are safe here.")).toHaveCount(0);
+  expect(updates).toEqual([expect.objectContaining({ baseRevision: 1 })]);
+
+  // Closed, the page loaded again, and Update pressed in the header: the window
+  // says it again, and nothing is sent.
+  await press(window.getByRole("button", { name: "Close" }), hasTouch);
+  await expect(window).toHaveCount(0);
+  await page.reload();
+  await expectRankedList(page, hasTouch);
+  await press(header, hasTouch);
+  await expect(window.getByRole("alert")).toContainText(elsewhere);
+  expect(updates).toHaveLength(1);
+
+  // The window's Update is the choice: this board goes over revision 2.
+  await press(window.getByRole("button", { name: "Update", exact: true }), hasTouch);
+  await expect(page.locator(".snackbar")).toContainText("Updated");
+  expect(updates).toHaveLength(2);
+  expect(updates[1]).toMatchObject({ baseRevision: 2, title: "Films of two devices" });
+  expect(account.published.get("L1")).toEqual(updates[1]);
+});
+
 test("shows the people followed, unfollows from Manage, and brings a row back when that failed", async ({
   page,
   hasTouch,

@@ -44,6 +44,7 @@ import {
   markHouseRevision,
 } from "../features/boards/houseList";
 import { publishRequestOf } from "../features/boards/publish";
+import { markPublishedRevision } from "../features/boards/publishedRevision";
 import { resetModeratorForTests, type LoadReports } from "../features/moderation/useModerator";
 import { loadPlayScreens } from "../features/play/usePlay";
 import { usage } from "../lib/usage";
@@ -1874,6 +1875,51 @@ describe("BoardPage: Publish beside Play", () => {
     expect(await screen.findByText("Updated in Community")).toBeInTheDocument();
     expect(republish).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: "Open" })).toBeInTheDocument();
+  });
+
+  // An Update from the header refused because the list was updated on another
+  // device says what the Publish window says, and the board goes over that
+  // version only from the window's Update, never from Try again or a second
+  // press of the header's button (QA З1, audit WB08).
+  it("says a list updated somewhere else as the Publish window does, and goes over it only from the window", async () => {
+    const repository = boardsRepository(memoryStore());
+    repository.save({
+      ...filmBoard(),
+      category: "film_tv",
+      publishedId: "L1",
+      publishedEditedAt: 50,
+      authorName: "Danylo",
+    });
+    markPublishedRevision(filmBoard().uid, 1);
+    const republish = vi
+      .fn<PublishingDeps["republish"]>()
+      .mockRejectedValueOnce(new ApiFailure({ kind: "sourceChanged", revision: 2 }))
+      .mockResolvedValueOnce({ id: "L1", revision: 3 });
+    open(repository, "/b/films", {
+      publishing: { ...noPublishing, republish },
+      account: member,
+    });
+    const elsewhere =
+      "This list may have been updated somewhere else since this browser last sent it.";
+    await userEvent.click(headerPublish()!);
+    const window = await screen.findByRole("dialog");
+    expect(within(window).getByRole("alert")).toHaveTextContent(elsewhere);
+    expect(screen.queryByText("Couldn’t update. Your changes are safe here.")).toBeNull();
+    expect(republish).toHaveBeenCalledTimes(1);
+
+    // Closed and pressed again in the header: the window says it again, nothing is sent.
+    await userEvent.click(within(window).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(headerPublish()!);
+    const again = await screen.findByRole("dialog");
+    expect(within(again).getByRole("alert")).toHaveTextContent(elsewhere);
+    expect(republish).toHaveBeenCalledTimes(1);
+
+    // The window's Update is the choice to put this board in that version's place.
+    await userEvent.click(within(again).getByRole("button", { name: "Update" }));
+    await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
+    expect(republish.mock.calls[1]?.[1]).toMatchObject({ baseRevision: 2 });
+    expect(await screen.findByText("Updated in Community")).toBeInTheDocument();
   });
 
   // Without a connection it tries three times, then waits for one, saying so
