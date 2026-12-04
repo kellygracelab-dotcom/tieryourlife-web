@@ -12,6 +12,7 @@ import {
 afterEach(() => {
   resetGluedForTests();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 /** A tile laid out at 240×132, as Your lists draws it on a phone. */
@@ -582,6 +583,115 @@ describe("ListArt", () => {
         <ListArt cover={null} previews={["https://img/a.jpg"]} tierColors={[]} glue={glue} />,
       );
       expect(container.querySelectorAll(".art--mosaic img")).toHaveLength(1);
+    });
+
+    /**
+     * The browser's own canvas, as far as gluing uses it: every image has come
+     * at 4 × 3 once [came] is called, a bitmap is made of it, and the canvas
+     * writes a picture. Nothing is asked of the network: a fetch is counted.
+     */
+    function browserCanvas() {
+      const fetched = vi.fn(async () => {
+        throw new Error("Asked for again");
+      });
+      vi.stubGlobal("fetch", fetched);
+      const bitmaps = vi.fn(
+        async (_from: unknown) =>
+          ({ width: 4, height: 3, close: () => undefined }) as unknown as ImageBitmap,
+      );
+      vi.stubGlobal("createImageBitmap", bitmaps);
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+        drawImage: () => undefined,
+      } as unknown as CanvasRenderingContext2D);
+      vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) =>
+        done(new Blob(["webp"], { type: "image/webp" })),
+      );
+      const came = () => {
+        vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+        vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(4);
+        vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(3);
+      };
+      return { fetched, bitmaps, came };
+    }
+
+    // QA, 04.12: a board of four films on Your lists asked for eight pictures,
+    // each poster twice and at w500, once by the tile and once more to glue it.
+    it("glues the collage from the pictures its tile shows, each asked for once at a cell's size", async () => {
+      objectUrls();
+      laidOut();
+      const { fetched, bitmaps, came } = browserCanvas();
+      const shelf = keptOn();
+      resetGluedForTests({ shelf });
+      const films = ["a", "b", "c", "d"].map((id) => `https://image.tmdb.org/t/p/w500/${id}.jpg`);
+      const { container } = render(
+        <ListArt
+          cover={null}
+          previews={films}
+          tierColors={[]}
+          glue={{ owner: "me", board: "board-1" }}
+        />,
+      );
+      await waitFor(() => expect(container.querySelectorAll(".art--mosaic img")).toHaveLength(4));
+      const cells = [...container.querySelectorAll("img")];
+      came();
+      for (const cell of cells) fireEvent.load(cell);
+      await act(gluedSettled);
+      // Glued from the tile's own images, none asked for again.
+      expect(fetched).not.toHaveBeenCalled();
+      expect(bitmaps.mock.calls.map(([from]) => from)).toEqual(cells);
+      expect(shelf.kept.size).toBe(1);
+      // A cell's copy, not the full poster, asked for so a canvas may read it.
+      expect(cells.map((cell) => cell.getAttribute("src"))).toEqual(
+        ["a", "b", "c", "d"].map((id) => `https://image.tmdb.org/t/p/w342/${id}.jpg`),
+      );
+      for (const cell of cells) expect(cell).toHaveAttribute("crossorigin", "anonymous");
+    });
+
+    it("asks once more plainly for a picture its site will not let be read, shows it and glues nothing", async () => {
+      objectUrls();
+      laidOut();
+      const { fetched, bitmaps, came } = browserCanvas();
+      const shelf = keptOn();
+      resetGluedForTests({ shelf });
+      const closed = ["https://closed.test/1.jpg", "https://closed.test/2.jpg"];
+      const glue = { owner: "me", board: "board-1" };
+      const first = render(<ListArt cover={null} previews={closed} tierColors={[]} glue={glue} />);
+      await waitFor(() =>
+        expect(first.container.querySelectorAll(".art--mosaic img")).toHaveLength(2),
+      );
+      const [refused, other] = [...first.container.querySelectorAll("img")];
+      expect(refused).toHaveAttribute("crossorigin", "anonymous");
+      fireEvent.error(refused!);
+      // A new image for the plain try, the tile still waiting for it, no cell broken.
+      const again = first.container.querySelector("img")!;
+      expect(again).not.toBe(refused);
+      expect(again).not.toHaveAttribute("crossorigin");
+      expect(again).toHaveAttribute("src", closed[0]);
+      expect(first.container.querySelector(".art--mosaic")).toHaveClass("art--waiting");
+      came();
+      fireEvent.load(again);
+      fireEvent.error(other!);
+      const otherAgain = first.container.querySelectorAll("img")[1]!;
+      fireEvent.load(otherAgain);
+      expect(first.container.querySelectorAll(".art__cell.art__shown")).toHaveLength(2);
+      await act(gluedSettled);
+      expect(fetched).not.toHaveBeenCalled();
+      expect(bitmaps).not.toHaveBeenCalled();
+      expect(shelf.kept.size).toBe(0);
+      first.unmount();
+      // Another tile of the same site on this visit asks for it plainly at once.
+      const { container } = render(
+        <ListArt
+          cover={null}
+          previews={["https://closed.test/3.jpg", "https://image.tmdb.org/t/p/w500/a.jpg"]}
+          tierColors={[]}
+          glue={{ owner: "me", board: "board-2" }}
+        />,
+      );
+      await waitFor(() => expect(container.querySelectorAll(".art--mosaic img")).toHaveLength(2));
+      const [plainly, readable] = [...container.querySelectorAll("img")];
+      expect(plainly).not.toHaveAttribute("crossorigin");
+      expect(readable).toHaveAttribute("crossorigin", "anonymous");
     });
   });
 });

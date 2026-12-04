@@ -88,6 +88,25 @@ export function sizedFor(url: string, box: Box): Sized {
 }
 
 /**
+ * A picture drawn at a width `sizes` says, one screen's or another's (a
+ * mosaic's cell, a third of a phone or a sixth of a computer's tile): TMDB's
+ * posters are offered by their widths, so the browser takes the one that
+ * covers the cell on that screen. By density, a phone at 2.6 took w780 for
+ * a cell about 130 px wide (QA, 04.12). Any other as sizedFor offers it, with
+ * these `sizes`.
+ */
+export function sizedAcross(url: string, box: Box, sizes: string): Sized {
+  const tmdb = TMDB.exec(url);
+  if (tmdb === null) return { ...sizedFor(url, box), sizes };
+  const at = (w: number) => `${tmdb[1]}w${w}${tmdb[2]}`;
+  return {
+    src: sizedFor(url, box).src,
+    srcSet: TMDB_WIDTHS.map((w) => `${at(w)} ${w}w`).join(", "),
+    sizes,
+  };
+}
+
+/**
  * `sizes` for a picture drawn larger than its box: a cover zoomed in to its
  * focus shows a part of it, as many times wider.
  */
