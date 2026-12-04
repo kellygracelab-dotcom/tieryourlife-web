@@ -150,7 +150,7 @@ const collagePictures: CollageDeps = {
         return null;
       }
     },
-    keep: async (path, folder, webp) => {
+    keep: async (path, folder, webp, otherScale) => {
       const bucket = getStorage().bucket();
       await bucket.file(path).save(webp, {
         contentType: "image/webp",
@@ -159,7 +159,11 @@ const collagePictures: CollageDeps = {
       });
       // Only after the new one is in: a failed save must not leave the list without one.
       const [files] = await bucket.getFiles({ prefix: folder });
-      await Promise.all(files.filter((file) => file.name !== path).map((file) => file.delete()));
+      await Promise.all(
+        files
+          .filter((file) => file.name !== path && file.name !== otherScale)
+          .map((file) => file.delete()),
+      );
     },
   },
 };
@@ -247,6 +251,7 @@ export async function route(
         deps.collage ?? collagePictures,
         collageScaleOf((request.query as Record<string, unknown> | undefined)?.s),
         deps.publishedKept ?? (() => publishedKept(deps.db)),
+        request.query?.v,
       );
     }
     // A section's or topic's picture at a page's width: /img/{width}/{kind}/{id}/{picture}.

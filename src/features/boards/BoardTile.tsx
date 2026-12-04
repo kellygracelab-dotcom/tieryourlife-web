@@ -8,7 +8,7 @@ import { fromOf, labelOf, metaPartsOf, spokenTitleOf, titleOf } from "./boardTex
 import { useSending } from "./publicationRuns";
 import { RenameField } from "./RenameField";
 import { cardFocusByPicture, coverFocusOf, previewsOf, rankedTiers, type Board } from "./model";
-import { publishedCollageOf } from "./ownList";
+import { publishedCollageOf } from "./boardCollage";
 
 interface BoardTileProps {
   board: Board;

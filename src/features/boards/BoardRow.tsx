@@ -4,7 +4,7 @@ import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { ListArt } from "../../ui/ListArt";
 import { shownOwner } from "./owners";
-import { publishedCollageOf } from "./ownList";
+import { publishedCollageOf } from "./boardCollage";
 import { ListLabel, MetaParts, MoreButton } from "./BoardTile";
 import { fromOf, labelOf, spokenTitleOf, titleOf } from "./boardText";
 import { useSending } from "./publicationRuns";

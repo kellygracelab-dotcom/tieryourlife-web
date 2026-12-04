@@ -1585,6 +1585,29 @@ describe("syncBoards", () => {
     expect(repository.get("f")?.publishedId).toBe("p-claimed");
   });
 
+  it("learns an older board's cover from lists/mine even with unsent text, without changing its edit time", async () => {
+    const id = "public-123",
+      urls = ["https://example.test/a", "https://example.test/b"];
+    const url = "/img/collage/public-123.webp?v=stable";
+    const { repository, run } = setUp([
+      { id, boardUid: "a", updatedAt: 100, art: { previewImages: urls, collageUrl: url } },
+    ]);
+    const b = films("a", "Edited locally");
+    repository.save({
+      ...b,
+      publishedId: id,
+      publishedEditedAt: 100,
+      editedAt: 200,
+      items: b.items.map((item, i) => ({ ...item, imageUrl: urls[i]! })),
+    });
+    await run();
+    expect(repository.get("a")).toMatchObject({
+      editedAt: 200,
+      publishedEditedAt: 100,
+      publishedCollage: { url, key: JSON.stringify(urls.map((url) => ({ url, focus: null }))) },
+    });
+  });
+
   // The hold is said only to the browser that published; every other browser
   // of the account learns it from lists/mine, or shows a link nobody can open.
   it("holds a board whose list the account says waits for a moderator, and lets it go once it does not", async () => {

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CoverFocus } from "../lib/coverFocus";
 import { FocusedPicture } from "./FocusedPicture";
+import { hasCome } from "../lib/picturesCome";
 import { strings } from "../strings";
 import "./ListArt.css";
 import { shownLight } from "../lib/tierColour";
-import { sizedAcross, sizedFor } from "../lib/pictureSize";
+import { mosaicImage, sizedFor } from "../lib/pictureSize";
 import {
   askReadable,
   cameUnreadable,
@@ -71,9 +72,6 @@ export const COLLAGE_RETRY_MS = 1_500;
  * covers this on its screen (Danylo, 28.11: not blurry on any device).
  */
 const ART_SIZES = "(max-width: 600px) 50vw, 320px";
-const CELL_SIZES = "(max-width: 600px) 32vw, 200px";
-/** A mosaic cell's box for its picture's copies. */
-const CELL_BOX = { width: 160, height: 200 };
 /**
  * A cover's box at its largest (feed.css: a card about 320 wide, its picture
  * up to 450 high): its copies are offered, and the page then takes the one
@@ -104,7 +102,7 @@ const BARS_MAX = 5;
 
 /** A look's key, the same as the key of the picture that draws it on the tile. */
 const lookKey = (look: BoardLook): string =>
-  "glued" in look ? `glued-${look.glued}` : `collage-${look.src}`;
+  "glued" in look ? `glued-${look.glued}` : `${look.single ? "cover" : "collage"}-${look.src}`;
 
 /** What draws a look: a glued key's picture while this visit keeps it. */
 function offersOf(look: BoardLook): { src: string; srcSet?: string; sizes?: string } | null {
@@ -197,14 +195,16 @@ export function ListArt({
     const look = cameWhole !== null && lookKey(cameWhole) !== now ? cameWhole : stand;
     if (look === null || lookKey(look) === now) return null;
     const offers = offersOf(look);
-    return offers === null ? null : { key: lookKey(look), offers };
+    return offers === null
+      ? null
+      : { key: lookKey(look), offers, focus: "focus" in look ? look.focus : null };
   };
   const standing = (stood: NonNullable<ReturnType<typeof standIn>>) => (
     <FocusedPicture
       key={stood.key}
       className="art__picture art__shown art__before"
       {...stood.offers}
-      focus={null}
+      focus={stood.focus ?? null}
       onError={() => {
         setStand(null);
         setCameWhole(null);
@@ -300,21 +300,33 @@ export function ListArt({
     decorative
       ? ({ "aria-hidden": true } as const)
       : ({ role: "img", "aria-label": label } as const);
-  const cellClass = (key: string, base: string) => (loaded.has(key) ? `${base} art__shown` : base);
+  const cellClass = (key: string, base: string, src?: string) =>
+    loaded.has(key) || (src !== undefined && hasCome(src)) ? `${base} art__shown` : base;
   if (cover !== null) {
     // By the address asked, not as the list names it: the first screen's
     // copy and the live feed's name the same picture in two ways.
     const coverOffers = sizedFor(cover, COVER_BOX);
     const key = `cover-${coverOffers.src}`;
+    const stood = standIn(key);
     return (
-      <div className={waiting([key]) ? "art art--cover art--waiting" : "art art--cover"}>
+      <div
+        className={
+          waiting([key]) && !hasCome(coverOffers.src) && !stood
+            ? "art art--cover art--waiting"
+            : "art art--cover"
+        }
+      >
+        {stood && standing(stood)}
         <FocusedPicture
           key={key}
-          className={cellClass(key, "art__picture")}
+          className={cellClass(key, "art__picture", coverOffers.src)}
           {...coverOffers}
           focus={focus}
           {...asked}
-          onLoad={add(setLoaded, key)}
+          onLoad={() => {
+            add(setLoaded, key)();
+            wholeCame({ ...coverOffers, single: true, focus: focus ?? null });
+          }}
           onError={add(setBroken, key)}
         />
       </div>
@@ -338,12 +350,14 @@ export function ListArt({
           : null;
     // A board's own with no collage of this list shown before: its last look.
     const stood =
-      before === null ? standIn(key) : { key: `collage-${before}`, offers: collageOffers(before) };
+      before === null
+        ? standIn(key)
+        : { key: `collage-${before}`, offers: collageOffers(before), focus: null };
     const pictures = [
       ...(stood === null ? [] : [standing(stood)]),
       <FocusedPicture
         key={key}
-        className={cellClass(key, "art__picture")}
+        className={cellClass(key, "art__picture", src)}
         {...collageOffers(src)}
         focus={null}
         {...asked}
@@ -360,7 +374,9 @@ export function ListArt({
     return (
       <div
         className={
-          waiting([key]) && stood === null ? "art art--collage art--waiting" : "art art--collage"
+          waiting([key]) && !hasCome(src) && stood === null
+            ? "art art--collage art--waiting"
+            : "art art--collage"
         }
       >
         {pictures}
@@ -375,7 +391,7 @@ export function ListArt({
       <div
         ref={box}
         className={
-          waiting([shownKey]) && stood === null
+          waiting([shownKey]) && !hasCome(glued) && stood === null
             ? "art art--collage art--waiting"
             : "art art--collage"
         }
@@ -384,7 +400,7 @@ export function ListArt({
           ...(stood === null ? [] : [standing(stood)]),
           <FocusedPicture
             key={shownKey}
-            className={cellClass(shownKey, "art__picture")}
+            className={cellClass(shownKey, "art__picture", glued)}
             src={glued}
             focus={null}
             onLoad={() => {
@@ -437,7 +453,7 @@ export function ListArt({
                 key={plain.has(key) ? `${key}-plain` : key}
                 className={hold ? "art__cell" : cellClass(key, "art__cell")}
                 // A cell is a sixth of a tile: its card's copy that covers it on this screen, not the original.
-                {...sizedAcross(url, CELL_BOX, CELL_SIZES)}
+                {...mosaicImage(url)}
                 focus={cell}
                 {...asked}
                 crossOrigin={readable ? "anonymous" : undefined}

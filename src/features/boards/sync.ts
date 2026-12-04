@@ -9,6 +9,7 @@ import type {
 import { errorOf } from "../../api/errors";
 import type { UpdateRefusal } from "../../api/types";
 import { withCopies } from "./boardCopies";
+import { matchPublicArt, type PublicArt } from "./boardCollage";
 import { fingerprintOf as digest, laterGame, onlyTheGameDiffers } from "./fingerprint";
 import {
   beyondAccount,
@@ -59,6 +60,7 @@ export interface BoardsApi {
 /** One of the account's published lists, as `lists/mine` names it. */
 export interface PublishedEntry {
   id: string;
+  art?: PublicArt;
   /** The board it was published from; null on lists published before the server kept it. */
   boardUid: string | null;
   /** When it last went out. */
@@ -1012,6 +1014,16 @@ async function forgetWhatIsNoLongerPublished(deps: SyncDeps): Promise<void> {
   if (theirs === null) return;
   check(deps);
   const byId = new Map(theirs.map((entry) => [entry.id, entry]));
+  // Match the exact local pictures against the public summary. No board is
+  // written until the account and the snapshot are checked again below.
+  const knownArt = await Promise.all(
+    claimed.map(async (board) => {
+      const entry = byId.get(board.publishedId ?? "");
+      if (!entry?.art) return null;
+      return { board, art: await matchPublicArt(board, entry.id, entry.art) };
+    }),
+  );
+  check(deps);
   const ids = new Set(byId.keys());
   // Read again after the wait: a board may have moved here meanwhile, and
   // only the publication is this step's to change, and only while it is still the one
@@ -1117,6 +1129,20 @@ async function forgetWhatIsNoLongerPublished(deps: SyncDeps): Promise<void> {
       entry.updateUnderReview === true,
       entry.updateRefused ?? null,
     );
+  }
+  for (const match of knownArt) {
+    if (
+      !match ||
+      match.board.publishedCollage === match.art ||
+      deps.repository.get(match.board.uid) !== match.board
+    )
+      continue;
+    const at = changed.findIndex((one) => one.uid === match.board.uid);
+    const board = changed[at] ?? match.board;
+    const { publishedCollage: _previous, ...rest } = board;
+    const next = match.art ? { ...rest, publishedCollage: match.art } : rest;
+    if (at < 0) changed.push(next);
+    else changed[at] = next;
   }
   if (changed.length > 0) deps.repository.saveAll(changed);
 }

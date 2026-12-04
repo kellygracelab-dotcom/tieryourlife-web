@@ -3,7 +3,7 @@ import { isCentre, placedBox, shownFocus, type CoverFocus } from "../lib/coverFo
 import type { Size } from "../lib/framing";
 import { zoomedSizes } from "../lib/pictureSize";
 import { MediaImage } from "./MediaImage";
-import { hasCome, pictureCame, sizeCame } from "./picturesCome";
+import { hasCome, pictureCame, sizeCame } from "../lib/picturesCome";
 import "./FocusedPicture.css";
 
 interface FocusedPictureProps {

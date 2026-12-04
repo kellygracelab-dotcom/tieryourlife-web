@@ -2,7 +2,7 @@ import { focusOf, type CoverFocus } from "../../lib/coverFocus";
 import { ownPictureRef } from "../../lib/privatePictureRef";
 import { attributionField, editorCreditOf } from "../../api/pictureAttribution";
 import { MAX_PLAY_ANSWERS, type SyncedPlay } from "../../api/boards";
-import { updateRefusalOf } from "../../api/lists";
+import { collageSrcOf, updateRefusalOf } from "../../api/lists";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { cardTitleOf, hasPicture } from "../../lib/cardText";
 import {
@@ -309,6 +309,8 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
   const covers = Array.isArray(source.coverImageUrls)
     ? source.coverImageUrls.filter((url): url is string => typeof url === "string")
     : [];
+  const storedArt = source.publishedCollage as { key?: unknown; url?: unknown } | null | undefined;
+  const publicUrl = collageSrcOf(storedArt?.url);
   return {
     uid,
     title: text(source.title) ?? "",
@@ -325,6 +327,9 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
     ...(coverFocus === null ? {} : { coverFocus }),
     authorName: text(source.authorName),
     publishedId: text(source.publishedId),
+    ...(publicUrl && typeof storedArt?.key === "string"
+      ? { publishedCollage: { key: storedArt.key, url: publicUrl } }
+      : {}),
     takenFrom: origin?.listId ?? text(source.takenFrom),
     ...(origin === null ? {} : { origin }),
     ...(choice === "offered" || choice === "private" || choice === "ranking"

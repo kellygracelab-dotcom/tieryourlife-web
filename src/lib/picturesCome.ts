@@ -1,4 +1,4 @@
-import type { Size } from "../lib/framing";
+import type { Size } from "./framing";
 
 /**
  * The pictures that have come on this visit, by the address a page draws

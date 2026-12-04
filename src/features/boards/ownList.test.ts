@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PublishedList } from "../../api/types";
 import { newBoard, setPublished } from "./model";
 import { boardForOwnList, publishedCollageOf } from "./ownList";
+import { matchPublicArt } from "./boardCollage";
 import { coverOf } from "./publish";
 
 const uids = () => {
@@ -277,9 +278,16 @@ describe("publishedCollageOf", () => {
   const next = () => `u${++n}`;
   const board = newBoard("b1", "Films", 100, next);
 
-  it("is the list's collage while the board is what was published", () => {
-    const out = setPublished(board, "list 1", null, 200);
-    expect(publishedCollageOf(out)).toBe("/img/collage/list%201.webp?v=200");
+  it("keeps the exact public URL through unrelated edits and drops it when the visible order changes", async () => {
+    const urls = ["https://img.test/a", "https://img.test/b"];
+    const out = { ...setPublished(board, "testlist1", null, 200), coverImageUrls: urls };
+    const url = "/img/collage/testlist1.webp?v=123abc";
+    const art = await matchPublicArt(out, "testlist1", { previewImages: urls, collageUrl: url });
+    const known = { ...out, publishedCollage: art! };
+    expect(publishedCollageOf(known)).toBe(url);
+    expect(publishedCollageOf({ ...known, title: "Renamed", editedAt: 888 })).toBe(url);
+    expect(publishedCollageOf({ ...known, coverImageUrls: [...urls].reverse() })).toBeNull();
+    expect(publishedCollageOf({ ...known, publishedId: "anotherlist" })).toBeNull();
   });
 
   it("is none for a board not out, changed since, held or deleted", () => {

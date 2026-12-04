@@ -2,6 +2,7 @@ import type { Response } from "express";
 import { Timestamp, type Firestore, type QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { inDemoEmulator } from "./appCheck";
 import { isBanned, type Ban } from "./bans";
+import { publicCollageVersion, focusedPreviews } from "./collage";
 
 /*
  * Community's first screen for a browser that has no App Check token yet
@@ -64,6 +65,8 @@ interface StoredList {
   itemCount?: number;
   coverImageUrl?: unknown;
   coverFocus?: unknown;
+  collageVersion?: unknown;
+  collageBytes?: unknown;
   previewImages?: unknown[];
   tierColors?: string[];
   tierCounts?: unknown;
@@ -177,36 +180,7 @@ function tierCountsOf(tierCount: number, items: readonly { tierIndex?: unknown }
   return counts;
 }
 
-/** community.ts previewFocusOf: each collage picture's focus, left out when none has one. */
-function previewFocusOf(previews: readonly string[], items: readonly unknown[] | undefined) {
-  const focusOf = new Map<string, unknown>();
-  for (const raw of items ?? []) {
-    const card = raw as { imageUrl?: unknown; pictureFocus?: unknown } | null;
-    if (
-      card &&
-      typeof card.imageUrl === "string" &&
-      card.pictureFocus &&
-      !focusOf.has(card.imageUrl)
-    )
-      focusOf.set(card.imageUrl, card.pictureFocus);
-  }
-  const previewFocus = previews.map((url) => focusOf.get(url) ?? null);
-  return previewFocus.some((one) => one !== null) ? { previewFocus } : {};
-}
-
 const COLLAGE_BASE = "https://tieryourlife.com/img/collage/";
-
-/** community.ts collageUrlOf: a card with no cover and two pictures or more is drawn as one. */
-function collageOf(
-  id: string,
-  cover: string | null,
-  previews: readonly string[],
-  updatedAtMs: number,
-) {
-  return cover === null && previews.length >= 2
-    ? { collageUrl: `${COLLAGE_BASE}${encodeURIComponent(id)}.webp?v=${updatedAtMs}` }
-    : {};
-}
 
 /** rankings.ts shownCredit. */
 function shownCredit(stored: unknown) {
@@ -226,6 +200,8 @@ export function guestSummary(id: string, data: StoredList) {
   const anonymous = data.anonymous === true;
   const cover = webPicture(data.coverImageUrl);
   const previews = (data.previewImages ?? []).filter(isWebPicture) as string[];
+  const pictures = focusedPreviews(previews, data.items, data.collageBytes);
+  const previewFocus = pictures.map((picture) => picture.focus);
   const updatedAt = data.updatedAt?.toMillis() ?? 0;
   return {
     id,
@@ -248,8 +224,12 @@ export function guestSummary(id: string, data: StoredList) {
     ...(data.coverFocus && cover !== null ? { coverFocus: data.coverFocus } : {}),
     ...(data.listSource ? { listSource: data.listSource } : {}),
     previewImages: previews,
-    ...previewFocusOf(previews, data.items),
-    ...collageOf(id, cover, previews, updatedAt),
+    ...(previewFocus.some((one) => one !== null) ? { previewFocus } : {}),
+    ...(cover === null && pictures.length >= 2
+      ? {
+          collageUrl: `${COLLAGE_BASE}${encodeURIComponent(id)}.webp?v=${publicCollageVersion(pictures, data.collageVersion, updatedAt)}`,
+        }
+      : {}),
     tierColors: data.tierColors ?? [],
     topicId: data.topicId ?? null,
     topicName: data.topicName ?? null,

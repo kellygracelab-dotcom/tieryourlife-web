@@ -106,6 +106,10 @@ export function sizedAcross(url: string, box: Box, sizes: string): Sized {
   };
 }
 
+/** The same responsive request for a mosaic cell and its picture in the cover picker. */
+export const mosaicImage = (url: string): Sized =>
+  sizedAcross(url, { width: 160, height: 200 }, "(max-width: 600px) 32vw, 200px");
+
 /**
  * `sizes` for a picture drawn larger than its box: a cover zoomed in to its
  * focus shows a part of it, as many times wider.

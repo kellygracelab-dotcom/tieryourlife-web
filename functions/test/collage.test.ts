@@ -9,6 +9,7 @@ import {
   collagePictures,
   collageScaleOf,
   collageSizeOf,
+  publicCollageVersion,
   COLLAGE_HEIGHT,
   COLLAGE_WIDTH,
   cropOf,
@@ -194,6 +195,21 @@ describe("collagePictures", () => {
 });
 
 describe("a collage twice the size", () => {
+  it("preserves the exact old URL across a nonvisual edit and changes it for new bytes at the same address", () => {
+    const urls = ["https://example.test/a.jpg", "https://example.test/b.jpg"];
+    const old = { previewImages: urls };
+    const cells = collagePictures(old);
+    const digest = "ad6205393f03f5939f7c106f5634d5db";
+    const legacy = { digest, timestamp: 100 };
+    assert.equal(publicCollageVersion(cells, undefined, 200), "200");
+    assert.equal(publicCollageVersion(cells, 1, 200), digest);
+    assert.equal(publicCollageVersion(cells, legacy, 200), "100");
+    assert.deepEqual(collagePictures({ ...old, collageBytes: { [urls[0]!]: "bad" } }), cells);
+    const changed = collagePictures({ ...old, collageBytes: { [urls[0]!]: "a".repeat(64) } });
+    assert.notEqual(publicCollageVersion(changed, legacy, 200), digest);
+    assert.notEqual(publicCollageVersion(changed, legacy, 200), "100");
+    assert.notEqual(collagePath("sample", cells, 2), collagePath("sample", changed, 2));
+  });
   it("lays the same cells out in twice the frame, gaps included", () => {
     for (let count = 2; count <= 6; count++) {
       const once = collageCells(count);

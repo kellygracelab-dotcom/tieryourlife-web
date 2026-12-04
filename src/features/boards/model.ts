@@ -154,6 +154,8 @@ export interface Board {
   arrivedFrom: string | null;
   /** This device's: the edit time the published copy was sent at, so "behind" can be told. Never sent. */
   publishedEditedAt: number | null;
+  /** On this device only: the verified public URL for these local cover pictures and crops. */
+  publishedCollage?: { key: string; url: string };
   /**
    * This device's: `publishedEditedAt` is the list's own time, guessed for a
    * board that came from the account, not the time this device sent it. The

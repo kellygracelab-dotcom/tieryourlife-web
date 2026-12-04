@@ -3,7 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { resetRunsForTests } from "../features/boards/publicationRuns";
 import { resetStorageTroubleForTests } from "../lib/storage";
-import { forgetPicturesCome } from "../ui/picturesCome";
+import { forgetPicturesCome } from "../lib/picturesCome";
 
 afterEach(cleanup);
 
@@ -29,5 +29,5 @@ afterEach(() => vi.useRealTimers());
 // A publish on its way is kept outside the page (publicationRuns), and a test is a visit.
 afterEach(() => resetRunsForTests());
 
-// The pictures that came are remembered for the visit (ui/picturesCome), and a test is a visit.
+// The pictures that came are remembered for the visit, and a test is a visit.
 afterEach(() => forgetPicturesCome());
