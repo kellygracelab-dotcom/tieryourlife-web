@@ -4,8 +4,10 @@ import { FocusedPicture } from "./FocusedPicture";
 import { strings } from "../strings";
 import "./ListArt.css";
 import { shownLight } from "../lib/tierColour";
-import { sizedFor } from "../lib/pictureSize";
+import { sizedAcross, sizedFor } from "../lib/pictureSize";
 import {
+  askReadable,
+  cameUnreadable,
   GLUED_MIN,
   gluedBroken,
   gluedKept,
@@ -151,6 +153,10 @@ export function ListArt({
     collage === null ? null : (lastCollage.get(collageBase(collage)) ?? null),
   );
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
+  // A board's own: the cells whose site would not let them be read, asked for once more plainly.
+  const [plain, setPlain] = useState<ReadonlySet<string>>(() => new Set());
+  // A board's own: the image each cell has come in, which its collage is glued from.
+  const images = useRef(new Map<string, HTMLImageElement>());
   // A new address for the collage's second try: the CDN and the browser ask the function anew.
   const collageSrc =
     collage === null
@@ -257,15 +263,19 @@ export function ListArt({
   const glued =
     gluedAs !== null && found?.key === gluedAs && gluedAs !== gluedFailed ? found.url : null;
   const looking = gluing && (shape === null || (gluedAs !== null && found?.key !== gluedAs));
-  // Every picture of the mosaic has come (from the browser's cache, now):
-  // glued once, for the next time.
+  // Every picture of the mosaic has come: glued once, for the next time, from
+  // the images the tile shows, none asked for again.
   const allIn =
     gluedAs !== null && glued === null && cells.every(({ key: cell }) => loaded.has(cell));
   useEffect(() => {
     if (allIn && gluedAs !== null && shape !== null)
       glueLater(
         gluedAs,
-        cells.map(({ url, focus: cell }) => ({ url, focus: cell })),
+        cells.map(({ url, key, focus: cell }) => ({
+          url,
+          focus: cell,
+          image: images.current.get(key) ?? null,
+        })),
         shape,
       );
     // The pictures are in the key.
@@ -415,21 +425,31 @@ export function ListArt({
         data-count={cells.length}
       >
         {[
-          ...cells.map(({ url, key, focus: cell }) => (
-            <FocusedPicture
-              key={key}
-              className={hold ? "art__cell" : cellClass(key, "art__cell")}
-              // A cell is a sixth of a tile: its card's small copy, not the original
-              // (a board's own keeps the original, glued from the browser's cache).
-              {...(glue === undefined
-                ? { ...sizedFor(url, CELL_BOX), sizes: CELL_SIZES }
-                : { src: url })}
-              focus={cell}
-              {...asked}
-              onLoad={add(setLoaded, key)}
-              onError={add(setBroken, key)}
-            />
-          )),
+          ...cells.map(({ url, key, focus: cell }) => {
+            // A board's own is asked for readable where its site allows, and
+            // its collage glued from this very image: never asked for twice,
+            // once to show and once more to glue (QA, 04.12). One its site
+            // will not let be read is asked for once more plainly, a new
+            // image, and shown: the tile stays a mosaic, never a broken cell.
+            const readable = glue !== undefined && !plain.has(key) && askReadable(url);
+            return (
+              <FocusedPicture
+                key={plain.has(key) ? `${key}-plain` : key}
+                className={hold ? "art__cell" : cellClass(key, "art__cell")}
+                // A cell is a sixth of a tile: its card's copy that covers it on this screen, not the original.
+                {...sizedAcross(url, CELL_BOX, CELL_SIZES)}
+                focus={cell}
+                {...asked}
+                crossOrigin={readable ? "anonymous" : undefined}
+                onLoad={(image) => {
+                  images.current.set(key, image);
+                  if (plain.has(key)) cameUnreadable(url);
+                  add(setLoaded, key)();
+                }}
+                onError={readable ? add(setPlain, key) : add(setBroken, key)}
+              />
+            );
+          }),
           // Last, so the mosaic's places count its pictures only.
           ...(stood === null ? [] : [standing(stood)]),
         ]}

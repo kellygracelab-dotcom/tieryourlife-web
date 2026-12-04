@@ -19,7 +19,10 @@ interface FocusedPictureProps {
   /** A picture the page opens on: asked for before the others. */
   fetchPriority?: "high" | "low" | "auto";
   draggable?: boolean;
-  onLoad?: () => void;
+  /** Asked for so a canvas may read it ("anonymous"), as a glued collage draws it. */
+  crossOrigin?: "anonymous";
+  /** It has come, in [image]. */
+  onLoad?: (image: HTMLImageElement) => void;
   onError?: () => void;
 }
 
@@ -44,6 +47,7 @@ function Placed({
   loading,
   fetchPriority,
   draggable,
+  crossOrigin,
   onLoad,
   onError,
 }: FocusedPictureProps) {
@@ -86,7 +90,7 @@ function Placed({
       pictureCame(src, { width, height });
     }
     setCame(src);
-    onLoad?.();
+    onLoad?.(image);
   };
   // A picture already there before React listened (from the cache, ahead of
   // hydration) sends no load event: it counts as loaded at once, or a caller
@@ -131,6 +135,7 @@ function Placed({
         loading={cameBefore === src ? undefined : loading}
         fetchPriority={fetchPriority}
         draggable={draggable}
+        crossOrigin={crossOrigin}
         ref={picture}
         onError={() => {
           setCame((was) => (was === src ? null : was));

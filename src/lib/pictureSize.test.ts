@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { publishedSrcSet } from "../../functions/src/publicMedia";
-import { DUEL_CARD_BOX, TILE_BOX, sizedFor, zoomedSizes } from "./pictureSize";
+import { DUEL_CARD_BOX, TILE_BOX, sizedAcross, sizedFor, zoomedSizes } from "./pictureSize";
 
 describe("sizedFor", () => {
   it("asks TMDB for a poster near the box's longer side, and twice and three times that for sharp screens", () => {
@@ -76,6 +76,32 @@ describe("sizedFor", () => {
     });
     expect(sizedFor("https://image.tmdb.org/t/p/original", 64)).toEqual({
       src: "https://image.tmdb.org/t/p/original",
+    });
+  });
+});
+
+describe("sizedAcross", () => {
+  it("offers TMDB's posters by their widths, for the browser to take the one that covers the place on that screen", () => {
+    expect(
+      sizedAcross("https://image.tmdb.org/t/p/w500/abc.jpg", { width: 160, height: 200 }, "200px"),
+    ).toEqual({
+      src: "https://image.tmdb.org/t/p/w342/abc.jpg",
+      srcSet: [92, 154, 185, 342, 500, 780]
+        .map((w) => `https://image.tmdb.org/t/p/w${w}/abc.jpg ${w}w`)
+        .join(", "),
+      sizes: "200px",
+    });
+  });
+
+  it("offers any other picture as sizedFor does, with the sizes given", () => {
+    const published = "https://tieryourlife.com/img/original/published/list-1/pic-1";
+    expect(sizedAcross(published, 200, "(max-width: 600px) 32vw, 200px")).toEqual({
+      ...sizedFor(published, 200),
+      sizes: "(max-width: 600px) 32vw, 200px",
+    });
+    expect(sizedAcross("https://example.com/a.jpg", 200, "200px")).toEqual({
+      src: "https://example.com/a.jpg",
+      sizes: "200px",
     });
   });
 });

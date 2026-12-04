@@ -206,3 +206,108 @@ test("a board's collage is glued on this device and shown alone the next time", 
   // Never sent anywhere.
   expect(sent).toEqual([]);
 });
+
+/** A board of this browser's with [urls] as its cards' pictures, shown on Your lists. */
+async function boardWith(page: Page, uid: string, urls: readonly string[]) {
+  const board = {
+    uid,
+    title: "Films " + uid,
+    tiers: ["S", "Pool"].map((label, i) => ({ uid: label, label, isPool: i === 1, position: i })),
+    items: urls.map((imageUrl, i) => ({
+      uid: "c" + i,
+      title: "Card " + i,
+      imageUrl,
+      tierUid: "S",
+      position: i,
+      deletedAt: null,
+    })),
+  };
+  await page.addInitScript(
+    ({ key, value }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value));
+    },
+    { key: "tyl:board:" + uid, value: board },
+  );
+}
+
+/** This browser's glued pictures, by key. */
+const gluedKeys = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((done, failed) => {
+        const opened = indexedDB.open("tyl-glued");
+        opened.onerror = () => failed(opened.error);
+        opened.onsuccess = () => {
+          const database = opened.result;
+          if (!database.objectStoreNames.contains("pictures")) return done([]);
+          const keys = database.transaction("pictures").objectStore("pictures").getAllKeys();
+          keys.onsuccess = () => done(keys.result.map(String));
+          keys.onerror = () => failed(keys.error);
+        };
+      }),
+  );
+
+// QA, 04.12: a board of four films on Your lists asked for eight pictures,
+// every poster twice and at w500: once by its tile, once more by a fetch()
+// to glue it, the two not sharing the browser's cache.
+test("a board's pictures on Your lists are asked for once each, at a cell's size, and glued", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  const asked: string[] = [];
+  await page.route("https://image.tmdb.org/**", (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({
+      contentType: "image/png",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: PIXEL,
+    });
+  });
+  const films = ["a", "b", "c", "d"];
+  await boardWith(
+    page,
+    "four-films",
+    films.map((id) => `https://image.tmdb.org/t/p/w500/${id}.png`),
+  );
+  await page.goto("/b");
+  const tile = page.locator(".board-tile .art").first();
+  await expect(tile.locator(".art__shown")).toHaveCount(4);
+  await expect.poll(() => gluedKeys(page)).toHaveLength(1);
+  // One copy of each, the one that covers a cell on this screen: w342 on a
+  // plain one, w500 on a sharp one or a phone, never the w780 a phone's
+  // density took.
+  const sharp = (await page.evaluate(() => devicePixelRatio)) > 1;
+  expect(asked.toSorted()).toEqual(
+    films.map((id) => `https://image.tmdb.org/t/p/${sharp ? "w500" : "w342"}/${id}.png`),
+  );
+});
+
+// A site that does not let a page read its pictures: each is shown all the
+// same, asked for once more plainly, and the tile stays a mosaic.
+test("a board's pictures from a site that will not let them be read still show, unglued", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  const asked: string[] = [];
+  await page.route("https://closed.test/**", (route) => {
+    asked.push(route.request().url());
+    // Another site's only: Playwright gives a fulfilled answer the page's own when it names none.
+    return route.fulfill({
+      contentType: "image/png",
+      headers: { "Access-Control-Allow-Origin": "https://elsewhere.test" },
+      body: PIXEL,
+    });
+  });
+  const urls = [1, 2, 3].map((n) => `https://closed.test/${n}.png`);
+  await boardWith(page, "closed-site", urls);
+  await page.goto("/b");
+  const tile = page.locator(".board-tile .art").first();
+  await expect(tile.locator(".art__shown")).toHaveCount(3);
+  await expect(tile).toHaveClass(/art--mosaic/);
+  await expect(tile).not.toHaveClass(/art--waiting/);
+  // Asked for readable, refused, and once more plainly: never a third time.
+  for (const url of urls) expect(asked.filter((one) => one === url)).toHaveLength(2);
+  // Gluing is given its moment, and keeps nothing.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+  expect(await gluedKeys(page)).toEqual([]);
+});
