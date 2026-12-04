@@ -24,4 +24,14 @@ describe("the browser shards' image", () => {
     expect(browsers).toContain("npm run e2e -- --shard=");
     expect(browsers).not.toContain("playwright install");
   });
+
+  // 04.12: apt hung the proxy job's browser install for ten minutes three times.
+  it("runs the smokes against the proxy in the same image, without installing browsers", () => {
+    const proxy = ci.slice(ci.indexOf("\n  proxy:"), ci.indexOf("\n  production:"));
+    expect(proxy).toContain("npm run e2e:proxy");
+    const image = /image: (\S+)\n/.exec(proxy);
+    expect(image, "the proxy job runs in a container image").not.toBeNull();
+    expect(image![1]).toBe(/image: (\S+)\n/.exec(ci)![1]);
+    expect(proxy).not.toContain("playwright install");
+  });
 });
