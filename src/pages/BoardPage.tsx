@@ -59,6 +59,7 @@ import {
   type OnPublished,
 } from "../features/boards/usePublication";
 import { runOf } from "../features/boards/publicationRuns";
+import { revisionToGoOver } from "../features/boards/publishedRevision";
 import { noteRankingEdit } from "../features/boards/sourceRanking";
 import { RankedList } from "../features/boards/RankedList";
 import { filedUnder } from "../features/boards/sectionChoices";
@@ -821,10 +822,18 @@ function OpenBoard({
   // changes at once in the background, the others open the Publish window. A
   // press while a send is on its way does nothing: the button says it is busy
   // (BRIEF, 1). Refused, Update is there again with one line and Try again;
-  // the window opens only where the refusal needs it (BRIEF, 4).
+  // the window opens only where the refusal needs it (BRIEF, 4). A list
+  // updated on another device since is one: the window says so, and only its
+  // Update puts this board in that version's place, so neither Try again nor
+  // another press here goes over it unseen (QA З1, audit WB08).
   const publishFromHeader = () => {
     if (runOf(publication.key).busy !== "idle") return;
-    if (publishKind !== "update" || me === null || publishProblemsOf(latest()).length > 0) {
+    if (
+      publishKind !== "update" ||
+      me === null ||
+      publishProblemsOf(latest()).length > 0 ||
+      revisionToGoOver(latest().uid) !== null
+    ) {
       openPublish();
       return;
     }
@@ -833,7 +842,11 @@ function OpenBoard({
       if (out || shownUid.current !== sentFrom || (failure === null && rankInstead === null)) {
         return;
       }
-      if (rankInstead !== null || failure?.error.kind === "notFound") {
+      if (
+        rankInstead !== null ||
+        failure?.error.kind === "notFound" ||
+        failure?.error.kind === "sourceChanged"
+      ) {
         openPublish();
         return;
       }

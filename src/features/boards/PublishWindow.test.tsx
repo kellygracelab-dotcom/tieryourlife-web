@@ -22,7 +22,12 @@ import type { Upload } from "../editor/AddCardBox";
 import type { LoadTopics } from "./PublishPickers";
 import { PublishWindow } from "./PublishWindow";
 import type { FindTopic } from "./topic";
-import { markPublishedRevision, publishedRevisionOf, revisionToGoOver } from "./publishedRevision";
+import {
+  markPublishedRevision,
+  markRevisionToGoOver,
+  publishedRevisionOf,
+  revisionToGoOver,
+} from "./publishedRevision";
 import type { OnPublished, PublishingDeps } from "./usePublication";
 
 const uids = () => {
@@ -1292,6 +1297,21 @@ describe("PublishWindow: a list out", () => {
       await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
       expect(baseOf(republish.mock.calls[0])).toBeUndefined();
       await waitFor(() => expect(publishedRevisionOf("films")).toBe(5));
+    });
+
+    it("says the list was updated somewhere else when opened again after a reload, before its Update goes over it (QA З1, audit WB08)", async () => {
+      markPublishedRevision("films", 1);
+      markRevisionToGoOver("films", 2);
+      const republish = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 3 }));
+      show(outBehind(), signedIn, { republish });
+      expect(win().getByRole("alert")).toHaveTextContent(
+        "This list may have been updated somewhere else since this browser last sent it.",
+      );
+      expect(republish).not.toHaveBeenCalled();
+      await userEvent.click(win().getByRole("button", { name: "Update" }));
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
+      expect(baseOf(republish.mock.calls[0])).toBe(2);
+      await waitFor(() => expect(publishedRevisionOf("films")).toBe(3));
     });
 
     it("forgets the revision when the list comes down", async () => {

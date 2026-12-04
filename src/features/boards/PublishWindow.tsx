@@ -53,6 +53,7 @@ import {
   type PublishingDeps,
 } from "./usePublication";
 import { runOf } from "./publicationRuns";
+import { revisionToGoOver } from "./publishedRevision";
 import "./boards.css";
 import "./publishing.css";
 import { cardLabel } from "../../lib/cardText";
@@ -469,7 +470,16 @@ export function PublishWindow({
     if (namingOpen) nameField.current?.focus();
   }, [namingOpen]);
 
-  const said = failure !== null ? failureOf(failure, board) : null;
+  // Refused because the list was updated on another device, the window says
+  // so for as long as its next Update would go over that version, after a
+  // reload too: that Update, pressed here, is the choice (QA З1, audit WB08).
+  const goesOver = board.publishedId !== null && revisionToGoOver(board.uid) !== null;
+  const said =
+    failure !== null
+      ? failureOf(failure, board)
+      : goesOver
+        ? strings.new.updateChangedElsewhere
+        : null;
   const notes = (
     <>
       {signInNote !== null && me === null && <Alert>{signInNote}</Alert>}
