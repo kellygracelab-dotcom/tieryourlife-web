@@ -16,7 +16,7 @@ import {
   waitingPath,
   type Section,
 } from "../features/sections/model";
-import { TopicTiles } from "../features/sections/TopicTiles";
+import { TopicTiles, TopicsTrouble } from "../features/sections/TopicTiles";
 import { SuggestTopicDialog } from "../features/sections/SuggestTopicDialog";
 import {
   heldSection,
@@ -33,9 +33,10 @@ import { sayOnTheSite } from "../ui/siteNotice";
 import {
   BlockTitle,
   HeadArt,
-  SectionPlaceholder,
+  ListsPlaceholder,
   SectionRoute,
   SortRow,
+  TopicsPlaceholder,
   type SectionPageProps,
 } from "./SectionPageParts";
 import {
@@ -58,7 +59,8 @@ interface SectionViewProps {
 function SectionView({ section, load, store, topics, loadOne }: SectionViewProps) {
   const [sort, setSort] = useSort();
   const feed = useFeed({ category: section.id, sort }, load);
-  const { approved, waiting, settled } = useSectionTopics(section, topics);
+  const sectionTopics = useSectionTopics(section, topics);
+  const { approved, waiting } = sectionTopics;
   const collapsed = useCollapsed();
   const { toggle, failed, overlays } = useFollowFlow();
   const [opened, setOpened] = useState<Topic | null>(null);
@@ -146,9 +148,9 @@ function SectionView({ section, load, store, topics, loadOne }: SectionViewProps
     </button>
   );
   const anyTopics = approved.length > 0 || waiting.length > 0;
-  // One wait for the topics and the first page together, then everything at
-  // once: nothing below the sort moves when one of them comes in late.
-  const ready = settled && feed.state.status !== "loading";
+  // The section's count of lists only once the backend has said it: one of
+  // the nine standing in holds a zero that is not known (audit WU02).
+  const count = section.counted ? section.listCount : null;
 
   return (
     <section className="section-page">
@@ -172,16 +174,22 @@ function SectionView({ section, load, store, topics, loadOne }: SectionViewProps
         </div>
       )}
 
-      {!ready && <SectionPlaceholder name={section.name} count={section.listCount} />}
-
       {/* Topics, a line, then the tier lists with their order (section layout,
-          14.11): each block under its own title, so the two never run together. */}
-      {ready && (
+          14.11): each block under its own title, so the two never run together.
+          Each waits for its own answer only: the lists are not held back by
+          the topics (audit BU10). */}
+      {sectionTopics.status === "loading" ? (
+        <TopicsPlaceholder />
+      ) : (
         <div className="section-topics">
           <div className="section-topics__head">
             <BlockTitle
               title={strings.sections.topics}
-              count={anyTopics ? approved.length + waiting.length : null}
+              count={
+                sectionTopics.status === "ready" && anyTopics
+                  ? approved.length + waiting.length
+                  : null
+              }
             />
             {suggest}
           </div>
@@ -193,14 +201,17 @@ function SectionView({ section, load, store, topics, loadOne }: SectionViewProps
               onOpenWaiting={setOpened}
             />
           )}
+          {sectionTopics.status === "failed" && <TopicsTrouble retry={sectionTopics.retry} />}
         </div>
       )}
 
-      {ready && <hr className="section-page__divider" />}
+      <hr className="section-page__divider" />
 
-      {ready && (
+      {feed.state.status === "loading" ? (
+        <ListsPlaceholder name={section.name} count={count} />
+      ) : (
         <>
-          <SortRow sort={sort} onSort={setSort} count={section.listCount} />
+          <SortRow sort={sort} onSort={setSort} count={count} />
           <FeedGrid state={feed.state} label={section.name} retry={feed.retry} more={feed.more} />
         </>
       )}

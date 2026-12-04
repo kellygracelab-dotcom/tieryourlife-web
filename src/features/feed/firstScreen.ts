@@ -36,7 +36,11 @@ function sectionsOf(raw: unknown): Section[] | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
   if (!raw.every((one) => isRecord(one) && typeof one.id === "string")) return null;
   try {
-    return orderSections(sectionsFrom(raw.map(tileStats), null));
+    // Their zeros are only filled in: no count of theirs is known.
+    return orderSections(sectionsFrom(raw.map(tileStats), null)).map((section) => ({
+      ...section,
+      counted: false,
+    }));
   } catch {
     return null;
   }

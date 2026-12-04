@@ -29,8 +29,18 @@ export function followedSectionIds(
 
 /** A followed section to draw: as the store holds it, or by its id until it has been asked about. */
 export const followedSectionOf = (snapshot: SectionsSnapshot, id: string): Section =>
-  heldSection(snapshot, id) ??
-  sectionOf({ id, listCount: 0, followerCount: 0, newThisWeek: 0, collage: [], following: true });
+  heldSection(snapshot, id) ?? {
+    // Not asked about yet: its counts are not known, only drawn as zeros.
+    ...sectionOf({
+      id,
+      listCount: 0,
+      followerCount: 0,
+      newThisWeek: 0,
+      collage: [],
+      following: true,
+    }),
+    counted: false,
+  };
 
 /** What one follows, as sets to look a list up in. */
 export interface Followed {

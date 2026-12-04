@@ -129,28 +129,34 @@ export function SortRow({
 
 const TOPIC_PLACEHOLDERS = [0, 1, 2, 3, 4];
 
-/**
+/*
  * A section's page while its topics and first lists are on their way (section
  * loading, 16.11): the same blocks it will have, grey and breathing together,
- * under their real titles. One row of topic tiles, the line, the lists' row
- * and two rows of cards; what comes takes their places without a jump, and
- * with no topics only that row goes.
+ * under their real titles. Each block waits for its own answer only (audit
+ * BU10): lists that have come are drawn while the topics are still asked for.
  */
-export function SectionPlaceholder({ name, count }: { name: string; count?: number | null }) {
+
+/** One row of grey topic tiles under the Topics title, where Suggest a topic will be. */
+export function TopicsPlaceholder() {
+  return (
+    <div className="section-topics">
+      <div className="section-topics__head">
+        <BlockTitle title={strings.sections.topics} />
+        <Skeleton width="132px" height="28px" className="section-placeholder__pill" />
+      </div>
+      <div className="topic-tiles section-placeholder__tiles" aria-hidden="true">
+        {TOPIC_PLACEHOLDERS.map((n) => (
+          <Skeleton key={n} height="64px" className="section-placeholder__tile" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The lists' row, with its count when that is known, and two rows of grey cards. */
+export function ListsPlaceholder({ name, count }: { name: string; count?: number | null }) {
   return (
     <>
-      <div className="section-topics">
-        <div className="section-topics__head">
-          <BlockTitle title={strings.sections.topics} />
-          <Skeleton width="132px" height="28px" className="section-placeholder__pill" />
-        </div>
-        <div className="topic-tiles section-placeholder__tiles" aria-hidden="true">
-          {TOPIC_PLACEHOLDERS.map((n) => (
-            <Skeleton key={n} height="64px" className="section-placeholder__tile" />
-          ))}
-        </div>
-      </div>
-      <hr className="section-page__divider" />
       <div className="section-sort">
         <BlockTitle title={strings.sections.tierLists} count={count} />
         <Skeleton width="96px" height="24px" />

@@ -68,8 +68,14 @@ export interface SectionTopics {
   approved: Topic[];
   /** This person's own, still waiting for a moderator. */
   waiting: Topic[];
-  /** Both have answered, either way: a topic in neither is not among them. */
-  settled: boolean;
+  /**
+   * Loading until both have answered; failed when either could not be read,
+   * which says nothing of whether the section has topics (audit BU10): only
+   * ready with none means it has none.
+   */
+  status: "loading" | "ready" | "failed";
+  /** Asks again for whichever could not be read. */
+  retry: () => void;
 }
 
 /** A section's approved topics, and the ones this person proposed in it that still wait. */
@@ -93,10 +99,16 @@ export function useSectionTopics(section: Section, topics: TopicDeps): SectionTo
           (one) => one.status === "pending" && (one.section ?? OTHER) === section.id,
         )
       : [];
+  const both = [listed.state.status, mine.state.status];
+  const retry = () => {
+    if (listed.state.status === "error") listed.retry();
+    if (mine.state.status === "error") mine.retry();
+  };
   return {
     approved,
     waiting,
-    settled: listed.state.status !== "loading" && mine.state.status !== "loading",
+    status: both.includes("error") ? "failed" : both.includes("loading") ? "loading" : "ready",
+    retry,
   };
 }
 

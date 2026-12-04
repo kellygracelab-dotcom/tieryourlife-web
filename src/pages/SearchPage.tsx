@@ -20,7 +20,7 @@ import { SearchBox } from "../features/feed/SearchBox";
 import { useFeed, type FeedState } from "../features/feed/useFeed";
 import { useYours } from "../features/feed/yours";
 import { SectionTile } from "../features/sections/SectionTile";
-import { FoundTopicTiles } from "../features/sections/TopicTiles";
+import { FoundTopicTiles, TopicsTrouble } from "../features/sections/TopicTiles";
 import { sectionsStore, useSections, type SectionsStore } from "../features/sections/useSections";
 import { findTopics, loadTopic, noteSearchMiss } from "../lib/api";
 import { useResource } from "../lib/useResource";
@@ -114,24 +114,34 @@ const NONE = { topics: [] };
 const WAITING: FeedState = { status: "loading" };
 
 /**
- * The approved topics named like the words, next to the lists: null until the
- * answer is in, and none when it could not be read, the lists being the
- * search's own answer.
+ * The topics found for the words: loading until the answer is in; failed when
+ * it could not be read, which is not "none" (audit WU14): the search's answer
+ * is then not known to be empty, and only the topics are asked for again.
  */
+type FoundTopics =
+  | { status: "loading" }
+  | { status: "ready"; topics: Topic[] }
+  | { status: "failed"; retry: () => void };
+
+const ASKING: FoundTopics = { status: "loading" };
+
+/** The approved topics named like the words, next to the lists. */
 function useFoundTopics(
   q: string | undefined,
   category: string | undefined,
   find: FindTopics,
-): Topic[] | null {
+): FoundTopics {
   const ask = useCallback(
     () => (q === undefined ? Promise.resolve(NONE) : find(q, category)),
     [q, category, find],
   );
-  const { state } = useResource(`${q ?? ""}|${category ?? ""}`, ask);
-  if (state.status === "loading") return null;
-  return state.status === "ready"
-    ? state.value.topics.filter((topic) => topic.status === "approved")
-    : [];
+  const { state, retry } = useResource(`${q ?? ""}|${category ?? ""}`, ask);
+  if (state.status === "loading") return ASKING;
+  if (state.status === "error") return { status: "failed", retry };
+  return {
+    status: "ready",
+    topics: state.value.topics.filter((topic) => topic.status === "approved"),
+  };
 }
 
 const NO_TOPIC = () => Promise.resolve(null);
@@ -226,8 +236,23 @@ export function SearchPage({
     filters.category,
     find,
   );
-  // The results wait for the topics too, so that nothing moves when they come.
-  const results = found === null ? WAITING : feed.state;
+  const topics = found.status === "ready" ? found.topics : [];
+  const topicsFailed = found.status === "failed";
+  // Sections by any of their names, in any language: "аниме" finds Anime on
+  // an English page. Not inside one section, where the words look for its lists.
+  const namesAsked = searching && filters.category === undefined && filters.topic === undefined;
+  const named = namesAsked && known ? sectionsNamed(sections, filters.q) : [];
+  // Lists that have come are drawn at once, whatever else is on its way
+  // (audit BU10). No lists is not yet an answer while the topics, or the
+  // sections whose names the words may be, have still to say theirs; topics
+  // found, or not read, are something to show already.
+  const answerOpen =
+    found.status === "loading" ||
+    (namesAsked && !known && found.status === "ready" && found.topics.length === 0);
+  const results =
+    feed.state.status === "ready" && feed.state.lists.length === 0 && answerOpen
+      ? WAITING
+      : feed.state;
 
   const where =
     topic !== null && filters.topic !== undefined ? (
@@ -238,14 +263,12 @@ export function SearchPage({
       <Link to={sectionPath(filters.category)}>{name}</Link>
     );
   const noLists = results.status === "ready" && results.lists.length === 0;
-  const topics = found ?? [];
-  // Sections by any of their names, in any language: "аниме" finds Anime on
-  // an English page. Not inside one section, where the words look for its lists.
-  const named =
-    searching && known && filters.category === undefined && filters.topic === undefined
-      ? sectionsNamed(sections, filters.q)
-      : [];
-  const nothing = searching && noLists && topics.length === 0 && named.length === 0;
+  // Nothing only when every part has answered that it has nothing: topics
+  // that could not be read are not none, and no "empty search" is told (audit WU14).
+  const nothing =
+    searching && noLists && found.status === "ready" && topics.length === 0 && named.length === 0;
+  // Something besides the lists answered, or failed to: no "0 lists" line under it.
+  const besides = named.length > 0 || topics.length > 0 || topicsFailed;
 
   // Once per search that found nothing anywhere: the address follows the
   // typing only after its pause, so this is not every keystroke.
@@ -360,19 +383,23 @@ export function SearchPage({
               </nav>
             </section>
           )}
-          {topics.length > 0 && (
+          {(topics.length > 0 || found.status === "failed") && (
             <section className="search__topics" aria-labelledby="search-topics">
               <h2 id="search-topics" className="search__subtitle">
                 {strings.sections.topics}
               </h2>
-              <FoundTopicTiles topics={topics} sections={sections} />
+              {found.status === "failed" ? (
+                <TopicsTrouble retry={found.retry} />
+              ) : (
+                <FoundTopicTiles topics={topics} sections={sections} />
+              )}
             </section>
           )}
           {/* Sections or topics alone are an answer: no line saying nothing was published. */}
-          {(named.length > 0 || topics.length > 0) && !noLists && results.status === "ready" && (
+          {besides && !noLists && results.status === "ready" && (
             <h2 className="search__subtitle">{strings.profile.lists}</h2>
           )}
-          {!(noLists && (named.length > 0 || topics.length > 0)) && (
+          {!(noLists && besides) && (
             <FeedGrid
               state={results}
               label={strings.search.results}

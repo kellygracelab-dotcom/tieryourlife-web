@@ -57,7 +57,7 @@ function TopicView({ section, topicId, load, topics, report }: TopicViewProps) {
   // The topic alone, as the app asks (CONTRACT K6): a list of the topic filed
   // under another section is the topic's all the same.
   const feed = useFeed({ topic: topicId, sort }, load);
-  const { approved, waiting, settled } = useSectionTopics(section, topics);
+  const { approved, waiting, status } = useSectionTopics(section, topics);
   const listed =
     approved.find((one) => one.id === topicId) ?? waiting.find((one) => one.id === topicId);
   const page = (topic: Topic) => (
@@ -72,7 +72,8 @@ function TopicView({ section, topicId, load, topics, report }: TopicViewProps) {
     />
   );
   if (listed !== undefined) return page(listed);
-  if (!settled) return <SectionLoading />;
+  if (status === "loading") return <SectionLoading />;
+  // Not among them, or they could not be read: the topic is asked about by its id.
   return <UnlistedTopic section={section} topicId={topicId} topics={topics} render={page} />;
 }
 
