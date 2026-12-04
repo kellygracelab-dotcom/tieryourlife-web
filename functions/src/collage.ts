@@ -152,12 +152,16 @@ interface StoredList {
   coverImageUrl?: unknown;
   previewImages?: unknown;
   items?: unknown;
+  collageBytes?: unknown;
+  collageVersion?: unknown;
+  updatedAt?: { toMillis(): number };
 }
 
 /** One picture of the collage: its address and where it is cut. */
 export interface CollagePicture {
   url: string;
   focus: Focus | null;
+  bytes?: string;
 }
 
 /** Old lists keep the word "null" as their cover; only a web address is a picture. */
@@ -180,11 +184,15 @@ export function collagePictures(data: StoredList): CollagePicture[] {
     },
   );
   if (previews.length < COLLAGE_MIN) return [];
-  return focusedPreviews(previews, data.items);
+  return focusedPreviews(previews, data.items, data.collageBytes);
 }
 
 /** The first valid crop for each stored preview, shared by the renderer and the first screen. */
-export function focusedPreviews(previews: readonly string[], items: unknown): CollagePicture[] {
+export function focusedPreviews(
+  previews: readonly string[],
+  items: unknown,
+  collageBytes?: unknown,
+): CollagePicture[] {
   const focusByPicture = new Map<string, Focus>();
   for (const raw of Array.isArray(items) ? items : []) {
     const card = raw as { imageUrl?: unknown; pictureFocus?: unknown } | null;
@@ -194,7 +202,18 @@ export function focusedPreviews(previews: readonly string[], items: unknown): Co
     const focus = focusOf(card.pictureFocus);
     if (focus !== null) focusByPicture.set(card.imageUrl, focus);
   }
-  return previews.map((url) => ({ url, focus: focusByPicture.get(url) ?? null }));
+  const hashes =
+    collageBytes !== null && typeof collageBytes === "object" && !Array.isArray(collageBytes)
+      ? (collageBytes as Record<string, unknown>)
+      : {};
+  return previews.map((url) => {
+    const hash = hashes[url];
+    return {
+      url,
+      focus: focusByPicture.get(url) ?? null,
+      ...(typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash) ? { bytes: hash } : {}),
+    };
+  });
 }
 
 /**
@@ -244,6 +263,29 @@ export function collageVersion(
   const drawing =
     scale === 1 ? { look: COLLAGE_LOOK, pictures } : { look: COLLAGE_LOOK, pictures, scale };
   return createHash("sha256").update(JSON.stringify(drawing)).digest("hex").slice(0, 32);
+}
+
+/** During rollout an existing list keeps its exact numeric URL until the visible art changes. */
+export function publicCollageVersion(
+  pictures: readonly CollagePicture[],
+  marker: unknown,
+  updatedAt: number,
+): string {
+  if (marker === 1) return collageVersion(pictures);
+  if (marker && typeof marker === "object") {
+    const { digest, timestamp } = marker as Record<string, unknown>;
+    if (
+      typeof digest === "string" &&
+      /^[0-9a-f]{32}$/.test(digest) &&
+      typeof timestamp === "number" &&
+      Number.isSafeInteger(timestamp) &&
+      timestamp >= 0
+    ) {
+      const current = collageVersion(pictures);
+      return current === digest ? String(timestamp) : current;
+    }
+  }
+  return String(updatedAt);
 }
 
 type Sharp = typeof import("sharp");
@@ -453,8 +495,9 @@ export async function sendCollage(
   // remains readable, but current pixels must not be cached under the old digest.
   const outdated =
     typeof requestedVersion === "string" &&
-    /^[0-9a-f]{32}$/.test(requestedVersion) &&
-    requestedVersion !== collageVersion(pictures);
+    /^(?:[0-9a-f]{32}|\d+)$/.test(requestedVersion) &&
+    requestedVersion !==
+      publicCollageVersion(pictures, data.collageVersion, data.updatedAt?.toMillis() ?? 0);
   response.setHeader(
     "Cache-Control",
     outdated ? "no-store" : (await kept()) ? PUBLISHED_KEPT : PUBLISHED_ORIGINAL,

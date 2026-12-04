@@ -3,6 +3,8 @@ import { creditAsAttribution, type EditorCredit } from "../../api/pictureAttribu
 import { useSession } from "../../app/session";
 import { fieldsOf } from "../../lib/editorCredit";
 import { uploadPicture } from "../../lib/pictures";
+import { askReadable, cameUnreadable } from "../../lib/gluedCollage";
+import { mosaicImage } from "../../lib/pictureSize";
 import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { CoverAdjust } from "../../ui/CoverAdjust";
@@ -33,6 +35,23 @@ import "./publishing.css";
 import { cardLabel } from "../../lib/cardText";
 
 const MAX_COVER = 6;
+
+/** Use the mosaic's image request so opening the choices does not evict the cached CORS copy. */
+function ChoicePicture({ url }: { url: string }) {
+  const [plain, setPlain] = useState(false);
+  const readable = !plain && askReadable(url);
+  return (
+    <MediaImage
+      key={readable ? "readable" : "plain"}
+      {...mosaicImage(url)}
+      alt=""
+      loading="lazy"
+      crossOrigin={readable ? "anonymous" : undefined}
+      onError={readable ? () => setPlain(true) : undefined}
+      onLoad={plain ? () => cameUnreadable(url) : undefined}
+    />
+  );
+}
 
 /** Each card picture once, with the name of the first card that has it; cards without one are left out. */
 function cardPictures(board: Board): Map<string, string> {
@@ -313,7 +332,7 @@ export function CoverPicker({
                     disabled={uploading || (!on && chosen.length >= MAX_COVER)}
                     onClick={() => toggleCover(url)}
                   >
-                    <MediaImage src={url} alt="" loading="lazy" />
+                    <ChoicePicture url={url} />
                     {on && <span className="board-settings__cover-n">{place + 1}</span>}
                   </button>
                 </li>

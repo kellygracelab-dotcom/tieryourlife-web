@@ -2,7 +2,7 @@ import type { Response } from "express";
 import { Timestamp, type Firestore, type QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { inDemoEmulator } from "./appCheck";
 import { isBanned, type Ban } from "./bans";
-import { collageVersion, focusedPreviews } from "./collage";
+import { publicCollageVersion, focusedPreviews } from "./collage";
 
 /*
  * Community's first screen for a browser that has no App Check token yet
@@ -65,6 +65,8 @@ interface StoredList {
   itemCount?: number;
   coverImageUrl?: unknown;
   coverFocus?: unknown;
+  collageVersion?: unknown;
+  collageBytes?: unknown;
   previewImages?: unknown[];
   tierColors?: string[];
   tierCounts?: unknown;
@@ -198,7 +200,7 @@ export function guestSummary(id: string, data: StoredList) {
   const anonymous = data.anonymous === true;
   const cover = webPicture(data.coverImageUrl);
   const previews = (data.previewImages ?? []).filter(isWebPicture) as string[];
-  const pictures = focusedPreviews(previews, data.items);
+  const pictures = focusedPreviews(previews, data.items, data.collageBytes);
   const previewFocus = pictures.map((picture) => picture.focus);
   const updatedAt = data.updatedAt?.toMillis() ?? 0;
   return {
@@ -225,7 +227,7 @@ export function guestSummary(id: string, data: StoredList) {
     ...(previewFocus.some((one) => one !== null) ? { previewFocus } : {}),
     ...(cover === null && pictures.length >= 2
       ? {
-          collageUrl: `${COLLAGE_BASE}${encodeURIComponent(id)}.webp?v=${collageVersion(pictures)}`,
+          collageUrl: `${COLLAGE_BASE}${encodeURIComponent(id)}.webp?v=${publicCollageVersion(pictures, data.collageVersion, updatedAt)}`,
         }
       : {}),
     tierColors: data.tierColors ?? [],

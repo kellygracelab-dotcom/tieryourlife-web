@@ -5,7 +5,7 @@ import { hasCome } from "./picturesCome";
 import { strings } from "../strings";
 import "./ListArt.css";
 import { shownLight } from "../lib/tierColour";
-import { sizedAcross, sizedFor } from "../lib/pictureSize";
+import { mosaicImage, sizedFor } from "../lib/pictureSize";
 import {
   askReadable,
   cameUnreadable,
@@ -72,9 +72,6 @@ export const COLLAGE_RETRY_MS = 1_500;
  * covers this on its screen (Danylo, 28.11: not blurry on any device).
  */
 const ART_SIZES = "(max-width: 600px) 50vw, 320px";
-const CELL_SIZES = "(max-width: 600px) 32vw, 200px";
-/** A mosaic cell's box for its picture's copies. */
-const CELL_BOX = { width: 160, height: 200 };
 /**
  * A cover's box at its largest (feed.css: a card about 320 wide, its picture
  * up to 450 high): its copies are offered, and the page then takes the one
@@ -456,7 +453,7 @@ export function ListArt({
                 key={plain.has(key) ? `${key}-plain` : key}
                 className={hold ? "art__cell" : cellClass(key, "art__cell")}
                 // A cell is a sixth of a tile: its card's copy that covers it on this screen, not the original.
-                {...sizedAcross(url, CELL_BOX, CELL_SIZES)}
+                {...mosaicImage(url)}
                 focus={cell}
                 {...asked}
                 crossOrigin={readable ? "anonymous" : undefined}

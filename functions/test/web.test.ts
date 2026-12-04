@@ -1077,6 +1077,67 @@ describe("the router", () => {
     assert.equal((await call(withCollage, "GET", `/img/collage/${LIST_ID}.webp`)).status, 404);
   });
 
+  it("reads new pixels at the same URL once when the stored byte hash changes, in both sizes", async () => {
+    const { default: sharp } = await import("sharp");
+    const { deps, table } = setup(null);
+    const a = "https://example.test/a.jpg",
+      b = "https://example.test/b.jpg";
+    const solid = (background: string) =>
+      sharp({ create: { width: 16, height: 16, channels: 3, background } })
+        .png()
+        .toBuffer();
+    const red = await solid("red"),
+      green = await solid("lime");
+    let first = red,
+      loads = 0;
+    const files = new Map<string, Buffer>();
+    const server: WebDeps = {
+      ...deps,
+      collage: {
+        load: async (url) => {
+          loads++;
+          return url === a ? first : red;
+        },
+        shelf: {
+          read: async (path) => files.get(path) ?? null,
+          keep: async (path, _folder, webp, otherScale) => {
+            files.set(path, webp);
+            for (const k of files.keys()) if (k !== path && k !== otherScale) files.delete(k);
+          },
+        },
+      },
+    };
+    const doc = { ...LIST, coverImageUrl: null, previewImages: [a, b], collageVersion: 1 };
+    table("publishedLists").set(LIST_ID, doc);
+    const get = async (s: string) => {
+      const response = await call(
+        server,
+        "GET",
+        `/img/collage/${LIST_ID}.webp`,
+        undefined,
+        {},
+        { s },
+      );
+      assert.equal(response.status, 200);
+      return response.body as Buffer;
+    };
+    const old = [await get("1"), await get("2")];
+    first = green;
+    table("publishedLists").set(LIST_ID, { ...doc, collageBytes: { [a]: "a".repeat(64) } });
+    for (const [i, s] of ["1", "2"].entries()) {
+      const next = await get(s);
+      assert.notDeepEqual(next, old[i]);
+      const rgb = await sharp(next)
+        .extract({ left: 8, top: 8, width: 1, height: 1 })
+        .removeAlpha()
+        .raw()
+        .toBuffer();
+      assert.ok(rgb[1]! > rgb[0]! + 100);
+      assert.deepEqual(await get(s), next);
+    }
+    assert.equal(loads, 8);
+  });
+
   it("lets the CDN keep a collage a week while a deletion purges it, a minute otherwise", async () => {
     const { default: sharp } = await import("sharp");
     const { deps, table } = setup(null);

@@ -216,6 +216,7 @@ describe("Community's first screen", () => {
       anonymous: true,
       title: "Cats",
       translations: { ru: { Cats: "Кошки" }, xx: { Cats: "?" } },
+      collageVersion: 1,
       coverImageUrl: "null",
       previewImages: [stored("published/L1/a"), stored("published/L1/b"), "null"],
       items: [

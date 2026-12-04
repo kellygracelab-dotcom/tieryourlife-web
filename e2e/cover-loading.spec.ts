@@ -249,6 +249,7 @@ const gluedKeys = (page: Page) =>
 
 test("returning from the editor keeps the published cover after adding a seventh picture", async ({
   page,
+  hasTouch,
 }) => {
   await mockBackend(page);
   const urls = pictures("film");
@@ -305,8 +306,10 @@ test("returning from the editor keeps the published cover after adding a seventh
   const tile = page.locator(".board-tile .art").first();
   await expect(tile.locator(".art__shown img")).toHaveAttribute("src", cover);
   await page.locator("a.board-tile__main").first().click();
+  if (hasTouch) await page.getByRole("button", { name: "Add", exact: true }).tap();
   await page.getByRole("textbox", { name: "Add a card" }).fill("Seventh film");
   await page.locator(".cards__pick").first().click();
+  if (hasTouch) await page.getByRole("button", { name: /^Done/ }).tap();
   await expect(page.getByRole("button", { name: "Seventh film", exact: true })).toBeVisible();
   requests.length = 0;
   await page.goBack();
