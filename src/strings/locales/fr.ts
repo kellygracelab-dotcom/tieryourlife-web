@@ -645,6 +645,7 @@ const fr: Translation = {
   rank: {
     yours: "Votre classement",
     placed: "{n} sur {total} placées",
+    toPool: "Choisir une carte",
     left: {
       one: "{n} carte restante",
       many: "{n} cartes restantes",
@@ -2120,6 +2121,9 @@ const fr: Translation = {
     eyebrow: "Nouveau ici ?",
     meta: "Une liste toute prête · {cards}",
     try: "Essayer",
+    otherTitle: "Listes toutes prêtes de la communauté",
+    otherMeta: "Les plus populaires, à classer tout de suite",
+    browse: "Voir les listes",
   },
   share: {
     updated: "mise à jour le {date}",

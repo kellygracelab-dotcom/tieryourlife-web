@@ -645,6 +645,7 @@ const ru: Translation = {
   rank: {
     yours: "Ваш рейтинг",
     placed: "Разложено {n} из {total}",
+    toPool: "Выбрать карточку",
     left: {
       one: "Осталась {n} карточка",
       few: "Осталось {n} карточки",
@@ -2227,6 +2228,9 @@ const ru: Translation = {
     eyebrow: "Впервые здесь?",
     meta: "Готовый список · {cards}",
     try: "Попробовать",
+    otherTitle: "Готовые списки сообщества",
+    otherMeta: "Популярные списки, можно начать сразу",
+    browse: "Смотреть списки",
   },
   share: {
     updated: "обновлён {date}",

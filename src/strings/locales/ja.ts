@@ -616,6 +616,7 @@ const ja: Translation = {
   rank: {
     yours: "あなたのランキング",
     placed: "{total} 枚中 {n} 枚を配置",
+    toPool: "カードを選ぶ",
     left: { other: "残り {n} 枚" },
     hintPick: "カードを選んでからティアをタップするか、{keys} を押します",
     hintPlace: "ティアをクリックして {name} を置くか、番号を押します。",
@@ -1964,6 +1965,9 @@ const ja: Translation = {
     eyebrow: "はじめてですか？",
     meta: "できあがったリスト · {cards}",
     try: "試してみる",
+    otherTitle: "コミュニティのできあがったリスト",
+    otherMeta: "人気のリストをすぐに試せます",
+    browse: "リストを見る",
   },
   share: {
     updated: "{date} 更新",

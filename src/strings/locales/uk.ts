@@ -640,6 +640,7 @@ const uk: Translation = {
   rank: {
     yours: "Ваш рейтинг",
     placed: "Розкладено {n} із {total}",
+    toPool: "Вибрати картку",
     left: {
       one: "Залишилася {n} картка",
       few: "Залишилося {n} картки",
@@ -2214,6 +2215,9 @@ const uk: Translation = {
     eyebrow: "Вперше тут?",
     meta: "Готовий список · {cards}",
     try: "Спробувати",
+    otherTitle: "Готові списки спільноти",
+    otherMeta: "Популярні списки, можна почати одразу",
+    browse: "Дивитися списки",
   },
   share: {
     updated: "оновлено {date}",

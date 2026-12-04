@@ -642,6 +642,7 @@ const pl: Translation = {
   rank: {
     yours: "Twój ranking",
     placed: "Umieszczono {n} z {total}",
+    toPool: "Wybierz kartę",
     left: {
       one: "Została {n} karta",
       few: "Zostały {n} karty",
@@ -2223,6 +2224,9 @@ const pl: Translation = {
     eyebrow: "Pierwszy raz tutaj?",
     meta: "Gotowa lista · {cards}",
     try: "Wypróbuj",
+    otherTitle: "Gotowe listy społeczności",
+    otherMeta: "Popularne listy – zacznij od razu",
+    browse: "Przeglądaj listy",
   },
   share: {
     updated: "zaktualizowano {date}",

@@ -676,6 +676,7 @@ const ar: Translation = {
   rank: {
     yours: "تصنيفك",
     placed: "وُضع {n} من {total}",
+    toPool: "اختر بطاقة",
     left: {
       zero: "لم تبقَ بطاقات",
       one: "بقيت بطاقة واحدة",
@@ -2427,6 +2428,9 @@ const ar: Translation = {
     eyebrow: "جديد هنا؟",
     meta: "قائمة جاهزة · {cards}",
     try: "جرّبها",
+    otherTitle: "قوائم جاهزة من المجتمع",
+    otherMeta: "القوائم الأكثر رواجًا، ابدأ بها فورًا",
+    browse: "تصفّح القوائم",
   },
   share: {
     updated: "حُدّثت {date}",

@@ -627,6 +627,7 @@ const de: Translation = {
   rank: {
     yours: "Deine Rangliste",
     placed: "{n} von {total} platziert",
+    toPool: "Karte auswählen",
     left: { one: "Noch {n} Karte", other: "Noch {n} Karten" },
     hintPick: "Wähl eine Karte, dann tipp auf eine Stufe oder drück {keys}",
     hintPlace: "Klick auf eine Stufe, um {name} zu platzieren, oder drück ihre Nummer.",
@@ -2042,6 +2043,9 @@ const de: Translation = {
     eyebrow: "Neu hier?",
     meta: "Eine fertige Liste · {cards}",
     try: "Ausprobieren",
+    otherTitle: "Fertige Listen der Community",
+    otherMeta: "Beliebte Listen, sofort startklar",
+    browse: "Listen ansehen",
   },
   share: {
     updated: "aktualisiert am {date}",

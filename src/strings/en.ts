@@ -630,6 +630,7 @@ export const en = {
   rank: {
     yours: "Your ranking",
     placed: "{n} of {total} placed",
+    toPool: "Pick a card",
     left: { one: "{n} card left", other: "{n} cards left" },
     hintPick: "Pick a card, then tap a tier or press {keys}",
     hintPlace: "Click a tier to place {name}, or press its number.",
@@ -2014,6 +2015,9 @@ export const en = {
     eyebrow: "New here?",
     meta: "A ready list · {cards}",
     try: "Try it",
+    otherTitle: "Ready lists from the community",
+    otherMeta: "Popular lists, ready to rank at once",
+    browse: "Browse lists",
   },
   share: {
     updated: "updated {date}",
