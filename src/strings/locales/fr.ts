@@ -529,6 +529,8 @@ const fr: Translation = {
     saveMyList: "Enregistrer ma liste",
     saved: "Enregistré",
     savedToMine: "Enregistré dans vos listes.",
+    savedToMineHere:
+      "Enregistré dans vos listes. Seul ce navigateur l’a : connectez-vous pour la retrouver sur tous vos appareils.",
     open: "Ouvrir",
     basedOn: "D’après « {title} » de {name}",
     basedOnUnnamed: "D’après « {title} »",

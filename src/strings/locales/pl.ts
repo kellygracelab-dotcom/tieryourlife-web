@@ -526,6 +526,8 @@ const pl: Translation = {
     saveMyList: "Zapisz moją listę",
     saved: "Zapisano",
     savedToMine: "Zapisano na twoich listach.",
+    savedToMineHere:
+      "Zapisano na twoich listach. Ma ją tylko ta przeglądarka: zaloguj się, aby mieć ją na każdym urządzeniu.",
     open: "Otwórz",
     basedOn: "Na podstawie „{title}” od {name}",
     basedOnUnnamed: "Na podstawie „{title}”",

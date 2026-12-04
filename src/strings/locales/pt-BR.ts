@@ -519,6 +519,8 @@ const ptBR: Translation = {
     saveMyList: "Salvar minha lista",
     saved: "Salvo",
     savedToMine: "Salvo nas suas listas.",
+    savedToMineHere:
+      "Salvo nas suas listas. Só este navegador a tem: entre para mantê-la em todos os dispositivos.",
     open: "Abrir",
     basedOn: "Baseada em “{title}” de {name}",
     basedOnUnnamed: "Baseada em “{title}”",

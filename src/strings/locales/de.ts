@@ -516,6 +516,8 @@ const de: Translation = {
     saveMyList: "Meine Liste speichern",
     saved: "Gespeichert",
     savedToMine: "In deinen Listen gespeichert.",
+    savedToMineHere:
+      "In deinen Listen gespeichert. Nur dieser Browser hat sie: Melde dich an, um sie auf jedem Gerät zu behalten.",
     open: "Öffnen",
     basedOn: "Nach „{title}“ von {name}",
     basedOnUnnamed: "Nach „{title}“",

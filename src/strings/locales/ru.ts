@@ -530,6 +530,8 @@ const ru: Translation = {
     saveMyList: "Сохранить мой список",
     saved: "Сохранено",
     savedToMine: "Сохранено в ваши списки.",
+    savedToMineHere:
+      "Сохранено в ваши списки. Он есть только в этом браузере: войдите, чтобы он был на всех устройствах.",
     open: "Открыть",
     basedOn: "По мотивам «{title}» от {name}",
     basedOnUnnamed: "По мотивам «{title}»",

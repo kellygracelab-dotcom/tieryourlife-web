@@ -518,6 +518,8 @@ const es: Translation = {
     saveMyList: "Guardar mi lista",
     saved: "Guardado",
     savedToMine: "Guardado en tus listas.",
+    savedToMineHere:
+      "Guardado en tus listas. Solo este navegador la tiene: inicia sesión para tenerla en todos tus dispositivos.",
     open: "Abrir",
     basedOn: "Basada en «{title}» de {name}",
     basedOnUnnamed: "Basada en «{title}»",

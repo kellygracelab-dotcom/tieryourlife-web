@@ -232,6 +232,27 @@ describe("saving over the copy", () => {
     expect(holdsArrangement(moved, of, [[2, 1], []])).toBe(true);
   });
 
+  it("counts the pool's order as part of the arrangement, and puts the pool shown on the copy (audit WB17: W12)", () => {
+    const of = list("euro");
+    const board = copy("a", of, [[0], []]);
+    expect(holdsArrangement(board, of, [[0], []], [1, 2])).toBe(true);
+    expect(holdsArrangement(board, of, [[0], []], [2, 1])).toBe(false);
+    const swapped = rearrangeCopy(board, of, [[0], []], 9, [2, 1])!;
+    expect(titlesIn(swapped)).toEqual([["Ukraine"], [], ["Italy", "Sweden"]]);
+    expect(holdsArrangement(swapped, of, [[0], []], [2, 1])).toBe(true);
+    // With no order of its own the pool reads in the list's order, as the board draws it.
+    expect(holdsArrangement(swapped, of, [[0], []])).toBe(false);
+    expect(titlesIn(rearrangeCopy(swapped, of, [[0], []], 9)!)).toEqual([
+      ["Ukraine"],
+      [],
+      ["Sweden", "Italy"],
+    ]);
+    // A move into a tier keeps the rest of the pool in the order given.
+    const moved = rearrangeCopy(swapped, of, [[0], [1]], 9, [2, 1])!;
+    expect(titlesIn(moved)).toEqual([["Ukraine"], ["Sweden"], ["Italy"]]);
+    expect(holdsArrangement(moved, of, [[0], [1]], [2, 1])).toBe(true);
+  });
+
   it("leaves a copy that is no longer the list's alone", () => {
     const of = list("euro");
     const board = copy("a", of, [[0]]);
