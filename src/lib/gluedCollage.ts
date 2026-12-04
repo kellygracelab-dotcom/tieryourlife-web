@@ -13,7 +13,7 @@
 import { mediaSrc } from "../../functions/src/publicMedia";
 import { frameOf, shownFocus, type CoverFocus } from "./coverFocus";
 import { privatePicturePath } from "./privatePictureRef";
-import { pictureCame } from "../ui/picturesCome";
+import { pictureCame } from "./picturesCome";
 
 /** How a glued collage is drawn: a change to the drawing makes every kept one new. */
 export const GLUED_LOOK = 1;

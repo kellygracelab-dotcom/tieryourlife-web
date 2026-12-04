@@ -12,7 +12,7 @@ import { useCoverSizes } from "./coverSizes";
 import { isTurnOpen, PictureTurn, screenPictureAsked } from "./pictureTurn";
 import { PrivatePictureOwner } from "./privatePictureOwner";
 import { privatePicturePath } from "../lib/privatePictureRef";
-import { pictureCame, pictureFailed } from "./picturesCome";
+import { pictureCame, pictureFailed } from "../lib/picturesCome";
 
 type ImageProps = ComponentProps<"img">;
 
