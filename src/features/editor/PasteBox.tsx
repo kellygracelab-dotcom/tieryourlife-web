@@ -9,7 +9,7 @@ import {
 } from "../../api/pictures";
 import type { LinkedPicture } from "../../lib/linkPictures";
 import { sizedFor } from "../../lib/pictureSize";
-import { pasteLimitText, searchLimitText } from "../../lib/searchLimit";
+import { moreLimitText, pasteLimitText, searchLimitText } from "../../lib/searchLimit";
 import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
@@ -173,27 +173,30 @@ function RowSearch({
             {searchLimitText(found.limit.retryAt)}
           </p>
         ))}
-      {found.status === "ready" && items.length === 0 && !found.filling && (
-        <div className="cards__empty">
-          <p className="cards__note">
-            {scope === "all"
-              ? strings.pasteList.nothingFound
-              : fill(strings.new.nothingIn, { scope: scopeName(scope) })}
-          </p>
-          {scope !== "all" && (
-            <Button variant="outlined" onClick={() => setScope("all")}>
-              {strings.new.lookEverywhere}
-            </Button>
-          )}
-        </div>
-      )}
+      {found.status === "ready" &&
+        items.length === 0 &&
+        !found.filling &&
+        found.unfinished === undefined && (
+          <div className="cards__empty">
+            <p className="cards__note">
+              {scope === "all"
+                ? strings.pasteList.nothingFound
+                : fill(strings.new.nothingIn, { scope: scopeName(scope) })}
+            </p>
+            {scope !== "all" && (
+              <Button variant="outlined" onClick={() => setScope("all")}>
+                {strings.new.lookEverywhere}
+              </Button>
+            )}
+          </div>
+        )}
       {items.length > 0 && (
         <div className="cards__picks">
           {items.map((picture, at) => (
             <PictureTile
               key={picture.id}
               found={picture}
-              added={false}
+              added={null}
               busy={false}
               onPick={() => onPick(picture, at)}
             />
@@ -205,9 +208,31 @@ function RowSearch({
           {strings.new.lookingFurther}
         </p>
       )}
+      {/* The whole search failed after the quick answer: no "nothing found" (audit BU06). */}
+      {found.status === "ready" &&
+        found.unfinished !== undefined &&
+        (found.unfinished.limit === undefined ? (
+          <div className="cards__empty">
+            <p className="cards__note" role="status">
+              {strings.new.searchUnfinished}
+            </p>
+            <Button variant="outlined" onClick={retry}>
+              {strings.new.tryAgain}
+            </Button>
+          </div>
+        ) : (
+          <p className="cards__note" role="status">
+            {searchLimitText(found.unfinished.limit.retryAt)}
+          </p>
+        ))}
+      {found.status === "ready" && found.next !== null && found.moreLimit !== undefined && (
+        <p className="cards__note" role="status">
+          {moreLimitText(found.moreLimit.retryAt)}
+        </p>
+      )}
       <div className="cards__paste-actions">
         {found.status === "ready" && found.next !== null && (
-          <Button onClick={more} disabled={found.more}>
+          <Button onClick={more} disabled={found.more || found.moreLimit !== undefined}>
             {strings.feed.more}
           </Button>
         )}

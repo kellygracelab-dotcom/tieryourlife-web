@@ -76,7 +76,7 @@ async function pasteBox(page: Page, touch: boolean) {
     timeout: 20_000,
   });
   // On a phone the empty list's own Paste a list opens the sheet with the paste box.
-  await press(page.getByRole("button", { name: "Paste a list" }), touch);
+  await press(page.getByRole("button", { name: "Paste names as a list" }), touch);
 }
 
 /** The box stands inside the pool's panel on a wide window, and inside the window's sheet on a phone. */

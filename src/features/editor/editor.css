@@ -440,19 +440,54 @@
   cursor: default;
 }
 
-.cards__pick-tick {
+/* A result that is a card of the list says so in a word on its picture: filled
+   when picked just now, quieter when the list had it before (audit D04). */
+.cards__pick-mark {
   position: absolute;
   top: 6px;
   inset-inline-end: 6px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  gap: 2px;
+  max-width: calc(100% - 12px);
+  min-height: 22px;
+  padding-block: 1px;
+  padding-inline: 3px 8px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--on-accent);
+  font: 600 11px/16px var(--font);
+}
+
+.cards__pick-mark .ms {
+  flex: none;
   font-size: 16px;
+}
+
+.cards__pick-mark--before {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.cards__pick-mark-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Under the empty field: a picture's link goes in it too, said after the placeholder goes (audit D12). */
+.cards__link-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.cards__link-hint .ms {
+  flex: none;
+  font-size: 16px;
+  line-height: inherit;
 }
 
 .cards__pick-title {
@@ -486,8 +521,14 @@
 
 .cards__more {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   padding: 0 12px 10px;
+}
+
+.cards__more .cards__note {
+  padding: 0 0 8px;
+  text-align: center;
 }
 
 .cards__grid {

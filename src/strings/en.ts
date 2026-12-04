@@ -308,7 +308,10 @@ export const en = {
     pictureFailed: "{name} could not be uploaded. Try again.",
     addLabel: "Add a card",
     addPlaceholder: "Search, type a name, or paste a picture link",
-    paste: "Paste a list",
+    // The bulk paste: many names, one card each. A single picture's link goes in the field (audit D12).
+    paste: "Paste names as a list",
+    // Under the field while it waits for words: the placeholder's link part goes once typing starts.
+    linkHint: "Paste a picture link into the search field: the card takes that picture.",
     pasteLabel: "Names, one to a line",
     pasteHint: "A year in brackets tells two of one name apart: Dune (2021)",
     pasteAdd: { one: "Add {n} card", other: "Add {n} cards" },
@@ -320,6 +323,13 @@ export const en = {
     catalogueDown: "The catalogue is not answering. Cards by name still work.",
     searchLimit: "Too many picture searches. Search again at {time}.",
     searchLimitSoon: "Too many picture searches. Search again in a little while.",
+    // The whole search failed after the quick answer: what it showed stays (audit BU06).
+    searchUnfinished: "Couldn’t finish the search. There may be more pictures.",
+    // The next page was refused, the searches used up: the same page again at {time} (audit BU11).
+    moreLimit: "Too many picture searches. More pictures at {time}.",
+    // On a result's picture: picked just now from this search, or a card the list had already (audit D04).
+    pickedNow: "Added",
+    pickedBefore: "In the list",
     pasteLimited: {
       one: "{n} card came without a picture: too many picture searches. Search again at {time}.",
       other: "{n} cards came without pictures: too many picture searches. Search again at {time}.",
@@ -1453,7 +1463,7 @@ export const en = {
     pool: { one: "{n} card left", other: "{n} cards left" },
     poolCount: "Cards left · {n}",
     cardsLeft: "Cards left",
-    poolEmpty: "Add cards by name, or search the catalogue.",
+    poolEmpty: "Add cards by name or from the catalogue, or paste a picture link into the field.",
     cardTrashed: "Removed {name}",
     boardTrashed: "“{name}” moved to the trash",
     notFound: "List not found.",

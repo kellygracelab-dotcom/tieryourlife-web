@@ -921,6 +921,11 @@ body:has(> .tip) .pool__hint {
     order: 1;
   }
 
+  /* The pool's one row has no room for the field's link hint: the empty pool's line says it. */
+  .pool__tools:not(.pool__tools--sheet) .cards__link-hint {
+    display: none;
+  }
+
   .pool__tools .editor__field {
     min-height: 36px;
     padding: 6px 12px;

@@ -30,12 +30,12 @@ function Probe({
   web?: boolean;
   find: FindPictures;
 }) {
-  const { state, more } = usePictures(query, scope, web, find);
+  const { state, more, retry } = usePictures(query, scope, web, find);
   return (
     <>
       <output>
         {state.status === "ready"
-          ? `ready:${state.items.map((item) => item.id).join(",")}|next:${state.next ?? "-"}|${state.notices.join(",")}${state.more ? "|more" : ""}${state.filling ? "|filling" : ""}`
+          ? `ready:${state.items.map((item) => item.id).join(",")}|next:${state.next ?? "-"}|${state.notices.join(",")}${state.more ? "|more" : ""}${state.filling ? "|filling" : ""}${state.unfinished === undefined ? "" : `|unfinished${state.unfinished.limit === undefined ? "" : `:limit:${state.unfinished.limit.retryAt ?? "-"}`}`}${state.moreLimit === undefined ? "" : `|moreLimit:${state.moreLimit.retryAt ?? "-"}`}`
           : state.status === "failed" && state.limit !== undefined
             ? `limited:${state.limit.retryAt ?? "-"}`
             : state.status === "failed" && state.busy !== undefined
@@ -46,6 +46,9 @@ function Probe({
       </output>
       <button type="button" onClick={more}>
         more
+      </button>
+      <button type="button" onClick={retry}>
+        retry
       </button>
     </>
   );
@@ -231,6 +234,50 @@ describe("usePictures", () => {
     expect(shown()).not.toHaveTextContent("late");
   });
 
+  // Audit BU11: a next page refused, the searches used up, keeps the pages
+  // shown and offers the same page again once the backend's time comes.
+  it("nextPageQuotaKeepsResultsAndRetryTime", async () => {
+    const retryAt = Date.now() + 5 * 60_000;
+    let limited = true;
+    const find = vi.fn<FindPictures>(async ({ page }) => {
+      if (page === 1)
+        return { items: [picture("a"), picture("b")], hasMore: true, notices: [], rest: false };
+      if (limited) throw new ApiFailure({ kind: "searchLimit", retryAt });
+      return { items: [picture("c")], hasMore: false, notices: [], rest: false };
+    });
+    render(<Probe query="naruto" find={find} />);
+    await settle();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "more" }));
+    });
+    expect(shown()).toHaveTextContent(`ready:a,b|next:2||moreLimit:${retryAt}`);
+    expect(shown()).not.toHaveTextContent("|more|");
+
+    // Asked for before its time, nothing is asked.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "more" }));
+    });
+    expect(find).toHaveBeenCalledTimes(2);
+
+    // The time comes: the same page may be asked for again, and comes.
+    limited = false;
+    await act(async () => {
+      vi.advanceTimersByTime(5 * 60_000 - 1_000);
+    });
+    expect(shown()).toHaveTextContent("moreLimit");
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(shown()).toHaveTextContent("ready:a,b|next:2|");
+    expect(shown()).not.toHaveTextContent("moreLimit");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "more" }));
+    });
+    expect(find).toHaveBeenCalledTimes(3);
+    expect(find).toHaveBeenLastCalledWith({ q: "naruto", scope: "all", web: false, page: 2 });
+    expect(shown()).toHaveTextContent("ready:a,b,c|next:-");
+  });
+
   it("shows the quick answer first, then adds what the whole search found below it", async () => {
     let whole: (value: Awaited<ReturnType<FindPictures>>) => void = () => undefined;
     const find = vi.fn<FindPictures>(({ quick }) =>
@@ -300,6 +347,63 @@ describe("usePictures", () => {
     expect(failing).toHaveBeenCalledTimes(2);
     expect(shown()).toHaveTextContent("ready:a|next:-|");
     expect(shown()).not.toHaveTextContent("filling");
+  });
+
+  // Audit BU06: a quick answer marked `rest`, then the whole search failing,
+  // is not a finished search that found nothing.
+  it("failedFullSearchKeepsPartialState", async () => {
+    let fails = true;
+    const find = vi.fn<FindPictures>(async ({ quick }) => {
+      if (quick === true) return { items: [], hasMore: false, notices: [], rest: true };
+      if (fails) throw new Error("slow catalogue down");
+      return { items: [picture("book")], hasMore: true, notices: [], rest: false };
+    });
+    const { unmount } = render(<Probe query="kamikakushi" find={find} />);
+    await settle();
+    expect(find).toHaveBeenCalledTimes(2);
+    // Not over, not "nothing": the search may be asked to finish.
+    expect(shown()).toHaveTextContent("ready:|next:-||unfinished");
+    expect(shown()).not.toHaveTextContent("filling");
+
+    // Try again asks for the whole search alone, the quick answer kept meanwhile.
+    fails = false;
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "retry" }));
+    });
+    expect(shown()).toHaveTextContent("ready:|next:-||filling");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(find).toHaveBeenCalledTimes(3);
+    expect(find).toHaveBeenLastCalledWith({ q: "kamikakushi", scope: "all", web: false, page: 1 });
+    expect(shown()).toHaveTextContent("ready:book|next:2|");
+    expect(shown()).not.toHaveTextContent("unfinished");
+    unmount();
+
+    // One quick picture: it stays, with the way to finish beside it, again and again.
+    const once = vi.fn<FindPictures>(async ({ quick }) => {
+      if (quick === true) return { items: [picture("a")], hasMore: false, notices: [], rest: true };
+      throw new Error("slow catalogue down");
+    });
+    render(<Probe query="dune" find={once} />);
+    await settle();
+    expect(shown()).toHaveTextContent("ready:a|next:-||unfinished");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "retry" }));
+    });
+    expect(once).toHaveBeenCalledTimes(3);
+    expect(shown()).toHaveTextContent("ready:a|next:-||unfinished");
+
+    // Refused because the searches are used up: it says so, and still keeps what came.
+    const refused = vi.fn<FindPictures>(async ({ quick }) => {
+      if (quick === true) return { items: [picture("a")], hasMore: false, notices: [], rest: true };
+      throw new ApiFailure({ kind: "searchLimit", retryAt: 1_794_571_200_000 });
+    });
+    render(<Probe query="dune" find={refused} />);
+    await settle();
+    expect(screen.getAllByRole("status")[1]).toHaveTextContent(
+      "ready:a|next:-||unfinished:limit:1794571200000",
+    );
   });
 
   it("asks for the whole search when the quick answer will not come", async () => {

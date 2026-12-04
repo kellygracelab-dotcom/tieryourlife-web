@@ -48,6 +48,19 @@ export type PicturesState =
       filling: boolean;
       /** Nothing matched the words as typed: what was searched instead (picture search, stage 1). */
       searchedAs?: SearchedAs;
+      /**
+       * The whole search after the quick answer failed (audit BU06): what the
+       * quick answer showed stays, it is not "nothing found", and `retry`
+       * asks for the whole search again. `limit` when it was refused because
+       * the searches are used up, until when if the backend said.
+       */
+      unfinished?: { limit?: { retryAt: number | null } };
+      /**
+       * The next page was refused, the searches used up (429 SEARCH_LIMIT,
+       * audit BU11): the pages shown stay, and the same page may be asked
+       * for again at `until`, when this goes by itself.
+       */
+      moreLimit?: { retryAt: number | null; until: number };
     })
   | (Asked & {
       status: "failed";
@@ -65,6 +78,39 @@ export type PicturesState =
     });
 
 const SEARCHING: PicturesState = { status: "searching" };
+
+/** Without a time from the backend, a refused next page is offered again after this long. */
+export const MORE_LIMIT_FALLBACK_MS = 60_000;
+
+type Ready = Extract<PicturesState, { status: "ready" }>;
+
+/** Why the whole search did not finish, as the ready answer keeps it. */
+const unfinishedOf = (reason: unknown): NonNullable<Ready["unfinished"]> =>
+  isSearchLimit(reason) ? { limit: { retryAt: searchLimitOf(reason) } } : {};
+
+/** A ready answer without the whole search's failure: it is asked again, or it answered. */
+function finishing(now: Ready): Ready {
+  const { unfinished: _unfinished, ...rest } = now;
+  return rest;
+}
+
+/**
+ * The whole search's hits the quick answer did not have go below it; its
+ * pages and notices are the ones that count from then on.
+ */
+function filledWith(now: Ready, whole: PicturePage): Ready {
+  const seen = new Set(now.items.map((item) => item.id));
+  // The whole search's word counts: it may have matched the words as typed after all.
+  const { searchedAs: _quickAs, ...was } = finishing(now);
+  return {
+    ...was,
+    ...(whole.searchedAs === undefined ? {} : { searchedAs: whole.searchedAs }),
+    items: [...now.items, ...whole.items.filter((item) => !seen.has(item.id))],
+    notices: whole.notices,
+    next: whole.hasMore ? 2 : null,
+    filling: false,
+  };
+}
 
 const same = (a: Asked, b: Asked): boolean =>
   a.query === b.query && a.scope === b.scope && a.web === b.web;
@@ -133,28 +179,19 @@ export function usePictures(
         filling,
         ...(page.searchedAs === undefined ? {} : { searchedAs: page.searchedAs }),
       });
-    // The whole search's hits the quick answer did not have go below it; its
-    // pages and notices are the ones that count from then on.
     const filled = (whole: PicturePage) =>
       current &&
-      setAnswer((now) => {
-        if (now.status !== "ready" || !same(now, asked)) return now;
-        const seen = new Set(now.items.map((item) => item.id));
-        // The whole search's word counts: it may have matched the words as typed after all.
-        const { searchedAs: _quickAs, ...was } = now;
-        return {
-          ...was,
-          ...(whole.searchedAs === undefined ? {} : { searchedAs: whole.searchedAs }),
-          items: [...now.items, ...whole.items.filter((item) => !seen.has(item.id))],
-          notices: whole.notices,
-          next: whole.hasMore ? 2 : null,
-          filling: false,
-        };
-      });
-    const unfilled = () =>
+      setAnswer((now) =>
+        now.status === "ready" && same(now, asked) ? filledWith(now, whole) : now,
+      );
+    // The whole search failed after the quick answer: what that showed stays,
+    // and the search is not over, so it is no "nothing found" (audit BU06).
+    const unfilled = (reason: unknown) =>
       current &&
       setAnswer((now) =>
-        now.status === "ready" && same(now, asked) ? { ...now, filling: false } : now,
+        now.status === "ready" && same(now, asked)
+          ? { ...now, filling: false, unfinished: unfinishedOf(reason) }
+          : now,
       );
     // The search's last answer misses a busy catalogue's hits: the whole
     // search once more when it may be asked, its new hits going below the
@@ -190,7 +227,7 @@ export function usePictures(
             },
             // The whole search found nothing either, with a catalogue busy.
             (reason: unknown) => {
-              if (!busy(reason)) unfilled();
+              if (!busy(reason)) unfilled(reason);
             },
           );
         },
@@ -225,13 +262,30 @@ export function usePictures(
     };
   }, [wanted, scope, web, asking, find, attempt]);
 
+  // A whole search that failed after its quick answer is asked again by
+  // itself, the quick answer staying on screen; any other failure starts over.
   const retry = useCallback(() => {
-    setAnswer({ status: "searching" });
-    setAttempt((n) => n + 1);
-  }, []);
+    if (answer.status !== "ready" || answer.unfinished === undefined) {
+      setAnswer({ status: "searching" });
+      setAttempt((n) => n + 1);
+      return;
+    }
+    const asked = answer;
+    setAnswer({ ...finishing(asked), filling: true });
+    const settle = (next: (now: Ready) => Ready) =>
+      setAnswer((now) =>
+        now.status === "ready" && same(now, asked) && now.filling ? next(now) : now,
+      );
+    find({ q: asked.query, scope: asked.scope, web: asked.web, page: 1 }).then(
+      (whole) => settle((now) => filledWith(now, whole)),
+      (reason: unknown) =>
+        settle((now) => ({ ...now, filling: false, unfinished: unfinishedOf(reason) })),
+    );
+  }, [answer, find]);
 
   const more = useCallback(() => {
     if (answer.status !== "ready" || answer.next === null || answer.more) return;
+    if (answer.moreLimit !== undefined) return;
     const asked = answer;
     const page = answer.next;
     setAnswer({ ...asked, more: true });
@@ -248,12 +302,34 @@ export function usePictures(
           };
         }),
       // A page that would not come leaves the ones that did, and the button.
-      () =>
-        setAnswer((now) =>
-          now.status === "ready" && same(now, asked) ? { ...now, more: false } : now,
-        ),
+      // Refused because the searches are used up, it says until when, and the
+      // same page may be asked for once that time comes (audit BU11).
+      (reason: unknown) =>
+        setAnswer((now) => {
+          if (now.status !== "ready" || !same(now, asked)) return now;
+          if (!isSearchLimit(reason)) return { ...now, more: false };
+          const retryAt = searchLimitOf(reason);
+          const until = retryAt ?? Date.now() + MORE_LIMIT_FALLBACK_MS;
+          return { ...now, more: false, moreLimit: { retryAt, until } };
+        }),
     );
   }, [answer, find]);
+
+  // The time a refused next page gave comes: More asks for it again.
+  const moreAgainAt = answer.status === "ready" ? answer.moreLimit?.until : undefined;
+  useEffect(() => {
+    if (moreAgainAt === undefined) return;
+    const timer = setTimeout(
+      () =>
+        setAnswer((now) => {
+          if (now.status !== "ready" || now.moreLimit?.until !== moreAgainAt) return now;
+          const { moreLimit: _gone, ...rest } = now;
+          return rest;
+        }),
+      Math.max(0, moreAgainAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [moreAgainAt]);
 
   if (!asking) return { state: { status: "idle" }, more, retry };
   // A wait is for the words it was asked for, and no others.

@@ -419,7 +419,7 @@ describe("a picture pasted or dropped on the board", () => {
 
 describe("a pasted list with pictures from links", () => {
   const openPaste = async () => {
-    await userEvent.click(screen.getByRole("button", { name: "Paste a list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
   };
 
   it("counts the cards from the catalogue and from links, and shows which came without a picture", async () => {
@@ -576,7 +576,7 @@ describe("a pasted list with pictures from links", () => {
     await userEvent.click(screen.getByRole("button", { name: "Find pictures for 1 name" }));
     await userEvent.click(await screen.findByRole("button", { name: "Add 1 card" }));
     await vi.waitFor(() =>
-      expect(screen.getByRole("button", { name: "Paste a list" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Paste names as a list" })).toBeEnabled(),
     );
     expect(screen.queryByText(/needs the page/)).toBeNull();
     expect(screen.queryByText(/Pictures from other sites need the page/)).toBeNull();
@@ -609,7 +609,7 @@ describe("the web's picture for a name the catalogues do not know", () => {
       linked({ attribution: { source: "web", link: "https://site.test/borscht" } }),
     );
     const { dispatch } = setup({ link });
-    await userEvent.click(screen.getByRole("button", { name: "Paste a list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Paste a list" }), {
       target: { value: "Borscht" },
     });

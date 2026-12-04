@@ -72,7 +72,7 @@ test("emptyBoardTouchActionsHaveEnoughHitArea at 320x568", async ({ page }, info
   await mockBackend(page);
   await page.goto("/b/new");
   const upload = page.getByRole("button", { name: "Upload images" });
-  const paste = page.getByRole("button", { name: "Paste a list" });
+  const paste = page.getByRole("button", { name: "Paste names as a list" });
   await expect(upload).toBeVisible();
   const field = (await page.getByRole("button", { name: "Search or type a name" }).boundingBox())!;
   const boxes = [(await upload.boundingBox())!, (await paste.boundingBox())!];

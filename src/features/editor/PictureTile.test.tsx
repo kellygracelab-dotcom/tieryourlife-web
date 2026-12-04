@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 const tile = () =>
-  render(<PictureTile found={found} added={false} busy={false} onPick={() => undefined} />);
+  render(<PictureTile found={found} added={null} busy={false} onPick={() => undefined} />);
 
 describe("PictureTile", () => {
   it("shimmers while its picture comes, then shows it", () => {

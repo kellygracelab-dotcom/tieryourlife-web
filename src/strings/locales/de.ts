@@ -312,7 +312,8 @@ const de: Translation = {
     pictureFailed: "{name} konnte nicht hochgeladen werden. Versuch es noch einmal.",
     addLabel: "Karte hinzufügen",
     addPlaceholder: "Suchen, einen Namen tippen oder einen Bildlink einfügen",
-    paste: "Liste einfügen",
+    paste: "Namen als Liste einfügen",
+    linkHint: "Füg einen Bildlink ins Suchfeld ein: Die Karte übernimmt dieses Bild.",
     pasteLabel: "Namen, einer pro Zeile",
     pasteHint: "Ein Jahr in Klammern unterscheidet Gleichnamige: Dune (2021)",
     pasteAdd: { other: "Karten hinzufügen: {n}" },
@@ -324,6 +325,11 @@ const de: Translation = {
     catalogueDown: "Der Katalog antwortet nicht. Karten nach Namen gehen weiterhin.",
     searchLimit: "Zu viele Bildsuchen. Wieder möglich um {time}.",
     searchLimitSoon: "Zu viele Bildsuchen. Versuch es gleich noch einmal.",
+    searchUnfinished:
+      "Die Suche konnte nicht abgeschlossen werden. Vielleicht gibt es noch mehr Bilder.",
+    moreLimit: "Zu viele Bildsuchen. Weitere Bilder ab {time}.",
+    pickedNow: "Hinzugefügt",
+    pickedBefore: "In der Liste",
     pasteLimited: {
       one: "{n} Karte kam ohne Bild: zu viele Bildsuchen. Wieder möglich um {time}.",
       other: "{n} Karten kamen ohne Bild: zu viele Bildsuchen. Wieder möglich um {time}.",
@@ -1524,7 +1530,8 @@ const de: Translation = {
     pool: { one: "Noch {n} Karte", other: "Noch {n} Karten" },
     poolCount: "Verbleibende Karten · {n}",
     cardsLeft: "Verbleibende Karten",
-    poolEmpty: "Füg Karten per Name hinzu oder such im Katalog.",
+    poolEmpty:
+      "Füg Karten per Name oder aus dem Katalog hinzu, oder füg einen Bildlink ins Feld ein.",
     cardTrashed: "{name} entfernt",
     boardTrashed: "„{name}“ wurde in den Papierkorb verschoben",
     notFound: "Liste wurde nicht gefunden.",
