@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { isCentre, placedBox, shownFocus, type CoverFocus } from "../lib/coverFocus";
 import type { Size } from "../lib/framing";
 import { zoomedSizes } from "../lib/pictureSize";
@@ -8,6 +8,7 @@ import "./FocusedPicture.css";
 
 interface FocusedPictureProps {
   src: string;
+  preview?: HTMLCanvasElement | undefined;
   /** Larger copies for sharper screens, as sizedFor gives them. */
   srcSet?: string;
   /** The width the copy is picked for, as sizedFor gives it; a zoomed focus widens it. */
@@ -39,6 +40,7 @@ export function FocusedPicture(props: FocusedPictureProps) {
 
 function Placed({
   src,
+  preview,
   srcSet,
   sizes,
   focus,
@@ -61,7 +63,13 @@ function Placed({
   // The address a picture has come for. Until then, and for good when it
   // fails, it is not drawn: the box's own surface shows, never the browser's
   // broken-picture frame, which some tiles wore while loading (Danylo, 29.11).
-  const [came, setCame] = useState<string | null>(() => (hasCome(src) ? src : null));
+  const [came, setCame] = useState<string | null>(() => (!preview && hasCome(src) ? src : null));
+  const drawPreview = useCallback(
+    (node: HTMLCanvasElement | null) => {
+      if (node && preview) node.getContext("2d")?.drawImage(preview, 0, 0);
+    },
+    [preview],
+  );
   // Drawn again at an address that has come, it is in the browser already.
   const [cameBefore] = useState(came);
   useLayoutEffect(() => {
@@ -125,6 +133,16 @@ function Placed({
       ref={box}
       className={className === undefined ? "focused-picture" : `focused-picture ${className}`}
     >
+      {preview && came !== src && (
+        <canvas
+          className="focused-picture__preview"
+          ref={drawPreview}
+          width={preview.width}
+          height={preview.height}
+          style={placed}
+          aria-hidden="true"
+        />
+      )}
       <MediaImage
         src={src}
         srcSet={srcSet}
@@ -132,7 +150,7 @@ function Placed({
         alt={alt}
         // One in the browser already is asked for at once, not when a lazy
         // picture's turn comes, which left it empty a frame or more.
-        loading={cameBefore === src ? undefined : loading}
+        loading={cameBefore === src || preview ? undefined : loading}
         fetchPriority={fetchPriority}
         draggable={draggable}
         crossOrigin={crossOrigin}

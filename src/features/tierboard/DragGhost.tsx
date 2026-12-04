@@ -1,4 +1,5 @@
 import { FocusedPicture } from "../../ui/FocusedPicture";
+import { pickedPicture } from "../../ui/pickedPictures";
 import { useSyncExternalStore, type CSSProperties } from "react";
 import type { PublishedItem } from "../../api/types";
 import type { DragState } from "./drag";
@@ -34,7 +35,11 @@ export function DragGhost({ now, subscribe, items, board }: DragGhostProps) {
   return (
     <div className="ghost" style={style} aria-hidden="true">
       {card.imageUrl !== null ? (
-        <FocusedPicture {...sizedFor(card.imageUrl, TILE_BOX)} focus={card.pictureFocus} />
+        <FocusedPicture
+          {...sizedFor(card.imageUrl, TILE_BOX)}
+          preview={pickedPicture(card.imageUrl)}
+          focus={card.pictureFocus}
+        />
       ) : (
         <CardName title={card.title} board={board} onBoard />
       )}

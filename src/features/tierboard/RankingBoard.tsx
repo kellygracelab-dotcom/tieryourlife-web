@@ -1,5 +1,6 @@
 import { CoverAdjust } from "../../ui/CoverAdjust";
 import { FocusedPicture } from "../../ui/FocusedPicture";
+import { pickedPicture } from "../../ui/pickedPictures";
 import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { CARD_PREVIEWS } from "../../ui/focusPreviews";
 import { tipSeen } from "../../ui/tipMemory";
@@ -368,6 +369,7 @@ const Tile = memo(function Tile({
           <PictureTurn value={turn}>
             <FocusedPicture
               {...sizedFor(card.imageUrl, TILE_BOX)}
+              preview={pickedPicture(card.imageUrl)}
               focus={card.pictureFocus}
               loading="lazy"
               draggable={false}
