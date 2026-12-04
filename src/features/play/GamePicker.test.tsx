@@ -46,7 +46,9 @@ describe("the game picker", () => {
     const chip = screen.getByRole("button", { name: /Choose cards/ });
     expect(chip).toHaveTextContent("34 cards from Sci-fi films");
     expect(screen.getByRole("button", { name: "Start Losers stay · 9 min" })).toBeEnabled();
-    expect(screen.getByText("Leave any time — the game is kept.")).toBeInTheDocument();
+    expect(
+      screen.getByText("After your first pick, leave any time — the game is kept."),
+    ).toBeInTheDocument();
     await userEvent.click(chip);
     expect(onChooseCards).toHaveBeenCalled();
   });
@@ -119,7 +121,9 @@ describe("the game picker", () => {
     show({ count: 1 });
     expect(screen.getByText("Play needs at least 3 cards.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
-    expect(screen.queryByText("Leave any time — the game is kept.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("After your first pick, leave any time — the game is kept."),
+    ).not.toBeInTheDocument();
   });
 
   it("starts, cancels, and cannot start over too many cards or too few", async () => {
@@ -140,6 +144,21 @@ describe("the game picker", () => {
     expect(tile.querySelector(".play-tile__text > .play-tile__duels")).toHaveTextContent(
       "33 duels",
     );
+  });
+
+  // Designer D05: the narrow rows take the phone's short lines; the wide tiles keep the long ones.
+  it("gives each game the phone's short line beside its long one", () => {
+    show({ kind: "smart" });
+    const line = (name: RegExp, kind: "short" | "long") =>
+      screen
+        .getByRole("radio", { name })
+        .closest("label")!
+        .querySelector(`.play-tile__line--${kind}`);
+    expect(line(/Smart/, "short")).toHaveTextContent("Best tiers, fewer duels");
+    expect(line(/Smart/, "long")).toHaveTextContent(/^Asks only about cards/);
+    expect(line(/Losers stay/, "short")).toHaveTextContent("Everyone plays every round");
+    expect(line(/King of the hill/, "short")).toHaveTextContent("Winner stays · rough tiers");
+    expect(line(/Bracket/, "short")).toHaveTextContent("Knockout · rough tiers");
   });
 
   it("offers all games and their estimates on a board of 91", () => {

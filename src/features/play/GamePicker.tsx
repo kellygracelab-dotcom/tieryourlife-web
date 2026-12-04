@@ -9,12 +9,41 @@ import { estimate, gameProgress, type Resume } from "./game";
 import { gameName, startedText } from "./labels";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
 
-/** The games in the picker's order, smart first, with the app's icons. */
-const GAMES: readonly { kind: GameKind; icon: IconName; line: () => string }[] = [
-  { kind: "smart", icon: "auto_awesome", line: () => strings.play.smartLine },
-  { kind: "swiss", icon: "autorenew", line: () => strings.play.swissLine },
-  { kind: "hill", icon: "crown", line: () => strings.play.hillLine },
-  { kind: "bracket", icon: "account_tree", line: () => strings.play.bracketLine },
+/**
+ * The games in the picker's order, smart first, with the app's icons: the long
+ * line for the wide window's tiles, the phone's short one for the narrow rows
+ * (designer D05).
+ */
+const GAMES: readonly {
+  kind: GameKind;
+  icon: IconName;
+  line: () => string;
+  short: () => string;
+}[] = [
+  {
+    kind: "smart",
+    icon: "auto_awesome",
+    line: () => strings.play.smartLine,
+    short: () => strings.play.smartShort,
+  },
+  {
+    kind: "swiss",
+    icon: "autorenew",
+    line: () => strings.play.swissLine,
+    short: () => strings.play.swissShort,
+  },
+  {
+    kind: "hill",
+    icon: "crown",
+    line: () => strings.play.hillLine,
+    short: () => strings.play.hillShort,
+  },
+  {
+    kind: "bracket",
+    icon: "account_tree",
+    line: () => strings.play.bracketLine,
+    short: () => strings.play.bracketShort,
+  },
 ];
 
 interface GamePickerProps {
@@ -121,6 +150,7 @@ export function GamePicker({
           </Button>
         </>
       }
+      // A game is kept from its first answer on: one left before it is not (usePlay's keep, audit WU13).
       after={fits ? <p className="play-kept">{strings.play.kept}</p> : undefined}
     >
       <div className="play-choice">
@@ -159,7 +189,8 @@ export function GamePicker({
                       <span className="play-tile__badge">{strings.play.bestTiers}</span>
                     )}
                   </span>
-                  <span className="play-tile__line">{game.line()}</span>
+                  <span className="play-tile__line play-tile__line--long">{game.line()}</span>
+                  <span className="play-tile__line play-tile__line--short">{game.short()}</span>
                   {fits && (
                     <span className="play-tile__duels">
                       {plural(rough ? strings.play.duelsAbout : strings.play.duels, duels)}

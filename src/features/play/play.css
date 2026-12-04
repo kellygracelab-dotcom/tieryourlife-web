@@ -533,6 +533,11 @@
   color: var(--ink-dim);
 }
 
+/* The phone's short line is for the narrow rows; the wide tiles keep the long one. */
+.play-tile__line--short {
+  display: none;
+}
+
 .play-tile__duels {
   font: 400 12px/1.5 var(--font);
   color: var(--ink-dim);
@@ -544,7 +549,13 @@
   color: inherit;
 }
 
-/* Where two don't fit side by side, the games are rows: icon, name and line, time at the end. */
+/*
+ * Where two don't fit side by side, the games are rows: icon, name and line,
+ * time at the end. The time is the largest thing on a row, over the name, so
+ * the four games' lengths compare at a glance down the end column; the line
+ * is the phone's short one, the duels a caption under it, and the "Best
+ * tiers" badge goes, as Smart's short line already says it (designer D05).
+ */
 @media (max-width: 599px) {
   .play-tiles {
     grid-template-columns: minmax(0, 1fr);
@@ -558,6 +569,33 @@
     gap: 12px;
     min-height: 0;
     padding: 12px 16px;
+  }
+
+  .play-tile__text {
+    gap: 2px;
+  }
+
+  .play-tile__name {
+    font-size: 16px;
+  }
+
+  .play-tile__badge,
+  .play-tile__line--long {
+    display: none;
+  }
+
+  .play-tile__line--short {
+    display: block;
+  }
+
+  /*
+   * Beside a saved game's card the lead and the note on leaving are left out,
+   * as on the phone: the card says the game is kept, and the four games stay
+   * in view above the buttons.
+   */
+  .play-sheet:has(.play-saved:not(.play-saved--changed)) .play-sheet__subtitle,
+  .play-sheet:has(.play-saved:not(.play-saved--changed)) .play-kept {
+    display: none;
   }
 
   .play-tile__top {
@@ -579,8 +617,26 @@
   .play-tile__time {
     grid-column: 3;
     grid-row: 1;
-    font-size: 17px;
-    line-height: 1.2;
+    font-size: 22px;
+    line-height: 1.1;
+  }
+}
+
+/*
+ * A short window (a flip phone, a landscape laptop, a zoomed page): the
+ * picker scrolls as one, its buttons after the games instead of pinned under
+ * them, so the first game is whole on screen and the next ones show below it
+ * before Start is reached (audit WU06).
+ */
+@media (max-height: 640px) {
+  .dialog.play-sheet.play-sheet--wide {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .play-sheet--wide .play-sheet__scroll {
+    flex: none;
+    overflow: visible;
   }
 }
 
