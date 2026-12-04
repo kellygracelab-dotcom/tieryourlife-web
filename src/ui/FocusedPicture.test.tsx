@@ -76,4 +76,40 @@ describe("FocusedPicture", () => {
     expect(picture.style.height).toBe("240%");
     expect(picture.style.position).toBe("absolute");
   });
+  // Danylo, live, 04.12: a card moved to another row, or lifted under the
+  // pointer, is drawn anew, and its picture went grey until its load event.
+  it("draws a picture that has come again at once, placed at the size it came at", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      width: 160,
+      height: 100,
+    } as DOMRect);
+    const first = render(<FocusedPicture src="https://img/d.jpg" focus={null} loading="lazy" />);
+    const picture = first.container.querySelector("img")!;
+    Object.defineProperty(picture, "naturalWidth", { value: 1000 });
+    Object.defineProperty(picture, "naturalHeight", { value: 1500 });
+    fireEvent.load(picture);
+    first.unmount();
+    const again = render(<FocusedPicture src="https://img/d.jpg" focus={null} loading="lazy" />);
+    const drawn = again.container.querySelector("img")!;
+    expect(drawn.style.opacity).toBe("");
+    expect(drawn.style.top).toBe("-34%");
+    // In the browser already: asked for at once, not when a lazy picture's turn comes.
+    expect(drawn).not.toHaveAttribute("loading");
+    // Another address waits for its own load as before.
+    again.rerender(<FocusedPicture src="https://img/e.jpg" focus={null} loading="lazy" />);
+    expect(drawn.style.opacity).toBe("0");
+    expect(drawn).toHaveAttribute("loading", "lazy");
+  });
+
+  it("waits again for a picture that failed after it had come", () => {
+    const first = render(<FocusedPicture src="https://img/f.jpg" focus={null} />);
+    fireEvent.load(first.container.querySelector("img")!);
+    first.unmount();
+    const again = render(<FocusedPicture src="https://img/f.jpg" focus={null} />);
+    fireEvent.error(again.container.querySelector("img")!);
+    expect(again.container.querySelector("img")!.style.opacity).toBe("0");
+    again.unmount();
+    const third = render(<FocusedPicture src="https://img/f.jpg" focus={null} />);
+    expect(third.container.querySelector("img")!.style.opacity).toBe("0");
+  });
 });

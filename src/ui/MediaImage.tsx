@@ -12,30 +12,90 @@ import { useCoverSizes } from "./coverSizes";
 import { isTurnOpen, PictureTurn, screenPictureAsked } from "./pictureTurn";
 import { PrivatePictureOwner } from "./privatePictureOwner";
 import { privatePicturePath } from "../lib/privatePictureRef";
+import { pictureCame, pictureFailed } from "./picturesCome";
 
 type ImageProps = ComponentProps<"img">;
+
+/**
+ * One object address for each private picture's bytes while any image shows
+ * it, and a moment after: an image drawn again for the same picture (its card
+ * moved to another row, its ghost under the pointer) has it at once, the
+ * browser holding it already, rather than an empty frame while the bytes are
+ * read again and a new address made (Danylo, live, 04.12).
+ */
+const shared = new Map<
+  string,
+  { url: string; users: number; drop: ReturnType<typeof setTimeout> | null }
+>();
+/** How long an address no image shows is kept for one drawn again. */
+const SHARED_GRACE_MS = 5_000;
+
+/** The address shown for `path` now, held for one more image; undefined when there is none. */
+function holdShared(path: string): string | undefined {
+  const entry = shared.get(path);
+  if (entry === undefined) return undefined;
+  if (entry.drop !== null) clearTimeout(entry.drop);
+  entry.drop = null;
+  entry.users++;
+  return entry.url;
+}
+
+/** An address for `bytes`, held for one image: the one already shown for `path` if there is one. */
+function shareBytes(path: string, bytes: Blob): string {
+  const held = holdShared(path);
+  if (held !== undefined) return held;
+  const url = URL.createObjectURL(bytes);
+  shared.set(path, { url, users: 1, drop: null });
+  return url;
+}
+
+/** One image no longer shows `path`: its address goes a moment after the last one. */
+function releaseShared(path: string): void {
+  const entry = shared.get(path);
+  if (entry === undefined || --entry.users > 0) return;
+  entry.drop = setTimeout(() => {
+    if (shared.get(path) !== entry || entry.users > 0) return;
+    shared.delete(path);
+    URL.revokeObjectURL(entry.url);
+  }, SHARED_GRACE_MS);
+}
 
 function PrivateImage({ path, loading, ref, ...props }: ImageProps & { path: string }) {
   const owner = useContext(PrivatePictureOwner);
   const mine = owner !== null && path.startsWith("users/" + owner + "/pictures/");
   const image = useRef<HTMLImageElement>(null);
   useImperativeHandle(ref, () => image.current!, []);
-  const [src, setSrc] = useState<string>();
+  // The address already shown for this picture, from the first frame.
+  const [src, setSrc] = useState<string | undefined>(() =>
+    mine ? shared.get(path)?.url : undefined,
+  );
   useEffect(() => {
     if (!mine) return;
     let active = true;
-    let url: string | undefined;
+    let held = false;
+    const now = holdShared(path);
+    if (now !== undefined) {
+      held = true;
+      // The same address it was drawn with, unless one came since it was.
+      void Promise.resolve(now).then((url) => active && setSrc(url));
+    }
     async function load() {
       const { privatePictureBytes } = await import("../lib/privatePictureBytes");
       if (!active) return;
       const bytes = await privatePictureBytes(path);
       if (active && bytes) {
-        url = URL.createObjectURL(bytes);
-        setSrc(url);
+        held = true;
+        setSrc(shareBytes(path, bytes));
       }
     }
     let observer: IntersectionObserver | undefined;
-    if (loading === "lazy" && typeof IntersectionObserver !== "undefined" && image.current) {
+    // Shown already, there is nothing to read.
+    if (
+      !held &&
+      loading === "lazy" &&
+      typeof IntersectionObserver !== "undefined" &&
+      image.current
+    ) {
       observer = new IntersectionObserver(
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
@@ -46,11 +106,11 @@ function PrivateImage({ path, loading, ref, ...props }: ImageProps & { path: str
         { rootMargin: "400px" },
       );
       observer.observe(image.current);
-    } else void load();
+    } else if (!held) void load();
     return () => {
       active = false;
       observer?.disconnect();
-      if (url) URL.revokeObjectURL(url);
+      if (held) releaseShared(path);
       setSrc(undefined);
     };
   }, [mine, path, loading]);
@@ -90,12 +150,25 @@ function PublicImage({ ref, sizes, src, srcSet, ...props }: ImageProps) {
   );
 }
 
-export function MediaImage({ src, ...props }: ImageProps) {
+export function MediaImage({ src, onLoad, onError, ...props }: ImageProps) {
   const path = privatePicturePath(src);
-  if (path) return <PrivateImage key={path} {...props} path={path} />;
+  // Every picture that comes is remembered by the address it was asked by,
+  // so one drawn again there shows at once (picturesCome.ts).
+  const came: ImageProps["onLoad"] = (event) => {
+    if (src !== undefined) pictureCame(src);
+    onLoad?.(event);
+  };
+  const failed: ImageProps["onError"] = (event) => {
+    if (src !== undefined) pictureFailed(src);
+    onError?.(event);
+  };
+  if (path)
+    return <PrivateImage key={path} {...props} onLoad={came} onError={failed} path={path} />;
   return (
     <PublicImage
       {...props}
+      onLoad={came}
+      onError={failed}
       src={src === undefined ? undefined : mediaSrc(src)}
       srcSet={props.srcSet === undefined ? undefined : srcSetOnPicturesSite(props.srcSet)}
     />

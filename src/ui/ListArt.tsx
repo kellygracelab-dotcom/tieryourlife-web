@@ -12,6 +12,9 @@ import {
   gluedKey,
   gluedNow,
   glueLater,
+  lookCame,
+  lookOf,
+  type BoardLook,
   type Shape,
 } from "../lib/gluedCollage";
 
@@ -97,6 +100,17 @@ const lastCollage = new Map<string, string>();
 const collageBase = (url: string): string => url.split("?")[0] ?? url;
 const BARS_MAX = 5;
 
+/** A look's key, the same as the key of the picture that draws it on the tile. */
+const lookKey = (look: BoardLook): string =>
+  "glued" in look ? `glued-${look.glued}` : `collage-${look.src}`;
+
+/** What draws a look: a glued key's picture while this visit keeps it. */
+function offersOf(look: BoardLook): { src: string; srcSet?: string; sizes?: string } | null {
+  if (!("glued" in look)) return look;
+  const glued = gluedNow(look.glued);
+  return glued === null ? null : { src: glued };
+}
+
 // The feed shows the same thing the app does: the cover if there is one,
 // otherwise the first few card pictures, otherwise the author's palette.
 export function ListArt({
@@ -151,6 +165,46 @@ export function ListArt({
     const timer = setTimeout(() => setLeaving(null), FADED_IN_MS);
     return () => clearTimeout(timer);
   }, [leaving]);
+  // A board's own: how its tile last looked whole on this visit, standing in
+  // under a new look (its pictures changed: a card added or moved) until that
+  // has come and faded in, never the grey surface while it is looked for,
+  // glued or loaded (Danylo, live, 04.12).
+  const [stand, setStand] = useState<BoardLook | null>(() =>
+    glue === undefined ? null : lookOf(glue.owner, glue.board),
+  );
+  const [cameWhole, setCameWhole] = useState<BoardLook | null>(null);
+  useEffect(() => {
+    if (cameWhole === null) return;
+    const timer = setTimeout(() => setStand(cameWhole), FADED_IN_MS);
+    return () => clearTimeout(timer);
+  }, [cameWhole]);
+  const wholeCame = (look: BoardLook) => {
+    if (glue === undefined) return;
+    lookCame(glue.owner, glue.board, look);
+    setCameWhole((was) => (was !== null && lookKey(was) === lookKey(look) ? was : look));
+  };
+  /**
+   * The look standing in under the one keyed [now], or null: the last that
+   * came whole, or while that fades in, the one before it.
+   */
+  const standIn = (now: string | null) => {
+    const look = cameWhole !== null && lookKey(cameWhole) !== now ? cameWhole : stand;
+    if (look === null || lookKey(look) === now) return null;
+    const offers = offersOf(look);
+    return offers === null ? null : { key: lookKey(look), offers };
+  };
+  const standing = (stood: NonNullable<ReturnType<typeof standIn>>) => (
+    <FocusedPicture
+      key={stood.key}
+      className="art__picture art__shown art__before"
+      {...stood.offers}
+      focus={null}
+      onError={() => {
+        setStand(null);
+        setCameWhole(null);
+      }}
+    />
+  );
   const add = (set: typeof setLoaded, key: string) => () =>
     set((seen) => (seen.has(key) ? seen : new Set(seen).add(key)));
   const cells = previews.slice(0, MOSAIC_MAX).map((url, at) => ({
@@ -219,6 +273,19 @@ export function ListArt({
   }, [allIn, gluedAs]);
   const waiting = (keys: readonly string[]) =>
     keys.some((key) => !loaded.has(key) && !broken.has(key));
+  // The mosaic of a board's own has come whole (or as whole as it will):
+  // its look from now on, glued for the next time.
+  const mosaicCame =
+    gluedAs !== null &&
+    glued === null &&
+    !looking &&
+    cover === null &&
+    !waiting(cells.map(({ key: cell }) => cell));
+  useEffect(() => {
+    if (mosaicCame && gluedAs !== null) wholeCame({ glued: gluedAs });
+    // Its look is its key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mosaicCame, gluedAs]);
   const named = (label: string) =>
     decorative
       ? ({ "aria-hidden": true } as const)
@@ -259,17 +326,11 @@ export function ListArt({
         : leaving !== null && leaving !== src
           ? leaving
           : null;
+    // A board's own with no collage of this list shown before: its last look.
+    const stood =
+      before === null ? standIn(key) : { key: `collage-${before}`, offers: collageOffers(before) };
     const pictures = [
-      ...(before === null
-        ? []
-        : [
-            <FocusedPicture
-              key={`collage-${before}`}
-              className="art__picture art__shown art__before"
-              {...collageOffers(before)}
-              focus={null}
-            />,
-          ]),
+      ...(stood === null ? [] : [standing(stood)]),
       <FocusedPicture
         key={key}
         className={cellClass(key, "art__picture")}
@@ -281,6 +342,7 @@ export function ListArt({
           setLeaving(before);
           setShownCollage(src);
           lastCollage.set(collageBase(collage), src);
+          wholeCame(collageOffers(src));
         }}
         onError={() => (again ? setCollageFailed(collage) : setCollageMissed(collage))}
       />,
@@ -288,7 +350,7 @@ export function ListArt({
     return (
       <div
         className={
-          waiting([key]) && before === null ? "art art--collage art--waiting" : "art art--collage"
+          waiting([key]) && stood === null ? "art art--collage art--waiting" : "art art--collage"
         }
       >
         {pictures}
@@ -298,51 +360,79 @@ export function ListArt({
   // A board's mosaic glued on this device: one picture, no other loads.
   if (glued !== null && gluedAs !== null) {
     const shownKey = `glued-${gluedAs}`;
-    return (
-      <div
-        ref={box}
-        className={waiting([shownKey]) ? "art art--collage art--waiting" : "art art--collage"}
-      >
-        <FocusedPicture
-          key={shownKey}
-          className={cellClass(shownKey, "art__picture")}
-          src={glued}
-          focus={null}
-          onLoad={add(setLoaded, shownKey)}
-          onError={() => {
-            gluedBroken(gluedAs);
-            setGluedFailed(gluedAs);
-          }}
-        />
-      </div>
-    );
-  }
-  // Looking for it: the quiet surface a moment, so no picture is asked for in vain.
-  if (looking) return <div ref={box} className="art art--waiting" aria-hidden="true" />;
-  if (cells.length > 0 && !cells.every(({ key }) => broken.has(key))) {
+    const stood = standIn(shownKey);
     return (
       <div
         ref={box}
         className={
-          waiting(cells.map(({ key }) => key)) ? "art art--mosaic art--waiting" : "art art--mosaic"
+          waiting([shownKey]) && stood === null
+            ? "art art--collage art--waiting"
+            : "art art--collage"
         }
+      >
+        {[
+          ...(stood === null ? [] : [standing(stood)]),
+          <FocusedPicture
+            key={shownKey}
+            className={cellClass(shownKey, "art__picture")}
+            src={glued}
+            focus={null}
+            onLoad={() => {
+              add(setLoaded, shownKey)();
+              wholeCame({ glued: gluedAs });
+            }}
+            onError={() => {
+              gluedBroken(gluedAs);
+              setGluedFailed(gluedAs);
+            }}
+          />,
+        ]}
+      </div>
+    );
+  }
+  if (looking) {
+    // Looking for it: the board's last look meanwhile, or the quiet surface a
+    // moment, so no picture is asked for in vain.
+    const stood = standIn(gluedAs === null ? null : `glued-${gluedAs}`);
+    return stood === null ? (
+      <div ref={box} className="art art--waiting" aria-hidden="true" />
+    ) : (
+      <div ref={box} className="art art--collage">
+        {[standing(stood)]}
+      </div>
+    );
+  }
+  if (cells.length > 0 && !cells.every(({ key }) => broken.has(key))) {
+    const coming = waiting(cells.map(({ key }) => key));
+    // A board's last look stays whole until the new mosaic has come whole:
+    // its pictures show together, not one by one over the old.
+    const stood = glue === undefined ? null : standIn(gluedAs === null ? null : `glued-${gluedAs}`);
+    const hold = stood !== null && coming;
+    return (
+      <div
+        ref={box}
+        className={coming && stood === null ? "art art--mosaic art--waiting" : "art art--mosaic"}
         data-count={cells.length}
       >
-        {cells.map(({ url, key, focus: cell }) => (
-          <FocusedPicture
-            key={key}
-            className={cellClass(key, "art__cell")}
-            // A cell is a sixth of a tile: its card's small copy, not the original
-            // (a board's own keeps the original, glued from the browser's cache).
-            {...(glue === undefined
-              ? { ...sizedFor(url, CELL_BOX), sizes: CELL_SIZES }
-              : { src: url })}
-            focus={cell}
-            {...asked}
-            onLoad={add(setLoaded, key)}
-            onError={add(setBroken, key)}
-          />
-        ))}
+        {[
+          ...cells.map(({ url, key, focus: cell }) => (
+            <FocusedPicture
+              key={key}
+              className={hold ? "art__cell" : cellClass(key, "art__cell")}
+              // A cell is a sixth of a tile: its card's small copy, not the original
+              // (a board's own keeps the original, glued from the browser's cache).
+              {...(glue === undefined
+                ? { ...sizedFor(url, CELL_BOX), sizes: CELL_SIZES }
+                : { src: url })}
+              focus={cell}
+              {...asked}
+              onLoad={add(setLoaded, key)}
+              onError={add(setBroken, key)}
+            />
+          )),
+          // Last, so the mosaic's places count its pictures only.
+          ...(stood === null ? [] : [standing(stood)]),
+        ]}
       </div>
     );
   }
