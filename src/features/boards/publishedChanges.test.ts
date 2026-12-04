@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { renderHook, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { PublishedList } from "../../api/types";
 import { addToPool, liveItems, moveItem, newBoard, rankedTiers, rename, type Board } from "./model";
 import { publishRequestOf } from "./publish";
-import { changesAgainst, sameAsPublished } from "./publishedChanges";
+import { changesAgainst, sameAsPublished, usePublishedChanges } from "./publishedChanges";
 
 const uids = () => {
   let n = 0;
@@ -213,3 +214,20 @@ describe("sameAsPublished", () => {
 });
 
 const request = (b: Board) => publishRequestOf(b)!.items;
+
+it("compares later edits to the same fetched list when an already-edited board is reopened", async () => {
+  const original = { ...board(), category: "film_tv", publishedId: "L1", publishedEditedAt: 2 };
+  const load = vi.fn().mockResolvedValue(await published(original));
+  const changed = rename(original, "Another title", 3);
+  const { result, rerender } = renderHook(
+    (draft: Board) => usePublishedChanges(draft, true, load),
+    { initialProps: changed },
+  );
+  await waitFor(() => expect(result.current.count).toBe(0));
+  expect(result.current.sameAt).toBeNull();
+  rerender(rename(changed, original.title, 4));
+  await waitFor(() => expect(result.current.sameAt).toBe(4));
+  rerender(rename(changed, "A newer edit", 5));
+  expect(result.current.sameAt).toBeNull();
+  expect(load).toHaveBeenCalledTimes(1);
+});

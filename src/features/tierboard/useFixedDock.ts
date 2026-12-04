@@ -1,13 +1,8 @@
 import { useEffect, useState, type RefObject } from "react";
 import type { DragState } from "./drag";
 
-/** The band above the dock's edge, and under the header, where a dragged card scrolls the page. */
-export const EDGE_ZONE = 56;
-/** The most the page moves per frame, at the very edge. */
-export const EDGE_SPEED = 14;
-/** Faster toward the edge: depth 0 at the band's inner side, 1 at the edge. */
-export const edgeSpeed = (depth: number): number =>
-  EDGE_SPEED * Math.min(1, Math.max(0, depth)) ** 2;
+import { boardEdges, scrollAt } from "./edgeScroll";
+export { EDGE_SPEED, EDGE_ZONE, edgeSpeed } from "./edgeScroll";
 
 /** The browser's pieces the dock watches with; jsdom has none of them, a test hands in fakes. */
 export interface DockEnv {
@@ -108,30 +103,13 @@ export function useFixedDock({
     if (!dragging || el === null || nextFrame === undefined || cancelFrame === undefined) return;
     const position = getComputedStyle(el).position;
     if (position !== "fixed" && position !== "sticky") return;
-    const footEdge = () =>
-      position === "fixed" ? el.getBoundingClientRect().top : window.innerHeight;
-    const bar = document.querySelector<HTMLElement>(".top");
-    const head = document.querySelector<HTMLElement>(".list-head");
-    const topEdge = () =>
-      Math.max(
-        bar?.getBoundingClientRect().bottom ?? 0,
-        head !== null && getComputedStyle(head).position === "sticky"
-          ? head.getBoundingClientRect().bottom
-          : 0,
-      );
+    const edges = boardEdges(el);
     let frame = 0;
     const tick = () => {
       const now = dragNow();
       if (now.phase === "dragging") {
-        const y = now.at.y;
-        const bottom = footEdge();
-        const top = topEdge();
-        let speed = 0;
-        if (y < bottom && y >= bottom - EDGE_ZONE) {
-          speed = edgeSpeed((y - (bottom - EDGE_ZONE)) / EDGE_ZONE);
-        } else if (y <= top + EDGE_ZONE) {
-          speed = -edgeSpeed((top + EDGE_ZONE - y) / EDGE_ZONE);
-        }
+        const { top, bottom } = edges();
+        const speed = scrollAt(now.at.y, top, bottom);
         if (speed !== 0) {
           const before = window.scrollY;
           window.scrollBy(0, speed);

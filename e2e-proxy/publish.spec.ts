@@ -56,6 +56,73 @@ async function listHref(page: Page, title: string): Promise<string> {
 const listsTitled = async (title: string) =>
   (await stored("publishedLists")).filter((doc) => text(doc, "title") === title);
 
+test("Update follows the published content after moves, Undo and a new successful publication", async ({
+  page,
+}) => {
+  const title = `QA sequels ${Date.now()}`;
+  const second = title + " revised";
+  await signIn(page, person("WebQA"));
+  await newBoard(page, title, ["First film", "Second film"]);
+  await openPublish(page);
+  await setCategory(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+  await acceptRules(page);
+  await upToDate(page);
+  const update = page.locator(".list-head .publish-button").filter({ hasText: "Update" });
+  const edit = async (value: string) => {
+    await page.getByRole("button", { name: "Edit list name" }).click();
+    const field = page.getByRole("textbox", { name: "Title" });
+    await field.fill(value);
+    await field.press("Enter");
+  };
+  const moveS = async (direction: "Up" | "Down") => {
+    const band = page.locator(".tier__band").filter({ has: page.getByText("S", { exact: true }) });
+    await band.locator(".tier__edit").press("Alt+Arrow" + direction);
+  };
+  const labels = page.locator(".board > .tier .tier__label");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+
+  await moveS("Down");
+  await expect(labels.nth(1)).toHaveText("S");
+  await expect(update).toBeVisible();
+  await moveS("Up");
+  await upToDate(page);
+  await moveS("Down");
+  await expect(update).toBeVisible();
+  await undo.click();
+  await expect(labels.first()).toHaveText("S");
+  await upToDate(page);
+
+  await page.getByRole("button", { name: "First film", exact: true }).click();
+  await page.keyboard.press("1");
+  await expect(
+    page.getByRole("list", { name: "S", exact: true }).getByRole("button", { name: "First film" }),
+  ).toBeVisible();
+  await expect(update).toBeVisible();
+  await undo.click();
+  await expect(
+    page.locator(".pool").getByRole("button", { name: "First film", exact: true }),
+  ).toBeVisible();
+  await upToDate(page);
+
+  await edit(second);
+  await expect(update).toBeVisible();
+  await edit(title);
+  await upToDate(page);
+  await edit(second);
+  await moveS("Down");
+  await undo.click();
+  await expect(labels.first()).toHaveText("S");
+  await expect(update).toBeVisible();
+  await update.click();
+  await upToDate(page);
+  await expect.poll(async () => (await listsTitled(second)).length).toBe(1);
+  await edit(title);
+  await expect(update).toBeVisible();
+  await edit(second);
+  await upToDate(page);
+});
+
 test("publishes, is read by a guest, sends an update and takes it down", async ({
   page,
   browser,

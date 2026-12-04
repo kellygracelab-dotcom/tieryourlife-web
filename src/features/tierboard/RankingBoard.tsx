@@ -676,7 +676,7 @@ export function RankingBoard({
   // On a phone the cards fill each row's width (Designer, 28.11); a strip scrolls instead.
   useRowFill(boardBox, !strip);
   const tierEditing = edit?.owner?.tiers;
-  const tierMove = useTierMove(boardBox, tierEditing);
+  const tierMove = useTierMove(boardBox, poolBox, tierEditing);
 
   // The pool's place on a wide screen, and what the page lends the board: a
   // slot in its header for the bar while the pool is docked under the board.

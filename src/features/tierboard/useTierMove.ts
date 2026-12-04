@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { MOUSE_SLOP, TOUCH_SLOP } from "./drag";
+import { boardEdges, EDGE_SPEED, scrollAt } from "./edgeScroll";
 import { indexAt, middlesOf } from "./tierDrag";
 
 /** The owner's hold on the tiers themselves, from the board. */
@@ -60,10 +61,12 @@ export interface TierMove {
  */
 export function useTierMove(
   board: RefObject<HTMLElement | null>,
+  pool: RefObject<HTMLElement | null>,
   editing: TierEditing | undefined,
 ): TierMove {
   const [lift, setLift] = useState<Lift | null>(null);
   const press = useRef<Press | null>(null);
+  const pointer = useRef({ x: 0, y: 0 });
   const carried = useRef<Lift | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -78,54 +81,62 @@ export function useTierMove(
   }, []);
 
   const begin = useCallback(
-    (held: Press) => {
-      const rows = [...(board.current?.querySelectorAll(":scope > [data-drop^='tier:']") ?? [])];
+    (held: Press, element: HTMLElement | null) => {
+      if (element === null) return;
+      const rows = [...element.querySelectorAll(":scope > [data-drop^='tier:']")];
       const row = rows[held.tier];
-      if (board.current === null || row === undefined) return;
+      if (row === undefined) return;
       held.lifted = true;
-      const gap = parseFloat(getComputedStyle(board.current).rowGap) || 0;
+      const gap = parseFloat(getComputedStyle(element).rowGap) || 0;
       show({
         tier: held.tier,
-        startY: held.y,
+        startY: held.y + window.scrollY,
         dy: 0,
         target: held.tier,
-        middles: middlesOf(rows),
+        middles: middlesOf(rows).map((middle) => middle + window.scrollY),
         step: row.getBoundingClientRect().height + gap,
       });
       if (held.touch) navigator.vibrate?.(10);
     },
-    [board, show],
+    [show],
   );
 
-  const onPointerDown = useCallback(
-    (tier: number) => (event: ReactPointerEvent<HTMLElement>) => {
-      if (editing === undefined || event.button !== 0) return;
-      // The band's own buttons are pressed, not held.
-      if (event.target instanceof Element && event.target.closest("button") !== null) return;
-      const held: Press = {
-        tier,
-        pointerId: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        touch: (event.pointerType ?? "mouse") !== "mouse",
-        lifted: false,
-      };
-      press.current = held;
-      stopTimer();
-      if (held.touch) {
-        timer.current = setTimeout(() => {
-          if (press.current === held) begin(held);
-        }, TIER_HOLD_MS);
-      }
-    },
-    [begin, editing, stopTimer],
-  );
+  const onPointerDown = (tier: number) => (event: ReactPointerEvent<HTMLElement>) => {
+    if (editing === undefined || event.button !== 0 || press.current !== null) return;
+    // The band's own buttons are pressed, not held.
+    if (event.target instanceof Element && event.target.closest("button") !== null) return;
+    const held: Press = {
+      tier,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      touch: (event.pointerType ?? "mouse") !== "mouse",
+      lifted: false,
+    };
+    press.current = held;
+    pointer.current = { x: held.x, y: held.y };
+    stopTimer();
+    if (held.touch) {
+      timer.current = setTimeout(() => {
+        if (press.current === held) begin(held, board.current);
+      }, TIER_HOLD_MS);
+    }
+  };
+
+  const positionAtPointer = useCallback(() => {
+    const row = carried.current;
+    if (row === null) return;
+    const pageY = pointer.current.y + window.scrollY;
+    const dy = pageY - row.startY;
+    if (dy !== row.dy) show({ ...row, dy, target: indexAt(pageY, row.middles, row.tier) });
+  }, [show]);
 
   useEffect(() => {
     if (editing === undefined) return;
     const onMove = (event: PointerEvent) => {
       const held = press.current;
       if (held === null || event.pointerId !== held.pointerId) return;
+      pointer.current = { x: event.clientX, y: event.clientY };
       if (!held.lifted) {
         const moved = Math.hypot(event.clientX - held.x, event.clientY - held.y);
         if (held.touch) {
@@ -137,15 +148,9 @@ export function useTierMove(
           return;
         }
         if (moved <= MOUSE_SLOP) return;
-        begin(held);
+        begin(held, board.current);
       }
-      const now = carried.current;
-      if (now === null) return;
-      show({
-        ...now,
-        dy: event.clientY - now.startY,
-        target: indexAt(event.clientY, now.middles, now.tier),
-      });
+      positionAtPointer();
     };
     const onUp = (event: PointerEvent) => {
       const held = press.current;
@@ -160,11 +165,17 @@ export function useTierMove(
       }
       editing.open(held.tier);
     };
-    const onCancel = (event: PointerEvent) => {
-      if (press.current === null || event.pointerId !== press.current.pointerId) return;
+    const cancel = () => {
+      if (press.current === null) return;
       stopTimer();
       press.current = null;
       show(null);
+    };
+    const onCancel = (event: PointerEvent) => {
+      if (event.pointerId === press.current?.pointerId) cancel();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancel();
     };
     // A long press is the phone's menu for the text under it; on a band it is a lift.
     const onContextMenu = (event: MouseEvent) => {
@@ -173,18 +184,50 @@ export function useTierMove(
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("blur", cancel);
+    window.addEventListener("keydown", onKeyDown);
     window.addEventListener("contextmenu", onContextMenu);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("contextmenu", onContextMenu);
     };
-  }, [begin, editing, show, stopTimer]);
+  }, [begin, board, editing, positionAtPointer, show, stopTimer]);
 
   // While a tier is carried the page must not scroll under the finger; a
   // listener that may cancel slows every scroll, so it lives only that long.
   const carrying = lift !== null;
+  useEffect(() => {
+    const rows = board.current;
+    if (!carrying || rows === null || typeof requestAnimationFrame === "undefined") return;
+    const edges = boardEdges(pool.current);
+    let frame = 0;
+    let previousTime = performance.now();
+    const tick = (time: number) => {
+      if (!press.current?.lifted) return;
+      const frames = Math.max(0, Math.min(2, (time - previousTime) / (1000 / 60)));
+      previousTime = time;
+      const { x, y } = pointer.current;
+      const box = rows.getBoundingClientRect();
+      const { top, bottom } = edges();
+      if (x >= box.left && x <= box.right && y >= 0 && y <= bottom) {
+        const speed = (y === bottom ? EDGE_SPEED : scrollAt(y, top, bottom)) * frames;
+        const distance =
+          speed > 0
+            ? Math.min(speed, Math.max(0, box.bottom - bottom))
+            : Math.max(speed, Math.min(0, box.top - top));
+        if (distance !== 0) window.scrollBy(0, distance);
+      }
+      positionAtPointer();
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [board, carrying, pool, positionAtPointer]);
+
   useEffect(() => {
     if (!carrying) return;
     const onTouchMove = (event: TouchEvent) => event.preventDefault();
