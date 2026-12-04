@@ -13,6 +13,13 @@ import { shortCredit } from "./shortCredit";
  */
 export const TILE_WAIT_MS = 8_000;
 
+/**
+ * A result that is a card of the list: picked just now from these answers, or
+ * on the list before (audit D04). Each says so in words on its picture, so a
+ * tick is never left to mean "selected" or "added" or "there already".
+ */
+export type Added = "now" | "before" | null;
+
 /** One picture the catalogues found, to be picked: the add box's and a pasted name's. */
 export function PictureTile({
   found,
@@ -21,7 +28,7 @@ export function PictureTile({
   onPick,
 }: {
   found: FoundPicture;
-  added: boolean;
+  added: Added;
   busy: boolean;
   onPick: () => void;
 }) {
@@ -60,10 +67,10 @@ export function PictureTile({
       type="button"
       className="cards__pick"
       onClick={() => {
-        if (!added && !busy) onPick();
+        if (added === null && !busy) onPick();
       }}
-      aria-disabled={added || busy}
-      aria-pressed={added}
+      aria-disabled={added !== null || busy}
+      aria-pressed={added !== null}
       aria-busy={busy || undefined}
     >
       {/* A calm shimmer while it comes, then a short fade (as list covers do). */}
@@ -82,7 +89,14 @@ export function PictureTile({
           onLoad={() => setLoaded(true)}
           onError={() => setBroken(true)}
         />
-        {added && <Icon name="check" className="cards__pick-tick" />}
+        {added !== null && (
+          <span className={`cards__pick-mark cards__pick-mark--${added}`}>
+            <Icon name="check" />
+            <span className="cards__pick-mark-text">
+              {added === "now" ? strings.new.pickedNow : strings.new.pickedBefore}
+            </span>
+          </span>
+        )}
       </span>
       <span className="cards__pick-title">{found.title}</span>
       {line !== "" && <span className="cards__pick-sub">{line}</span>}

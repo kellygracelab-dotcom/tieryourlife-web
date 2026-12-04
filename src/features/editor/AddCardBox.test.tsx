@@ -367,6 +367,72 @@ describe("AddCardBox", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  // Audit D04: a tick alone could mean selected, added now or on the list before.
+  it("says Added on a result picked now, and In the list on a card the list had", async () => {
+    const find = vi.fn<FindPictures>(async () =>
+      page([
+        picture("anilist:20", { title: "Naruto" }),
+        picture("anilist:21", { title: "Naruto Shippuden" }),
+      ]),
+    );
+    const items: EditorItem[] = [
+      { key: "anilist:20", title: "Naruto", imageUrl: "https://img.test/x.jpg", pictureId: null },
+    ];
+    const dispatch = vi.fn<(action: EditorAction) => void>();
+    const session: Session = {
+      account: { kind: "signedIn", uid: "u1", displayName: null, photoUrl: null },
+      signIn: async () => ({ kind: "failed" as const, code: "test" }),
+      signOut: async () => undefined,
+      refresh: () => undefined,
+    };
+    const box = (now: EditorItem[]) => (
+      <SessionContext.Provider value={session}>
+        <AddCardBox items={now} dispatch={dispatch} find={find} upload={vi.fn<Upload>()} />
+      </SessionContext.Provider>
+    );
+    const { rerender } = render(box(items));
+    await typeAndWait("naruto");
+    const before = screen.getByRole("button", { name: /^In the listNaruto(?! Shippuden)/ });
+    expect(before).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Added")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /Shippuden/ }));
+    rerender(
+      box([
+        ...items,
+        { key: "anilist:21", title: "Naruto Shippuden", imageUrl: null, pictureId: null },
+      ]),
+    );
+    const now = screen.getByRole("button", { name: /Shippuden/ });
+    expect(now).toHaveAttribute("aria-pressed", "true");
+    expect(now).toHaveTextContent(/checkAdded/);
+    expect(before).toHaveTextContent(/checkIn the list/);
+
+    // Words cleared, the search starts over: what was added is on the list now.
+    fireEvent.change(screen.getByRole("textbox", { name: "Add a card" }), {
+      target: { value: "" },
+    });
+    await typeAndWait("naruto");
+    expect(screen.getByRole("button", { name: /Shippuden/ })).toHaveTextContent(/checkIn the list/);
+    expect(screen.queryByText("Added")).toBeNull();
+  });
+
+  // Audit D12: the picture's link has its own words, and the bulk paste is named for names.
+  it("keeps the picture link hint under the field, and names the bulk paste for names", async () => {
+    const find = vi.fn<FindPictures>(async () => page([picture("anilist:20")]));
+    setup({ find });
+    const hint = "Paste a picture link into the search field: the card takes that picture.";
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    const paste = screen.getByRole("button", { name: "Paste names as a list" });
+    expect(paste.querySelector(".ms")).toHaveTextContent("content_paste");
+    expect(
+      screen.getByRole("button", { name: "Upload images" }).querySelector(".ms"),
+    ).toHaveTextContent("upload");
+    // Typing does not take it away, as it does the placeholder.
+    await typeAndWait("naruto");
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
   it("puts a web picture on its card at once from its preview, its own copy taking its place when kept", async () => {
     const find = vi.fn<FindPictures>(async () =>
       page([
@@ -579,6 +645,67 @@ describe("AddCardBox", () => {
     expect(screen.queryByText("Looking in more places…")).toBeNull();
   });
 
+  // Audit BU06: the whole search failing after the quick answer is no "nothing found".
+  it("says the search could not finish, keeping the quick answer, with Try again", async () => {
+    let fails = true;
+    const find = vi.fn<FindPictures>(async ({ quick }) => {
+      if (quick === true) return page([], { rest: true });
+      if (fails) throw new Error("slow catalogue down");
+      return page([
+        picture("openlibrary:1", { title: "Dune", source: "openlibrary", kind: "book" }),
+      ]);
+    });
+    setup({ find, category: "books" });
+    await typeAndWait("dune");
+    expect(
+      screen.getByText("Couldn’t finish the search. There may be more pictures."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/nothing by that name/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Search everywhere" })).toBeNull();
+    fails = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /Dune/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn’t finish/)).toBeNull();
+    expect(find).toHaveBeenLastCalledWith({ q: "dune", scope: "books", web: false, page: 1 });
+  });
+
+  // Audit BU11: a next page refused, the searches used up, says when it comes.
+  it("says when the next page may come, and offers it again then", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const retryAt = Date.now() + 10 * 60_000;
+    let limited = true;
+    const find = vi.fn<FindPictures>(async ({ page: at }) => {
+      if (at === 1) return page([picture("anilist:1", { title: "One" })], { hasMore: true });
+      if (limited) throw new ApiFailure({ kind: "searchLimit", retryAt });
+      return page([picture("anilist:2", { title: "Two" })]);
+    });
+    setup({ find });
+    fireEvent.change(screen.getByRole("textbox", { name: "Add a card" }), {
+      target: { value: "naruto" },
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(LOOKUP_DEBOUNCE_MS + 10);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    });
+    expect(screen.getByText(/^Too many picture searches\. More pictures at /)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /One/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show more" })).toBeDisabled();
+    limited = false;
+    await act(async () => {
+      vi.advanceTimersByTime(10 * 60_000);
+    });
+    expect(screen.queryByText(/More pictures at/)).toBeNull();
+    const more = screen.getByRole("button", { name: "Show more" });
+    expect(more).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(more);
+    });
+    expect(screen.getByRole("button", { name: /Two/ })).toBeInTheDocument();
+    expect(find).toHaveBeenLastCalledWith({ q: "naruto", scope: "anime", web: false, page: 2 });
+  });
+
   it("finds nothing anywhere without another button to press, and names a catalogue that is down", async () => {
     let fail = false;
     const find = vi.fn<FindPictures>(async () => {
@@ -779,7 +906,7 @@ describe("AddCardBox", () => {
       ]),
     );
     const { dispatch } = setup({ find });
-    await userEvent.click(screen.getByRole("button", { name: "Paste a list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Paste a list" }), {
       target: { value: "Naruto" },
     });
@@ -813,7 +940,7 @@ describe("AddCardBox", () => {
       return page([picture(`anilist:${q}`, { title: q })]);
     });
     const { dispatch } = setup({ find });
-    await userEvent.click(screen.getByRole("button", { name: "Paste a list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Paste a list" }), {
       target: { value: "Naruto\nBleach" },
     });
@@ -893,7 +1020,7 @@ describe("AddCardBox, with a busy catalogue", () => {
       )
       .mockResolvedValue(page([picture("anilist:20", { title: "Naruto" })]));
     const { dispatch } = setup({ find });
-    fireEvent.click(screen.getByRole("button", { name: "Paste a list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
     const field = screen.getByRole("textbox", { name: "Paste a list" });
     fireEvent.change(field, { target: { value: "Naruto" } });
     await act(async () => {

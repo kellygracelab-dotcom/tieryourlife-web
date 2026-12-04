@@ -161,7 +161,11 @@ test("New list opens a new board, where the list is made", async ({ page, hasTou
   } else {
     // In the window, not below it: the only way to add cards to an empty list here.
     await expect(page.getByRole("heading", { name: "Cards left · 0" })).toBeInViewport();
-    await expect(page.getByText("Add cards by name, or search the catalogue.")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Add cards by name or from the catalogue, or paste a picture link into the field.",
+      ),
+    ).toBeVisible();
   }
   if (hasTouch) await expect(add).toBeFocused();
   await expect(add).toBeInViewport();

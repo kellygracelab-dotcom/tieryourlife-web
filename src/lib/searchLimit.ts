@@ -54,6 +54,12 @@ export const searchLimitText = (retryAt: number | null, now?: number): string =>
     ? strings.new.searchLimitSoon
     : fill(strings.new.searchLimit, { time: searchAgainAt(retryAt, now) });
 
+/** "Too many picture searches. More pictures at 14:00.": the next page, refused, when it may be asked again. */
+export const moreLimitText = (retryAt: number | null, now?: number): string =>
+  retryAt === null
+    ? strings.new.searchLimitSoon
+    : fill(strings.new.moreLimit, { time: searchAgainAt(retryAt, now) });
+
 /** "3 cards came without pictures: too many picture searches. Search again at 14:00." */
 export const pasteLimitText = (unanswered: number, retryAt: number | null, now?: number): string =>
   retryAt === null || unanswered === 0

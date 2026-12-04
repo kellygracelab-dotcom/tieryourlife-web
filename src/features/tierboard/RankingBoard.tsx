@@ -792,6 +792,11 @@ export function RankingBoard({
         <Icon name="search" />
         <span>{strings.new.firstField}</span>
       </button>
+      {/* A picture's own link goes in that field too, as the sheet's line under it says (audit D12). */}
+      <p className="cards__note cards__link-hint">
+        <Icon name="link" />
+        <span>{strings.new.linkHint}</span>
+      </p>
       <div className="first-cards__chips">
         <button type="button" className="first-cards__chip" onClick={() => openSheetFor("upload")}>
           <Icon name="upload" />

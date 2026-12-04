@@ -33,7 +33,7 @@ import { nameOfFile, type Incoming } from "../../lib/incoming";
 import { busyText, refusedText, waitingText } from "./linkText";
 import { LIMITS, type EditorAction, type EditorItem } from "./model";
 import { LOOKUP_DEBOUNCE_MS, usePictures, type FindPictures } from "./usePictures";
-import { searchLimitText } from "../../lib/searchLimit";
+import { moreLimitText, searchLimitText } from "../../lib/searchLimit";
 import { PasteBox, PasteNote, type PasteOutcome } from "./PasteBox";
 import type { FindPictureBatch } from "./pasteBatch";
 import { scopeName, scopesFrom, sourcesOf } from "./pictureNames";
@@ -231,6 +231,10 @@ export function AddCardBox({
   }
 
   const name = typed.trim();
+  // The results picked from the words in the field, until it is emptied: each
+  // reads Added on its picture, and a card the list had before reads In the list (audit D04).
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  if (name === "" && picked.size > 0) setPicked(new Set());
   const words = linkTyped === null ? typed : "";
   const web = everywhere !== null && everywhere === name;
   const { state: found, more, retry } = usePictures(words, scope, web, find);
@@ -496,6 +500,7 @@ export function AddCardBox({
         // Kept on the card, and sent back when it publishes (CONTRACT, PictureHit).
         ...(picture.attribution === null ? {} : { attribution: picture.attribution }),
       });
+      setPicked((now) => new Set(now).add(picture.id));
       picturePicked(picture.source, at);
       return;
     }
@@ -518,6 +523,7 @@ export function AddCardBox({
       // The page it stands on goes out with the publication (CONTRACT, Picture attribution).
       ...(picture.attribution === null ? {} : { attribution: picture.attribution }),
     });
+    setPicked((now) => new Set(now).add(picture.id));
     picturePicked(picture.source, at);
     // A picture too big to copy, or no picture where it lives, has the
     // smaller copy the answers showed (Danylo, 24.11: one shown in the
@@ -637,6 +643,13 @@ export function AddCardBox({
             />
           )}
         </div>
+        {/* The placeholder's "paste a picture link" goes once typing starts; this stays (audit D12). */}
+        {draft === null && (
+          <p className="cards__note cards__link-hint">
+            <Icon name="link" />
+            <span>{strings.new.linkHint}</span>
+          </p>
+        )}
         {showing && draft !== null && (
           <div className="cards__found cards__found--draft">
             <DraftCard
@@ -707,20 +720,23 @@ export function AddCardBox({
                   </span>
                 </p>
               ))}
-            {found.status === "ready" && found.items.length === 0 && !found.filling && (
-              <div className="cards__empty">
-                <p className="cards__note">
-                  {scope === "all"
-                    ? strings.new.nothingFound
-                    : fill(strings.new.nothingIn, { scope: scopeName(scope) })}
-                </p>
-                {!(scope === "all" && web) && (
-                  <Button variant="outlined" onClick={lookEverywhere}>
-                    {strings.new.lookEverywhere}
-                  </Button>
-                )}
-              </div>
-            )}
+            {found.status === "ready" &&
+              found.items.length === 0 &&
+              !found.filling &&
+              found.unfinished === undefined && (
+                <div className="cards__empty">
+                  <p className="cards__note">
+                    {scope === "all"
+                      ? strings.new.nothingFound
+                      : fill(strings.new.nothingIn, { scope: scopeName(scope) })}
+                  </p>
+                  {!(scope === "all" && web) && (
+                    <Button variant="outlined" onClick={lookEverywhere}>
+                      {strings.new.lookEverywhere}
+                    </Button>
+                  )}
+                </div>
+              )}
             {found.status === "ready" && webSignIn && !signedIn && (
               <div className="cards__notice cards__notice--sign-in" role="status">
                 <Icon name="info" />
@@ -744,7 +760,9 @@ export function AddCardBox({
                     <PictureTile
                       key={picture.id}
                       found={picture}
-                      added={added.has(picture.id)}
+                      added={
+                        added.has(picture.id) ? (picked.has(picture.id) ? "now" : "before") : null
+                      }
                       busy={false}
                       onPick={() => addFound(picture, at)}
                     />
@@ -752,7 +770,13 @@ export function AddCardBox({
                 </div>
                 {found.next !== null && (
                   <div className="cards__more">
-                    <Button onClick={more} disabled={found.more}>
+                    {/* A next page refused, the searches used up: the time it comes, then More again (audit BU11). */}
+                    {found.moreLimit !== undefined && (
+                      <p className="cards__note" role="status">
+                        {moreLimitText(found.moreLimit.retryAt)}
+                      </p>
+                    )}
+                    <Button onClick={more} disabled={found.more || found.moreLimit !== undefined}>
                       {strings.feed.more}
                     </Button>
                   </div>
@@ -763,6 +787,25 @@ export function AddCardBox({
               <p className="cards__note" role="status">
                 {strings.new.lookingFurther}
               </p>
+            )}
+            {/* The whole search failed after the quick answer: no "nothing found" (audit BU06). */}
+            {found.status === "ready" && found.unfinished !== undefined && (
+              <div className="cards__empty">
+                {found.unfinished.limit === undefined ? (
+                  <>
+                    <p className="cards__note" role="status">
+                      {strings.new.searchUnfinished}
+                    </p>
+                    <Button variant="outlined" onClick={retry}>
+                      {strings.new.tryAgain}
+                    </Button>
+                  </>
+                ) : (
+                  <p className="cards__note" role="status">
+                    {searchLimitText(found.unfinished.limit.retryAt)}
+                  </p>
+                )}
+              </div>
             )}
             {/* A mouse in the dock's wide panel reads this instead of the button (artboard 23). */}
             <p className="cards__note cards__pick-hint">{fill(strings.new.pickHint, { name })}</p>

@@ -1296,7 +1296,11 @@ describe("BoardPage: a new board", () => {
     // On a computer the box takes the cursor at once; the name waits for a click (Danylo, 25.11).
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Cards left · 0" })).toBeInTheDocument();
-    expect(screen.getByText("Add cards by name, or search the catalogue.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Add cards by name or from the catalogue, or paste a picture link into the field.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/All \d+ placed/)).toBeNull();
     // jsdom's window is wide: there the box stands in the pool, with nothing behind a chip.
     expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
@@ -1304,7 +1308,11 @@ describe("BoardPage: a new board", () => {
     await vi.waitFor(() => expect(field).toHaveFocus());
     await userEvent.type(field, "Heat{Enter}");
     expect(screen.getByRole("heading", { name: "1 card left" })).toBeInTheDocument();
-    expect(screen.queryByText("Add cards by name, or search the catalogue.")).toBeNull();
+    expect(
+      screen.queryByText(
+        "Add cards by name or from the catalogue, or paste a picture link into the field.",
+      ),
+    ).toBeNull();
     expect(screen.getByRole("textbox", { name: "Add a card" })).toBeInTheDocument();
   });
 
