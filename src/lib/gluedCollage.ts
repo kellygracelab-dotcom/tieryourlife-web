@@ -3,7 +3,8 @@
  * BRIEF, steps 2 and 3, 24.11.2026): Your lists showed up to six pictures for
  * every board without a cover of its own, each its own load. The first time
  * a tile's pictures have all come, they are drawn once on a canvas as the
- * mosaic lays them out, and the picture is kept in this browser's own
+ * mosaic lays them out, from the very pictures the tile shows (asked for
+ * readable, at a cell's size), and the picture is kept in this browser's own
  * database; the next open shows that one picture straight away. A board is
  * private: the picture is never sent anywhere, never in a shared cache, and
  * goes when somebody else is shown here.
@@ -33,6 +34,11 @@ export const GLUED_STORE = "pictures";
 export interface GluedPicture {
   url: string;
   focus: CoverFocus | null;
+}
+
+/** A picture to glue, with the image the tile shows it in once it has come there. */
+export interface GluingPicture extends GluedPicture {
+  image?: HTMLImageElement | null;
 }
 
 /** The tile's size in CSS pixels, whole. */
@@ -234,7 +240,8 @@ export function databaseShelf(): GluedShelf | null {
 
 /** The canvas side: one picture's pixels, and the collage drawn and written. */
 export interface GluedDrawing {
-  load(url: string): Promise<ImageBitmap | null>;
+  /** The pixels of the picture at [url], from [image], the tile's own, when there is one. */
+  load(url: string, image: HTMLImageElement | null): Promise<ImageBitmap | null>;
   write(
     pictures: readonly ImageBitmap[],
     focus: readonly (CoverFocus | null)[],
@@ -242,21 +249,68 @@ export interface GluedDrawing {
   ): Promise<Blob | null>;
 }
 
-/** A picture as the tile shows it: the account's own through Firebase, any other by its address. */
-async function loadPicture(url: string): Promise<ImageBitmap | null> {
+/**
+ * Sites that would not let this page read a picture on this visit (no CORS
+ * header): their pictures are asked for plainly, and a tile showing one is not
+ * glued. Commons' Special:FilePath is one, its redirect carrying no header.
+ */
+const unreadable = new Set<string>();
+
+const originOf = (url: string): string | null => {
   try {
-    const path = privatePicturePath(url);
-    let bytes: Blob | null;
-    if (path !== null) {
-      const { privatePictureBytes } = await import("./privatePictureBytes");
-      bytes = await privatePictureBytes(path);
-    } else {
-      // The tile has just shown it: it comes from the browser's cache. A
-      // site that does not let pages read its pictures leaves the mosaic.
-      const response = await fetch(mediaSrc(url));
-      bytes = response.ok ? await response.blob() : null;
-    }
-    return bytes === null ? null : await createImageBitmap(bytes);
+    return new URL(mediaSrc(url), globalThis.location?.href).origin;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whether a board's mosaic asks for the picture at [url] readable
+ * (crossorigin), so the collage is glued from the very picture the tile
+ * shows: a public one from any site not known to refuse. The account's own
+ * come as this page's own bytes, readable as they are.
+ */
+export function askReadable(url: string): boolean {
+  if (privatePicturePath(url) !== null) return false;
+  const origin = originOf(url);
+  return origin === null || !unreadable.has(origin);
+}
+
+/** The picture at [url] came only when asked for plainly: its site is asked so for the rest of the visit. */
+export function cameUnreadable(url: string): void {
+  const origin = originOf(url);
+  if (origin !== null) unreadable.add(origin);
+}
+
+/** An image whose pixels a canvas may read: asked for readable, or this page's own bytes. */
+function readableImage(image: HTMLImageElement): boolean {
+  // Not naturalWidth: a copy picked for a sharp screen reports its size
+  // divided by that density, and a small one reads 0 though it has come. A
+  // broken image refuses to be made a bitmap.
+  if (!image.complete) return false;
+  if (image.crossOrigin !== null) return true;
+  const shown = image.currentSrc || image.src;
+  if (shown.startsWith("blob:") || shown.startsWith("data:")) return true;
+  try {
+    return new URL(shown, globalThis.location?.href).origin === globalThis.location?.origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A picture's pixels from the image the tile already shows it in, never asked
+ * for again: a fetch() of it was a CORS request the tile's plain one did not
+ * share a cache entry with, and every picture came twice, at its full size
+ * (QA, 04.12). An image the page may not read leaves the mosaic as it is.
+ */
+async function loadPicture(
+  _url: string,
+  image: HTMLImageElement | null,
+): Promise<ImageBitmap | null> {
+  if (image === null || !readableImage(image)) return null;
+  try {
+    return await createImageBitmap(image);
   } catch {
     return null;
   }
@@ -404,13 +458,15 @@ const next = () => {
  * Glues [pictures] for [key] when the browser has a moment, once a visit:
  * kept for the next open. Nothing if any picture will not load or draw.
  */
-export function glueLater(key: string, pictures: readonly GluedPicture[], shape: Shape): void {
+export function glueLater(key: string, pictures: readonly GluingPicture[], shape: Shape): void {
   if (shown.has(key) || failed.has(key) || drawing.has(key)) return;
   if (pictures.length < GLUED_MIN || pictures.length > GLUED_MAX) return;
   if (shape.width <= 0 || shape.height <= 0) return;
   drawing.add(key);
   queue.push(async () => {
-    const loaded = await Promise.all(pictures.map(({ url }) => draw.load(url)));
+    const loaded = await Promise.all(
+      pictures.map(({ url, image }) => draw.load(url, image ?? null)),
+    );
     try {
       const whole = loaded.every((picture) => picture !== null);
       const picture = whole
@@ -463,6 +519,7 @@ export function resetGluedForTests(
   for (const url of shown.values()) URL.revokeObjectURL(url);
   shown.clear();
   looks.clear();
+  unreadable.clear();
   failed.clear();
   drawing.clear();
   queue.length = 0;
