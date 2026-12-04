@@ -34,4 +34,15 @@ describe("the browser shards' image", () => {
     expect(image![1]).toBe(/image: (\S+)\n/.exec(ci)![1]);
     expect(proxy).not.toContain("playwright install");
   });
+
+  // 04.12: apt hung the build job's browser install for ten minutes too.
+  it("builds and smokes the release artifact in the same image, without installing browsers", () => {
+    const build = ci.slice(ci.indexOf("\n  build:"), ci.indexOf("\n  browsers:"));
+    expect(build).toContain("node scripts/smoke-build.mjs");
+    const image = /image: (\S+)\n/.exec(build);
+    expect(image, "the build job runs in a container image").not.toBeNull();
+    const shards = ci.slice(ci.indexOf("\n  browsers:"), ci.indexOf("\n  check:"));
+    expect(image![1]).toBe(/image: (\S+)\n/.exec(shards)![1]);
+    expect(build).not.toContain("playwright install");
+  });
 });
