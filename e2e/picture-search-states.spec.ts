@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mockBackend, nameNewList } from "./fixtures";
+import { gate, mockBackend, nameNewList } from "./fixtures";
 import { PIXEL } from "./signedIn";
 
 /** A press the way the project's device makes it: a finger taps, a mouse clicks. */
@@ -45,6 +45,81 @@ async function newList(page: Page, touch: boolean) {
 }
 
 const HINT = "Paste a picture link into the search field: the card takes that picture.";
+
+test.describe("a picked catalogue thumbnail", () => {
+  test.use({ viewport: { width: 1360, height: 900 }, hasTouch: false, isMobile: false });
+
+  test("stays painted in the pool, under the pointer and in the tier until the larger image arrives", async ({
+    page,
+  }) => {
+    await stubbed(page);
+    const full = gate();
+    const thumbUrl = "https://img.test/thumbnail.svg";
+    const imageUrl = "https://img.test/original.svg";
+    const image = (colour: string) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="${colour}"/></svg>`;
+    await page.route(thumbUrl, (route) =>
+      route.fulfill({ contentType: "image/svg+xml", body: image("red") }),
+    );
+    await page.route(imageUrl, async (route) => {
+      await full.promise;
+      await route.fulfill({ contentType: "image/svg+xml", body: image("lime") });
+    });
+    await page.route("**/lists/pictures?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [{ ...hit("Catalogue", 0), thumbUrl, imageUrl, source: "igdb", kind: "game" }],
+          hasMore: false,
+          notices: [],
+        },
+      }),
+    );
+
+    // Sample the screenshot that the browser painted, including its canvas,
+    // rather than assuming that a load event or a visible element has pixels.
+    const painted = async (tile: Locator) => {
+      const bytes = await tile.screenshot();
+      return page.evaluate(async (base64) => {
+        const picture = new Image();
+        picture.src = `data:image/png;base64,${base64}`;
+        await picture.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(picture, -Math.floor(picture.width / 2), -Math.floor(picture.height / 2));
+        const [red, green] = context.getImageData(0, 0, 1, 1).data;
+        return red! > green! + 70 ? "thumbnail" : green! > red! + 70 ? "original" : "other";
+      }, bytes.toString("base64"));
+    };
+
+    try {
+      await newList(page, false);
+      await page.getByRole("textbox", { name: "Add a card" }).fill("Catalogue");
+      const pick = page.locator(".cards__pick").first();
+      await pick.locator("img").evaluate((img: HTMLImageElement) => img.decode());
+      await pick.click();
+      const tile = page.getByRole("button", { name: "Catalogue 0", exact: true });
+      await expect.poll(() => painted(tile)).toBe("thumbnail");
+      await page.getByRole("textbox", { name: "Add a card" }).fill("");
+      const box = (await tile.boundingBox())!;
+      const tier = page.locator('.tier[data-drop="tier:0"]');
+      const target = (await tier.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
+        steps: 8,
+      });
+      await expect.poll(() => painted(page.locator(".ghost"))).toBe("thumbnail");
+      await page.mouse.up();
+      const dropped = tier.getByRole("button", { name: "Catalogue 0", exact: true });
+      await expect.poll(() => painted(dropped)).toBe("thumbnail");
+      full.resolve();
+      await expect.poll(() => painted(dropped)).toBe("original");
+    } finally {
+      full.resolve();
+    }
+  });
+});
 
 // Audit D12: the bulk paste is named for names, and a picture's link has its own line.
 test("the first add screen names the paste of names and says where a picture link goes", async ({

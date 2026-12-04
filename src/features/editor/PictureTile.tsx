@@ -4,6 +4,7 @@ import { sizedFor } from "../../lib/pictureSize";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
+import { rememberPickedPicture } from "../../ui/pickedPictures";
 import { kindName } from "./pictureNames";
 import { shortCredit } from "./shortCredit";
 
@@ -67,7 +68,11 @@ export function PictureTile({
       type="button"
       className="cards__pick"
       onClick={() => {
-        if (added === null && !busy) onPick();
+        if (added !== null || busy) return;
+        if (picture.current && found.source !== "web") {
+          rememberPickedPicture(found.imageUrl, picture.current);
+        }
+        onPick();
       }}
       aria-disabled={added !== null || busy}
       aria-pressed={added !== null}
