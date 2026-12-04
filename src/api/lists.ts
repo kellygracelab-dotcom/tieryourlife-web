@@ -435,6 +435,10 @@ export function publish(
   return client.request<Published>("POST", "/lists", { body: request, action }).then(withRevision);
 }
 
+// The proxy can spend up to 30 seconds processing an update with new pictures.
+// Leave time for the request and response to travel before retrying the same edit.
+const UPDATE_TIMEOUT_MS = 40_000;
+
 /** Replaces a published list in place: same id, same link, a fresh snapshot. */
 export function republish(
   client: ApiClient,
@@ -443,7 +447,11 @@ export function republish(
   action?: AccountAction,
 ): Promise<Published> {
   return client
-    .request<Published>("POST", `/lists/${encodeURIComponent(id)}`, { body: request, action })
+    .request<Published>("POST", `/lists/${encodeURIComponent(id)}`, {
+      body: request,
+      action,
+      timeoutMs: UPDATE_TIMEOUT_MS,
+    })
     .then(withRevision);
 }
 

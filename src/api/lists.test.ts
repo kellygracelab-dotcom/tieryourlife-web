@@ -392,7 +392,7 @@ describe("lists", () => {
 
     await expect(republish(client, "a b", body)).resolves.toEqual({ id: "a b" });
 
-    expect(request).toHaveBeenCalledWith("POST", "/lists/a%20b", { body });
+    expect(request).toHaveBeenCalledWith("POST", "/lists/a%20b", { body, timeoutMs: 40_000 });
   });
 
   it("reads a list's revision, a whole number from 0, and none from anything else", async () => {
@@ -429,7 +429,7 @@ describe("lists", () => {
       topicId: null,
       revision: 5,
     });
-    expect(request).toHaveBeenCalledWith("POST", "/lists/a", { body });
+    expect(request).toHaveBeenCalledWith("POST", "/lists/a", { body, timeoutMs: 40_000 });
     const odd = recordingClient({ id: "b", existing: true, revision: "5" });
     await expect(publish(odd.client, body)).resolves.toEqual({ id: "b", existing: true });
   });

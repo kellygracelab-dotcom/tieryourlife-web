@@ -302,6 +302,18 @@ describe("createApiClient", () => {
     });
   });
 
+  it("applies a longer deadline only to the request that asks for it", async () => {
+    const deadlines = vi.spyOn(AbortSignal, "timeout");
+    try {
+      const { client } = clientWith([ok({}), ok({})]);
+      await client.request("POST", "/lists/one", { timeoutMs: 40_000 });
+      await client.request("GET", "/lists");
+      expect(deadlines.mock.calls).toEqual([[40_000], [20_000]]);
+    } finally {
+      deadlines.mockRestore();
+    }
+  });
+
   it("gives up on a request that hangs, and reads it as offline", async () => {
     const hanging: FetchLike = (_url, init) =>
       new Promise((_resolve, reject) => {

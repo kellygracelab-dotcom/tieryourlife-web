@@ -23,6 +23,8 @@ export interface RequestOptions {
   action?: AccountAction;
   query?: Query;
   body?: unknown;
+  /** Time allowed for a response once authentication is ready. */
+  timeoutMs?: number;
   /**
    * "reader" for what the proxy lets anybody read with App Check alone (Proxy,
    * 28.11.2026): the account's token when one is here, and none when there is
@@ -159,7 +161,7 @@ export function createApiClient({
     const init: RequestInit = {
       method,
       headers: await headersFor(options, forceRefresh),
-      signal: eitherOf(options.signal, AbortSignal.timeout(timeoutMs)),
+      signal: eitherOf(options.signal, AbortSignal.timeout(options.timeoutMs ?? timeoutMs)),
     };
     if (options.keepalive === true) init.keepalive = true;
     if (options.body !== undefined) init.body = JSON.stringify(options.body);
