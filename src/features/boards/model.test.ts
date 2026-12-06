@@ -120,6 +120,25 @@ describe("a new board", () => {
 });
 
 describe("cards", () => {
+  it("puts each new group before existing cards and lets another add precede outstanding pictures", () => {
+    const { board: empty, next } = board();
+    const cards = (...titles: string[]) => titles.map((title) => ({ title, imageUrl: null }));
+    const before = addToPool(empty, cards("A", "B"), 1, next);
+    const oldKeys = new Set(before.items.map((item) => item.uid));
+    const x = addToPool(before, cards("X"), 2, next, oldKeys);
+    const z = addToPool(x, cards("Z"), 3, next);
+    const y = addToPool(z, cards("Y"), 4, next, oldKeys);
+    const pool = poolTier(y)!.uid;
+    expect(titlesIn(y, pool)).toEqual(["Z", "X", "Y", "A", "B"]);
+    expect(itemsIn(y, pool).map((item) => item.position)).toEqual([0, 1, 2, 3, 4]);
+    expect(titlesIn(addToPool(before, cards("X", "Y"), 5, next), pool)).toEqual([
+      "X",
+      "Y",
+      "A",
+      "B",
+    ]);
+  });
+
   it("land in the pool in the order given, named, and the board is touched", () => {
     const { board: b0, next } = board();
     const b = addToPool(

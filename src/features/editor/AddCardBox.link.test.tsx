@@ -398,9 +398,16 @@ describe("a picture pasted or dropped on the board", () => {
     // One's own photo on each card.
     expect(count.mock.calls).toEqual([["picture.own"], ["picture.own"]]);
     expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { type: "addItem", title: "red fox", imageUrl: "blob:red_fox.jpg", pictureId: "red_fox.jpg" },
       {
         type: "addItem",
+        beforeExisting: new Set(),
+        title: "red fox",
+        imageUrl: "blob:red_fox.jpg",
+        pictureId: "red_fox.jpg",
+      },
+      {
+        type: "addItem",
+        beforeExisting: new Set(),
         title: "arctic fox",
         imageUrl: "blob:arctic_fox.png",
         pictureId: "arctic_fox.png",
@@ -442,7 +449,12 @@ describe("a pasted list with pictures from links", () => {
       "2 names · 1 looks right · 1 has no picture",
     );
     await userEvent.click(screen.getByRole("button", { name: "Add 2 cards" }));
-    expect(dispatch).toHaveBeenCalledWith({ type: "addItem", title: "Heat", imageUrl: null });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "addItem",
+      beforeExisting: new Set(),
+      title: "Heat",
+      imageUrl: null,
+    });
     // The check said it all: no note after.
     expect(screen.queryByText(/came without a picture/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();

@@ -719,19 +719,25 @@ export const isSavedCopy = (board: Board): boolean =>
 export const isBehind = (board: Board): boolean =>
   isOut(board) && board.publishedEditedAt !== null && board.editedAt > board.publishedEditedAt;
 
-/** Cards into the pool, after the ones already there, in the order given. */
+/** Insert new cards before the existing pool, keeping their input order. */
 export function addToPool(
   board: Board,
   drafts: readonly CardDraft[],
   now: number,
   nextUid: NextUid,
+  beforeExisting?: ReadonlySet<string>,
 ): Board {
   const pool = poolTier(board);
   if (pool === null || drafts.length === 0) return board;
   const room = BOARD_LIMITS.items - liveItems(board).length;
   const taken = drafts.slice(0, Math.max(0, room));
   if (taken.length === 0) return board;
-  let position = itemsIn(board, pool.uid).length;
+  const existing = itemsIn(board, pool.uid);
+  // A progressive batch keeps inserting before the cards present when it began.
+  // Another single add can still take the front while a batch picture is loading.
+  const boundary = beforeExisting ? existing.findIndex((item) => beforeExisting.has(item.uid)) : 0;
+  const at = boundary < 0 ? existing.length : boundary;
+  let position = at;
   const added: BoardItem[] = taken.flatMap((draft) => {
     const title = clip(draft.title, BOARD_LIMITS.title).trim();
     // A card with a picture may have no name; one without needs one.
@@ -755,7 +761,12 @@ export function addToPool(
     ];
   });
   if (added.length === 0) return board;
-  return touched({ ...board, items: [...board.items, ...added] }, now);
+  const positions = new Map(existing.map((item, i) => [item.uid, i < at ? i : i + added.length]));
+  const items = board.items.map((item) => {
+    const next = positions.get(item.uid);
+    return next === undefined || item.position === next ? item : { ...item, position: next };
+  });
+  return touched({ ...board, items: [...items, ...added] }, now);
 }
 
 /** A card's picture, all that goes with it: where it is shown from, our copy's id, whom it names. */
