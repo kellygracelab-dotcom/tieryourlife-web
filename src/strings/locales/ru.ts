@@ -321,6 +321,8 @@ const ru: Translation = {
     cardsAdded: { other: "Добавлено: {n}" },
     upload: "Загрузить изображения",
     uploading: { other: "Загружается: {n}…" },
+    webPictureSignIn: "Войдите, чтобы добавить эту картинку из интернета.",
+    webPictureCopy: "Мы сохраним копию в вашем аккаунте.",
     pictureSignIn: "Войдите, чтобы добавлять свои картинки: они хранятся в вашем аккаунте.",
     pictureNotImage: "{name} — не картинка.",
     pictureTooBig: "{name} слишком велик даже после сжатия.",

@@ -310,6 +310,8 @@ const es: Translation = {
     cardsAdded: { one: "{n} añadida", many: "{n} añadidas", other: "{n} añadidas" },
     upload: "Subir imágenes",
     uploading: { other: "Subiendo {n}…" },
+    webPictureSignIn: "Inicia sesión para añadir esta imagen de internet.",
+    webPictureCopy: "Guardaremos una copia en tu cuenta.",
     pictureSignIn: "Inicia sesión para añadir tus propias imágenes; se guardan en tu cuenta.",
     pictureNotImage: "{name} no es una imagen.",
     pictureTooBig: "{name} es demasiado grande incluso después de reducirla.",

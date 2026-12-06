@@ -310,6 +310,8 @@ const ptBR: Translation = {
     cardsAdded: { one: "{n} adicionado", many: "{n} adicionados", other: "{n} adicionados" },
     upload: "Enviar imagens",
     uploading: { other: "Enviando {n}…" },
+    webPictureSignIn: "Entre para adicionar esta imagem da internet.",
+    webPictureCopy: "Vamos salvar uma cópia na sua conta.",
     pictureSignIn: "Entre para adicionar suas próprias imagens; elas ficam na sua conta.",
     pictureNotImage: "{name} não é uma imagem.",
     pictureTooBig: "{name} é grande demais, mesmo depois de reduzida.",

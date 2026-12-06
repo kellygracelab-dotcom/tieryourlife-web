@@ -302,6 +302,8 @@ const ja: Translation = {
     cardsAdded: { other: "{n} 枚追加済み" },
     upload: "画像をアップロード",
     uploading: { other: "{n} 枚アップロード中…" },
+    webPictureSignIn: "ウェブ上のこの画像を追加するにはログインしてください。",
+    webPictureCopy: "画像のコピーがアカウントに保存されます。",
     pictureSignIn: "自分の画像を追加するにはログインしてください。画像はアカウントに保存されます。",
     pictureNotImage: "{name} は画像ではありません。",
     pictureTooBig: "{name} は縮小しても大きすぎます。",

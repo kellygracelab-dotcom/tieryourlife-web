@@ -304,6 +304,8 @@ export const en = {
     cardsAdded: { one: "{n} added", other: "{n} added" },
     upload: "Upload images",
     uploading: { one: "Uploading {n}…", other: "Uploading {n}…" },
+    webPictureSignIn: "Sign in to add this image from the web.",
+    webPictureCopy: "We’ll save a copy to your account.",
     pictureSignIn: "Sign in to add your own pictures; they live in your account.",
     pictureNotImage: "{name} is not a picture.",
     pictureTooBig: "{name} is too big even after shrinking.",

@@ -317,6 +317,8 @@ const pl: Translation = {
     cardsAdded: { other: "Dodano: {n}" },
     upload: "Prześlij obrazy",
     uploading: { other: "Przesyłanie: {n}…" },
+    webPictureSignIn: "Zaloguj się, aby dodać ten obraz z internetu.",
+    webPictureCopy: "Zapiszemy kopię na Twoim koncie.",
     pictureSignIn: "Zaloguj się, aby dodawać własne obrazy; są przechowywane na twoim koncie.",
     pictureNotImage: "{name} to nie obraz.",
     pictureTooBig: "{name} jest za duży nawet po zmniejszeniu.",

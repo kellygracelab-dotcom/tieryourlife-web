@@ -127,8 +127,8 @@ export type Preferred = "tmdb" | "wikidata" | null;
  * says nothing of what it holds, so it is Wikidata's, as Other is.
  */
 export const preferredFor = (category: string | null): Preferred => {
-  if (category === null || scopeFor(category) !== "all") return null;
-  return "wikidata";
+  const scope = scopeFor(category);
+  return category !== null && (scope === "food" || scope === "all") ? "wikidata" : null;
 };
 
 /**
@@ -142,7 +142,7 @@ export const waitsForIn =
   (category: string | null) =>
   (catalogue: string): boolean => {
     if (category === null) return false;
-    if (scopeFor(category) === "all") return catalogue === "wikidata";
+    if (preferredFor(category) === "wikidata") return catalogue === "wikidata";
     return catalogue !== "wikidata" && catalogue !== "web";
   };
 
@@ -183,7 +183,7 @@ const best = <T extends CatalogueItem>(cards: readonly T[]): T | null =>
  * "Pizza" film for the dish.
  */
 export const looseIn = (category: string | null): boolean =>
-  category !== null && scopeFor(category) !== "all";
+  category !== null && preferredFor(category) === null;
 
 /** A name as it is compared: no case, no accents, no punctuation, "&" as "and". */
 export const plainName = (name: string): string =>
