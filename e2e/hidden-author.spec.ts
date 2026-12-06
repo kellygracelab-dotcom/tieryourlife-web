@@ -34,15 +34,14 @@ test("CT-003 the profile can show the author again after reload, independently o
   await page.route("**/lists?**", (route) =>
     route.fulfill({ json: { lists: [list, second, other], nextCursor: null } }),
   );
-  await page.goto("/");
-  await page.evaluate(
-    (id) =>
+  await page.addInitScript((id) => {
+    if (localStorage.getItem("tyl:hidden") === null) {
       localStorage.setItem(
         "tyl:hidden",
         JSON.stringify({ authors: [], lists: [{ id, title: "Hidden separately" }] }),
-      ),
-    second.id,
-  );
+      );
+    }
+  }, second.id);
   const profile = `/u/${list.authorUid}`;
   await page.goto(profile);
   await page.getByLabel("More options", { exact: true }).click();
