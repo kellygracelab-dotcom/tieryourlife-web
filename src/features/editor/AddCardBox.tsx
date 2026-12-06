@@ -350,6 +350,7 @@ export function AddCardBox({
   const addFiles = async (files: readonly File[], namedFromFiles: boolean) => {
     if (files.length === 0 || full()) return;
     const chosen = files.slice(0, room);
+    const beforeExisting = chosen.length > 1 ? new Set(items.map((item) => item.key)) : undefined;
     if (chosen.length === 0) return;
     setNote(files.length > room ? strings.new.tooManyCards : null);
     // Asked once for the whole selection: past the day's limit the backend
@@ -374,7 +375,13 @@ export function AddCardBox({
       try {
         const { previewUrl, pictureId } = await picture;
         const title = nameFor(file);
-        dispatch({ type: "addItem", title, imageUrl: previewUrl, pictureId });
+        dispatch({
+          type: "addItem",
+          title,
+          imageUrl: previewUrl,
+          pictureId,
+          ...(beforeExisting && { beforeExisting }),
+        });
         ownPicture();
         if (typedName !== "" && !namedFromFiles) setTyped("");
         return true;
@@ -601,6 +608,7 @@ export function AddCardBox({
   );
   const pasteAction = (
     <PasteBox
+      items={items}
       room={room}
       category={category}
       dispatch={dispatch}
