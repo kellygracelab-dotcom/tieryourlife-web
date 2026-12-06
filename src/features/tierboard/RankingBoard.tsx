@@ -1208,6 +1208,17 @@ export function RankingBoard({
   );
   const picked = selected !== null && left.includes(selected);
   const allPlaced = left.length === 0;
+  const returningToEmpty = allPlaced && lifted !== null && (under || !wide);
+  const returnHint = returningToEmpty && (
+    <div className="pool__return" role="status">
+      <span aria-hidden="true" className="pool__return-slot">
+        <Icon name="add" />
+      </span>
+      <strong>
+        {dropTarget?.kind === "pool" ? strings.boards.releaseHere : strings.boards.backToPool}
+      </strong>
+    </div>
+  );
   // The pool under the window's foot: the count offers the way down to it.
   const toPool = usePoolBelow(poolBox, !seeded && !(noCards && !wide) && !allPlaced, shown[0]);
   const current = single && selected !== null ? list.items[selected] : undefined;
@@ -1236,6 +1247,7 @@ export function RankingBoard({
     boardEnd,
     fixed: docked && !plainSeed,
     dragging: drag.state.phase === "dragging",
+    returningToEmpty,
     dragNow: drag.current,
     nudge: drag.nudge,
   });
@@ -1263,6 +1275,7 @@ export function RankingBoard({
     picked && "pool--picked",
     lifted !== null && left.includes(lifted) && dropTarget?.kind !== "pool" && "pool--dragging",
     over && "pool--over",
+    returningToEmpty && "pool--return",
     dropping && "pool--drop",
   ]
     .filter(Boolean)
@@ -1432,6 +1445,7 @@ export function RankingBoard({
             className={[
               "pool",
               "pool--seed",
+              returningToEmpty && "pool--return",
               // One row of cards, as Mine's pool starts out.
               (under || !wide) && "pool--single",
               dropTarget?.kind === "pool" && "pool--target",
@@ -1446,14 +1460,18 @@ export function RankingBoard({
             ref={poolBox}
             data-drop="pool"
           >
-            <div className="pool__head">
-              <div className="pool__lead">
-                <h2 className="pool__title">
-                  {fill(strings.boards.poolCount, { n: left.length })}
-                </h2>
-              </div>
-            </div>
-            <ul className="pool__items">{poolTiles}</ul>
+            {returnHint || (
+              <>
+                <div className="pool__head">
+                  <div className="pool__lead">
+                    <h2 className="pool__title">
+                      {fill(strings.boards.poolCount, { n: left.length })}
+                    </h2>
+                  </div>
+                </div>
+                <ul className="pool__items">{poolTiles}</ul>
+              </>
+            )}
           </div>
         )}
 
@@ -1465,6 +1483,7 @@ export function RankingBoard({
             data-drop="pool"
             style={{ "--dock-rows": rows } as CSSProperties}
           >
+            {returnHint}
             {dropping && (
               <div className="pool__drop" aria-hidden="true">
                 <p className="pool__drop-title">{strings.link.dropTitle}</p>
@@ -1488,7 +1507,7 @@ export function RankingBoard({
               />
             )}
             {/* On a phone a tray with every card placed says so, never "Cards left · 0" (mobile BRIEF 25.11). */}
-            {allPlaced && !wide && panel === null ? (
+            {returningToEmpty ? null : allPlaced && !wide && panel === null ? (
               <div className="pool__done">
                 <p className="pool__done-title">
                   <Icon name="check_circle" className="pool__done-icon" />

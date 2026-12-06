@@ -1703,6 +1703,7 @@ const ru: Translation = {
     rankedRow: "{n}. «{name}» в {tier}",
     moveTo: "Переместить на уровень",
     currentTier: "Сейчас здесь",
+    releaseHere: "Отпустите здесь",
     backToPool: "Вернуть к оставшимся",
     removeFromList: "Удалить из списка",
     photoBy: "Фото: {credit}",

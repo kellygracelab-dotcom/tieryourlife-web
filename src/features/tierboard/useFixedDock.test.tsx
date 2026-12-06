@@ -47,8 +47,7 @@ function fakeEnv() {
 function dockElement(top = 600, height = 120): HTMLElement {
   const el = document.createElement("div");
   el.style.position = "fixed";
-  Object.defineProperty(el, "offsetHeight", { configurable: true, value: height });
-  el.getBoundingClientRect = () => ({ top }) as DOMRect;
+  el.getBoundingClientRect = () => ({ top, height }) as DOMRect;
   document.body.append(el);
   return el;
 }
@@ -88,7 +87,7 @@ describe("edgeSpeed", () => {
 describe("useFixedDock", () => {
   it("writes its height to the root while fixed, and takes it away after", () => {
     const fake = fakeEnv();
-    const poolBox = { current: dockElement(600, 120) };
+    const poolBox = { current: dockElement(600, 120.5) };
     const { unmount, rerender } = renderHook(
       ({ fixed }) =>
         useFixedDock({
@@ -103,7 +102,7 @@ describe("useFixedDock", () => {
       { initialProps: { fixed: true } },
     );
     act(() => fake.resized[0]?.());
-    expect(document.documentElement.style.getPropertyValue("--dock-h")).toBe("120px");
+    expect(document.documentElement.style.getPropertyValue("--dock-h")).toBe("120.5px");
 
     rerender({ fixed: false });
     expect(document.documentElement.style.getPropertyValue("--dock-h")).toBe("");
@@ -130,7 +129,7 @@ describe("useFixedDock", () => {
     );
     act(() => fake.resized[0]?.());
     expect(window.scrollBy).not.toHaveBeenCalled();
-    Object.defineProperty(el, "offsetHeight", { configurable: true, value: 160 });
+    el.getBoundingClientRect = () => ({ top: 600, height: 160 }) as DOMRect;
     act(() => fake.resized[0]?.());
     expect(window.scrollBy).toHaveBeenCalledWith(0, 60);
   });

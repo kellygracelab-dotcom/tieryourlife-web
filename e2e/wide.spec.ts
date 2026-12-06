@@ -125,14 +125,16 @@ test.describe("a wide screen", () => {
     await expect(page.locator(".foot")).toBeHidden();
     await expect
       .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--dock-h")))
-      .toMatch(/^\d+px$/);
+      .toMatch(/^\d+(?:\.\d+)?px$/);
     // The dock's shadow says a row is underneath it; at the end of the scroll it goes.
     await expect(page.locator(".pool")).toHaveClass(/pool--over/);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const endBox = (await page.locator(".pool").boundingBox())!;
     expect(Math.round(endBox.y + endBox.height)).toBe(900);
     const lastTier = (await page.locator(".tier").last().boundingBox())!;
-    expect(Math.round(endBox.y - (lastTier.y + lastTier.height))).toBe(24);
+    // The viewport scrolls in device pixels even when the dock has a fractional height.
+    const endGap = endBox.y - (lastTier.y + lastTier.height);
+    expect(Math.abs(endGap - 24)).toBeLessThanOrEqual(1);
     await expect(page.locator(".pool")).not.toHaveClass(/pool--over/);
     await page.evaluate(() => window.scrollTo(0, 0));
 

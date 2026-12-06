@@ -96,7 +96,7 @@ test.describe("a picked catalogue thumbnail", () => {
       await newList(page, false);
       await page.getByRole("textbox", { name: "Add a card" }).fill("Catalogue");
       const pick = page.locator(".cards__pick").first();
-      await pick.locator("img").evaluate((img: HTMLImageElement) => img.decode());
+      await expect.poll(() => painted(pick.locator("img"))).toBe("thumbnail");
       await pick.click();
       const tile = page.getByRole("button", { name: "Catalogue 0", exact: true });
       await expect.poll(() => painted(tile)).toBe("thumbnail");

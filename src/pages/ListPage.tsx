@@ -19,6 +19,7 @@ import { isOwnList, type BasedOn, type ListSource, type PublishedList } from "..
 import { PageTitle } from "../app/pageTitle";
 import { useVisit } from "../app/visitMemory";
 import { useSession } from "../app/session";
+import { CommunityCopyEdit } from "../features/boards/CommunityCopyEdit";
 import { boards as site } from "../features/boards/owners";
 import { boardOfList, seenAsCommunity } from "../features/boards/ownList";
 import { isBehind, MAX_RANKED_TIERS, sentAsItIs, type Board } from "../features/boards/model";
@@ -291,12 +292,6 @@ function WhoseStrip({ title, back, onBack, backRef }: StripProps) {
  * One's own board, drawn on its list's page: its own chunk, as at /b/, fetched
  * again after a release like the routes' (freshChunk).
  */
-const CopyEdit = lazy(
-  freshChunk(async () => ({
-    default: (await import("../features/boards/CommunityCopyEdit")).CommunityCopyEdit,
-  })),
-);
-
 const OwnBoard = lazy(
   freshChunk(async () => ({ default: (await import("./BoardPage")).BoardPage })),
 );
@@ -1005,19 +1000,17 @@ function OpenList({
         };
 
   const copyEditor = (edit: number | "add", inSheet = false) => (
-    <Suspense fallback={null}>
-      <CopyEdit
-        edit={edit}
-        inSheet={inSheet}
-        ranked={shown === "mine" && mineRows !== null}
-        list={shown === "mine" ? mineList : { ...list, tiers: theirs.tiers }}
-        rows={shown === "mine" ? mineRows : theirs.rows}
-        poolOrder={shown === "mine" ? loadPoolOrder(localStorageStore, scopeOf(list)) : undefined}
-        repository={repository}
-        onClose={() => setCopyEdit(null)}
-        onFailure={() => setNotice({ text: strings.nav.storageRefused })}
-      />
-    </Suspense>
+    <CommunityCopyEdit
+      edit={edit}
+      inSheet={inSheet}
+      ranked={shown === "mine" && mineRows !== null}
+      list={shown === "mine" ? mineList : { ...list, tiers: theirs.tiers }}
+      rows={shown === "mine" ? mineRows : theirs.rows}
+      poolOrder={shown === "mine" ? loadPoolOrder(localStorageStore, scopeOf(list)) : undefined}
+      repository={repository}
+      onClose={() => setCopyEdit(null)}
+      onFailure={() => setNotice({ text: strings.nav.storageRefused })}
+    />
   );
   const poolTools = canEditCopy ? (inSheet: boolean) => copyEditor("add", inSheet) : undefined;
 

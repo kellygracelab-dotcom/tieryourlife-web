@@ -1860,6 +1860,7 @@ const ar: Translation = {
     rankedRow: "{n}. «{name}» في {tier}",
     moveTo: "النقل إلى مستوى",
     currentTier: "هنا حاليًا",
+    releaseHere: "أفلت هنا",
     backToPool: "الإعادة إلى البطاقات المتبقية",
     removeFromList: "إزالة من القائمة",
     photoBy: "الصورة: {credit}",

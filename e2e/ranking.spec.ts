@@ -195,11 +195,12 @@ test("an empty editable Community pool can add cards and receive a card to start
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 120, from.y + 160, { steps: 8 });
-  await expect(pool).toBeVisible();
+  await expect(pool.getByRole("status")).toHaveText(/Back to Cards left/);
   expect((await theirs.locator(".board").boundingBox())!.width).toBe(board.width);
   const to = (await pool.boundingBox())!;
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
   await expect(pool).toHaveClass(/pool--target/);
+  await expect(pool.getByRole("status")).toHaveText(/Release here/);
   await page.mouse.up();
   await expect(page.locator(".list-head__version")).toHaveText("Your version · see danylo’s");
   await expect(page.getByText("2 of 3 placed")).toBeVisible();

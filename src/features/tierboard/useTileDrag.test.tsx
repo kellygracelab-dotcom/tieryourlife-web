@@ -319,13 +319,14 @@ describe("dragging a card", () => {
     expect(document.querySelector(".ghost")).toBeNull();
 
     under = tierRow("A");
-    pointer("pointerdown", card("Anora"), 10, 10, { button: 0, pointerType: "touch" });
+    const touchedTile = card("Anora");
+    pointer("pointerdown", touchedTile, 10, 10, { button: 0, pointerType: "touch" });
     act(() => {
       vi.advanceTimersByTime(TOUCH_HOLD_MS + 10);
     });
     expect(document.querySelector(".ghost")).not.toBeNull();
     const touchMove = new Event("touchmove", { bubbles: true, cancelable: true });
-    window.dispatchEvent(touchMove);
+    touchedTile.dispatchEvent(touchMove);
     expect(touchMove.defaultPrevented).toBe(true);
 
     pointer("pointermove", window, 12, 50);
