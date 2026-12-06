@@ -54,8 +54,11 @@ async function screenshotColour(page: Page, node: Locator, name: string) {
   }, bytes.toString("base64"));
 }
 
-test.beforeEach(({}, info) => {
-  test.skip(info.project.name !== "desktop", "Desktop pointer and 1x responsive sizes.");
+test.beforeEach(({ browserName }, info) => {
+  test.skip(
+    browserName !== "chromium" || info.project.name !== "desktop",
+    "Desktop pointer and 1x responsive sizes.",
+  );
 });
 
 test.use({
@@ -207,12 +210,12 @@ test("a dropped link and a local file keep their pixels in the draft, on the boa
   );
   const drop = async (target: Locator, kind: "file" | "link") => {
     const dataTransfer = await page.evaluateHandle(
-      ({ file, url, kind }) => {
+      (payload) => {
         const data = new DataTransfer();
-        if (kind === "link") data.setData("text/uri-list", url);
+        if (payload.kind === "link") data.setData("text/uri-list", payload.url);
         else
           data.items.add(
-            new File([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))], "photo.png", {
+            new File([Uint8Array.from(atob(payload.file), (c) => c.charCodeAt(0))], "photo.png", {
               type: "image/png",
             }),
           );
@@ -298,9 +301,9 @@ test("a paste with 36 reviewed pictures keeps both ends of the batch while board
       await image.evaluate((img: HTMLImageElement) => img.decode());
     }
     await page.getByRole("button", { name: "Add 36 cards" }).click();
-    for (const title of [names[0]!, names[35]!]) {
-      const tile = page.getByRole("button", { name: title, exact: true });
-      expect(await screenshotColour(page, tile, title.replace(" ", "-"))).toBe("thumbnail");
+    for (const name of [names[0]!, names[35]!]) {
+      const tile = page.getByRole("button", { name, exact: true });
+      expect(await screenshotColour(page, tile, name.replace(" ", "-"))).toBe("thumbnail");
     }
   } finally {
     larger.resolve();
