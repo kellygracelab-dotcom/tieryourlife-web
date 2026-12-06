@@ -157,6 +157,19 @@ test("a Community guest sees the web image prompt at the action and adds a catal
   const sign = prompt.getByRole("button", { name: "Sign in", exact: true });
   await expect(sign).toBeInViewport({ ratio: 1, timeout: 3000 });
   expect(Date.now() - started).toBeLessThan(3000);
+  if (!hasTouch) {
+    const search = (await add.boundingBox())!;
+    const centered = async () => {
+      const panel = (await prompt.boundingBox())!;
+      expect(Math.abs(panel.x + panel.width / 2 - search.x - search.width / 2)).toBeLessThan(2);
+      expect(Math.abs(panel.y + panel.height / 2 - search.y - search.height / 2)).toBeLessThan(2);
+    };
+    await centered();
+    const original = await page.evaluate(() => document.documentElement.dir);
+    await page.evaluate(() => (document.documentElement.dir = "rtl"));
+    await centered();
+    await page.evaluate((dir) => (document.documentElement.dir = dir), original);
+  }
   await page.screenshot({ path: test.info().outputPath("guest-web-image.png") });
   if (hasTouch) {
     // Mobile browsers can leave layout height unchanged while the on-screen keyboard

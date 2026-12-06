@@ -40,12 +40,12 @@ export function WebPictureSignIn({
           Math.min(available - size / 2 - 8, (Math.max(0, start) + Math.min(available, end)) / 2),
         );
       frame.style.setProperty(
-        "--search-center-x",
-        center(area.left, area.right, width, panel.offsetWidth) + "px",
+        "--search-offset-x",
+        center(area.left, area.right, width, panel.offsetWidth) - width / 2 + "px",
       );
       frame.style.setProperty(
-        "--search-center-y",
-        center(area.top - top, area.bottom - top, height, panel.offsetHeight) + "px",
+        "--search-offset-y",
+        center(area.top - top, area.bottom - top, height, panel.offsetHeight) - height / 2 + "px",
       );
     };
     place();

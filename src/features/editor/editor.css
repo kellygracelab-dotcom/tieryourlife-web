@@ -339,10 +339,8 @@
 }
 
 .web-picture-signin > .dialog {
-  position: absolute;
-  left: var(--search-center-x, 50%);
-  top: var(--search-center-y, 50%);
-  transform: translate(-50%, -50%);
+  position: relative;
+  transform: translate(var(--search-offset-x, 0px), var(--search-offset-y, 0px));
   width: min(360px, calc(100% - 32px));
   max-height: calc(100% - 24px);
 }
@@ -368,6 +366,7 @@
 
 @media (max-width: 599px) {
   .web-picture-signin > .dialog {
+    position: absolute;
     inset: auto 0 0;
     transform: none;
     width: 100%;
