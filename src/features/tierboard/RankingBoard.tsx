@@ -589,6 +589,7 @@ export function RankingBoard({
   undoPast = null,
 }: RankingBoardProps) {
   const seeded = seed !== undefined;
+  const plainSeed = seeded && communityTools === undefined;
   const [state, dispatchBoard] = useBoard(
     list,
     store,
@@ -960,7 +961,7 @@ export function RankingBoard({
     },
     [device],
   );
-  const single = oneByOne && !seeded;
+  const single = oneByOne && !plainSeed;
 
   // The owner's page keeps the draft: every placement goes out as it happens.
   const report = useRef(edit?.owner?.onChange);
@@ -1009,7 +1010,6 @@ export function RankingBoard({
   // takes the width as it does with the pool under it, and the pool comes only
   // while a card is carried, fixed at the window's foot, so the rows do not
   // move under the card and a card taken out still has somewhere to go.
-  const plainSeed = seeded && communityTools === undefined;
   const under = docked || (plainSeed && wide && left.length === 0);
   const needle = query.trim();
   const shown = useMemo(
@@ -1562,7 +1562,7 @@ export function RankingBoard({
                         <Icon name="expand_more" />
                       </button>
                     )}
-                    {!seeded && (!emptyPool || oneByOne) && (
+                    {!plainSeed && (!emptyPool || oneByOne) && (
                       <OneByOneToggle on={oneByOne} onChange={chooseOneByOne} />
                     )}
                     {wide && canDock && <DockToggle dock={dock} onChoose={choose} />}

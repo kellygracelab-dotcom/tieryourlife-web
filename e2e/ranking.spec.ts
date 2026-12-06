@@ -141,7 +141,7 @@ test.describe("starting from the author's ranking", () => {
     const theirs = page.getByRole("region", { name: "Their ranking" });
     // What the author left unranked is the board's pool, as on Mine.
     const pool = theirs.locator(".pool");
-    await expect(pool.getByRole("heading")).toHaveText("Cards left · 1");
+    await expect(pool.getByRole("heading")).toHaveText("1 card left");
     await expect(pool.getByRole("button", { name: "Climax" })).toBeVisible();
     const from = await theirs.getByRole("button", { name: "Ex Machina" }).boundingBox();
     const to = await pool.boundingBox();
@@ -160,10 +160,8 @@ test.describe("starting from the author's ranking", () => {
   });
 });
 
-// The author's ranking with every card placed: no empty "Cards left · 0" column
-// beside it on a computer, where it took a third of the window, and the line
-// on how to start one's own under the title, not at the page's foot (Danylo, 25.11).
-test("the author's ranking with every card placed takes the width, and a card taken out still starts Mine", async ({
+// The empty editable pool keeps its search available; a card returned to it starts Mine.
+test("an empty editable Community pool can add cards and receive a card to start Mine", async ({
   page,
   hasTouch,
 }) => {
@@ -182,8 +180,12 @@ test("the author's ranking with every card placed takes the width, and a card ta
   const board = (await theirs.locator(".board").boundingBox())!;
   expect(said.y).toBeGreaterThan(title.y);
   expect(said.y + said.height).toBeLessThanOrEqual(board.y);
-  await expect(theirs.locator(".pool")).toHaveCount(0);
-  if (hasTouch) return;
+  const pool = theirs.locator(".pool");
+  if (hasTouch) {
+    await expect(pool.getByRole("button", { name: "Add", exact: true })).toBeVisible();
+    return;
+  }
+  await expect(pool.getByRole("textbox", { name: "Add a card" })).toBeVisible();
 
   // The board as wide as the page's head: nothing stands beside it.
   const head = (await page.locator(".list-head").boundingBox())!;
@@ -193,8 +195,7 @@ test("the author's ranking with every card placed takes the width, and a card ta
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 120, from.y + 160, { steps: 8 });
-  const pool = theirs.locator(".pool");
-  await expect(pool.getByRole("heading")).toHaveText("Cards left · 0");
+  await expect(pool).toBeVisible();
   expect((await theirs.locator(".board").boundingBox())!.width).toBe(board.width);
   const to = (await pool.boundingBox())!;
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });

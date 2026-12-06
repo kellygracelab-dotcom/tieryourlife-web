@@ -66,24 +66,47 @@ for (const setup of [
         await page.goto("/b/reference");
         const owning = page.locator(".pool");
         await expect(owning).toBeVisible();
-        const controls = (pool: typeof owning) =>
-          pool.evaluate((el) => ({
-            position: getComputedStyle(el).position,
-            field: Array.from(el.querySelectorAll(".editor__field input")).some(
-              (e) => e.getClientRects().length > 0,
-            ),
-            add: Array.from(el.querySelectorAll(".pool__add,.pool__add-chip")).some(
-              (e) => e.getClientRects().length > 0,
-            ),
-          }));
+        const controls = async (pool: typeof owning) => {
+          await pool
+            .locator(".editor__field input:visible,.pool__add:visible,.pool__add-chip:visible")
+            .first()
+            .waitFor();
+          await page.evaluate(() => document.fonts.ready.then(() => undefined));
+          return pool.evaluate((el) => {
+            const visible = (selector: string) =>
+              Array.from(el.querySelectorAll<HTMLElement>(selector)).find(
+                (one) => one.getClientRects().length > 0,
+              );
+            const field = visible(".editor__field input");
+            const button = visible(".pool__add,.pool__add-chip");
+            const entry = field ?? button;
+            if (!entry) throw new Error("No search entry in the pool");
+            const bounds = entry.getBoundingClientRect();
+            const parent = el.getBoundingClientRect();
+            return {
+              field: !!field,
+              button: !!button,
+              rect: [
+                bounds.left - parent.left,
+                bounds.top - parent.top,
+                bounds.width,
+                bounds.height,
+              ],
+            };
+          });
+        };
         const reference = await controls(owning);
-        const opened = await openPoolSearch(page);
-        await expect(opened).toBeVisible();
+        await expect(await openPoolSearch(page)).toBeVisible();
         await page.goto("/l/" + list.id);
         const publicPool = page.locator(".pool");
         await expect(publicPool).toBeVisible();
+        const actual = await controls(publicPool);
+        expect(actual.field).toEqual(reference.field);
+        expect(actual.button).toEqual(reference.button);
+        for (const [i, value] of actual.rect.entries()) {
+          expect(Math.abs(value - reference.rect[i]!)).toBeLessThanOrEqual(1);
+        }
         const field = await openPoolSearch(page);
-        expect(await controls(publicPool)).toEqual(reference);
         await expect(page.locator(".list-head__add-cards")).toHaveCount(0);
         await field.fill("Discarded");
         await field.press("Escape");
@@ -113,6 +136,12 @@ for (const setup of [
           );
           expect(await copies()).toHaveLength(1);
         } else {
+          const mode = page.getByRole("button", { name: "One by one", exact: true });
+          await mode.click();
+          await expect(mode).toHaveAttribute("aria-pressed", "true");
+          await expect(page.locator(".one")).toBeVisible();
+          await mode.click();
+          expect(await copies()).toEqual([]);
           await page.screenshot({
             path: info.outputPath("community-pool-" + setup.width + ".png"),
           });
