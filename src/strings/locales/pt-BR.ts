@@ -19,6 +19,9 @@ const ptBR: Translation = {
     you: "Você",
     boards: "Suas listas",
     search: "Pesquisar listas",
+    signInTab: "Conclua o login na nova aba. Se ela não abriu, continue aqui.",
+    signInHere: "Continuar nesta aba",
+    returnToBoard: "Volte à aba em que você começou a fazer login.",
     signInFailed: "Não foi possível entrar. Tente de novo.",
     signInBlocked:
       "Seu navegador bloqueou a janela de login do Google. Permita pop-ups para este site e tente de novo, ou abra esta página no Chrome ou no Safari.",

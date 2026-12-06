@@ -8,6 +8,7 @@ import {
 } from "firebase/app-check";
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   connectAuthEmulator,
   indexedDBLocalPersistence,
   initializeAuth,
@@ -25,6 +26,7 @@ import {
   storageEmulatorPort,
 } from "./emulators";
 import { readEnv, type Env } from "./env";
+import { needsRedirectResolver } from "./redirectPage";
 import { authDomainFor, firebaseConfig } from "./firebaseConfig";
 
 let app: FirebaseApp | undefined;
@@ -61,12 +63,13 @@ export function getFirebaseApp(): FirebaseApp {
 // The same persistence getAuth() would set up, without its popup-and-redirect
 // resolver: with the resolver in place the SDK fetched apis.google.com/js/api.js
 // on every page a phone opened, to look for a redirect that had not happened.
-// The sign-in calls bring the resolver along themselves.
+// A deliberate redirect initializes its resolver on that page to persist a linked guest.
 export function getFirebaseAuth(): Auth {
   if (auth === undefined) {
     appCheckFor(readEnv());
     auth = initializeAuth(getFirebaseApp(), {
       persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      ...(needsRedirectResolver() ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
     });
     if (import.meta.env.VITE_EMULATORS === "1") {
       connectAuthEmulator(auth, `http://${EMULATOR_HOST}:${authEmulatorPort()}`, {

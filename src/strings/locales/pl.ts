@@ -19,6 +19,9 @@ const pl: Translation = {
     you: "Ty",
     boards: "Twoje listy",
     search: "Szukaj list",
+    signInTab: "Dokończ logowanie w nowej karcie. Jeśli się nie otworzyła, kontynuuj tutaj.",
+    signInHere: "Kontynuuj w tej karcie",
+    returnToBoard: "Wróć do karty, w której rozpoczęto logowanie.",
     signInFailed: "Nie udało się zalogować. Spróbuj ponownie.",
     signInBlocked:
       "Przeglądarka zablokowała okno logowania Google. Zezwól tej stronie na wyskakujące okna i spróbuj ponownie albo otwórz tę stronę w Chrome lub Safari.",

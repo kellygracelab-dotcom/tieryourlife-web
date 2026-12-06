@@ -30,10 +30,23 @@ export function person(name: string): Person {
 export async function signIn(page: Page, who: Person): Promise<void> {
   // Your lists: /me now opens it filtered to Public, which would hide new boards.
   await page.goto("/b");
-  const popup = page.waitForEvent("popup");
+  await signInFromHere(page, who);
+}
+
+export async function signInFromHere(page: Page, who: Person): Promise<void> {
+  const tab = page.context().waitForEvent("page");
   await page.getByRole("button", { name: "Sign in" }).first().click();
-  const google = await popup;
-  await google.waitForLoadState();
+  const google = await tab;
+  const closed = google.waitForEvent("close");
+  await chooseGoogleAccount(google, who, page.url());
+  await closed;
+  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+}
+
+export async function chooseGoogleAccount(google: Page, who: Person, site: string): Promise<void> {
+  await google.getByText("Add new account").waitFor();
+  // The emulator registers the form handlers after a blocking script at the end of its page.
+  await google.waitForLoadState("load");
   const known = google.getByText(who.email);
   if (await known.isVisible()) {
     await known.click();
@@ -46,14 +59,9 @@ export async function signIn(page: Page, who: Person): Promise<void> {
     // the sign-in then fails before the guest is carried over or its rankings
     // claimed, so the steps after it would go untested. The site's own icon,
     // served by the same preview, so the picture loads like a real one.
-    await google
-      .locator("#profile-photo-input")
-      .fill(new URL("/apple-touch-icon.png", page.url()).href);
+    await google.locator("#profile-photo-input").fill(new URL("/apple-touch-icon.png", site).href);
     await google.locator("#sign-in").click();
   }
-  // Signed in once the popup has handed the account over and Sign in is gone.
-  await google.waitForEvent("close");
-  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
 }
 
 /** Another device: a browser of its own, with nothing kept from the first. */

@@ -19,6 +19,10 @@ const de: Translation = {
     you: "Du",
     boards: "Deine Listen",
     search: "Listen suchen",
+    signInTab:
+      "Schließe die Anmeldung im neuen Tab ab. Falls er sich nicht geöffnet hat, fahre hier fort.",
+    signInHere: "In diesem Tab fortfahren",
+    returnToBoard: "Kehre zu dem Tab zurück, in dem du die Anmeldung begonnen hast.",
     signInFailed: "Anmeldung fehlgeschlagen. Versuch es noch einmal.",
     signInBlocked:
       "Dein Browser hat das Anmeldefenster von Google blockiert. Erlaube Pop-ups für diese Website und versuch es noch einmal oder öffne diese Seite in Chrome oder Safari.",

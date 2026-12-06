@@ -18,6 +18,9 @@ const es: Translation = {
     you: "Tú",
     boards: "Tus listas",
     search: "Buscar listas",
+    signInTab: "Completa el inicio de sesión en la pestaña nueva. Si no se abrió, continúa aquí.",
+    signInHere: "Continuar en esta pestaña",
+    returnToBoard: "Vuelve a la pestaña donde iniciaste sesión.",
     signInFailed: "No se pudo iniciar sesión. Inténtalo de nuevo.",
     signInBlocked:
       "Tu navegador bloqueó la ventana de inicio de sesión de Google. Permite las ventanas emergentes para este sitio e inténtalo de nuevo, o abre esta página en Chrome o Safari.",

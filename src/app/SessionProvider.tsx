@@ -3,20 +3,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { VisitContext, VisitMemory } from "./visitMemory";
 import { onListChanged } from "../lib/listChanges";
 import { owners } from "../features/boards/owners";
-import { claimKeptRankings } from "../features/ranking/claim";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { redirectInPlace, onRedirectBoot } from "../lib/redirectPage";
+import { strings } from "../strings";
+import { signInDeps } from "./signInDeps";
+import { isDesktopSignIn, signInInTab, type TabChoices } from "../lib/signInTab";
 import { currentAccount, subscribeToAccount, type Account } from "../lib/account";
 import { noteSignedIn } from "../lib/signedInHint";
-import { carryGuest } from "../lib/api";
 import { signOutToGuest } from "../lib/firebase";
-import { isInAppBrowser } from "../lib/inAppBrowser";
 import {
   completeSignIn,
-  sessionStash,
+  redirectToGoogle,
   signInWithGoogle,
-  type SignInDeps,
   type SignInOutcome,
 } from "../lib/signIn";
-import { localStorageStore } from "../lib/storage";
 import { signedIn } from "../lib/usageEvents";
 import { keepGluedOf } from "../lib/gluedCollage";
 import { RedirectFailedContext, SessionContext, ShowFaceContext } from "./session";
@@ -32,24 +32,18 @@ interface SessionProviderProps {
   keep?: (uid: string) => Promise<unknown>;
 }
 
-// What signing in touches beyond Firebase: the guest's credits, the rankings
-// this device finished, the redirect's stash. Gathered here, where the app is
-// put together, so lib/ knows no feature.
-const signInDeps: SignInDeps = {
-  carry: carryGuest,
-  keep: (uid) => claimKeptRankings(localStorageStore, uid),
-  stash: sessionStash,
-  inApp: () => isInAppBrowser(navigator.userAgent),
-};
-const defaultSignIn = () => signInWithGoogle(signInDeps);
 const kindOf = (outcome: unknown): SignInOutcome["kind"] | null =>
   typeof outcome === "object" && outcome !== null ? (outcome as SignInOutcome).kind : null;
-const defaultComplete = () => completeSignIn(signInDeps);
+const defaultComplete = () =>
+  onRedirectBoot(
+    () => redirectToGoogle(signInDeps),
+    () => completeSignIn(signInDeps),
+  );
 
 export function SessionProvider({
   children,
   subscribe = subscribeToAccount,
-  signIn = defaultSignIn,
+  signIn,
   signOut = signOutToGuest,
   complete = defaultComplete,
   current = currentAccount,
@@ -62,6 +56,7 @@ export function SessionProvider({
   useEffect(() => onListChanged(() => visit.clear()), [visit]);
   const [shownFace, showFace] = useState<string | null | undefined>(undefined);
   const [redirectFailed, setRedirectFailed] = useState(false);
+  const [tabChoices, setTabChoices] = useState<TabChoices | null>(null);
   // A claim that failed at sign-in (the network, the server) would otherwise
   // wait for the next sign-in, while /me already lists the ranking as the
   // account's and the server refuses to delete or change it. Each visit with
@@ -91,7 +86,13 @@ export function SessionProvider({
   // A guest linked to Google keeps its uid, and Firebase tells its listeners
   // only of a new uid: the page asks who is here once the sign-in is done.
   const signInAndShow = useCallback(async () => {
-    const outcome = await signIn();
+    const start =
+      signIn ??
+      (() =>
+        isDesktopSignIn() && !signInDeps.inApp()
+          ? signInInTab(setTabChoices, redirectInPlace, current)
+          : signInWithGoogle(signInDeps));
+    const outcome = await start();
     if (outcome.kind === "signedIn") {
       signedIn();
       const next = current();
@@ -142,6 +143,17 @@ export function SessionProvider({
           <RedirectFailedContext.Provider value={redirectFailed}>
             <PrivatePictureOwner.Provider value={account?.kind === "signedIn" ? account.uid : null}>
               {children}
+              {tabChoices && (
+                <ConfirmDialog
+                  tone="plain"
+                  title={strings.nav.signIn}
+                  body={strings.nav.signInTab}
+                  confirmLabel={strings.nav.signInHere}
+                  cancelLabel={strings.mod.cancel}
+                  onConfirm={tabChoices.here}
+                  onCancel={tabChoices.cancel}
+                />
+              )}
             </PrivatePictureOwner.Provider>
           </RedirectFailedContext.Provider>
         </ShowFaceContext.Provider>

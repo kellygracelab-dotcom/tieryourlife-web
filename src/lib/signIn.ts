@@ -136,9 +136,12 @@ const failing = async (attempt: () => Promise<SignInOutcome>): Promise<SignInOut
  * person is signed into it and the guest is carried over.
  */
 export const signInWithGoogle = (deps: SignInDeps): Promise<SignInOutcome> =>
-  failing(() => googleSignIn(deps));
+  failing(() => googleSignIn(deps, false));
 
-async function googleSignIn(deps: SignInDeps): Promise<SignInOutcome> {
+export const redirectToGoogle = (deps: SignInDeps): Promise<SignInOutcome> =>
+  failing(() => googleSignIn(deps, true));
+
+async function googleSignIn(deps: SignInDeps, redirect: boolean): Promise<SignInOutcome> {
   const auth = getFirebaseAuth();
   await auth.authStateReady();
   const user = auth.currentUser;
@@ -148,6 +151,7 @@ async function googleSignIn(deps: SignInDeps): Promise<SignInOutcome> {
   if (deps.inApp()) return { kind: "failed", code: IN_APP_BROWSER };
   // Taken before linking: afterwards the guest may be gone from this session.
   const guestToken = user === null ? null : await user.getIdToken();
+  if (redirect) return redirectInstead(auth, user, guestToken, deps, false);
   try {
     // The resolver comes here, not with the Auth instance: see getFirebaseAuth().
     const result =
@@ -183,16 +187,17 @@ async function redirectInstead(
   user: User | null,
   guestToken: string | null,
   deps: SignInDeps,
+  blocked = true,
 ): Promise<SignInOutcome> {
   if (guestToken !== null) deps.stash.put(guestToken);
   try {
     if (user === null) await signInWithRedirect(auth, google(), browserPopupRedirectResolver);
     else await linkWithRedirect(user, google(), browserPopupRedirectResolver);
     return { kind: "redirecting" };
-  } catch {
-    // Whatever stopped the redirect (no storage for its state, the network),
-    // the window was blocked first, and allowing it is the way that still works.
-    return { kind: "failed", code: POPUP_BLOCKED };
+  } catch (error) {
+    deps.stash.take();
+    // On the popup fallback, keep the explanation for the original block.
+    return { kind: "failed", code: blocked ? POPUP_BLOCKED : codeOf(error) };
   }
 }
 

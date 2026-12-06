@@ -12,6 +12,9 @@ export const en = {
     you: "You",
     boards: "Your lists",
     search: "Search lists",
+    signInTab: "Finish signing in in the new tab. If it didn’t open, continue here.",
+    signInHere: "Continue in this tab",
+    returnToBoard: "Return to the tab where you started signing in.",
     signInFailed: "Could not sign in. Try again.",
     signInBlocked:
       "Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again, or open this page in Chrome or Safari.",

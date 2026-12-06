@@ -95,7 +95,7 @@ describe("firebase.json", () => {
     for (const source of [
       "/index.html",
       "/",
-      "/@(new|search|me|c|settings|mod|u|about|b|boards|s|trash|following|admin){,/**}",
+      "/@(new|search|me|c|settings|mod|u|about|b|boards|s|trash|following|admin|signin){,/**}",
     ]) {
       expect(cacheOf(source)).toBe("no-cache");
     }

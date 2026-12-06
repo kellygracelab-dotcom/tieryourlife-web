@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { boot, drawFailure, withoutFreshMark } from "./boot";
+import { SIGN_IN_TAB_PATH } from "./lib/redirectPage";
 import { recover } from "./lib/freshChunk";
 import { askHomeFirst } from "./lib/homeFirst";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
@@ -23,8 +24,10 @@ if (window.location.pathname === "/") void askHomeFirst();
 // check first. Started here they run while the dictionary and the app come,
 // about a quarter of a second sooner on a laptop and more on a phone.
 const firebase = import("./lib/firebase").then((module) => {
-  module.warmAppCheck();
-  module.getFirebaseAuth();
+  if (window.location.pathname !== SIGN_IN_TAB_PATH) {
+    module.warmAppCheck();
+    module.getFirebaseAuth();
+  }
   return module;
 });
 // A failed fetch of the chunk is met where boot() waits on it, as before.
@@ -63,6 +66,10 @@ void boot({
     );
     // What actually loaded: a dictionary that would not come leaves the page in English.
     applyLocale(currentLocale());
+    if (window.location.pathname === SIGN_IN_TAB_PATH) {
+      const { openSignInPage } = await import("./app/signInPage");
+      return { mount: () => void openSignInPage(root) };
+    }
     // Usage statistics (Settings → Send usage statistics) start before the
     // app writes anything of its own: a browser that already held the site's
     // things came before them, and is no newcomer.
