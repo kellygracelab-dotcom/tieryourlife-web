@@ -30,8 +30,8 @@ for (const theme of ["light", "dark"] as const) {
         await page.goto("/b/new");
         await nameNewList(page, "Fresh palette");
       } else {
-        await page.goto("/");
-        await page.evaluate((rows) => {
+        await page.addInitScript((rows) => {
+          if (localStorage.getItem("tyl:board:old-palette") !== null) return;
           const tiers = rows.map(([label, colorLight, colorDark], position) => ({
             uid: "row" + position,
             label,

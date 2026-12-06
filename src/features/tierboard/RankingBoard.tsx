@@ -76,7 +76,6 @@ import "./board.css";
 import "./ranking.css";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
 import { hasCaption, shownLight, smallWordsOn } from "../../lib/tierColour";
-import { MAX_RANKED_TIERS } from "../boards/model";
 import { cardLabel } from "../../lib/cardText";
 
 /** The board as the owner's editor: it starts from what is saved, and Save writes it back. */
@@ -153,7 +152,7 @@ interface RankingBoardProps {
   device?: KeyValueStore;
   /** Somebody else's list: on a wide window its cards stand beside the board unless chosen otherwise (artboard 21). */
   besideOnWide?: boolean;
-  onEditTier?: (index: number) => void;
+  editableTiers?: { count: number; open: (index: number) => void };
   edit?: EditMode;
   /** Every tier one line of cards that scrolls sideways: the phone's Single strip. */
   strip?: boolean;
@@ -578,7 +577,7 @@ export function RankingBoard({
   store = localStorageStore,
   device = store,
   besideOnWide = false,
-  onEditTier,
+  editableTiers,
   edit,
   strip = false,
   seed,
@@ -1367,7 +1366,9 @@ export function RankingBoard({
               locked={locked}
               onPlace={placeSelected}
               onEditTier={
-                selected === null && !locked && index < MAX_RANKED_TIERS ? onEditTier : undefined
+                selected === null && !locked && editableTiers && index < editableTiers.count
+                  ? editableTiers.open
+                  : undefined
               }
               dragNow={drag.current}
               onRemove={onRemove}

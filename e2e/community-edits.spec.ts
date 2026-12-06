@@ -24,6 +24,7 @@ for (const viewer of ["guest", "account"]) {
     test(`CT-001 ${viewer}: ${first} starts one personal copy and keeps the author's list`, async ({
       page,
     }) => {
+      test.slow(); // Multiple full navigations through the source, editor and shelf.
       if (viewer === "guest") await mockBackend(page);
       else await signIn(page);
       const prefix = viewer === "guest" ? "tyl:board:" : `tyl:board@${ME.uid}:`;

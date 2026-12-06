@@ -30,6 +30,8 @@ for (const viewer of ["guest", "account"]) {
     test(`CT-004 ${viewer} removes a filled tier in a ${existing ? "saved" : "new"} copy, with Undo`, async ({
       page,
     }) => {
+      // The same scenario visits the source, editor and shelf, including two reloads.
+      test.slow();
       if (viewer === "guest") await mockBackend(page);
       else await signIn(page);
       const prefix = viewer === "guest" ? "tyl:board:" : "tyl:board@me:";

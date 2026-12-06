@@ -21,7 +21,7 @@ import { useVisit } from "../app/visitMemory";
 import { useSession } from "../app/session";
 import { boards as site } from "../features/boards/owners";
 import { boardOfList, seenAsCommunity } from "../features/boards/ownList";
-import { isBehind, sentAsItIs, type Board } from "../features/boards/model";
+import { isBehind, MAX_RANKED_TIERS, sentAsItIs, type Board } from "../features/boards/model";
 import { sameAsPublished } from "../features/boards/publishedChanges";
 import type { BoardsRepository } from "../features/boards/repository";
 import { AuthorLine } from "../features/community/AuthorLine";
@@ -785,6 +785,7 @@ function OpenList({
   );
   const [copyEdit, setCopyEdit] = useState<number | "add" | null>(null);
   const canEditCopy = !own && !outOfSight && !peeking && account !== null;
+  const editableTiers = canEditCopy ? { count: MAX_RANKED_TIERS, open: setCopyEdit } : undefined;
   const saveCopy = useSaveToMine(list, toSave, setNotice, { repository });
   const saving = {
     ...saveCopy,
@@ -1200,7 +1201,7 @@ function OpenList({
               key={`${list.id}:${mineRound}`}
               besideOnWide
               list={mineList}
-              onEditTier={canEditCopy ? setCopyEdit : undefined}
+              editableTiers={editableTiers}
               undoTo={mineBefore?.rows ?? null}
               undoToggles={mineBefore?.toggles === true}
               onRows={(rows) => {
@@ -1243,7 +1244,7 @@ function OpenList({
               besideOnWide
               key={`theirs:${list.id}:${chosen?.uid ?? ""}:${mineRound}`}
               list={theirsList}
-              onEditTier={canEditCopy ? setCopyEdit : undefined}
+              editableTiers={editableTiers}
               seed={{
                 rows: theirs.rows,
                 label: theirsLabel,
