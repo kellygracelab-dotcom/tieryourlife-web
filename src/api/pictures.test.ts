@@ -34,7 +34,7 @@ describe("pictures", () => {
     expect(scopeFor("film_tv")).toBe("film_tv");
     expect(scopeFor("people")).toBe("people");
     expect(scopeFor("animals")).toBe("animals");
-    expect(scopeFor("food")).toBe("all");
+    expect(scopeFor("food")).toBe("food");
     expect(scopeFor("knitting")).toBe("all");
     expect(scopeFor(null)).toBe("all");
     expect(scopeFor(undefined)).toBe("all");

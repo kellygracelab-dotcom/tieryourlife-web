@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import type { LinkQuota } from "../../api/linkQuota";
 import { scopeFor, type FoundPicture, type LinkAsk, type PictureScope } from "../../api/pictures";
 import { useSession } from "../../app/session";
@@ -37,6 +45,7 @@ import { moreLimitText, searchLimitText } from "../../lib/searchLimit";
 import { PasteBox, PasteNote, type PasteOutcome } from "./PasteBox";
 import type { FindPictureBatch } from "./pasteBatch";
 import { scopeName, scopesFrom, sourcesOf } from "./pictureNames";
+import { WebPictureSignIn } from "./WebPictureSignIn";
 import { PictureTile } from "./PictureTile";
 import { ownPicture, pictureFromLink, picturePicked } from "../../lib/usageEvents";
 
@@ -72,6 +81,7 @@ function limited<T, R>(items: readonly T[], limit: number, work: (item: T) => Pr
 }
 
 interface AddCardBoxProps {
+  communityDialog?: boolean;
   items: readonly EditorItem[];
   /** What the list is about: it says whose picture a pasted name takes. */
   category?: string | null;
@@ -158,6 +168,7 @@ const uploaded = ({ pictureId, previewUrl }: UploadedPicture): LinkedPicture => 
 export function AddCardBox({
   items,
   category = null,
+  communityDialog = false,
   dispatch: given,
   find = findPictures,
   findMany,
@@ -185,8 +196,8 @@ export function AddCardBox({
   const [uploading, setUploading] = useState(0);
   // The last upload's pictures that came without a name, waiting for one.
   const [note, setNote] = useState<string | null>(null);
-  // A guest pressed a picture from the web: it needs an account, said in the answers at once.
-  const [webSignIn, setWebSignIn] = useState(false);
+  const [webTrigger, setWebTrigger] = useState<HTMLButtonElement | null>(null);
+  if (signedIn && webTrigger !== null) setWebTrigger(null);
   const [pasted, setPasted] = useState<PasteOutcome | null>(null);
   const own = scopeFor(category);
   const [scope, setScope] = useState<PictureScope>(own);
@@ -204,7 +215,8 @@ export function AddCardBox({
   const [open, setOpen] = useState(true);
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const form = useRef<HTMLFormElement>(null);
+  const searchBox = useRef<HTMLDivElement>(null);
+  const searchFormId = useId();
 
   // One address in the field is a picture's link, not words to search for:
   // the catalogues are not asked, and a draft card stands in the answers' place.
@@ -236,17 +248,18 @@ export function AddCardBox({
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   if (name === "" && picked.size > 0) setPicked(new Set());
   const words = linkTyped === null ? typed : "";
-  const web = everywhere !== null && everywhere === name;
+  const web = scope === "all" && everywhere === name;
   const { state: found, more, retry } = usePictures(words, scope, web, find);
   const showing = open && (draft !== null || name.length > 0);
   useEffect(() => {
-    if (!showing) return;
+    if (!showing || webTrigger !== null) return;
     const away = (event: PointerEvent) => {
-      if (!(event.target instanceof Node) || !form.current?.contains(event.target)) setOpen(false);
+      if (!(event.target instanceof Node) || !searchBox.current?.contains(event.target))
+        setOpen(false);
     };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
-  }, [showing]);
+  }, [showing, webTrigger]);
 
   // The draft's picture is kept once it is asked for: a link a moment after
   // it stops changing, a file of one's own at once. The latest ways are used,
@@ -488,7 +501,7 @@ export function AddCardBox({
   // from the web is copied into the person's own pictures. The search stays
   // open, its tile ticked, so several can be chosen in a row.
   // `at` is its place in the answers, from 0.
-  const addFound = (picture: FoundPicture, at: number) => {
+  const addFound = (picture: FoundPicture, at: number, trigger: HTMLButtonElement) => {
     if (full()) return;
     if (picture.source !== "web") {
       dispatch({
@@ -507,7 +520,9 @@ export function AddCardBox({
     // A copy from the web lives in the person's own pictures: a guest has none,
     // so nothing goes to the backend and the answers say so (QA 19.11, D5).
     if (!signedIn) {
-      setWebSignIn(true);
+      // Safari does not focus buttons on a tap. Return to this exact result on dismissal.
+      trigger.focus({ preventScroll: true });
+      setWebTrigger(trigger);
       return;
     }
     setNote(null);
@@ -549,7 +564,7 @@ export function AddCardBox({
     }
     // Enter in the field with a link in it goes on to the draft's name.
     setOpen(true);
-    form.current?.querySelector<HTMLInputElement>(".draft__input--name")?.focus();
+    searchBox.current?.querySelector<HTMLInputElement>(".draft__input--name")?.focus();
   };
   const lookEverywhere = () => {
     setScope("all");
@@ -558,40 +573,58 @@ export function AddCardBox({
 
   const added = new Set(items.map((item) => item.key));
   const sources = found.status === "ready" ? sourcesOf(found.items) : null;
+  const uploadAction = (
+    <div className="cards__upload" title={strings.new.upload}>
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        aria-label={strings.new.upload}
+        onChange={onFiles}
+      />
+      <Button
+        variant={communityDialog ? "text" : "tonal"}
+        icon="upload"
+        onClick={() => picker.current?.click()}
+        disabled={uploading > 0}
+      >
+        {uploading > 0 ? plural(strings.new.uploading, uploading) : strings.new.upload}
+      </Button>
+      {note !== null && (
+        <p className="cards__note cards__note--warn" role="alert">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+  const pasteAction = (
+    <PasteBox
+      room={room}
+      category={category}
+      dispatch={dispatch}
+      find={find}
+      findMany={findMany}
+      link={signedIn ? link : undefined}
+      house={house}
+      loadQuota={loadQuota}
+      onNote={setNote}
+      onDone={(outcome) => setPasted(worthSaying(outcome) ? outcome : null)}
+    />
+  );
   return (
     <>
-      <div className="cards__upload" title={strings.new.upload}>
-        <input
-          ref={picker}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          aria-label={strings.new.upload}
-          onChange={onFiles}
-        />
-        <Button
-          variant="tonal"
-          icon="upload"
-          onClick={() => picker.current?.click()}
-          disabled={uploading > 0}
-        >
-          {uploading > 0 ? plural(strings.new.uploading, uploading) : strings.new.upload}
-        </Button>
-        {note !== null && (
-          <p className="cards__note cards__note--warn" role="alert">
-            {note}
-          </p>
-        )}
-      </div>
+      {!communityDialog && uploadAction}
 
-      <form
-        ref={form}
+      <div
+        ref={searchBox}
         className="cards__add"
-        onSubmit={onSubmit}
         onKeyDown={(event) => {
           // From the field or a tile: the answers and the words go, the cursor
           // back to the empty field. An empty field lets Escape on (a sheet closes).
+          if (event.target instanceof Element && event.target.closest(".cards__alternatives"))
+            return;
           if (event.key === "Escape" && (showing || typed !== "" || draft !== null)) {
             event.preventDefault();
             event.stopPropagation();
@@ -603,11 +636,19 @@ export function AddCardBox({
           }
         }}
       >
-        <label className="editor__label" htmlFor="card-input">
+        <label
+          className={communityDialog ? "visually-hidden" : "editor__label"}
+          htmlFor="card-input"
+        >
           {strings.new.addLabel}
         </label>
         {/* A first empty list's field: the newcomer's third tip points here (ui/Tips). */}
-        <div className="editor__field" data-tip={items.length === 0 ? "add" : undefined}>
+        <form
+          id={searchFormId}
+          onSubmit={onSubmit}
+          className="editor__field"
+          data-tip={items.length === 0 ? "add" : undefined}
+        >
           <Icon name={linkTyped === null ? "search" : "link"} />
           <input
             ref={field}
@@ -642,9 +683,15 @@ export function AddCardBox({
               }}
             />
           )}
-        </div>
+        </form>
+        {communityDialog && (
+          <div className="cards__alternatives">
+            {uploadAction}
+            {pasteAction}
+          </div>
+        )}
         {/* The placeholder's "paste a picture link" goes once typing starts; this stays (audit D12). */}
-        {draft === null && (
+        {!communityDialog && draft === null && (
           <p className="cards__note cards__link-hint">
             <Icon name="link" />
             <span>{strings.new.linkHint}</span>
@@ -677,7 +724,14 @@ export function AddCardBox({
           <div className="cards__found" role="group" aria-label={strings.new.suggestions}>
             <div className="cards__scopes" role="group" aria-label={strings.new.whereToLook}>
               {scopesFrom(own).map((one) => (
-                <Chip key={one} selected={scope === one} onClick={() => setScope(one)}>
+                <Chip
+                  key={one}
+                  selected={scope === one}
+                  onClick={() => {
+                    setScope(one);
+                    setEverywhere(null);
+                  }}
+                >
                   {scopeName(one)}
                 </Chip>
               ))}
@@ -730,22 +784,16 @@ export function AddCardBox({
                       ? strings.new.nothingFound
                       : fill(strings.new.nothingIn, { scope: scopeName(scope) })}
                   </p>
-                  {!(scope === "all" && web) && (
-                    <Button variant="outlined" onClick={lookEverywhere}>
-                      {strings.new.lookEverywhere}
-                    </Button>
-                  )}
                 </div>
               )}
-            {found.status === "ready" && webSignIn && !signedIn && (
-              <div className="cards__notice cards__notice--sign-in" role="status">
-                <Icon name="info" />
-                <span>{strings.new.pictureSignIn}</span>
-                <Button variant="text" onClick={() => void signIn()}>
-                  {strings.nav.signIn}
+            {found.status === "ready" &&
+              !web &&
+              (scope === "food" ||
+                (found.items.length === 0 && !found.filling && found.unfinished === undefined)) && (
+                <Button variant="outlined" onClick={lookEverywhere}>
+                  {strings.new.lookEverywhere}
                 </Button>
-              </div>
-            )}
+              )}
             {found.status === "ready" && found.items.length > 0 && (
               <>
                 {found.searchedAs !== undefined && (
@@ -764,7 +812,8 @@ export function AddCardBox({
                         added.has(picture.id) ? (picked.has(picture.id) ? "now" : "before") : null
                       }
                       busy={false}
-                      onPick={() => addFound(picture, at)}
+                      opensDialog={!signedIn && picture.source === "web"}
+                      onPick={(trigger) => addFound(picture, at, trigger)}
                     />
                   ))}
                 </div>
@@ -809,26 +858,25 @@ export function AddCardBox({
             )}
             {/* A mouse in the dock's wide panel reads this instead of the button (artboard 23). */}
             <p className="cards__note cards__pick-hint">{fill(strings.new.pickHint, { name })}</p>
-            <button type="submit" className="cards__result cards__result--name">
+            <button type="submit" form={searchFormId} className="cards__result cards__result--name">
               <Icon name="add" />
               <span className="cards__result-text">{fill(strings.new.addAsName, { name })}</span>
             </button>
           </div>
         )}
-      </form>
+      </div>
 
-      <PasteBox
-        room={room}
-        category={category}
-        dispatch={dispatch}
-        find={find}
-        findMany={findMany}
-        link={signedIn ? link : undefined}
-        house={house}
-        loadQuota={loadQuota}
-        onNote={setNote}
-        onDone={(outcome) => setPasted(worthSaying(outcome) ? outcome : null)}
-      />
+      {webTrigger !== null && (
+        <WebPictureSignIn
+          trigger={webTrigger}
+          onClose={() => setWebTrigger(null)}
+          onSignIn={() => {
+            setWebTrigger(null);
+            void signIn();
+          }}
+        />
+      )}
+      {!communityDialog && pasteAction}
       {pasted !== null && (
         <PasteNote
           outcome={pasted}

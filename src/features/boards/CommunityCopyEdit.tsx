@@ -160,6 +160,7 @@ export function CommunityCopyEdit({
   return (
     <AddDialog onClose={onClose}>
       <AddCardBox
+        communityDialog
         items={liveItems(opening).map((item) => ({
           key: item.uid,
           title: item.title,
@@ -212,7 +213,7 @@ function AddDialog({ onClose, children }: { onClose: () => void; children: React
   return createPortal(
     <div className="scrim" onClick={onClose}>
       <div
-        className="dialog"
+        className="dialog community-add"
         role="dialog"
         aria-modal="true"
         aria-label={strings.new.sheetTitle}

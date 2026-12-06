@@ -308,6 +308,8 @@ const de: Translation = {
     cardsAdded: { one: "{n} hinzugefügt", other: "{n} hinzugefügt" },
     upload: "Bilder hochladen",
     uploading: { one: "{n} wird hochgeladen…", other: "{n} werden hochgeladen…" },
+    webPictureSignIn: "Melde dich an, um dieses Bild aus dem Web hinzuzufügen.",
+    webPictureCopy: "Wir speichern eine Kopie in deinem Konto.",
     pictureSignIn: "Melde dich an, um eigene Bilder hinzuzufügen; sie liegen in deinem Konto.",
     pictureNotImage: "{name} ist kein Bild.",
     pictureTooBig: "{name} ist selbst verkleinert zu groß.",
