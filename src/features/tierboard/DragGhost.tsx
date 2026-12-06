@@ -1,6 +1,6 @@
 import { FocusedPicture } from "../../ui/FocusedPicture";
 import { PrivatePictureOwner } from "../../ui/privatePictureOwner";
-import { pickedPicture } from "../../ui/pickedPictures";
+import { pickedPicture } from "../../lib/pickedPictures";
 import { useContext, useSyncExternalStore, type CSSProperties } from "react";
 import type { PublishedItem } from "../../api/types";
 import type { DragState } from "./drag";

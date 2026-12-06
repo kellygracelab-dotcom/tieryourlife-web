@@ -1,7 +1,7 @@
 import { CoverAdjust } from "../../ui/CoverAdjust";
 import { FocusedPicture } from "../../ui/FocusedPicture";
 import { PrivatePictureOwner } from "../../ui/privatePictureOwner";
-import { pickedPicture, rememberPickedPicture } from "../../ui/pickedPictures";
+import { pickedPicture, rememberPickedPicture } from "../../lib/pickedPictures";
 import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { CARD_PREVIEWS } from "../../ui/focusPreviews";
 import { tipSeen } from "../../ui/tipMemory";

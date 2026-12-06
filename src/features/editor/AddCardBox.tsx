@@ -25,7 +25,7 @@ import {
   type UploadedPicture,
 } from "../../lib/pictures";
 import { fill, plural, strings } from "../../strings";
-import { carryPickedPicture } from "../../ui/pickedPictures";
+import { carryPickedPicture } from "../../lib/pickedPictures";
 import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
 import { ClearButton } from "../../ui/ClearButton";

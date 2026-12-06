@@ -4,7 +4,7 @@ import { sizedFor } from "../../lib/pictureSize";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
-import { rememberPickedPicture } from "../../ui/pickedPictures";
+import { rememberPickedPicture } from "../../lib/pickedPictures";
 import { kindName } from "./pictureNames";
 import { shortCredit } from "./shortCredit";
 

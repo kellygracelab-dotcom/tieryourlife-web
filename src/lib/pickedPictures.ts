@@ -1,5 +1,5 @@
 import { MAX_BOARD_ITEMS } from "../api/boards";
-import { privatePicturePath } from "../lib/privatePictureRef";
+import { privatePicturePath } from "./privatePictureRef";
 
 // Retain only pixels the person selected or lifted. Share the pixel budget
 // across a batch so even a large paste can keep its first row.

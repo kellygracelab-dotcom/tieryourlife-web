@@ -1,4 +1,4 @@
-import { rememberPickedPicture } from "../ui/pickedPictures";
+import { rememberPickedPicture } from "./pickedPictures";
 import { mediaSrc } from "../../functions/src/publicMedia";
 import { errorOf } from "../api/errors";
 import type { UploadAllowance } from "../api/pictures";

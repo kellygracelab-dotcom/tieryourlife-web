@@ -4,7 +4,7 @@ import { useWidthClass } from "../../lib/useWidthClass";
 import { fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
-import { rememberPickedPicture } from "../../ui/pickedPictures";
+import { rememberPickedPicture } from "../../lib/pickedPictures";
 import { MediaImage } from "../../ui/MediaImage";
 import { Spinner } from "../../ui/Spinner";
 

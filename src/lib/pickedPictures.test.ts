@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ownPictureRef } from "../lib/privatePictureRef";
+import { ownPictureRef } from "./privatePictureRef";
 import { carryPickedPicture, pickedPicture, rememberPickedPicture } from "./pickedPictures";
 
 describe("temporary board previews", () => {

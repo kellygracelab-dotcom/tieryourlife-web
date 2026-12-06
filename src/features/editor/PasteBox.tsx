@@ -13,7 +13,7 @@ import { moreLimitText, pasteLimitText, searchLimitText } from "../../lib/search
 import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
-import { rememberPickedPicture } from "../../ui/pickedPictures";
+import { rememberPickedPicture } from "../../lib/pickedPictures";
 import { MediaImage } from "../../ui/MediaImage";
 import { busyText, missText, waitingText } from "./linkText";
 import type { EditorAction } from "./model";
