@@ -1508,6 +1508,7 @@ const ja: Translation = {
     rankedRow: "{n}位「{name}」（{tier}）",
     moveTo: "ティアに移動",
     currentTier: "現在ここにあります",
+    releaseHere: "ここで離す",
     backToPool: "残りのカードに戻す",
     removeFromList: "リストから削除",
     photoBy: "写真: {credit}",

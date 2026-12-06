@@ -148,12 +148,11 @@ describe("RankingBoard showing somebody else's arrangement", () => {
     // A card lifted brings the pool, empty, to drop on.
     pointer("pointerdown", screen.getByRole("button", { name: "Ex Machina" }), 10, 10);
     pointer("pointermove", window, 25, 25);
-    const pool = screen
-      .getByRole("heading", { name: "Cards left · 0" })
-      .closest<HTMLElement>(".pool")!;
+    const pool = screen.getByText("Back to Cards left").closest<HTMLElement>(".pool")!;
     under = pool;
     pointer("pointermove", window, 40, 40);
     expect(pool).toHaveClass("pool--target");
+    expect(pool).toHaveTextContent("Release here");
     pointer("pointerup", window, 40, 40);
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(onStart).toHaveBeenCalledWith([[], [1]]);

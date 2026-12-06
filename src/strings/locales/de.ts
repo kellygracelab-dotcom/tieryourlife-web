@@ -1571,6 +1571,7 @@ const de: Translation = {
     rankedRow: "{n}. „{name}“ in {tier}",
     moveTo: "In eine Stufe verschieben",
     currentTier: "Aktuell hier",
+    releaseHere: "Hier loslassen",
     backToPool: "Zurück zu den verbleibenden Karten",
     removeFromList: "Aus der Liste entfernen",
     photoBy: "Foto: {credit}",

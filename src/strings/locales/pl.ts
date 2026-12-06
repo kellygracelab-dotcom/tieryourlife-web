@@ -1693,6 +1693,7 @@ const pl: Translation = {
     rankedRow: "{n}. „{name}” w {tier}",
     moveTo: "Przenieś do poziomu",
     currentTier: "Obecnie tutaj",
+    releaseHere: "Upuść tutaj",
     backToPool: "Wróć do pozostałych kart",
     removeFromList: "Usuń z listy",
     photoBy: "Zdjęcie: {credit}",

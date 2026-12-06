@@ -1519,6 +1519,7 @@ const tr: Translation = {
     rankedRow: "{n}. “{name}” {tier} katmanında",
     moveTo: "Bir seviyeye taşı",
     currentTier: "Şu anda burada",
+    releaseHere: "Buraya bırak",
     backToPool: "Kalan kartlara geri gönder",
     removeFromList: "Listeden sil",
     photoBy: "Fotoğraf: {credit}",

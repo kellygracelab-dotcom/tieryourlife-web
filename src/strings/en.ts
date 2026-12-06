@@ -1502,6 +1502,7 @@ export const en = {
     rankedRow: "{n}. {name} in {tier}",
     moveTo: "Move to a tier",
     currentTier: "Currently here",
+    releaseHere: "Release here",
     backToPool: "Back to Cards left",
     removeFromList: "Remove from list",
     photoBy: "Photo: {credit}",

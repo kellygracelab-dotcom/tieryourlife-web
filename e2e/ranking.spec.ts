@@ -194,11 +194,12 @@ test("the author's ranking with every card placed takes the width, and a card ta
   await page.mouse.down();
   await page.mouse.move(from.x + 120, from.y + 160, { steps: 8 });
   const pool = theirs.locator(".pool");
-  await expect(pool.getByRole("heading")).toHaveText("Cards left · 0");
+  await expect(pool.getByRole("status")).toHaveText(/Back to Cards left/);
   expect((await theirs.locator(".board").boundingBox())!.width).toBe(board.width);
   const to = (await pool.boundingBox())!;
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
   await expect(pool).toHaveClass(/pool--target/);
+  await expect(pool.getByRole("status")).toHaveText(/Release here/);
   await page.mouse.up();
   await expect(page.locator(".list-head__version")).toHaveText("Your version · see danylo’s");
   await expect(page.getByText("2 of 3 placed")).toBeVisible();
