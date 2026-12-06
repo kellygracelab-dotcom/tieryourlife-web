@@ -157,7 +157,7 @@
           ]
         },
         {
-          "source": "/@(new|search|me|c|settings|mod|u|about|b|boards|s|trash|following|admin){,/**}",
+          "source": "/@(new|search|me|c|settings|mod|u|about|b|boards|s|trash|following|admin|signin){,/**}",
           "headers": [
             {
               "key": "Cache-Control",

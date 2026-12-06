@@ -21,6 +21,9 @@ const tr: Translation = {
     you: "Siz",
     boards: "Listeleriniz",
     search: "Liste ara",
+    signInTab: "Yeni sekmede oturum açmayı tamamlayın. Sekme açılmadıysa buradan devam edin.",
+    signInHere: "Bu sekmede devam et",
+    returnToBoard: "Oturum açmaya başladığınız sekmeye dönün.",
     signInFailed: "Oturum açılamadı. Tekrar deneyin.",
     signInBlocked:
       "Tarayıcınız Google oturum açma penceresini engelledi. Bu site için açılır pencerelere izin verip tekrar deneyin ya da bu sayfayı Chrome veya Safari’de açın.",

@@ -21,6 +21,10 @@ const fr: Translation = {
     you: "Vous",
     boards: "Vos listes",
     search: "Chercher des listes",
+    signInTab:
+      "Terminez la connexion dans le nouvel onglet. S’il ne s’est pas ouvert, continuez ici.",
+    signInHere: "Continuer dans cet onglet",
+    returnToBoard: "Revenez à l’onglet où vous avez commencé la connexion.",
     signInFailed: "Connexion impossible. Réessayez.",
     signInBlocked:
       "Votre navigateur a bloqué la fenêtre de connexion Google. Autorisez les fenêtres pop-up pour ce site et réessayez, ou ouvrez cette page dans Chrome ou Safari.",

@@ -29,6 +29,7 @@ vi.mock("firebase/auth", () => ({
   connectAuthEmulator: mocks.connectAuthEmulator,
   indexedDBLocalPersistence: "indexedDB",
   browserLocalPersistence: "local",
+  browserPopupRedirectResolver: "resolver",
   signInAnonymously: mocks.signInAnonymously,
   signOut: mocks.signOut,
 }));
@@ -96,6 +97,20 @@ describe("getFirebaseApp", () => {
     expect(getFirebaseApp()).toBe(app);
     expect(mocks.initializeApp).toHaveBeenCalledTimes(1);
     expect(mocks.initializeApp.mock.calls[0]?.[0]).toMatchObject({ projectId: "tieryourlife" });
+  });
+
+  it("initializes the redirect resolver on the dedicated sign-in page", () => {
+    const was = location.href;
+    history.replaceState(null, "", "/signin/desktop");
+    try {
+      getFirebaseAuth();
+      expect(mocks.initializeAuth).toHaveBeenCalledWith(app, {
+        persistence: ["indexedDB", "local"],
+        popupRedirectResolver: "resolver",
+      });
+    } finally {
+      history.replaceState(null, "", was);
+    }
   });
 
   it("adopts an app another module already initialized", () => {

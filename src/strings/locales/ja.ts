@@ -19,6 +19,9 @@ const ja: Translation = {
     you: "あなた",
     boards: "あなたのリスト",
     search: "リストを検索",
+    signInTab: "新しいタブでログインを完了してください。タブが開かない場合は、ここで続けられます。",
+    signInHere: "このタブで続ける",
+    returnToBoard: "ログインを開始したタブに戻ってください。",
     signInFailed: "ログインできませんでした。もう一度お試しください。",
     signInBlocked:
       "ブラウザーが Google のログイン画面をブロックしました。このサイトのポップアップを許可してもう一度お試しいただくか、このページを Chrome か Safari で開いてください。",
