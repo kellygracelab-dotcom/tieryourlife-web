@@ -71,8 +71,10 @@ export function PictureTile({
       className="cards__pick"
       onClick={(event) => {
         if (added !== null || busy) return;
-        if (picture.current && found.source !== "web") {
-          rememberPickedPicture(found.imageUrl, picture.current);
+        if (picture.current && !opensDialog) {
+          const shown =
+            found.source === "web" ? (found.thumbUrl ?? found.imageUrl) : found.imageUrl;
+          rememberPickedPicture(shown, picture.current);
         }
         onPick(event.currentTarget);
       }}

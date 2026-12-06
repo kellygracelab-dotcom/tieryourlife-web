@@ -4,6 +4,7 @@ import { useWidthClass } from "../../lib/useWidthClass";
 import { fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
+import { rememberPickedPicture } from "../../ui/pickedPictures";
 import { MediaImage } from "../../ui/MediaImage";
 import { Spinner } from "../../ui/Spinner";
 
@@ -76,6 +77,7 @@ export function DraftCard({
   const phone = useWidthClass() === "compact";
   const [pageOpen, setPageOpen] = useState(draft.page !== "");
   const pageField = useRef<HTMLInputElement>(null);
+  const image = useRef<HTMLImageElement>(null);
   const { source, picture } = draft;
   const named = draft.name.trim().length > 0;
   const ready = picture.status === "ready";
@@ -126,7 +128,7 @@ export function DraftCard({
           }
         >
           {picture.status === "ready" ? (
-            <MediaImage src={picture.picture.imageUrl} alt="" />
+            <MediaImage ref={image} src={picture.picture.imageUrl} alt="" />
           ) : picture.status === "checking" ? (
             <Spinner label={strings.link.checking} className="draft__spinner" />
           ) : (
@@ -225,7 +227,17 @@ export function DraftCard({
           </Button>
         ) : (
           picture.status !== "failed" && (
-            <Button variant="filled" icon="add" onClick={onAdd} disabled={!canAdd}>
+            <Button
+              variant="filled"
+              icon="add"
+              onClick={() => {
+                if (picture.status === "ready" && image.current) {
+                  rememberPickedPicture(picture.picture.imageUrl, image.current);
+                }
+                onAdd();
+              }}
+              disabled={!canAdd}
+            >
               {strings.link.addCard}
             </Button>
           )

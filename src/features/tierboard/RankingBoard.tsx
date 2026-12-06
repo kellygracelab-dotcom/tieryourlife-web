@@ -1,6 +1,7 @@
 import { CoverAdjust } from "../../ui/CoverAdjust";
 import { FocusedPicture } from "../../ui/FocusedPicture";
-import { pickedPicture } from "../../ui/pickedPictures";
+import { PrivatePictureOwner } from "../../ui/privatePictureOwner";
+import { pickedPicture, rememberPickedPicture } from "../../ui/pickedPictures";
 import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { CARD_PREVIEWS } from "../../ui/focusPreviews";
 import { tipSeen } from "../../ui/tipMemory";
@@ -180,7 +181,10 @@ interface RankingBoardProps {
 
 type SaveState = { status: "idle" } | { status: "saving" } | { status: "failed"; error: ApiError };
 
-type PointerDownFor = (item: number) => (event: ReactPointerEvent<HTMLElement>) => void;
+type PointerDownFor = (
+  item: number,
+  onLift?: () => void,
+) => (event: ReactPointerEvent<HTMLElement>) => void;
 
 /** A pool longer than this gets a search box in the side column. */
 export const POOL_SEARCH_FROM = 24;
@@ -278,9 +282,11 @@ const Tile = memo(function Tile({
   const credit = useContext(CardCredit);
   const focusing = useContext(CardFocusing);
   const [adjusting, setAdjusting] = useState(false);
+  const owner = useContext(PrivatePictureOwner);
+  const preview = pickedPicture(card?.imageUrl, owner);
   const [broken, onBroken] = useBrokenPicture(card?.imageUrl);
   if (card === undefined) return null;
-  const pictured = card.imageUrl !== null && !broken;
+  const pictured = card.imageUrl !== null && (!broken || preview !== undefined);
   const knows = card.imageUrl !== null && (hasAbout(card) || credit !== null);
   const page = card.imageUrl === null ? null : pageOf(card);
   const cardAt = (): Anchor | null => opener.current?.getBoundingClientRect() ?? null;
@@ -364,14 +370,22 @@ const Tile = memo(function Tile({
         }}
         onPointerDown={(event) => {
           pressedBy.current = event.pointerType;
-          if (!locked) pointerDownFor(item)(event);
+          if (!locked) {
+            const tile = event.currentTarget;
+            pointerDownFor(item, () => {
+              const image = tile.querySelector<HTMLImageElement>(".focused-picture > img");
+              if (card.imageUrl && image && getComputedStyle(image).opacity !== "0") {
+                rememberPickedPicture(card.imageUrl, image);
+              }
+            })(event);
+          }
         }}
       >
         {pictured && card.imageUrl !== null ? (
           <PictureTurn value={turn}>
             <FocusedPicture
               {...sizedFor(card.imageUrl, TILE_BOX)}
-              preview={pickedPicture(card.imageUrl)}
+              preview={preview}
               focus={card.pictureFocus}
               loading="lazy"
               draggable={false}

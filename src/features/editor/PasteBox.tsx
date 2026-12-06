@@ -13,6 +13,7 @@ import { moreLimitText, pasteLimitText, searchLimitText } from "../../lib/search
 import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
+import { rememberPickedPicture } from "../../ui/pickedPictures";
 import { MediaImage } from "../../ui/MediaImage";
 import { busyText, missText, waitingText } from "./linkText";
 import type { EditorAction } from "./model";
@@ -298,7 +299,7 @@ function CheckRow({
   const line = lineOf(row, area);
   const shown = imageUrl !== null && broken !== imageUrl;
   return (
-    <li className={line.look ? "paste-row paste-row--look" : "paste-row"}>
+    <li data-row={row.index} className={line.look ? "paste-row paste-row--look" : "paste-row"}>
       <div className="paste-row__main">
         <span
           className={shown ? "paste-row__picture" : "paste-row__picture paste-row__picture--none"}
@@ -400,6 +401,7 @@ export function PasteBox({
   onNote: (note: string | null) => void;
   onDone: (outcome: PasteOutcome) => void;
 }) {
+  const review = useRef<HTMLUListElement>(null);
   const own = scopeFor(category);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -571,7 +573,15 @@ export function PasteBox({
     if (check === null) return;
     const rows = check.rows.slice(0, Math.max(0, room));
     const beforeExisting = rows.length > 1 ? new Set(items.map((item) => item.key)) : undefined;
+    const images = new Map(
+      Array.from(
+        review.current?.querySelectorAll<HTMLImageElement>(".paste-row__picture img") ?? [],
+        (image) => [Number(image.closest("li")?.dataset.row), image] as const,
+      ),
+    );
     for (const row of rows) {
+      const image = images.get(row.index);
+      if (row.card.imageUrl && image) rememberPickedPicture(row.card.imageUrl, image, rows.length);
       dispatch({ type: "addItem", ...row.card, ...(beforeExisting && { beforeExisting }) });
       // A picture the person picked from a search is counted once its card is in.
       if (row.picked != null) picturePicked(row.picked.source, row.picked.at);
@@ -633,7 +643,7 @@ export function PasteBox({
           )}
           {summary.none > 0 && <>{` · ${plural(strings.pasteList.noPicture, summary.none)}`}</>}
         </p>
-        <ul className="cards__paste-rows">
+        <ul ref={review} className="cards__paste-rows">
           {check.order.map((index) => {
             const row = byIndex.get(index);
             if (row === undefined) return null;

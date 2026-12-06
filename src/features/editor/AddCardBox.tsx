@@ -25,6 +25,7 @@ import {
   type UploadedPicture,
 } from "../../lib/pictures";
 import { fill, plural, strings } from "../../strings";
+import { carryPickedPicture } from "../../ui/pickedPictures";
 import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
 import { ClearButton } from "../../ui/ClearButton";
@@ -559,7 +560,10 @@ export function AddCardBox({
         return keep(smaller);
       })
       .then(
-        (kept) => onPictureKept?.(picture.id, shown, kept),
+        (kept) => {
+          carryPickedPicture(shown, kept.previewUrl);
+          onPictureKept?.(picture.id, shown, kept);
+        },
         () => setNote(fill(strings.new.pictureNotKept, { name: picture.title })),
       );
   };

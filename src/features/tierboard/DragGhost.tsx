@@ -1,6 +1,7 @@
 import { FocusedPicture } from "../../ui/FocusedPicture";
+import { PrivatePictureOwner } from "../../ui/privatePictureOwner";
 import { pickedPicture } from "../../ui/pickedPictures";
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useContext, useSyncExternalStore, type CSSProperties } from "react";
 import type { PublishedItem } from "../../api/types";
 import type { DragState } from "./drag";
 import { CardName } from "./CardName";
@@ -19,6 +20,7 @@ interface DragGhostProps {
 const TILT = "rotate(-4deg) scale(1.06)";
 
 export function DragGhost({ now, subscribe, items, board }: DragGhostProps) {
+  const owner = useContext(PrivatePictureOwner);
   const state = useSyncExternalStore(subscribe, now, now);
   if (state.phase !== "dragging") return null;
   const card = items[state.item];
@@ -37,7 +39,7 @@ export function DragGhost({ now, subscribe, items, board }: DragGhostProps) {
       {card.imageUrl !== null ? (
         <FocusedPicture
           {...sizedFor(card.imageUrl, TILE_BOX)}
-          preview={pickedPicture(card.imageUrl)}
+          preview={pickedPicture(card.imageUrl, owner)}
           focus={card.pictureFocus}
         />
       ) : (
