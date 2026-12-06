@@ -1,20 +1,25 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import type { PublishedList, PublishedTier } from "../../api/types";
 import { useSession } from "../../app/session";
 import { findPictureBatch, noteTake } from "../../lib/api";
 import { PictureRefused, uploadPicture } from "../../lib/pictures";
 import { boardMade, cardAdded } from "../../lib/usageEvents";
-import { strings } from "../../strings";
-import { useModal } from "../../ui/useModal";
 import { AddCardBox } from "../editor/AddCardBox";
 import type { EditorTier } from "../editor/model";
 import { TierDialog } from "../editor/TierDialog";
 import type { Rows } from "../tierboard/model";
 import { addEditorCard } from "./addEditorCard";
 import { copyOfList } from "./listCopies";
-import { editTier, liveItems, pictureOf, rankedTiers, setPicture, type Board } from "./model";
+import {
+  arrangeItems,
+  editTier,
+  liveItems,
+  pictureOf,
+  rankedTiers,
+  setPicture,
+  type Board,
+} from "./model";
 import { owners } from "./owners";
 import { boardFromList } from "./publish";
 import type { BoardsRepository } from "./repository";
@@ -24,6 +29,7 @@ import { nextUid } from "./useBoards";
 
 interface Props {
   edit: number | "add";
+  inSheet?: boolean;
   list: PublishedList;
   rows: Rows | null;
   poolOrder?: readonly number[];
@@ -52,6 +58,7 @@ function sourceTierIn(board: Board, index: number, source: PublishedTier) {
 /** The public ranking stays on screen until a confirmed edit has actually been saved. */
 export function CommunityCopyEdit({
   edit,
+  inSheet = false,
   list,
   rows,
   poolOrder,
@@ -84,7 +91,18 @@ export function CommunityCopyEdit({
     const knownUid = committed.current ?? existingAtOpen?.uid;
     const existing = knownUid === undefined ? copyOfList(repo.all(), list.id) : repo.get(knownUid);
     if (knownUid !== undefined && (existing === null || existing.deletedAt !== null)) return false;
-    const before = existing ?? opening;
+    let before = existing ?? opening;
+    if (!existing && edit === "add" && ranked && rows) {
+      // The ranking can change while the search remains open.
+      const keys = (indices: readonly number[]) =>
+        indices.flatMap((i) => opening.items[i]?.uid ?? []);
+      before = arrangeItems(
+        opening,
+        rows.map(keys),
+        Date.now(),
+        poolOrder ? keys(poolOrder) : undefined,
+      );
+    }
     const { board: next, removed } = change(before);
     if (next === before) return false;
     if (!repo.save(next)) {
@@ -158,77 +176,49 @@ export function CommunityCopyEdit({
   }
 
   return (
-    <AddDialog onClose={onClose}>
-      <AddCardBox
-        communityDialog
-        items={liveItems(opening).map((item) => ({
-          key: item.uid,
-          title: item.title,
-          imageUrl: item.imageUrl,
-          pictureId: item.pictureId,
-        }))}
-        category={opening.category}
-        findMany={findPictureBatch}
-        upload={async (file) => {
-          if (account?.kind !== "signedIn" && (await signIn()).kind !== "signedIn")
-            throw new PictureRefused("signIn");
-          if (!active.current && committed.current === null) throw new PictureRefused("signIn");
-          return uploadPicture(file);
-        }}
-        dispatch={(action) => {
-          if (action.type !== "addItem") return;
-          if (
-            save((current) => {
-              const added = addEditorCard(current, action, Date.now(), nextUid);
-              if (action.key !== undefined) picked.current.set(action.key, added.cardUid);
-              return added;
-            })
-          )
-            cardAdded();
-        }}
-        onPictureKept={(key, shown, kept) => {
-          const current = committed.current === null ? null : repo.get(committed.current);
-          const cardUid = picked.current.get(key);
-          const card = current?.items.find(
-            (item) => item.uid === cardUid && item.deletedAt === null && item.imageUrl === shown,
+    <AddCardBox
+      inSheet={inSheet}
+      items={liveItems(opening).map((item) => ({
+        key: item.uid,
+        title: item.title,
+        imageUrl: item.imageUrl,
+        pictureId: item.pictureId,
+      }))}
+      category={opening.category}
+      findMany={findPictureBatch}
+      upload={async (file) => {
+        if (account?.kind !== "signedIn" && (await signIn()).kind !== "signedIn")
+          throw new PictureRefused("signIn");
+        if (!active.current && committed.current === null) throw new PictureRefused("signIn");
+        return uploadPicture(file);
+      }}
+      dispatch={(action) => {
+        if (action.type !== "addItem") return;
+        if (
+          save((current) => {
+            const added = addEditorCard(current, action, Date.now(), nextUid);
+            if (action.key !== undefined) picked.current.set(action.key, added.cardUid);
+            return added;
+          })
+        )
+          cardAdded();
+      }}
+      onPictureKept={(key, shown, kept) => {
+        const current = committed.current === null ? null : repo.get(committed.current);
+        const cardUid = picked.current.get(key);
+        const card = current?.items.find(
+          (item) => item.uid === cardUid && item.deletedAt === null && item.imageUrl === shown,
+        );
+        if (current && current.deletedAt === null && card)
+          repo.save(
+            setPicture(
+              current,
+              card.uid,
+              { ...pictureOf(card), imageUrl: kept.previewUrl, pictureId: kept.pictureId },
+              Date.now(),
+            ),
           );
-          if (current && current.deletedAt === null && card)
-            repo.save(
-              setPicture(
-                current,
-                card.uid,
-                { ...pictureOf(card), imageUrl: kept.previewUrl, pictureId: kept.pictureId },
-                Date.now(),
-              ),
-            );
-        }}
-      />
-    </AddDialog>
-  );
-}
-
-function AddDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  useModal(box, onClose, "input[type=text]");
-  return createPortal(
-    <div className="scrim" onClick={onClose}>
-      <div
-        className="dialog community-add"
-        role="dialog"
-        aria-modal="true"
-        aria-label={strings.new.sheetTitle}
-        ref={box}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h2 className="dialog__title">{strings.new.sheetTitle}</h2>
-        {children}
-        <div className="dialog__actions">
-          <button type="button" className="btn btn--text" onClick={onClose}>
-            {strings.rank.cancel}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+      }}
+    />
   );
 }

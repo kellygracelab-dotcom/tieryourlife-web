@@ -611,7 +611,7 @@ describe("ListPage", () => {
     expect(within(theirs).getByRole("list", { name: "S" })).toHaveTextContent("Ex Machina");
     expect(theirs.querySelector(".board")).not.toHaveTextContent("The Witch");
     expect(
-      within(theirs).getByRole("heading", { name: "Cards left · 1" }).closest(".pool"),
+      within(theirs).getByRole("heading", { name: "1 card left" }).closest(".pool"),
     ).toHaveTextContent("The Witch");
     // How to start one's own stands under the title, not under the last tier (Danylo, 25.11).
     const start = screen.getByText("Move a card to start your version.");

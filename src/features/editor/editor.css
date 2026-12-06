@@ -206,12 +206,6 @@
 
 /* Cards */
 
-.dialog.community-add {
-  width: min(560px, 100%);
-}
-.community-add > .cards__add {
-  margin-block-start: 16px;
-}
 .cards__alternatives {
   display: flex;
   flex-wrap: wrap;

@@ -316,8 +316,7 @@
  * beside it did the same thing and is gone (Designer, 25.11). A phone's own
  * head sizes it with Play and Save below; the author's phone head has no room.
  */
-.list-head__share,
-.list-head__add-cards {
+.list-head__share {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -614,14 +613,8 @@
     font: 500 22px/28px var(--font);
   }
 
-  .list-head--visitor > .list-head__tools > .menu,
-  .list-head--visitor > .list-head__tools > .list-head__add-cards {
+  .list-head--visitor > .list-head__tools > .menu {
     align-self: flex-start;
-  }
-
-  .list-head__add-cards {
-    width: 44px;
-    min-height: 44px;
   }
 
   /* An empty item the width of the row: what comes after it starts the next one. */

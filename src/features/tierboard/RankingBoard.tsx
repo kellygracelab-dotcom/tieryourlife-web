@@ -97,7 +97,7 @@ export interface EditMode {
     /** Rename in a card's menu (night pass W22): the card by its number, and its new name. */
     rename?: (item: number, title: string) => void;
     /** The owner's way of bringing cards in; it lives with the pool, wherever the pool is. */
-    tools?: ReactNode;
+    tools?: ReactNode | ((inSheet: boolean) => ReactNode);
     /** What the owner has to know about the changes; it stands in the header when the bar does. */
     status?: ReactNode;
     /** Every move is kept the moment it is made: no Save and no Discard, the board on screen is the board. */
@@ -152,6 +152,7 @@ interface RankingBoardProps {
   device?: KeyValueStore;
   /** Somebody else's list: on a wide window its cards stand beside the board unless chosen otherwise (artboard 21). */
   besideOnWide?: boolean;
+  communityTools?: ((inSheet: boolean) => ReactNode) | undefined;
   editableTiers?: { count: number; open: (index: number) => void };
   edit?: EditMode;
   /** Every tier one line of cards that scrolls sideways: the phone's Single strip. */
@@ -577,6 +578,7 @@ export function RankingBoard({
   store = localStorageStore,
   device = store,
   besideOnWide = false,
+  communityTools,
   editableTiers,
   edit,
   strip = false,
@@ -587,6 +589,7 @@ export function RankingBoard({
   undoPast = null,
 }: RankingBoardProps) {
   const seeded = seed !== undefined;
+  const plainSeed = seeded && communityTools === undefined;
   const [state, dispatchBoard] = useBoard(
     list,
     store,
@@ -691,12 +694,14 @@ export function RankingBoard({
   // and an empty pool gives it the cursor. Opened, the catalogue's field
   // takes the cursor.
   const [adding, setAdding] = useState(edit?.owner?.toolsOpen === true);
-  const tools = edit?.owner?.tools;
-  const emptyPool = edit?.owner?.live === true && pool(state).length === 0;
+  const content = communityTools ?? edit?.owner?.tools;
+  const tools = typeof content === "function" ? content(!wide) : content;
+  const personalTools = edit?.owner?.live === true || communityTools !== undefined;
+  const emptyPool = personalTools && pool(state).length === 0;
   // One's own list with no card at all: on a phone the board asks for its
   // first cards above the tiers, and has no tray, count or Play until then
   // (mobile BRIEF 25.11, 1).
-  const noCards = edit?.owner?.live === true && list.items.length === 0;
+  const noCards = personalTools && list.items.length === 0;
   // On a phone the tools are a sheet of the window's height (mobile BRIEF
   // 25.11, 2), kept in the page while closed so that Upload images and Paste
   // a list open it from the tap that asked, as the browser wants.
@@ -956,7 +961,7 @@ export function RankingBoard({
     },
     [device],
   );
-  const single = oneByOne && !seeded;
+  const single = oneByOne && !plainSeed;
 
   // The owner's page keeps the draft: every placement goes out as it happens.
   const report = useRef(edit?.owner?.onChange);
@@ -1005,7 +1010,7 @@ export function RankingBoard({
   // takes the width as it does with the pool under it, and the pool comes only
   // while a card is carried, fixed at the window's foot, so the rows do not
   // move under the card and a card taken out still has somewhere to go.
-  const under = docked || (seeded && wide && left.length === 0);
+  const under = docked || (plainSeed && wide && left.length === 0);
   const needle = query.trim();
   const shown = useMemo(
     () =>
@@ -1240,7 +1245,7 @@ export function RankingBoard({
   const { over } = useFixedDock({
     poolBox,
     boardEnd,
-    fixed: docked && !seeded,
+    fixed: docked && !plainSeed,
     dragging: drag.state.phase === "dragging",
     returningToEmpty,
     dragNow: drag.current,
@@ -1431,7 +1436,7 @@ export function RankingBoard({
             : bar}
 
         {/* The pool of Theirs shows while it has cards, or a card is carried to it. */}
-        {seeded && (left.length > 0 || lifted !== null) && (
+        {plainSeed && (left.length > 0 || lifted !== null) && (
           // Theirs' pool: what it left unranked, and where a card is taken out
           // of a tier. A card taken out, or one from here placed, starts Mine
           // as any other first move does (Danylo, 16.11.2026: with everything
@@ -1470,7 +1475,7 @@ export function RankingBoard({
           </div>
         )}
 
-        {!seeded && !(noCards && !wide) && (
+        {!plainSeed && !(noCards && !wide) && (
           <div
             key={dock}
             ref={poolBox}
@@ -1576,7 +1581,7 @@ export function RankingBoard({
                         <Icon name="expand_more" />
                       </button>
                     )}
-                    {(!emptyPool || oneByOne) && (
+                    {!plainSeed && (!emptyPool || oneByOne) && (
                       <OneByOneToggle on={oneByOne} onChange={chooseOneByOne} />
                     )}
                     {wide && canDock && <DockToggle dock={dock} onChoose={choose} />}

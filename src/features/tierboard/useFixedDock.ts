@@ -68,7 +68,7 @@ export function useFixedDock({
     const root = document.documentElement;
     let last = 0;
     const observer = new Resize(() => {
-      const height = el.offsetHeight;
+      const height = el.getBoundingClientRect().height;
       if (height === last) return;
       const atEnd = window.scrollY + window.innerHeight >= root.scrollHeight - 1;
       root.style.setProperty("--dock-h", `${height}px`);

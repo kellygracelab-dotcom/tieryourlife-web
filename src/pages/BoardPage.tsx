@@ -1226,8 +1226,9 @@ function OpenBoard({
         )
       : null;
 
-  const tools = (
+  const tools = (inSheet: boolean) => (
     <AddCardBox
+      inSheet={inSheet}
       items={editorItems}
       category={board.category}
       dispatch={dispatch}
@@ -1507,7 +1508,7 @@ function OpenBoard({
 
       {board.displayMode === "FLAT_RANKED" ? (
         <section className="owner" aria-label={strings.owner.title}>
-          <div className="ranking__tools">{tools}</div>
+          <div className="ranking__tools">{tools(false)}</div>
           <RankedList
             board={board}
             onMove={(itemUid, tierUid) => {

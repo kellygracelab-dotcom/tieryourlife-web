@@ -1915,6 +1915,22 @@ body:has(> .tip) .pool__hint {
 }
 
 /* The sheet's title names it: the field's own label is for screen readers. */
+.pool__tools--sheet .cards__alternatives .btn {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+}
+.pool__tools--sheet .cards__alternatives > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.pool__tools--sheet .cards__alternatives .btn > span:not(.btn__icon) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .pool__tools--sheet .editor__label {
   position: absolute;
   width: 1px;

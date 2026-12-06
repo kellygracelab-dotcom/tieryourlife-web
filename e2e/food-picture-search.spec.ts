@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { list, mockBackend } from "./fixtures";
+import { list, mockBackend, openPoolSearch } from "./fixtures";
 import { PIXEL } from "./signedIn";
 
 const title = "Sign in to add this image from the web.";
@@ -119,22 +119,24 @@ test("a Community guest sees the web image prompt at the action and adds a catal
   );
   const here = "/l/" + list.id;
   await page.goto(here);
-  await page.getByRole("button", { name: "Add cards", exact: true }).click();
-  const field = page.getByRole("textbox", { name: "Add a card" });
-  const add = page.getByRole("dialog", { name: "Add cards" });
+  const field = await openPoolSearch(page);
+  const add = hasTouch
+    ? page.getByRole("dialog", { name: "Add cards" })
+    : page.locator(".pool__tools");
   const upload = add.getByRole("button", { name: "Upload images" });
   const paste = add.getByRole("button", { name: "Paste names as a list" });
   await expect(field).toBeFocused();
   await expect(upload).toBeVisible();
   await expect(paste).toBeVisible();
-  expect((await field.boundingBox())!.y).toBeLessThan((await upload.boundingBox())!.y);
+  if (hasTouch)
+    expect((await field.boundingBox())!.y).toBeLessThan((await upload.boundingBox())!.y);
   await field.fill("Margherita pizza");
   await expect(page.getByRole("button", { name: "Food", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await expect(page.getByRole("button", { name: /Pizza Margherita/ })).toBeVisible();
-  await expect(add.locator(".cards__link-hint")).toHaveCount(0);
+  await expect(add.locator(".cards__link-hint:visible")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("community-add.png") });
   expect(asks.at(-1)?.get("scope")).toBe("food");
   await page.getByRole("button", { name: "Search everywhere", exact: true }).click();
@@ -142,7 +144,7 @@ test("a Community guest sees the web image prompt at the action and adds a catal
   await choice.scrollIntoViewIfNeeded();
   const scroll = () =>
     choice.evaluate((el) => {
-      const container = el.closest('[role="dialog"]')!;
+      const container = el.closest('[role="dialog"]') ?? el.closest(".cards__found")!;
       return [window.scrollY, container.scrollTop, el.closest(".cards__picks")!.scrollTop];
     });
   const before = await scroll();
@@ -158,7 +160,7 @@ test("a Community guest sees the web image prompt at the action and adds a catal
   await expect(sign).toBeInViewport({ ratio: 1, timeout: 3000 });
   expect(Date.now() - started).toBeLessThan(3000);
   if (!hasTouch) {
-    const search = (await add.boundingBox())!;
+    const search = (await add.locator(".cards__found").boundingBox())!;
     const centered = async () => {
       const panel = (await prompt.boundingBox())!;
       expect(Math.abs(panel.x + panel.width / 2 - search.x - search.width / 2)).toBeLessThan(2);

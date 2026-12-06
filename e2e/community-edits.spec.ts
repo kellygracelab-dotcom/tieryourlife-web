@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { list, mockBackend } from "./fixtures";
+import { list, mockBackend, openPoolSearch } from "./fixtures";
 import { ME, signIn } from "./signedIn";
 interface SavedCopy {
   takenFrom: string;
@@ -32,20 +32,22 @@ for (const viewer of ["guest", "account"]) {
       await page.goto(source);
       const edit = page.getByRole("button", { name: "Edit tier S", exact: true });
       const dialog = page.getByRole("dialog");
-      const add = page.getByRole("button", { name: "Add cards", exact: true });
+      const field = page.getByRole("textbox", { name: "Add a card" });
       await edit.click();
       await dialog.getByRole("textbox", { name: "Label", exact: true }).fill("Discard");
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await edit.click();
       await dialog.getByRole("button", { name: "Save" }).click();
-      await add.click();
-      await dialog.getByRole("textbox", { name: "Add a card" }).fill("Discard this card");
-      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await openPoolSearch(page);
+      await field.fill("Discard this card");
+      await field.press("Escape");
+      if (await page.locator(".add-sheet:visible").count())
+        await page.locator(".add-sheet__done").click();
       expect(await copies(page, prefix)).toHaveLength(0);
       if (first === "card") {
-        await add.click();
-        await dialog.getByRole("textbox", { name: "Add a card" }).fill("My extra");
-        await dialog.getByRole("textbox", { name: "Add a card" }).press("Enter");
+        await openPoolSearch(page);
+        await field.fill("My extra");
+        await field.press("Enter");
       } else {
         await edit.click();
         if (first === "name")
@@ -80,9 +82,9 @@ for (const viewer of ["guest", "account"]) {
       await expect(page.locator(".tier__label").filter({ hasText: "Second" })).toBeVisible();
       // Re-entering via the public page reuses the same private board.
       await page.goto(source);
-      await add.click();
-      await dialog.getByRole("textbox", { name: "Add a card" }).fill("Another");
-      await dialog.getByRole("textbox", { name: "Add a card" }).press("Enter");
+      await openPoolSearch(page);
+      await field.fill("Another");
+      await field.press("Enter");
       await expect(page).toHaveURL(address);
       const saved = await copies(page, prefix);
       expect(saved).toHaveLength(1);
