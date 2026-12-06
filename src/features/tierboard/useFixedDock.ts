@@ -31,6 +31,7 @@ interface FixedDockOptions {
   /** Whether the dock is fixed at all; under the board on a wide screen, with cards left. */
   fixed: boolean;
   dragging: boolean;
+  returningToEmpty?: boolean;
   /** The drag as it is now, read every frame without waiting for a render. */
   dragNow: () => DragState;
   /** Reads again what is under the pointer after the page moved under it. */
@@ -49,6 +50,7 @@ export function useFixedDock({
   boardEnd,
   fixed,
   dragging,
+  returningToEmpty = false,
   dragNow,
   nudge,
   env = BROWSER,
@@ -109,7 +111,10 @@ export function useFixedDock({
       const now = dragNow();
       if (now.phase === "dragging") {
         const { top, bottom } = edges();
-        const speed = scrollAt(now.at.y, top, bottom);
+        // A short pause just outside the empty tray is part of aiming at it.
+        // The scroll band for reaching lower tiers remains above this approach.
+        const scrollBottom = returningToEmpty ? bottom - 32 : bottom;
+        const speed = now.target?.kind === "pool" ? 0 : scrollAt(now.at.y, top, scrollBottom);
         if (speed !== 0) {
           const before = window.scrollY;
           window.scrollBy(0, speed);
@@ -120,7 +125,7 @@ export function useFixedDock({
     };
     frame = nextFrame(tick);
     return () => cancelFrame(frame);
-  }, [dragging, dragNow, nudge, poolBox, nextFrame, cancelFrame]);
+  }, [dragging, returningToEmpty, dragNow, nudge, poolBox, nextFrame, cancelFrame]);
 
   return { over: fixed && covered };
 }

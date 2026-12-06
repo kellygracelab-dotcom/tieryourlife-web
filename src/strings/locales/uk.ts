@@ -1692,6 +1692,7 @@ const uk: Translation = {
     rankedRow: "{n}. «{name}» у {tier}",
     moveTo: "Перемістити до рівня",
     currentTier: "Зараз тут",
+    releaseHere: "Відпустіть тут",
     backToPool: "Повернути до решти карток",
     removeFromList: "Видалити зі списку",
     photoBy: "Фото: {credit}",

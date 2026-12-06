@@ -1612,6 +1612,7 @@ const ptBR: Translation = {
     rankedRow: "{n}. “{name}” em {tier}",
     moveTo: "Mover para um nível",
     currentTier: "Está aqui agora",
+    releaseHere: "Solte aqui",
     backToPool: "Voltar para os cartões restantes",
     removeFromList: "Remover da lista",
     photoBy: "Foto: {credit}",

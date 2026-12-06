@@ -81,6 +81,7 @@ export function useTileDrag(
   // page scrolled under a finger's drag had WebKit send a mouse move from
   // where the mouse last was, and the card jumped there (CI, 15.11.2026).
   const pointer = useRef<number | undefined>(undefined);
+  const stopTouch = useRef<(() => void) | undefined>(undefined);
   // Every pointermove changes where the card is; the board, some 2,000 tiles
   // on a big list, is drawn again only when what it shows changes. The ghost
   // follows the pointer by itself.
@@ -104,6 +105,20 @@ export function useTileDrag(
     (item: number) => (event: ReactPointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
       pointer.current = event.pointerId;
+      stopTouch.current?.();
+      if (event.pointerType === "touch") {
+        // The tile may leave its original row during the drag. Touch events still
+        // target that DOM node, even when they no longer bubble to the window.
+        const tile = event.currentTarget;
+        const onTouch = (touch: TouchEvent) => {
+          if (latest.current.phase === "dragging" && touch.cancelable) touch.preventDefault();
+        };
+        tile.addEventListener("touchmove", onTouch, { passive: false });
+        stopTouch.current = () => {
+          tile.removeEventListener("touchmove", onTouch);
+          stopTouch.current = undefined;
+        };
+      }
       const at = { x: event.clientX, y: event.clientY };
       const rect = event.currentTarget.getBoundingClientRect();
       const grab = {
@@ -141,6 +156,7 @@ export function useTileDrag(
       );
     };
     const finish = (drop: boolean) => {
+      stopTouch.current?.();
       clearHold();
       const current = latest.current;
       if (current.phase === "idle") return;
@@ -172,19 +188,13 @@ export function useTileDrag(
     };
   }, [become, clearHold, dispatch, hitTest]);
 
-  // Once a drag is on, the page must not scroll under the finger. A listener
-  // that may cancel slows every scroll down, so it lives only while a card is held.
-  const held = state.phase !== "idle";
-  useEffect(() => {
-    if (!held) return;
-    const onTouchMove = (event: TouchEvent) => {
-      if (latest.current.phase === "dragging") event.preventDefault();
-    };
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
-    return () => window.removeEventListener("touchmove", onTouchMove);
-  }, [held]);
-
-  useEffect(() => clearHold, [clearHold]);
+  useEffect(
+    () => () => {
+      stopTouch.current?.();
+      clearHold();
+    },
+    [clearHold],
+  );
 
   const current = useCallback(() => latest.current, []);
   const subscribe = useCallback((onChange: () => void) => {

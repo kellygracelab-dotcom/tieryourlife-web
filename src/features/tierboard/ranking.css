@@ -188,6 +188,37 @@
   }
 }
 
+/* The outline marks the same box that accepts the returned card. */
+.pool.pool--return {
+  min-height: 80px;
+  justify-content: center;
+  outline: 2px dashed var(--line-strong);
+  outline-offset: -3px;
+}
+.pool.pool--return.pool--target {
+  outline-color: var(--accent);
+  background: var(--surface-variant, var(--surface));
+}
+.pool__return {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 12px;
+}
+.pool__return-slot {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 46px;
+  border: 2px dashed var(--line-strong);
+  border-radius: 6px;
+}
+.pool--target .pool__return-slot {
+  border-color: var(--accent);
+  background: var(--primary-container);
+}
+
 /* The pool has no colour of its own: dashed in the line's. */
 .pool--target {
   border-radius: var(--radius-card);
