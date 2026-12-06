@@ -1145,6 +1145,17 @@ function OpenList({
             <>
               {/* A list hidden here keeps its cards out of sight, Play's too. */}
               {!outOfSight && <PlayButton {...play.button} />}
+              {canEditCopy && (
+                <button
+                  className="btn btn--outlined list-head__add-cards"
+                  type="button"
+                  aria-label={strings.new.sheetTitle}
+                  title={strings.new.sheetTitle}
+                  onClick={() => setCopyEdit("add")}
+                >
+                  <Icon name="add" />
+                </button>
+              )}
               <VisitorTools
                 list={list}
                 report={report}
@@ -1170,13 +1181,6 @@ function OpenList({
       )}
       {outOfSight && <HiddenView list={list} />}
       {strip !== null && <WhoseStrip {...strip} />}
-      {canEditCopy && (
-        <div>
-          <Button variant="tonal" icon="add" onClick={() => setCopyEdit("add")}>
-            {strings.new.sheetTitle}
-          </Button>
-        </div>
-      )}
       {canEditCopy && copyEdit !== null && (
         <Suspense fallback={null}>
           <CopyEdit
