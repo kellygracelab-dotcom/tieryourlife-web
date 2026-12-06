@@ -8,12 +8,11 @@ import {
   hexOf,
   hexOfHueTone,
   hueToneOf,
-  isPreset,
+  presetOf,
   ON_BAND,
   READABLE_FROM,
 } from "./colour";
 import { TIER_PRESETS } from "./model";
-import { shownLight } from "../../lib/tierColour";
 
 /**
  * A tier's colour, as the designer has it (walk 3, B): the phone's eight
@@ -30,7 +29,8 @@ export function TierColours({
   colorDark: string;
   onChange: (colorLight: string, colorDark: string) => void;
 }) {
-  const usesPreset = isPreset(colorLight, colorDark);
+  const selected = presetOf(colorLight, colorDark);
+  const usesPreset = selected !== undefined;
   // The custom panel opens by itself for a colour that is already one's own,
   // and a dark colour that is not the light one's own was set apart.
   const [customOpen, setCustomOpen] = useState(() => !usesPreset);
@@ -44,9 +44,7 @@ export function TierColours({
     <div className="tiers__palette" role="group" aria-label={strings.new.palette}>
       <div className="tiers__swatches">
         {TIER_PRESETS.map((preset) => {
-          const chosen =
-            preset.light.toLowerCase() === shownLight(colorLight).toLowerCase() &&
-            preset.dark.toLowerCase() === colorDark.toLowerCase();
+          const chosen = selected === preset;
           return (
             <button
               key={preset.light}
@@ -56,7 +54,7 @@ export function TierColours({
               aria-label={preset.light}
               aria-pressed={chosen}
               onClick={() => {
-                onChange(preset.light, preset.dark);
+                if (!chosen) onChange(preset.light, preset.dark);
                 setCustomOpen(false);
                 setDarkApart(false);
               }}

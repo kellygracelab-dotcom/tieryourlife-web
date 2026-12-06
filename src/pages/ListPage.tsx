@@ -291,6 +291,12 @@ function WhoseStrip({ title, back, onBack, backRef }: StripProps) {
  * One's own board, drawn on its list's page: its own chunk, as at /b/, fetched
  * again after a release like the routes' (freshChunk).
  */
+const CopyEdit = lazy(
+  freshChunk(async () => ({
+    default: (await import("../features/boards/CommunityCopyEdit")).CommunityCopyEdit,
+  })),
+);
+
 const OwnBoard = lazy(
   freshChunk(async () => ({ default: (await import("./BoardPage")).BoardPage })),
 );
@@ -777,6 +783,8 @@ function OpenList({
           },
     [authorShown, author, list, mineRows, mineList],
   );
+  const [copyEdit, setCopyEdit] = useState<number | "add" | null>(null);
+  const canEditCopy = !own && !outOfSight && !peeking && account !== null;
   const saveCopy = useSaveToMine(list, toSave, setNotice, { repository });
   const saving = {
     ...saveCopy,
@@ -1161,6 +1169,29 @@ function OpenList({
       )}
       {outOfSight && <HiddenView list={list} />}
       {strip !== null && <WhoseStrip {...strip} />}
+      {canEditCopy && (
+        <div>
+          <Button variant="tonal" icon="add" onClick={() => setCopyEdit("add")}>
+            {strings.new.sheetTitle}
+          </Button>
+        </div>
+      )}
+      {canEditCopy && copyEdit !== null && (
+        <Suspense fallback={null}>
+          <CopyEdit
+            edit={copyEdit}
+            ranked={shown === "mine" && mineRows !== null}
+            list={shown === "mine" ? mineList : { ...list, tiers: theirs.tiers }}
+            rows={shown === "mine" ? mineRows : theirs.rows}
+            poolOrder={
+              shown === "mine" ? loadPoolOrder(localStorageStore, scopeOf(list)) : undefined
+            }
+            repository={repository}
+            onClose={() => setCopyEdit(null)}
+            onFailure={() => setNotice({ text: strings.nav.storageRefused })}
+          />
+        </Suspense>
+      )}
       {!outOfSight &&
         (shown === "mine" && !peeking ? (
           <BoardFrameContext.Provider value={frame}>
@@ -1169,6 +1200,7 @@ function OpenList({
               key={`${list.id}:${mineRound}`}
               besideOnWide
               list={mineList}
+              onEditTier={canEditCopy ? setCopyEdit : undefined}
               undoTo={mineBefore?.rows ?? null}
               undoToggles={mineBefore?.toggles === true}
               onRows={(rows) => {
@@ -1211,6 +1243,7 @@ function OpenList({
               besideOnWide
               key={`theirs:${list.id}:${chosen?.uid ?? ""}:${mineRound}`}
               list={theirsList}
+              onEditTier={canEditCopy ? setCopyEdit : undefined}
               seed={{
                 rows: theirs.rows,
                 label: theirsLabel,

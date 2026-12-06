@@ -76,6 +76,7 @@ import "./board.css";
 import "./ranking.css";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
 import { hasCaption, shownLight, smallWordsOn } from "../../lib/tierColour";
+import { MAX_RANKED_TIERS } from "../boards/model";
 import { cardLabel } from "../../lib/cardText";
 
 /** The board as the owner's editor: it starts from what is saved, and Save writes it back. */
@@ -152,6 +153,7 @@ interface RankingBoardProps {
   device?: KeyValueStore;
   /** Somebody else's list: on a wide window its cards stand beside the board unless chosen otherwise (artboard 21). */
   besideOnWide?: boolean;
+  onEditTier?: (index: number) => void;
   edit?: EditMode;
   /** Every tier one line of cards that scrolls sideways: the phone's Single strip. */
   strip?: boolean;
@@ -576,6 +578,7 @@ export function RankingBoard({
   store = localStorageStore,
   device = store,
   besideOnWide = false,
+  onEditTier,
   edit,
   strip = false,
   seed,
@@ -1363,6 +1366,9 @@ export function RankingBoard({
               lifted={lifted}
               locked={locked}
               onPlace={placeSelected}
+              onEditTier={
+                selected === null && !locked && index < MAX_RANKED_TIERS ? onEditTier : undefined
+              }
               dragNow={drag.current}
               onRemove={onRemove}
               onRename={onRename}
@@ -1703,6 +1709,7 @@ interface TierRowProps {
   locked: boolean;
   /** Places the picked card here; the board plans the tile's flight first. */
   onPlace: (tier: number) => void;
+  onEditTier?: (index: number) => void;
   dragNow: () => DragState;
   /** The owner's: a card off the list, from the card's menu. */
   onRemove?: (item: number) => void;
@@ -1738,6 +1745,7 @@ const TierRow = memo(function TierRow({
   lifted,
   locked,
   onPlace,
+  onEditTier,
   dragNow,
   onRemove,
   onRename,
@@ -1809,6 +1817,14 @@ const TierRow = memo(function TierRow({
               event.stopPropagation();
               place();
             }}
+          />
+        )}
+        {held === undefined && onEditTier !== undefined && (
+          <button
+            type="button"
+            className="tier__edit tier__edit--visitor"
+            aria-label={fill(strings.boards.editTierOf, { name: meta.label })}
+            onClick={() => onEditTier(tier)}
           />
         )}
         {held !== undefined && (
