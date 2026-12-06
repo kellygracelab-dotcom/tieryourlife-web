@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { list, mockBackend } from "./fixtures";
+import { list, mockBackend, openPoolSearch } from "./fixtures";
 import { PIXEL } from "./signedIn";
 
 test("new catalogue, pasted and named cards lead a nonempty pool and survive reopening the Community copy", async ({
@@ -41,8 +41,7 @@ test("new catalogue, pasted and named cards lead a nonempty pool and survive reo
   };
   await page.route("**/lists/" + list.id, (r) => r.fulfill({ json: data }));
   await page.goto("/l/" + list.id);
-  await page.getByRole("button", { name: "Add cards", exact: true }).click();
-  const field = page.getByRole("textbox", { name: "Add a card" });
+  const field = await openPoolSearch(page);
   await field.fill("New photo");
   await page.getByRole("button", { name: /^New photo/ }).click();
   await expect(page).toHaveURL(/\/b\/[^/]+$/);
