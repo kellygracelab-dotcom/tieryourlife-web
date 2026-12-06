@@ -9,9 +9,8 @@ import { RankingBoard } from "../features/tierboard/RankingBoard";
 import { BoardFrameContext } from "../features/tierboard/boardFrame";
 import type { Dock } from "../features/tierboard/dock";
 import {
-  addToPool,
+  editTier,
   arrangeItems,
-  creditOf,
   itemsIn,
   liveItems,
   moveItem,
@@ -19,7 +18,6 @@ import {
   pictureOf,
   poolCount,
   setPicture,
-  toPoolFront,
   type CardPicture,
   poolTier,
   rankedTiers,
@@ -40,6 +38,7 @@ import {
   MAX_RANKED_TIERS,
   type Board,
 } from "../features/boards/model";
+import { addEditorCard } from "../features/boards/addEditorCard";
 import { PublishButton, publishKindOf } from "../features/boards/PublishButton";
 import { ShareButton } from "../features/boards/ShareButton";
 import {
@@ -177,7 +176,8 @@ import {
 
 /** Play or Publish… chosen in the list's menu in Your lists (artboard 39): opened as the page opens. */
 export interface BoardPageState {
-  open: "play" | "publish";
+  open?: "play" | "publish";
+  removed?: RemovedTier;
 }
 
 interface BoardPageProps {
@@ -713,15 +713,36 @@ function OpenBoard({
   });
   usePlayBack(play);
   const location = useLocation();
-  const fromMenu = useRef((location.state as Partial<BoardPageState> | null)?.open ?? null);
+  const announceRemoval = (removed: RemovedTier, after: Board) => {
+    setTierStep({ ...removed, tiers: tiersKeyOf(after) });
+    const cards = removed.itemUids.length;
+    setNotice({
+      text:
+        cards === 0
+          ? fill(strings.boards.tierRemoved, { name: removed.tier.label })
+          : fill(plural(strings.boards.tierRemovedCards, cards), { name: removed.tier.label }),
+      action: {
+        text: strings.boards.undo,
+        onClick: () => {
+          const again = repository.get(uid);
+          if (again !== null)
+            repository.save(restoreTier(again, removed.tier, removed.itemUids, now()));
+        },
+      },
+    });
+  };
+  const fromMenu = useRef(location.state as BoardPageState | null);
+
   useEffect(() => {
     const what = fromMenu.current;
-    if (what === null || board === null) return;
+    if ((!what?.open && !what?.removed) || board === null) return;
     fromMenu.current = null;
     // Once: Back and a reload find the board as it is.
     void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-    if (what === "play") play.open();
-    else openPublish();
+    if (what.open === "play") play.open();
+    else if (what.open === "publish") openPublish();
+    else if (what.removed && !board.tiers.some((tier) => tier.uid === what.removed?.tier.uid))
+      announceRemoval(what.removed, board);
   });
 
   // How many cards the link's list shows otherwise, while the board is ahead of it.
@@ -769,14 +790,16 @@ function OpenBoard({
   // What the board is right now: what is kept, or the fresh one until it is.
   const latest = (): Board => repository.get(uid) ?? board;
   const keep = (next: Board) => {
-    if (next === board) return;
+    if (next === board) return false;
     acted();
     const nextOrder = arrangementOf(next);
     if (next.takenFrom !== null && nextOrder !== arrangement) noteRankingEdit(next.uid);
     setOwnArrangement(nextOrder);
     // A new board is kept at its first touch: one's own board made, unless it is the house's.
     const made = house === null && repository.get(uid) === null;
-    if (repository.save(next) && made) boardMade(false);
+    if (!repository.save(next)) return false;
+    if (made) boardMade(false);
+    return true;
   };
   // A card placed or moved: the list is finished once every card has a tier.
   const afterMove = (before: Board, next: Board) => {
@@ -954,34 +977,15 @@ function OpenBoard({
   const dispatch = (action: EditorAction) => {
     if (action.type !== "addItem") return;
     const current = latest();
-    const key = action.key;
-    const taken = key !== undefined && current.items.some((it) => it.uid === key);
-    const cardUid = key !== undefined && !taken ? key : nextUid();
-    // A card with a picture may have no name (cardText): its notice says "Card".
+    const { board: added, cardUid } = addEditorCard(current, action, now(), nextUid);
     const title = action.title.trim();
-    const added = addToPool(
-      current,
-      [
-        {
-          title,
-          imageUrl: action.imageUrl,
-          pictureId: action.pictureId ?? null,
-          credit: creditOf(action.credit),
-          attribution: action.attribution ?? null,
-          // TMDB's by the attribution; by the catalogue id only for a hit without one.
-          source: isTmdbPicture(action.attribution, action.key) ? "TMDB" : "MANUAL",
-        },
-      ],
-      now(),
-      () => cardUid,
-    );
     if (action.drafted !== true || added === current) {
       keep(added);
       if (added !== current) cardAdded();
       return;
     }
     // A card made in the draft goes first in the pool, is shown, and can be undone.
-    keep(toPoolFront(added, cardUid, now()));
+    keep(added);
     cardAdded();
     setFreshUid(cardUid);
     setNotice({
@@ -1023,33 +1027,14 @@ function OpenBoard({
   const onTier = (action: EditorAction) => {
     const before = latest();
     const change = applyTierAction(before, action, now(), nextUid);
-    keep(change.board);
+    if (!keep(change.board)) return;
     if ((action.type === "placeTier" || action.type === "moveTier") && change.board !== before) {
       setTierStep({
         order: rankedTiers(before).map((tier) => tier.uid),
         tiers: tiersKeyOf(change.board),
       });
     }
-    const removed = change.removed;
-    if (removed !== undefined) {
-      setTierStep({ ...removed, tiers: tiersKeyOf(change.board) });
-      const cards = removed.itemUids.length;
-      setNotice({
-        text:
-          cards === 0
-            ? fill(strings.boards.tierRemoved, { name: removed.tier.label })
-            : fill(plural(strings.boards.tierRemovedCards, cards), { name: removed.tier.label }),
-        action: {
-          text: strings.boards.undo,
-          onClick: () => {
-            const again = repository.get(uid);
-            if (again !== null) {
-              repository.save(restoreTier(again, removed.tier, removed.itemUids, now()));
-            }
-          },
-        },
-      });
-    }
+    if (change.removed !== undefined) announceRemoval(change.removed, change.board);
   };
   // The header's Undo brings the tier back once the board's own moves since
   // are undone (night pass W15): only while the tiers are as the removal left
@@ -1599,6 +1584,7 @@ function OpenBoard({
           canRemove={editorTiers.length > 1}
           place={{ index: openedAt, count: editorTiers.length }}
           dispatch={onTier}
+          onSave={(tier) => keep(editTier(latest(), opened.key, tier, now()))}
           onClose={() => setOpenTier(null)}
         />
       )}
@@ -1607,7 +1593,7 @@ function OpenBoard({
           mode="new"
           tier={newTierOf(board)}
           canRemove={false}
-          dispatch={onTier}
+          onSave={(tier) => onTier({ type: "addTier", tier })}
           onClose={() => setMakingTier(false)}
         />
       )}

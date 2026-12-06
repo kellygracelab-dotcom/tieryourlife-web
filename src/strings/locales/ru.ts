@@ -189,7 +189,7 @@ const ru: Translation = {
     hiddenEmptyBody:
       "Списки и люди, которых вы скроете в сообществе, будут ждать здесь — вдруг передумаете.",
     hiddenAuthor: "Всё от {name}",
-    showAgain: "Показывать снова",
+    showAgain: "Показать снова",
     placeTitle: "Расположите фото",
     placeFrame: "Картинка, которую нужно расположить в круге",
     placeControls: "Сдвиг и масштаб картинки",

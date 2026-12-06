@@ -317,6 +317,11 @@
   background: color-mix(in srgb, var(--on-band) 12%, transparent);
 }
 
+.tier__edit--visitor {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 .tier__edit:focus-visible {
   outline: 2px solid var(--on-band);
   outline-offset: -4px;

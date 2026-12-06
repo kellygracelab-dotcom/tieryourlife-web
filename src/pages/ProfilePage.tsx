@@ -144,7 +144,7 @@ function AuthorProfile({
   const reporting = useReporting({ report, reportSubject, notify: setNotice });
   const faceShown = photoUrl !== null && photoUrl !== brokenFace;
 
-  // Unhide goes as it is pressed; the menu it stands in for comes back and takes the focus.
+  // The empty-state action disappears when it restores the author. Return focus to the menu.
   const head = useRef<HTMLElement>(null);
   const toMenu = useRef(false);
   useEffect(() => {
@@ -155,6 +155,7 @@ function AuthorProfile({
   const unhide = () => {
     toMenu.current = true;
     showAuthor(uid);
+    setNotice(null);
   };
 
   return (
@@ -192,11 +193,17 @@ function AuthorProfile({
           <FollowButton following={following.following} onClick={onFollow} />
         )}
         {/* What a reader can do about a person rather than a list, as on the app's author page. */}
-        {!own && !hiddenAuthor && !naming && (
+        {!own && !naming && (
           <Menu label={strings.profile.more} button={<Icon name="more_vert" />}>
             <li>
-              <button type="button" className="menu__action" onClick={hideAuthorNow}>
-                {fill(strings.profile.hideAuthor, { name })}
+              <button
+                type="button"
+                className="menu__action"
+                onClick={hiddenAuthor ? unhide : hideAuthorNow}
+              >
+                {hiddenAuthor
+                  ? strings.settings.showAgain
+                  : fill(strings.profile.hideAuthor, { name })}
               </button>
             </li>
             <li>

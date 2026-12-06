@@ -8,6 +8,7 @@ import {
   type PointerEvent,
   type SyntheticEvent,
 } from "react";
+import type { PublishedTier } from "../../api/types";
 import { createPortal } from "react-dom";
 import { fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
@@ -49,7 +50,8 @@ interface TierDialogProps {
   canRemove: boolean;
   /** Where the tier stands, for Move up and Move down; absent in New. */
   place?: { index: number; count: number };
-  dispatch: (action: EditorAction) => void;
+  onSave: (tier: PublishedTier) => void;
+  dispatch?: (action: EditorAction) => void;
   onClose: () => void;
 }
 
@@ -60,7 +62,15 @@ interface TierDialogProps {
  * tier changes on the board until Save, and a new one exists only after Add
  * tier. A dialog on a wide window, a sheet from the bottom on a phone.
  */
-export function TierDialog({ tier, mode, canRemove, place, dispatch, onClose }: TierDialogProps) {
+export function TierDialog({
+  tier,
+  mode,
+  canRemove,
+  place,
+  dispatch,
+  onSave,
+  onClose,
+}: TierDialogProps) {
   const id = useId();
   const box = useRef<HTMLFormElement>(null);
   const [label, setLabel] = useState(tier.label);
@@ -111,32 +121,16 @@ export function TierDialog({ tier, mode, canRemove, place, dispatch, onClose }: 
     event.preventDefault();
     if (!named) return;
     const shown = caption.trim();
-    if (mode === "new") {
-      dispatch({
-        type: "addTier",
-        tier: {
-          label: label.trim(),
-          caption: shown.length > 0 ? shown : null,
-          colorLight: colours.light,
-          colorDark: colours.dark,
-        },
-      });
-      onClose();
-      return;
-    }
-    dispatch({ type: "renameTier", key: tier.key, label: label.trim(), caption: shown });
-    if (colours.light !== tier.colorLight || colours.dark !== tier.colorDark) {
-      dispatch({
-        type: "recolourTier",
-        key: tier.key,
-        colorLight: colours.light,
-        colorDark: colours.dark,
-      });
-    }
+    onSave({
+      label: label.trim(),
+      caption: shown || null,
+      colorLight: colours.light,
+      colorDark: colours.dark,
+    });
     onClose();
   };
   const remove = () => {
-    dispatch({ type: "removeTier", key: tier.key });
+    dispatch?.({ type: "removeTier", key: tier.key });
     onClose();
   };
   const preview = (theme: "light" | "dark") => {
@@ -246,7 +240,7 @@ export function TierDialog({ tier, mode, canRemove, place, dispatch, onClose }: 
                 aria-label={fill(strings.new.moveUp, { name: tier.label })}
                 aria-disabled={place.index === 0}
                 onClick={() => {
-                  if (place.index > 0) dispatch({ type: "moveTier", key: tier.key, by: -1 });
+                  if (place.index > 0) dispatch?.({ type: "moveTier", key: tier.key, by: -1 });
                 }}
               >
                 <Icon name="arrow_upward" />
@@ -258,7 +252,7 @@ export function TierDialog({ tier, mode, canRemove, place, dispatch, onClose }: 
                 aria-disabled={place.index >= place.count - 1}
                 onClick={() => {
                   if (place.index < place.count - 1) {
-                    dispatch({ type: "moveTier", key: tier.key, by: 1 });
+                    dispatch?.({ type: "moveTier", key: tier.key, by: 1 });
                   }
                 }}
               >

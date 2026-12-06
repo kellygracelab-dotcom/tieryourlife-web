@@ -337,13 +337,11 @@ describe("ProfilePage", () => {
     );
     expect(screen.getByText("You hid everything from this person.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /List a/ })).toBeNull();
-    // Already hidden: the menu has nothing more to offer.
-    expect(screen.queryByLabelText("More options")).toBeNull();
+    expect(screen.getByLabelText("More options")).toBeInTheDocument();
     const notice = screen.getByText(
       "Everything from Someone Nice is hidden for you",
     ).parentElement!;
-    // The menu went with the choice; its Undo is where the keyboard lands.
-    expect(within(notice).getByRole("button", { name: "Undo" })).toHaveFocus();
+    // The menu stays available and Undo still restores the author.
     await userEvent.click(within(notice).getByRole("button", { name: "Undo" }));
     expect(await screen.findByRole("link", { name: /List a/ })).toBeInTheDocument();
   });

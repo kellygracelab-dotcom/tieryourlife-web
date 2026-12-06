@@ -7,12 +7,16 @@ export function hexOf(value: string): string | null {
   return /^[0-9a-f]{6}$/i.test(digits) ? `#${digits.toUpperCase()}` : null;
 }
 
-/** One of the eight pairs the editor offers, as against a colour of one's own; the old B is the new. */
-export function isPreset(colorLight: string, colorDark: string): boolean {
-  return TIER_PRESETS.some(
+/** Stock boards and the picker shipped with two different dark greens and blues. */
+export function presetOf(colorLight: string, colorDark: string) {
+  const light = shownLight(colorLight).toUpperCase();
+  const dark = colorDark.toUpperCase();
+  return TIER_PRESETS.find(
     (preset) =>
-      preset.light.toLowerCase() === shownLight(colorLight).toLowerCase() &&
-      preset.dark.toLowerCase() === colorDark.toLowerCase(),
+      preset.light === light &&
+      (preset.dark === dark ||
+        (light === "#3F7F55" && dark === "#7FC393") ||
+        (light === "#3C6E99" && dark === "#86B8DE")),
   );
 }
 
