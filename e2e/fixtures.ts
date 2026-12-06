@@ -1,5 +1,19 @@
 import type { Page, Request } from "@playwright/test";
 
+/** The same entry serves the owner's and Community's editable pools. */
+export async function openPoolSearch(page: Page) {
+  const narrow = await page.evaluate(() => window.innerWidth < 840);
+  if (narrow)
+    await page
+      .locator(".pool__add,.pool__add-chip,.first-cards__field")
+      .filter({ visible: true })
+      .first()
+      .click();
+  const field = page.getByRole("textbox", { name: "Add a card" });
+  await field.focus();
+  return field;
+}
+
 export const LIST_ID = "abc";
 export const CODE = "abcdefgh";
 

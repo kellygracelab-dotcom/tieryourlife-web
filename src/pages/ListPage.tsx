@@ -783,7 +783,7 @@ function OpenList({
           },
     [authorShown, author, list, mineRows, mineList],
   );
-  const [copyEdit, setCopyEdit] = useState<number | "add" | null>(null);
+  const [copyEdit, setCopyEdit] = useState<number | null>(null);
   const canEditCopy = !own && !outOfSight && !peeking && account !== null;
   const editableTiers = canEditCopy ? { count: MAX_RANKED_TIERS, open: setCopyEdit } : undefined;
   const saveCopy = useSaveToMine(list, toSave, setNotice, { repository });
@@ -1004,6 +1004,23 @@ function OpenList({
           remove: mineOut ? removeMine : null,
         };
 
+  const copyEditor = (edit: number | "add", inSheet = false) => (
+    <Suspense fallback={null}>
+      <CopyEdit
+        edit={edit}
+        inSheet={inSheet}
+        ranked={shown === "mine" && mineRows !== null}
+        list={shown === "mine" ? mineList : { ...list, tiers: theirs.tiers }}
+        rows={shown === "mine" ? mineRows : theirs.rows}
+        poolOrder={shown === "mine" ? loadPoolOrder(localStorageStore, scopeOf(list)) : undefined}
+        repository={repository}
+        onClose={() => setCopyEdit(null)}
+        onFailure={() => setNotice({ text: strings.nav.storageRefused })}
+      />
+    </Suspense>
+  );
+  const poolTools = canEditCopy ? (inSheet: boolean) => copyEditor("add", inSheet) : undefined;
+
   return (
     <article
       ref={page}
@@ -1145,17 +1162,6 @@ function OpenList({
             <>
               {/* A list hidden here keeps its cards out of sight, Play's too. */}
               {!outOfSight && <PlayButton {...play.button} />}
-              {canEditCopy && (
-                <button
-                  className="btn btn--outlined list-head__add-cards"
-                  type="button"
-                  aria-label={strings.new.sheetTitle}
-                  title={strings.new.sheetTitle}
-                  onClick={() => setCopyEdit("add")}
-                >
-                  <Icon name="add" />
-                </button>
-              )}
               <VisitorTools
                 list={list}
                 report={report}
@@ -1181,22 +1187,7 @@ function OpenList({
       )}
       {outOfSight && <HiddenView list={list} />}
       {strip !== null && <WhoseStrip {...strip} />}
-      {canEditCopy && copyEdit !== null && (
-        <Suspense fallback={null}>
-          <CopyEdit
-            edit={copyEdit}
-            ranked={shown === "mine" && mineRows !== null}
-            list={shown === "mine" ? mineList : { ...list, tiers: theirs.tiers }}
-            rows={shown === "mine" ? mineRows : theirs.rows}
-            poolOrder={
-              shown === "mine" ? loadPoolOrder(localStorageStore, scopeOf(list)) : undefined
-            }
-            repository={repository}
-            onClose={() => setCopyEdit(null)}
-            onFailure={() => setNotice({ text: strings.nav.storageRefused })}
-          />
-        </Suspense>
-      )}
+      {canEditCopy && copyEdit !== null && copyEditor(copyEdit)}
       {!outOfSight &&
         (shown === "mine" && !peeking ? (
           <BoardFrameContext.Provider value={frame}>
@@ -1205,6 +1196,7 @@ function OpenList({
               key={`${list.id}:${mineRound}`}
               besideOnWide
               list={mineList}
+              communityTools={poolTools}
               editableTiers={editableTiers}
               undoTo={mineBefore?.rows ?? null}
               undoToggles={mineBefore?.toggles === true}
@@ -1248,6 +1240,7 @@ function OpenList({
               besideOnWide
               key={`theirs:${list.id}:${chosen?.uid ?? ""}:${mineRound}`}
               list={theirsList}
+              communityTools={poolTools}
               editableTiers={editableTiers}
               seed={{
                 rows: theirs.rows,

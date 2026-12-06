@@ -134,13 +134,13 @@ test("the first add screen names the paste of names and says where a picture lin
     // The phone's first cards' card says it under its field, and so does the sheet.
     await expect(page.locator(".first-cards").getByText(HINT)).toBeVisible();
     await press(page.getByRole("button", { name: "Search or type a name" }), hasTouch);
-    await expect(page.getByRole("dialog").getByText(HINT)).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(HINT)).toHaveCount(0);
     const paste = page.getByRole("dialog").getByRole("button", { name: "Paste names as a list" });
     await expect(paste).toBeVisible();
     await expect(paste.locator(".ms")).toHaveText("content_paste");
-    // Typing a name leaves it, as it does not the placeholder.
+    // The link hint stays in the first-cards entry. The open search keeps the result in view.
     await page.getByRole("textbox", { name: "Add a card" }).fill("Dune");
-    await expect(page.getByRole("dialog").getByText(HINT)).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(HINT)).toHaveCount(0);
   } else {
     // A wide window's one row says it in the empty pool's line.
     await expect(

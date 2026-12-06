@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { list, mockBackend } from "./fixtures";
+import { list, mockBackend, openPoolSearch } from "./fixtures";
 import { signIn } from "./signedIn";
 
 test("CT-004 a one-tier source keeps its last tier and creates no copy", async ({ page }) => {
@@ -46,8 +46,7 @@ for (const viewer of ["guest", "account"]) {
       const dialog = page.getByRole("dialog");
       const remove = dialog.getByRole("button", { name: "Remove tier" });
       if (existing) {
-        await page.getByRole("button", { name: "Add cards", exact: true }).click();
-        const field = dialog.getByRole("textbox", { name: "Add a card" });
+        const field = await openPoolSearch(page);
         await field.fill("Kept extra");
         await field.press("Enter");
         await expect(page).toHaveURL(/\/b\/[^/]+$/);

@@ -317,16 +317,6 @@
  * head sizes it with Play and Save below; the author's phone head has no room.
  */
 .list-head__share,
-.list-head__add-cards {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  min-height: 36px;
-  padding: 0;
-  border-radius: 50%;
-}
 
 /* A ranking's address in its header: a chip that copies itself at a press. */
 .address-chip {
@@ -615,14 +605,7 @@
   }
 
   .list-head--visitor > .list-head__tools > .menu,
-  .list-head--visitor > .list-head__tools > .list-head__add-cards {
-    align-self: flex-start;
-  }
 
-  .list-head__add-cards {
-    width: 44px;
-    min-height: 44px;
-  }
 
   /* An empty item the width of the row: what comes after it starts the next one. */
   .list-head--visitor::before {

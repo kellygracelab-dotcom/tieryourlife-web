@@ -81,7 +81,7 @@ function limited<T, R>(items: readonly T[], limit: number, work: (item: T) => Pr
 }
 
 interface AddCardBoxProps {
-  communityDialog?: boolean;
+  inSheet?: boolean;
   items: readonly EditorItem[];
   /** What the list is about: it says whose picture a pasted name takes. */
   category?: string | null;
@@ -168,7 +168,7 @@ const uploaded = ({ pictureId, previewUrl }: UploadedPicture): LinkedPicture => 
 export function AddCardBox({
   items,
   category = null,
-  communityDialog = false,
+  inSheet = false,
   dispatch: given,
   find = findPictures,
   findMany,
@@ -585,7 +585,7 @@ export function AddCardBox({
         onChange={onFiles}
       />
       <Button
-        variant={communityDialog ? "text" : "tonal"}
+        variant={inSheet ? "text" : "tonal"}
         icon="upload"
         onClick={() => picker.current?.click()}
         disabled={uploading > 0}
@@ -615,7 +615,7 @@ export function AddCardBox({
   );
   return (
     <>
-      {!communityDialog && uploadAction}
+      {!inSheet && uploadAction}
 
       <div
         ref={searchBox}
@@ -636,10 +636,7 @@ export function AddCardBox({
           }
         }}
       >
-        <label
-          className={communityDialog ? "visually-hidden" : "editor__label"}
-          htmlFor="card-input"
-        >
+        <label className={inSheet ? "visually-hidden" : "editor__label"} htmlFor="card-input">
           {strings.new.addLabel}
         </label>
         {/* A first empty list's field: the newcomer's third tip points here (ui/Tips). */}
@@ -684,14 +681,14 @@ export function AddCardBox({
             />
           )}
         </form>
-        {communityDialog && (
+        {inSheet && (
           <div className="cards__alternatives">
             {uploadAction}
             {pasteAction}
           </div>
         )}
         {/* The placeholder's "paste a picture link" goes once typing starts; this stays (audit D12). */}
-        {!communityDialog && draft === null && (
+        {!inSheet && draft === null && (
           <p className="cards__note cards__link-hint">
             <Icon name="link" />
             <span>{strings.new.linkHint}</span>
@@ -876,7 +873,7 @@ export function AddCardBox({
           }}
         />
       )}
-      {!communityDialog && pasteAction}
+      {!inSheet && pasteAction}
       {pasted !== null && (
         <PasteNote
           outcome={pasted}
