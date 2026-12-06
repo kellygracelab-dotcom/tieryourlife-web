@@ -1,6 +1,6 @@
 import { isTmdbPicture } from "../../api/pictureAttribution";
 import type { EditorAction } from "../editor/model";
-import { addToPool, creditOf, toPoolFront, type Board, type NextUid } from "./model";
+import { addToPool, creditOf, type Board, type NextUid } from "./model";
 
 export function addEditorCard(
   board: Board,
@@ -25,9 +25,7 @@ export function addEditorCard(
     ],
     now,
     () => cardUid,
+    action.beforeExisting,
   );
-  return {
-    cardUid,
-    board: action.drafted && added !== board ? toPoolFront(added, cardUid, now) : added,
-  };
+  return { cardUid, board: added };
 }

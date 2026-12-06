@@ -101,6 +101,41 @@ afterEach(() => {
 });
 
 describe("AddCardBox", () => {
+  it("keeps a multi-upload in selection order when a later image finishes first", async () => {
+    let finishY!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      finishY = resolve;
+    });
+    const completed: string[] = [];
+    const { dispatch } = setup({
+      items: ["A", "B"].map((key) => ({ key, title: key, imageUrl: null, pictureId: null })),
+      find: vi.fn(),
+      askUploads: async (count) => count,
+      upload: async (file) => {
+        if (file.name === "Y.png") await waiting;
+        completed.push(file.name);
+        return { pictureId: file.name, previewUrl: "https://dl/" + file.name };
+      },
+    });
+    const picker = document.querySelector<HTMLInputElement>("input[type=file]")!;
+    await userEvent.upload(
+      picker,
+      ["X", "Y", "W"].map((name) => new File(["x"], name + ".png", { type: "image/png" })),
+    );
+    await vi.waitFor(() => expect(completed).toEqual(["X.png", "W.png"]));
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    finishY();
+    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(3));
+    const actions = dispatch.mock.calls.flatMap(([action]) =>
+      action.type === "addItem" ? [action] : [],
+    );
+    expect(actions.map((action) => action.pictureId)).toEqual(["X.png", "Y.png", "W.png"]);
+    expect(actions.every((action) => action.beforeExisting === actions[0]?.beforeExisting)).toBe(
+      true,
+    );
+    expect(actions[0]?.beforeExisting).toEqual(new Set(["A", "B"]));
+  });
+
   it("puts All first and still looks in the board's own section, then the rest", async () => {
     const find = vi.fn<FindPictures>(async () =>
       page([picture("anilist:20", { title: "Naruto", subtitle: "2002" })]),
@@ -851,8 +886,20 @@ describe("AddCardBox", () => {
     await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(2));
     // Two cards with their pictures and no names: a name comes from a card's menu, Rename.
     expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { type: "addItem", title: "", imageUrl: "https://dl/a.png", pictureId: "a.png" },
-      { type: "addItem", title: "", imageUrl: "https://dl/b.png", pictureId: "b.png" },
+      {
+        type: "addItem",
+        beforeExisting: new Set(),
+        title: "",
+        imageUrl: "https://dl/a.png",
+        pictureId: "a.png",
+      },
+      {
+        type: "addItem",
+        beforeExisting: new Set(),
+        title: "",
+        imageUrl: "https://dl/b.png",
+        pictureId: "b.png",
+      },
     ]);
     expect(screen.queryByRole("group", { name: /Name the/ })).toBeNull();
     expect(screen.queryByRole("textbox", { name: /Card name/ })).toBeNull();
@@ -950,7 +997,12 @@ describe("AddCardBox", () => {
     );
     expect(screen.getByText("too many picture searches")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add 2 cards" }));
-    expect(dispatch).toHaveBeenCalledWith({ type: "addItem", title: "Bleach", imageUrl: null });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "addItem",
+      beforeExisting: new Set(),
+      title: "Bleach",
+      imageUrl: null,
+    });
     expect(find).toHaveBeenCalledTimes(2);
   });
 });
