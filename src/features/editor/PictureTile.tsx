@@ -4,7 +4,7 @@ import { sizedFor } from "../../lib/pictureSize";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
-import { rememberPickedPicture } from "../../ui/pickedPictures";
+import { rememberPickedPicture } from "../../lib/pickedPictures";
 import { kindName } from "./pictureNames";
 import { shortCredit } from "./shortCredit";
 
@@ -71,8 +71,10 @@ export function PictureTile({
       className="cards__pick"
       onClick={(event) => {
         if (added !== null || busy) return;
-        if (picture.current && found.source !== "web") {
-          rememberPickedPicture(found.imageUrl, picture.current);
+        if (picture.current && !opensDialog) {
+          const shown =
+            found.source === "web" ? (found.thumbUrl ?? found.imageUrl) : found.imageUrl;
+          rememberPickedPicture(shown, picture.current);
         }
         onPick(event.currentTarget);
       }}

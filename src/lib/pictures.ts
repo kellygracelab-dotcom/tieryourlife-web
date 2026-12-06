@@ -1,3 +1,4 @@
+import { rememberPickedPicture } from "./pickedPictures";
 import { mediaSrc } from "../../functions/src/publicMedia";
 import { errorOf } from "../api/errors";
 import type { UploadAllowance } from "../api/pictures";
@@ -16,10 +17,10 @@ export const MAX_SIDE = 640;
 export const JPEG_QUALITY = 0.8;
 export const MAX_BYTES = MAX_PICTURE_BYTES;
 
-export type Shrink = (file: Blob) => Promise<Blob>;
+export type Shrink = (file: Blob, onDraw?: (canvas: HTMLCanvasElement) => void) => Promise<Blob>;
 
 /** Anything the canvas can draw, drawn no larger than a card needs it, as a JPEG. */
-export const shrinkOnCanvas: Shrink = async (file) => {
+export const shrinkOnCanvas: Shrink = async (file, onDraw) => {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -33,6 +34,7 @@ export const shrinkOnCanvas: Shrink = async (file) => {
   context.imageSmoothingQuality = "high";
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
+  onDraw?.(canvas);
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob === null ? reject(new Error("no image")) : resolve(blob)),
@@ -281,9 +283,12 @@ export async function uploadPicture(
   const uid = ownerUid();
   if (uid === null) throw new PictureRefused("signIn");
   if (!file.type.startsWith("image/")) throw new PictureRefused("notAnImage");
+  let preview: HTMLCanvasElement | undefined;
   let bytes: Blob;
   try {
-    bytes = await shrink(file);
+    bytes = await shrink(file, (canvas) => {
+      preview = canvas;
+    });
   } catch {
     throw new PictureRefused("notAnImage");
   }
@@ -297,7 +302,9 @@ export async function uploadPicture(
       contentType: bytes.type.startsWith("image/") ? bytes.type : "image/jpeg",
     });
     keepPrivateBytes(picturePath(uid, pictureId), bytes);
-    return { pictureId, previewUrl: ownPictureRef(uid, pictureId) };
+    const previewUrl = ownPictureRef(uid, pictureId);
+    if (preview) rememberPickedPicture(previewUrl, preview);
+    return { pictureId, previewUrl };
   } catch {
     throw new PictureRefused("upload");
   }

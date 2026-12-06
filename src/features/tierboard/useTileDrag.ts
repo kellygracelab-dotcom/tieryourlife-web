@@ -28,7 +28,7 @@ export interface TileDrag {
    * land. It changes when they do; where the pointer is, `current` says.
    */
   state: DragState;
-  onPointerDown(item: number): (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerDown(item: number, onLift?: () => void): (event: ReactPointerEvent<HTMLElement>) => void;
   /** The drag as it is right now, ahead of React's commit. */
   current(): DragState;
   /** Told of every change of `current`, each move of the pointer among them. */
@@ -88,7 +88,10 @@ export function useTileDrag(
   const drawn = useRef<DragState>(idle);
   const watchers = useRef(new Set<() => void>());
 
+  const onLift = useRef<(() => void) | undefined>(undefined);
   const become = useCallback((next: DragState) => {
+    if (next.phase === "dragging" && latest.current.phase !== "dragging") onLift.current?.();
+    if (next.phase !== "pressed") onLift.current = undefined;
     latest.current = next;
     for (const watcher of watchers.current) watcher();
     if (sameDrawing(drawn.current, next)) return;
@@ -102,8 +105,9 @@ export function useTileDrag(
   }, []);
 
   const onPointerDown = useCallback(
-    (item: number) => (event: ReactPointerEvent<HTMLElement>) => {
+    (item: number, capture?: () => void) => (event: ReactPointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
+      onLift.current = capture;
       pointer.current = event.pointerId;
       stopTouch.current?.();
       if (event.pointerType === "touch") {
