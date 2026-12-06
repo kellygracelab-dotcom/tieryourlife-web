@@ -318,6 +318,8 @@ const uk: Translation = {
     cardsAdded: { other: "Додано: {n}" },
     upload: "Завантажити зображення",
     uploading: { other: "Завантажується: {n}…" },
+    webPictureSignIn: "Увійдіть, щоб додати це зображення з інтернету.",
+    webPictureCopy: "Ми збережемо копію у вашому обліковому записі.",
     pictureSignIn: "Увійдіть, щоб додавати свої картинки: вони зберігаються у вашому акаунті.",
     pictureNotImage: "{name} — не картинка.",
     pictureTooBig: "{name} завеликий навіть після стиснення.",

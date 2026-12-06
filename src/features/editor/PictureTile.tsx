@@ -26,12 +26,14 @@ export function PictureTile({
   found,
   added,
   busy,
+  opensDialog = false,
   onPick,
 }: {
   found: FoundPicture;
   added: Added;
   busy: boolean;
-  onPick: () => void;
+  opensDialog?: boolean;
+  onPick: (trigger: HTMLButtonElement) => void;
 }) {
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -67,14 +69,15 @@ export function PictureTile({
     <button
       type="button"
       className="cards__pick"
-      onClick={() => {
+      onClick={(event) => {
         if (added !== null || busy) return;
         if (picture.current && found.source !== "web") {
           rememberPickedPicture(found.imageUrl, picture.current);
         }
-        onPick();
+        onPick(event.currentTarget);
       }}
       aria-disabled={added !== null || busy}
+      aria-haspopup={opensDialog && added === null && !busy ? "dialog" : undefined}
       aria-pressed={added !== null}
       aria-busy={busy || undefined}
     >

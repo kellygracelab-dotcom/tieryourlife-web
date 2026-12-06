@@ -357,6 +357,8 @@ const ar: Translation = {
       many: "جارٍ رفع {n} صورة…",
       other: "جارٍ رفع {n} صورة…",
     },
+    webPictureSignIn: "سجّل الدخول لإضافة هذه الصورة من الويب.",
+    webPictureCopy: "سنحفظ نسخة في حسابك.",
     pictureSignIn: "سجّل الدخول لإضافة صورك الخاصة؛ تُحفظ في حسابك.",
     pictureNotImage: "{name} ليس صورة.",
     pictureTooBig: "{name} كبير جدًا حتى بعد التصغير.",

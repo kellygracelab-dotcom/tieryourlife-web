@@ -22,13 +22,14 @@ export const PICTURE_SCOPES = [
   "books",
   "people",
   "animals",
+  "food",
 ] as const;
 export type PictureScope = (typeof PICTURE_SCOPES)[number];
 
 const isScope = (value: string): value is PictureScope =>
   (PICTURE_SCOPES as readonly string[]).includes(value);
 
-/** A board's section looks in its own catalogues; food, sport and the rest in all of them. */
+/** A board's section looks in its own catalogues; unrecognised sections use all of them. */
 export const scopeFor = (category: string | null | undefined): PictureScope =>
   category !== null && category !== undefined && isScope(category) ? category : "all";
 

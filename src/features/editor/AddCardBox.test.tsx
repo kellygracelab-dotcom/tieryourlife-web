@@ -152,6 +152,7 @@ describe("AddCardBox", () => {
       "Books",
       "People",
       "Animals",
+      "Food",
     ]);
     expect(chips.getByRole("button", { name: "Anime" })).toHaveAttribute("aria-pressed", "true");
     expect(find).toHaveBeenCalledWith(
@@ -204,9 +205,37 @@ describe("AddCardBox", () => {
     expect(screen.getByText("From IGDB.com")).toBeInTheDocument();
   });
 
+  it("lets a guest on an Anime board choose Food and widen that same query explicitly", async () => {
+    const find = vi.fn<FindPictures>(async ({ scope }) =>
+      page(
+        scope === "food"
+          ? [
+              picture("wikidata:1", {
+                title: "Ratatouille dish",
+                source: "wikidata",
+                kind: "thing",
+              }),
+            ]
+          : [picture("tmdb:1", { title: "Ratatouille poster", source: "tmdb", kind: "movie" })],
+      ),
+    );
+    setup({ find, category: "anime", guest: true });
+    await typeAndWait("Ratatouille");
+    const filters = within(screen.getByRole("group", { name: "Where to look" }));
+    await userEvent.click(filters.getByRole("button", { name: "Food" }));
+    await screen.findByRole("button", { name: /Ratatouille dish/ });
+    expect(screen.queryByRole("button", { name: /Ratatouille poster/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Search everywhere" }));
+    await screen.findByRole("button", { name: /Ratatouille poster/ });
+    expect(find).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: "Ratatouille", scope: "all", web: true, page: 1 }),
+      expect.any(AbortSignal),
+    );
+  });
+
   it("starts in All where the section has no catalogues of its own", async () => {
     const find = vi.fn<FindPictures>(async () => page([]));
-    setup({ find, category: "food" });
+    setup({ find, category: "sport" });
     await typeAndWait("borscht");
     const chips = within(screen.getByRole("group", { name: "Where to look" }));
     expect(chips.getAllByRole("button")[0]).toHaveTextContent("All");
@@ -618,8 +647,9 @@ describe("AddCardBox", () => {
     await typeAndWait("borscht");
     await userEvent.click(screen.getByRole("button", { name: /Borscht/ }));
     // The first press says it, with no trip to the backend, and the field keeps its place.
-    const said = screen.getByText(strings.new.pictureSignIn).closest<HTMLElement>("[role=status]")!;
-    expect(screen.getByRole("group", { name: strings.new.suggestions })).toContainElement(said);
+    const said = screen.getByRole("dialog", { name: strings.new.webPictureSignIn });
+    expect(within(said).getByText(strings.new.webPictureCopy)).toBeVisible();
+    expect(signIn).not.toHaveBeenCalled();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(keep).not.toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalled();

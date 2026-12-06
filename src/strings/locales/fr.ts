@@ -318,6 +318,8 @@ const fr: Translation = {
     cardsAdded: { one: "{n} ajoutée", many: "{n} ajoutées", other: "{n} ajoutées" },
     upload: "Importer des images",
     uploading: { other: "Envoi de {n}…" },
+    webPictureSignIn: "Connectez-vous pour ajouter cette image du Web.",
+    webPictureCopy: "Nous en enregistrerons une copie dans votre compte.",
     pictureSignIn:
       "Connectez-vous pour ajouter vos propres images ; elles restent dans votre compte.",
     pictureNotImage: "{name} n’est pas une image.",

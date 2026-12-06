@@ -303,6 +303,8 @@ const tr: Translation = {
     cardsAdded: { other: "{n} eklendi" },
     upload: "Görsel yükle",
     uploading: { other: "{n} görsel yükleniyor…" },
+    webPictureSignIn: "Web’den bu görseli eklemek için oturum açın.",
+    webPictureCopy: "Bir kopyasını hesabınıza kaydedeceğiz.",
     pictureSignIn: "Kendi görsellerinizi eklemek için oturum açın; hesabınızda saklanırlar.",
     pictureNotImage: "{name} bir görsel değil.",
     pictureTooBig: "{name} küçültülse bile çok büyük.",
