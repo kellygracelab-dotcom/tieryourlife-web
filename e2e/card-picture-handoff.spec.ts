@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gate, mockBackend, nameNewList, openPoolSearch } from "./fixtures";
 import { signIn } from "./signedIn";
 
+const greenPng =
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAE0lEQVR4nGNk+M+AFTBhFx6sEgDMQgEPMsBb2QAAAABJRU5ErkJggg==";
 const title = "Handoff photo";
 const card = 'button[data-item][aria-label="Handoff photo"]';
 const commons = "https://commons.wikimedia.org/wiki/Special:FilePath/Handoff.jpg?width=";
@@ -52,6 +54,19 @@ async function screenshotColour(page: Page, node: Locator, name: string) {
     const [red, green] = ctx.getImageData(0, 0, 1, 1).data;
     return red! > green! + 70 ? "thumbnail" : green! > red! + 70 ? "original" : "empty";
   }, bytes.toString("base64"));
+}
+
+async function liftToFirstTier(page: Page, tile: Locator) {
+  await tile.hover();
+  const box = (await tile.boundingBox())!;
+  const tier = page.locator('.tier[data-drop="tier:0"]');
+  const target = (await tier.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
+    steps: 8,
+  });
+  return tier;
 }
 
 test.beforeEach(({ browserName }, info) => {
@@ -108,10 +123,7 @@ for (const community of [false, true]) {
         await page.route("**/*handoff-private*alt=media*", (r) =>
           r.fulfill({
             contentType: "image/png",
-            body: Buffer.from(
-              "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAE0lEQVR4nGNk+M+AFTBhFx6sEgDMQgEPMsBb2QAAAABJRU5ErkJggg==",
-              "base64",
-            ),
+            body: Buffer.from(greenPng, "base64"),
           }),
         );
       try {
@@ -135,15 +147,7 @@ for (const community of [false, true]) {
         await field.fill("");
         const snapshots: string[] = [];
         snapshots.push(await screenshotColour(page, tile, "pool"));
-        await tile.hover();
-        const box = (await tile.boundingBox())!;
-        const tier = page.locator('.tier[data-drop="tier:0"]');
-        const target = (await tier.boundingBox())!;
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await page.mouse.down();
-        await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
-          steps: 8,
-        });
+        const tier = await liftToFirstTier(page, tile);
         snapshots.push(await screenshotColour(page, page.locator(".ghost"), "lift"));
         await page.mouse.up();
         const dropped = tier.locator(card);
@@ -203,8 +207,7 @@ test("a dropped link and a local file keep their pixels in the draft, on the boa
     await route.fulfill({ contentType: "image/svg+xml", body: svg("red") });
   });
   // Real PNG bytes go through the application's bitmap resize and Firebase upload.
-  const file =
-    "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAE0lEQVR4nGNk+M+AFTBhFx6sEgDMQgEPMsBb2QAAAABJRU5ErkJggg==";
+  const file = greenPng;
   await page.route("**/*users%2Fme%2Fpictures%2F*alt=media*", (r) =>
     r.fulfill({ contentType: "image/png", body: Buffer.from(file, "base64") }),
   );
@@ -309,3 +312,52 @@ test("a paste with 36 reviewed pictures keeps both ends of the batch while board
     larger.resolve();
   }
 });
+
+for (const community of [false, true]) {
+  test(
+    "Upload images on " + (community ? "Community first edit" : "own board"),
+    async ({ page }) => {
+      await signIn(page);
+      await page.route("**/lists/pictures/uploads*", (r) =>
+        r.fulfill({ json: { uploads: { left: 50, limit: 50 } } }),
+      );
+      await page.route("**/lists/pictures?*", (r) =>
+        r.fulfill({ json: { items: [], hasMore: false, notices: [] } }),
+      );
+      const file = Buffer.from(greenPng, "base64");
+      await page.route("**/*users%2Fme%2Fpictures%2F*alt=media*", (r) =>
+        r.fulfill({ contentType: "image/png", body: file }),
+      );
+      await page.goto(community ? "/l/abc" : "/new?title=QA%20File");
+      const field = await openPoolSearch(page);
+      await field.fill(title);
+      const frames = await observeFrames(page);
+
+      const chooser = page.waitForEvent("filechooser");
+      await page
+        .getByRole("button", { name: "Upload images", exact: true })
+        .filter({ visible: true })
+        .first()
+        .click();
+      await (await chooser).setFiles({ name: "local.png", mimeType: "image/png", buffer: file });
+      const tile = page.locator(card);
+      await expect(tile.locator("img")).toHaveAttribute("src", /^blob:/);
+      await tile.locator("img").evaluate((img: HTMLImageElement) => img.decode());
+      expect(await screenshotColour(page, tile, "file-pool")).toBe("original");
+      const tier = await liftToFirstTier(page, tile);
+      expect(await screenshotColour(page, page.locator(".ghost"), "file-lift")).toBe("original");
+      await page.mouse.up();
+      const dropped = tier.locator(card);
+      expect(await screenshotColour(page, dropped, "file-drop")).toBe("original");
+      const observed = await frames.evaluate((r) => {
+        r.stop();
+        return r.log;
+      });
+
+      expect(observed.filter((row) => !row.painted)).toEqual([]);
+      await page.reload();
+      await expect(dropped.locator("img")).toHaveAttribute("src", /^blob:/);
+      await expect.poll(() => screenshotColour(page, dropped, "file-reopened")).toBe("original");
+    },
+  );
+}

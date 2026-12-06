@@ -110,12 +110,19 @@ function PrivateImage({ path, loading, ref, ...props }: ImageProps & { path: str
     return () => {
       active = false;
       observer?.disconnect();
+      // The next effect may immediately reacquire the same decoded URL.
+      // Clearing it here blanks the next painted frame during that handoff.
       if (held) releaseShared(path);
-      setSrc(undefined);
     };
   }, [mine, path, loading]);
   return (
-    <img {...props} ref={image} loading={loading} src={mine ? src : undefined} srcSet={undefined} />
+    <img
+      {...props}
+      ref={image}
+      loading={loading}
+      src={mine && shared.get(path)?.url === src ? src : undefined}
+      srcSet={undefined}
+    />
   );
 }
 
