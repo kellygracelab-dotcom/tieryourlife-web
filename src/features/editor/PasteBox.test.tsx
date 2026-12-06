@@ -139,14 +139,22 @@ describe("Paste a list, step 2", () => {
     expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
       {
         type: "addItem",
+        beforeExisting: new Set(),
         title: "Liverpool",
         imageUrl: "https://img.test/wikidata:Q1.jpg",
         key: "wikidata:Q1",
       },
-      { type: "addItem", title: "Arsenal", imageUrl: "https://img.test/tmdb:1.jpg", key: "tmdb:1" },
-      { type: "addItem", title: "PSG", imageUrl: null },
       {
         type: "addItem",
+        beforeExisting: new Set(),
+        title: "Arsenal",
+        imageUrl: "https://img.test/tmdb:1.jpg",
+        key: "tmdb:1",
+      },
+      { type: "addItem", beforeExisting: new Set(), title: "PSG", imageUrl: null },
+      {
+        type: "addItem",
+        beforeExisting: new Set(),
         title: "Real Madrid",
         imageUrl: "https://img.test/wikidata:Q8682.jpg",
         key: "wikidata:Q8682",
@@ -191,10 +199,16 @@ describe("Paste a list, step 2", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add 4 cards" }));
     expect(count.mock.calls).toEqual([["picture.pick.wikidata"], ["picture.pos.1"]]);
-    expect(dispatch).toHaveBeenCalledWith({ type: "addItem", title: "Arsenal", imageUrl: null });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "addItem",
+      beforeExisting: new Set(),
+      title: "Arsenal",
+      imageUrl: null,
+    });
     // The card keeps the name as pasted, with the picture the person picked.
     expect(dispatch).toHaveBeenCalledWith({
       type: "addItem",
+      beforeExisting: new Set(),
       title: "PSG",
       imageUrl: "https://img.test/wikidata:Q483020.jpg",
       key: "wikidata:Q483020",

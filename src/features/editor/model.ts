@@ -88,6 +88,8 @@ export type EditorAction =
        * board it goes first in the pool, is shown, and can be undone.
        */
       drafted?: boolean;
+      /** Existing card keys at the start of one multi-card selection. */
+      beforeExisting?: ReadonlySet<string>;
     }
   | { type: "removeItem"; key: string }
   /** With `tier`, the one the tier editor made; without, the next letter in the next preset. */

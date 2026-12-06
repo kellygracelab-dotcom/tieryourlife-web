@@ -400,9 +400,9 @@ describe("BoardPage", () => {
     expect(screen.getByRole("button", { name: "Heat" })).toBeInTheDocument();
     const kept = repository.get("films")!;
     expect(itemsIn(kept, poolTier(kept)!.uid).map((item) => item.title)).toEqual([
+      "Heat",
       "The Witch",
       "Climax",
-      "Heat",
     ]);
 
     // Off the list from the card's menu, a double click away: nothing on the card itself.

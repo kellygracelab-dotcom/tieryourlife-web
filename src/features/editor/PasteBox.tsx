@@ -373,6 +373,7 @@ function CheckRow({
  * once they are on the board.
  */
 export function PasteBox({
+  items,
   room,
   category,
   dispatch,
@@ -384,6 +385,7 @@ export function PasteBox({
   onNote,
   onDone,
 }: {
+  items: readonly { key: string }[];
   room: number;
   category: string | null;
   dispatch: (action: EditorAction) => void;
@@ -568,8 +570,9 @@ export function PasteBox({
   const add = () => {
     if (check === null) return;
     const rows = check.rows.slice(0, Math.max(0, room));
+    const beforeExisting = rows.length > 1 ? new Set(items.map((item) => item.key)) : undefined;
     for (const row of rows) {
-      dispatch({ type: "addItem", ...row.card });
+      dispatch({ type: "addItem", ...row.card, ...(beforeExisting && { beforeExisting }) });
       // A picture the person picked from a search is counted once its card is in.
       if (row.picked != null) picturePicked(row.picked.source, row.picked.at);
     }
