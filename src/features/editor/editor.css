@@ -206,6 +206,22 @@
 
 /* Cards */
 
+.dialog.community-add {
+  width: min(560px, 100%);
+}
+.community-add > .cards__add {
+  margin-block-start: 16px;
+}
+.cards__alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.cards__alternatives > .cards__paste--open {
+  flex-basis: 100%;
+}
+
 .cards__upload {
   display: flex;
   flex-wrap: wrap;
@@ -316,15 +332,56 @@
   color: var(--ink-dim);
 }
 
-/* A guest's press on a picture from the web: what it needs, and the way to it. */
-.cards__notice--sign-in {
-  align-items: center;
-  flex-wrap: wrap;
-  color: var(--ink);
+.web-picture-signin {
+  top: var(--view-top, 0px);
+  bottom: auto;
+  height: var(--view-height, 100dvh);
 }
 
-.cards__notice--sign-in > span {
-  flex: 1 1 12em;
+.web-picture-signin > .dialog {
+  position: absolute;
+  left: var(--search-center-x, 50%);
+  top: var(--search-center-y, 50%);
+  transform: translate(-50%, -50%);
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100% - 24px);
+}
+
+.web-picture-signin .dialog__title {
+  padding-inline-end: 28px;
+  font: 600 22px/28px var(--font);
+}
+.web-picture-signin__close {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink-dim);
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (max-width: 599px) {
+  .web-picture-signin > .dialog {
+    inset: auto 0 0;
+    transform: none;
+    width: 100%;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+  }
+
+  .web-picture-signin .dialog__actions {
+    flex-direction: column;
+  }
+
+  .web-picture-signin .dialog__actions .btn {
+    justify-content: center;
+  }
 }
 
 .cards__notice .ms {
@@ -350,6 +407,11 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   padding: 6px 12px 10px;
+}
+
+.cards__pick[aria-haspopup="dialog"] {
+  /* The prompt supplies touch feedback; the tile's tap flash can paint over it. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .cards__pick {
