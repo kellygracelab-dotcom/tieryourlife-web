@@ -1,3 +1,5 @@
+import { isInAppBrowser } from "../lib/inAppBrowser";
+import { InAppNote } from "../ui/InAppNote";
 import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { errorOf, type ApiError } from "../api/errors";
@@ -226,7 +228,7 @@ function ShowMineItem({ showMine }: { showMine: ShowMineEntry | null }) {
         <button
           type="button"
           className="menu__action"
-          disabled={showMine.busy}
+          disabled={showMine.busy || (!showMine.signedIn && isInAppBrowser(navigator.userAgent))}
           onClick={showMine.show}
         >
           {!showMine.signedIn
@@ -235,6 +237,7 @@ function ShowMineItem({ showMine }: { showMine: ShowMineEntry | null }) {
               ? strings.rankings.progressShare
               : strings.rankings.updateInRankings}
         </button>
+        {!showMine.signedIn && <InAppNote />}
       </li>
       {remove !== null && (
         <li>

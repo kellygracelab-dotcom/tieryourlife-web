@@ -143,8 +143,9 @@ test.describe("a wide screen", () => {
     await expect(page.locator(".ranking__side")).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Every A24 film, ranked");
-    // The version started from scratch is one's own: the list opens on it again.
-    await expect(page.locator(".list-head__version")).toBeVisible();
+    // The draft ends on reload. The user's choice of pool position survives the visit.
+    await expect(page.getByRole("region", { name: "Their ranking" })).toBeVisible();
+    await expect(page.locator(".list-head__version")).toHaveCount(0);
     await expect(page.locator(".ranking")).not.toHaveClass(/ranking--under/);
     await page.getByRole("button", { name: "Cards under the tiers" }).click();
     await expect(page.locator(".ranking")).toHaveClass(/ranking--under/);

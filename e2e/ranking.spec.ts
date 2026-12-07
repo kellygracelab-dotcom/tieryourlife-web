@@ -1,3 +1,4 @@
+import { saveVisit } from "./fixtures";
 import { expect, test, type Page } from "@playwright/test";
 import { LIST_ID, list, mockBackend } from "./fixtures";
 import { startFromScratch } from "./listVersion";
@@ -43,7 +44,7 @@ test.describe("ranking a list", () => {
     await expect(tier(page, "A").getByRole("button", { name: "The Witch" })).toBeVisible();
     await expect(page.getByText("2 of 3 placed")).toBeVisible();
 
-    await page.getByRole("button", { name: "Save my list" }).first().click();
+    await page.getByRole("button", { name: "Save to my lists" }).first().click();
     await expect(page.getByText("Saved to your lists.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Saved" }).first()).toBeVisible();
     // Saved as a board of one's own: no shared ranking is made by it.
@@ -66,7 +67,7 @@ test.describe("ranking a list", () => {
     const [first, second] = (await names()) as [string, string];
 
     // A guest's first Save says the copy is in this browser.
-    await page.getByRole("button", { name: "Save my list" }).first().click();
+    await page.getByRole("button", { name: "Save to my lists" }).first().click();
     await expect(page.locator(".snackbar")).toContainText(
       "Saved to your lists. Only this browser has it: sign in to keep it on every device.",
     );
@@ -82,7 +83,7 @@ test.describe("ranking a list", () => {
     await page.mouse.move(before.x + 4, before.y + before.height / 2, { steps: 12 });
     await page.mouse.up();
     await expect.poll(names).toEqual([second, first]);
-    await page.getByRole("button", { name: "Save my list" }).first().click();
+    await page.getByRole("button", { name: "Save to my lists" }).first().click();
     const saved = page.getByRole("button", { name: "Saved" }).first();
     await expect(saved).toBeVisible();
 
@@ -116,7 +117,7 @@ test.describe("starting from the author's ranking", () => {
     expect((await theirs.getByRole("list", { name: "A" }).boundingBox())?.y).toBe(to.y);
     await page.mouse.up();
     // The version is one's own now, and the line under the title says so.
-    await expect(page.locator(".list-head__version")).toHaveText("Your version · see danylo’s");
+    await expect(page.locator(".list-head__version")).toContainText("Your version · not saved");
 
     // Mine now: the author's arrangement with that one card moved, and Climax still to place.
     const yours = page.getByRole("region", { name: "Your ranking" });
@@ -126,9 +127,7 @@ test.describe("starting from the author's ranking", () => {
     ]);
     await expect(page.getByText("2 of 3 placed")).toBeVisible();
     await expect(page.locator(".ghost")).toHaveCount(0);
-    const said = page.locator(".snackbar");
-    await expect(said).toContainText("Your version starts from danylo’s ranking");
-    await said.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(theirs.getByRole("list", { name: "S" })).toContainText("Ex Machina");
   });
 
@@ -189,7 +188,11 @@ test("an empty editable Community pool can add cards and receive a card to start
 
   // The board as wide as the page's head: nothing stands beside it.
   const head = (await page.locator(".list-head").boundingBox())!;
-  expect(Math.abs(board.width - head.width)).toBeLessThanOrEqual(1);
+  const padding = await page.locator(".list-head").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  });
+  expect(Math.abs(board.width - (head.width - padding))).toBeLessThanOrEqual(1);
   // A card lifted brings the pool, empty, at the window's foot; the rows stay put.
   const from = (await theirs.getByRole("button", { name: "Ex Machina" }).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -202,7 +205,7 @@ test("an empty editable Community pool can add cards and receive a card to start
   await expect(pool).toHaveClass(/pool--target/);
   await expect(pool.getByRole("status")).toHaveText(/Release here/);
   await page.mouse.up();
-  await expect(page.locator(".list-head__version")).toHaveText("Your version · see danylo’s");
+  await expect(page.locator(".list-head__version")).toContainText("Your version · not saved");
   await expect(page.getByText("2 of 3 placed")).toBeVisible();
 });
 
@@ -333,6 +336,7 @@ test.describe("moving a card along its tier", () => {
     const moved = dest.getByRole("button", { name: "Film 1", exact: true });
     await expect(moved).toBeVisible();
     await expect(dest.locator("[data-item]")).toHaveCount(60);
+    await saveVisit(page);
     await page.reload();
     await expect(moved).toBeVisible();
     await expect(row(page).locator("[data-item]")).toHaveCount(0);

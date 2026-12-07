@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { list, mockBackend, openPoolSearch } from "./fixtures";
+import { list, mockBackend, openPoolSearch, saveVisit } from "./fixtures";
 import { PIXEL } from "./signedIn";
 
 test("new catalogue, pasted and named cards lead a nonempty pool and survive reopening the Community copy", async ({
@@ -44,7 +44,8 @@ test("new catalogue, pasted and named cards lead a nonempty pool and survive reo
   const field = await openPoolSearch(page);
   await field.fill("New photo");
   await page.getByRole("button", { name: /^New photo/ }).click();
-  await expect(page).toHaveURL(/\/b\/[^/]+$/);
+  await expect(page).toHaveURL("/l/" + list.id);
+  if (hasTouch) await page.locator(".add-sheet__done").click();
   const pool = page.locator(".pool__items [data-item]");
   const read = () => pool.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   await expect.poll(read).toEqual(["New photo", "A", "B"]);
@@ -57,6 +58,7 @@ test("new catalogue, pasted and named cards lead a nonempty pool and survive reo
   await field.fill("Z");
   await field.press("Enter");
   await expect.poll(read).toEqual(["Z", "X", "Y", "New photo", "A", "B"]);
+  await saveVisit(page);
   await page.reload();
   await expect.poll(read).toEqual(["Z", "X", "Y", "New photo", "A", "B"]);
   await expect(page.locator('.tier[data-drop="tier:0"] [aria-label="S card"]')).toHaveCount(1);

@@ -1,3 +1,4 @@
+import { saveVisit } from "./fixtures";
 import { expect, test, type Page } from "@playwright/test";
 import { list, mockBackend, openPoolSearch } from "./fixtures";
 import { ME, signIn } from "./signedIn";
@@ -55,14 +56,12 @@ for (const viewer of ["guest", "account"]) {
         else await dialog.getByRole("button", { name: "#6B4E9E" }).click();
         await dialog.getByRole("button", { name: "Save" }).click();
       }
-      await expect(page).toHaveURL(/\/b\/[^/]+$/);
-      const address = page.url();
-      const board = (await copies(page, prefix))[0]!;
-      expect(board.takenFrom).toBe(list.id);
-      expect(board.publishedId).toBeNull();
-      expect(board.authorName).toBe(list.authorName);
-      expect(board.origin).toEqual({ listId: list.id, version: list.updatedAt });
-      const row = page.locator(".board-page .tier").first();
+      if (await page.locator(".add-sheet__done:visible").count())
+        await page.locator(".add-sheet__done:visible").click();
+      await expect(page).toHaveURL(source);
+      await expect(page.getByText("Your version · not saved")).toBeVisible();
+      expect(await copies(page, prefix)).toEqual([]);
+      const row = page.locator(".list-page .tier").first();
       if (first === "name") await expect(row.locator(".tier__label")).toHaveText("Mine");
       if (first === "colour")
         await expect
@@ -76,16 +75,25 @@ for (const viewer of ["guest", "account"]) {
       await page.getByRole("button", { name: "Edit tier A", exact: true }).press("Enter");
       await dialog.getByRole("textbox", { name: "Label", exact: true }).fill("Second");
       await dialog.getByRole("button", { name: "Save" }).click();
+      await saveVisit(page);
+      const board = (await copies(page, prefix))[0]!;
+      expect(board.takenFrom).toBe(list.id);
+      expect(board.publishedId).toBeNull();
+      expect(board.authorName).toBe(list.authorName);
+      expect(board.origin).toEqual({ listId: list.id, version: list.updatedAt });
       await page.goto("/b");
       await page.getByRole("link", { name: "Open " + list.title }).click();
-      await expect(page).toHaveURL(address);
+      await expect(page).toHaveURL(/\/b\/[^/]+$/);
+
       await expect(page.locator(".tier__label").filter({ hasText: "Second" })).toBeVisible();
       // Re-entering via the public page reuses the same private board.
       await page.goto(source);
       await openPoolSearch(page);
       await field.fill("Another");
       await field.press("Enter");
-      await expect(page).toHaveURL(address);
+      await expect(page).toHaveURL(source);
+      expect((await copies(page, prefix))[0]).toEqual(board);
+      await saveVisit(page);
       const saved = await copies(page, prefix);
       expect(saved).toHaveLength(1);
       expect(saved[0]!.items.filter((item) => item.deletedAt === null)).toHaveLength(
@@ -93,6 +101,7 @@ for (const viewer of ["guest", "account"]) {
       );
       await page.goto(source);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(list.title);
+      await page.getByRole("button", { name: /^see /i }).click();
       await expect(page.locator(".tier__label").first()).toHaveText("S");
       await expect(page.locator(".tile").filter({ hasText: "Another" })).toHaveCount(0);
       if (viewer === "account") expect(await copies(page, "tyl:board:")).toHaveLength(0);

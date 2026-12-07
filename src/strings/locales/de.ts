@@ -544,6 +544,10 @@ const de: Translation = {
     seedHintUnnamed: "Wenn du sie platzierst, beginnt deine Version mit dem Ranking des Autors.",
     dropToStart: "Lass sie los, um deine Version zu beginnen.",
     seedStart: "Verschieb eine Karte, um deine Version zu beginnen.",
+    savedCopyChanged:
+      "Deine gespeicherte Kopie wurde geändert. Öffne die Liste erneut, um die aktuelle Version zu sehen.",
+    trialUnsaved: "Deine Version · nicht gespeichert",
+    saveToMyLists: "In meinen Listen speichern",
     yourVersion: "Deine Version · {see}",
     seeAuthors: "Rangliste von {name} ansehen",
     seeAuthorsUnnamed: "Rangliste des Autors ansehen",

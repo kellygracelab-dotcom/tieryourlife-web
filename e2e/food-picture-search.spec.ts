@@ -211,6 +211,9 @@ test("a Community guest sees the web image prompt at the action and adds a catal
     await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("tyl:board:"))),
   ).toHaveLength(0);
   await page.getByRole("button", { name: /Pizza Margherita/ }).click();
-  await expect(page).toHaveURL(/\/b\/[^/]+$/);
+  await expect(page).toHaveURL(here);
+  const close = page.locator(".add-sheet__done:visible");
+  if (await close.count()) await close.click();
+  await expect(page.getByText("Your version · not saved")).toBeVisible();
   await expect(page.locator(".pool .tile").filter({ hasText: pizza.title })).toBeVisible();
 });

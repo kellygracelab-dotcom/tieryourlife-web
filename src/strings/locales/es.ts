@@ -544,6 +544,10 @@ const es: Translation = {
     seedHintUnnamed: "Al colocarla, tu versión parte de la clasificación del autor.",
     dropToStart: "Suéltala para empezar tu versión.",
     seedStart: "Mueve una tarjeta para empezar tu versión.",
+    savedCopyChanged:
+      "Tu copia guardada ha cambiado. Vuelve a abrir la lista para ver la última versión.",
+    trialUnsaved: "Tu versión · sin guardar",
+    saveToMyLists: "Guardar en mis listas",
     yourVersion: "Tu versión · {see}",
     seeAuthors: "ver la de {name}",
     seeAuthorsUnnamed: "ver la del autor",

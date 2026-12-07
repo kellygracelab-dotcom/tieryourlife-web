@@ -552,6 +552,10 @@ const pl: Translation = {
     seedHintUnnamed: "Umieszczenie jej rozpocznie twoją wersję od rankingu autora.",
     dropToStart: "Upuść ją, aby zacząć swoją wersję.",
     seedStart: "Przesuń kartę, aby zacząć swoją wersję.",
+    savedCopyChanged:
+      "Twoja zapisana kopia uległa zmianie. Otwórz listę ponownie, aby zobaczyć najnowszą wersję.",
+    trialUnsaved: "Twoja wersja · niezapisana",
+    saveToMyLists: "Zapisz w moich listach",
     yourVersion: "Twoja wersja · {see}",
     seeAuthors: "zobacz ranking: {name}",
     seeAuthorsUnnamed: "zobacz ranking autora",

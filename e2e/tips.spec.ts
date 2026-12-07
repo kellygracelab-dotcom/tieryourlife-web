@@ -94,8 +94,8 @@ test("a newcomer's first tip comes alone, as a strip over the tray on every devi
   await expect(page.locator(".pool__hint:visible")).toHaveCount(1);
   await expect(page.getByText(/right-click a card/)).toHaveCount(0);
   await page.reload();
-  // The version is one's own now, and opens as such.
-  await expect(page.locator(".list-head__version")).toBeVisible();
+  // The visit ended, but the dismissed onboarding tip stays dismissed.
+  await expect(page.getByRole("region", { name: "Their ranking" })).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.locator(".tip")).toHaveCount(0);
   await expect(page.locator(".pool__hint:visible")).toHaveCount(1);

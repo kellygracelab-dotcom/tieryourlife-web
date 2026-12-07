@@ -1,3 +1,4 @@
+import { saveVisit } from "./fixtures";
 import { expect, test } from "@playwright/test";
 import { list, mockBackend, openPoolSearch } from "./fixtures";
 import { signIn } from "./signedIn";
@@ -49,7 +50,7 @@ for (const viewer of ["guest", "account"]) {
         const field = await openPoolSearch(page);
         await field.fill("Kept extra");
         await field.press("Enter");
-        await expect(page).toHaveURL(/\/b\/[^/]+$/);
+        await saveVisit(page);
         await page.goto(source);
       }
       const before = await keys();
@@ -60,8 +61,8 @@ for (const viewer of ["guest", "account"]) {
       await expect(page.locator(".tier").first().locator(".tile")).toHaveText(/Ex Machina/);
       await edit.click();
       await remove.click();
-      await expect(page).toHaveURL(/\/b\/[^/]+$/);
-      const address = page.url();
+      await expect(page).toHaveURL(source);
+      expect(await keys()).toEqual(before);
       const notice = page.locator(".snackbar").filter({ hasText: "Tier S removed" });
       await expect(notice).toContainText("1 card back in Cards left");
       const pool = page.locator(".pool");
@@ -70,6 +71,7 @@ for (const viewer of ["guest", "account"]) {
       await expect(page.locator(".tier").first().locator(".tile")).toHaveText(/Ex Machina/);
       await edit.press("Enter");
       await remove.click();
+      await saveVisit(page);
       await page.reload();
       await expect(page.locator(".tier__label")).toHaveText(["A"]);
       await expect(pool.locator(".tile").filter({ hasText: "Ex Machina" })).toBeVisible();
@@ -79,18 +81,15 @@ for (const viewer of ["guest", "account"]) {
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await page.goto("/b");
       await page.getByRole("link", { name: "Open " + list.title }).click();
-      await expect(page).toHaveURL(address);
+      await expect(page).toHaveURL(/\/b\/[^/]+$/);
       await expect(page.locator(".tier__label")).toHaveText(["A"]);
       const after = await keys();
       expect(after).toHaveLength(1);
       if (existing) expect(after).toEqual(before);
       await page.goto(source);
+      await page.getByRole("button", { name: /^see /i }).click();
       await expect(page.locator(".tier__label")).toHaveText(["S", "A"]);
       await expect(page.locator(".tier").first().locator(".tile")).toHaveText(/Ex Machina/);
-      // Reopening the removed S on the source cannot remove A in its place.
-      await edit.click();
-      await expect(page).toHaveURL(address);
-      await expect(page.locator(".tier__label")).toHaveText(["A"]);
     });
   }
 }
@@ -112,9 +111,12 @@ test("CT-004 a refused write never announces a removal or leaves the public list
   await page.getByRole("button", { name: "Remove tier" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(`/l/${list.id}`);
-  await expect(page.getByText(/Tier S removed/)).toHaveCount(0);
-  await expect(page.locator(".tier__label")).toHaveText(["S", "A"]);
+  await expect(page.getByText(/Tier S removed/)).toBeVisible();
+  await page.locator(".list-head__save").evaluate((button: HTMLElement) => button.click());
+  await expect(page.getByText("Your version · not saved")).toBeVisible();
+  await expect(page.locator(".tier__label")).toHaveText(["A"]);
   await page.reload();
+  await expect(page.locator(".tier__label")).toHaveText(["S", "A"]);
   expect(
     await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("tyl:board:"))),
   ).toEqual([]);

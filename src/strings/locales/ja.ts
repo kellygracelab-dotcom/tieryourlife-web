@@ -531,6 +531,10 @@ const ja: Translation = {
     seedHintUnnamed: "置くと、作者のランキングから自分のバージョンが始まります。",
     dropToStart: "ドロップすると自分のバージョンが始まります。",
     seedStart: "カードを動かすと、自分のバージョンが始まります。",
+    savedCopyChanged:
+      "保存済みのコピーが変更されました。リストを開き直して最新版を確認してください。",
+    trialUnsaved: "自分のバージョン · 未保存",
+    saveToMyLists: "自分のリストに保存",
     yourVersion: "自分のバージョン · {see}",
     seeAuthors: "{name}のランキングを見る",
     seeAuthorsUnnamed: "作者のランキングを見る",

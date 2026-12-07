@@ -1,3 +1,4 @@
+import { saveVisit } from "./fixtures";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { list, mockBackend } from "./fixtures";
 
@@ -232,7 +233,8 @@ test("a guest can reset Mine and reopen it without altering the author's ranking
   await mockBackend(page);
   await page.addInitScript((list) => {
     const key = "tyl:draft:" + list.id;
-    if (!localStorage.getItem(key))
+    if (!sessionStorage.getItem("seeded-legacy-ranking")) {
+      sessionStorage.setItem("seeded-legacy-ranking", "1");
       localStorage.setItem(
         key,
         JSON.stringify({
@@ -242,6 +244,7 @@ test("a guest can reset Mine and reopen it without altering the author's ranking
           rows: [[1], [0]],
         }),
       );
+    }
   }, list);
   await page.goto("/l/" + list.id);
   // A version begun here opens as one's own; Start from scratch asks nothing.
@@ -250,6 +253,7 @@ test("a guest can reset Mine and reopen it without altering the author's ranking
   await page.getByLabel("More about this list").click();
   await page.getByRole("button", { name: "Start from scratch" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await saveVisit(page);
   await page.reload();
   await expect(mine).toBeVisible();
   const pool = page.locator(".pool__items .tile");
