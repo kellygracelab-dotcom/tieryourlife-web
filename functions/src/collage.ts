@@ -428,10 +428,10 @@ async function keptOrDrawn(
   pictures: readonly CollagePicture[],
   deps: CollageDeps,
   scale: CollageScale,
-): Promise<Buffer | null> {
+): Promise<{ webp: Buffer; whole: boolean } | null> {
   const path = collagePath(id, pictures, scale);
   const kept = await deps.shelf?.read(path).catch(() => null);
-  if (kept) return kept;
+  if (kept) return { webp: kept, whole: true };
   let whole = true;
   const webp = await drawing(() =>
     drawCollage(
@@ -448,7 +448,7 @@ async function keptOrDrawn(
       .keep(path, collageFolder(id), webp, collagePath(id, pictures, scale === 1 ? 2 : 1))
       .catch((error: unknown) => console.warn("Collage not kept", error));
   }
-  return webp;
+  return webp === null ? null : { webp, whole };
 }
 
 const notFound = (response: Response): void => {
@@ -480,8 +480,9 @@ export async function sendCollage(
   if (data === undefined || data.underReview === true) return notFound(response);
   const pictures = collagePictures(data);
   if (pictures.length < COLLAGE_MIN) return notFound(response);
-  const webp = await keptOrDrawn(id, pictures, deps, scale);
-  if (webp === null) return notFound(response);
+  const drawn = await keptOrDrawn(id, pictures, deps, scale);
+  if (drawn === null) return notFound(response);
+  const { webp, whole } = drawn;
   response.setHeader("Content-Type", "image/webp");
   // Asked from the site by its pictures' own site (publicMedia.ts PICTURES_SITE).
   response.setHeader("Access-Control-Allow-Origin", "*");
@@ -500,7 +501,7 @@ export async function sendCollage(
       publicCollageVersion(pictures, data.collageVersion, data.updatedAt?.toMillis() ?? 0);
   response.setHeader(
     "Cache-Control",
-    outdated ? "no-store" : (await kept()) ? PUBLISHED_KEPT : PUBLISHED_ORIGINAL,
+    outdated || !whole ? "no-store" : (await kept()) ? PUBLISHED_KEPT : PUBLISHED_ORIGINAL,
   );
   response.status(200);
   if (head) response.end();

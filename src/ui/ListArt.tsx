@@ -14,6 +14,8 @@ import {
   gluedKept,
   gluedKey,
   gluedNow,
+  checkedGlued,
+  partialKey,
   glueLater,
   lookCame,
   lookOf,
@@ -58,6 +60,9 @@ interface ListArtProps {
 }
 
 const MOSAIC_MAX = 6;
+// A slow source may still come later. Stop animating and show the available
+// artwork after this time, even when the browser never sends an error.
+export const SHELF_WAIT_MS = 2_500;
 /**
  * A collage that would not load is asked for once more after this long, before
  * the tile falls back to its pictures one by one: the site's function, woken by
@@ -119,21 +124,21 @@ export function ListArt({
   previews,
   cellFocus,
   previewFocus,
-  collage = null,
+  collage: published = null,
   tierColors,
   title,
   decorative = false,
   first = false,
   glue,
 }: ListArtProps) {
+  // Older browsers and CDNs could keep an incomplete WebP as immutable.
+  // Version the image request once, independently of the API's artwork digest.
+  const collage = published?.startsWith("/img/collage/")
+    ? `${published}${published.includes("?") ? "&" : "?"}render=2`
+    : published;
   const asked = first
     ? ({ loading: "eager", fetchPriority: "high" } as const)
     : ({ loading: "lazy" } as const);
-  // Each picture shows once it has come (a short fade); until then, and for
-  // good when it fails, its place is the tile's one quiet surface, no frame and
-  // no gap, with one soft shimmer over the whole tile while any is on its way
-  // (the Designer, 23.11). Only when every picture failed does the tile fall
-  // back to the title or the colours, as for a list without pictures.
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const [collageFailed, setCollageFailed] = useState<string | null>(null);
   // The collage asked for once more (after COLLAGE_RETRY_MS), and the one waiting to be.
@@ -233,7 +238,22 @@ export function ListArt({
           shape,
         )
       : null;
-  const [found, setFound] = useState<{ key: string; url: string | null } | null>(null);
+  const artKey =
+    glue === undefined
+      ? null
+      : JSON.stringify([glue.owner, glue.board, cover, collage, cells.map((cell) => cell.key)]);
+  const [expired, setExpired] = useState<string | null>(null);
+  useEffect(() => {
+    if (artKey === null) return;
+    const timer = setTimeout(() => setExpired(artKey), SHELF_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [artKey]);
+  const overdue = artKey !== null && expired === artKey;
+  const [found, setFound] = useState<{
+    key: string;
+    url: string | null;
+    partial: string | null;
+  } | null>(null);
   const [gluedFailed, setGluedFailed] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (!gluing || shape !== null || box.current === null) return;
@@ -249,73 +269,123 @@ export function ListArt({
     if (gluedAs === null || found?.key === gluedAs) return;
     const now = gluedNow(gluedAs);
     if (now !== null) {
-      setFound({ key: gluedAs, url: now });
+      setFound({ key: gluedAs, url: now, partial: null });
       return;
     }
     let active = true;
-    void gluedKept(gluedAs).then((url) => {
-      if (active) setFound({ key: gluedAs, url });
+    void gluedKept(gluedAs).then(async (url) => {
+      if (!active) return;
+      const partial = url === null ? await gluedKept(partialKey(gluedAs)) : null;
+      if (active) setFound({ key: gluedAs, url, partial });
     });
     return () => {
       active = false;
     };
   }, [gluedAs, found]);
   const glued =
-    gluedAs !== null && found?.key === gluedAs && gluedAs !== gluedFailed ? found.url : null;
-  const looking = gluing && (shape === null || (gluedAs !== null && found?.key !== gluedAs));
-  // Every picture of the mosaic has come: glued once, for the next time, from
-  // the images the tile shows, none asked for again.
-  const allIn =
-    gluedAs !== null && glued === null && cells.every(({ key: cell }) => loaded.has(cell));
-  useEffect(() => {
-    if (allIn && gluedAs !== null && shape !== null)
-      glueLater(
-        gluedAs,
-        cells.map(({ url, key, focus: cell }) => ({
-          url,
-          focus: cell,
-          image: images.current.get(key) ?? null,
-        })),
-        shape,
-      );
-    // The pictures are in the key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allIn, gluedAs]);
+    gluedAs === null || gluedAs === gluedFailed
+      ? null
+      : found?.key === gluedAs
+        ? found.url
+        : gluedNow(gluedAs);
+  const looking =
+    !overdue &&
+    gluing &&
+    (shape === null || (gluedAs !== null && found?.key !== gluedAs && !checkedGlued(gluedAs)));
   const waiting = (keys: readonly string[]) =>
     keys.some((key) => !loaded.has(key) && !broken.has(key));
-  // The mosaic of a board's own has come whole (or as whole as it will):
-  // its look from now on, glued for the next time.
-  const mosaicCame =
-    gluedAs !== null &&
-    glued === null &&
-    !looking &&
-    cover === null &&
-    !waiting(cells.map(({ key: cell }) => cell));
+  const readyCells = cells.filter(({ key }) => loaded.has(key) && !broken.has(key));
+  const coming = waiting(cells.map(({ key }) => key));
+  const allIn = readyCells.length === cells.length;
+  // A stable subset can bridge a later cold open. Its separate cache entry
+  // never suppresses requests for any of the preferred pictures.
+  const drawAs =
+    gluedAs === null || glued !== null || looking || readyCells.length === 0
+      ? null
+      : allIn
+        ? gluedAs
+        : !coming || overdue
+          ? partialKey(gluedAs)
+          : null;
   useEffect(() => {
-    if (mosaicCame && gluedAs !== null) wholeCame({ glued: gluedAs });
-    // Its look is its key.
+    if (drawAs === null || shape === null) return;
+    glueLater(
+      drawAs,
+      readyCells.map(({ url, key, focus: cell }) => ({
+        url,
+        focus: cell,
+        image: images.current.get(key) ?? null,
+      })),
+      shape,
+    );
+    if (drawAs === gluedAs) wholeCame({ glued: drawAs });
+    // Each key names the preferred artwork; a partial is only a stand-in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mosaicCame, gluedAs]);
+  }, [drawAs, gluedAs]);
   const named = (label: string) =>
     decorative
       ? ({ "aria-hidden": true } as const)
       : ({ role: "img", "aria-label": label } as const);
   const cellClass = (key: string, base: string, src?: string) =>
     loaded.has(key) || (src !== undefined && hasCome(src)) ? `${base} art__shown` : base;
+  const palette = () => {
+    // Untitled, the tile is the tier colours themselves, the way the phone draws
+    // a board with no pictures; its name stands under it.
+    if (title === undefined && tierColors.length > 0) {
+      return (
+        <div className="art art--stripes" {...named(strings.card.noArt)}>
+          {tierColors.slice(0, BARS_MAX).map((color, index) => (
+            <span key={`${index}-${color}`} style={{ backgroundColor: shownLight(color) }} />
+          ))}
+        </div>
+      );
+    }
+    // Without a picture the tile carries the title, with the author's palette
+    // as a strip along the bottom: a titled tile, never an empty rectangle.
+    return (
+      <div className="art art--titled" {...named(title ?? strings.card.noArt)}>
+        {title !== undefined && <span className="art__title">{title}</span>}
+        {tierColors.length > 0 && (
+          <span className="art__bars" aria-hidden="true">
+            {tierColors.slice(0, BARS_MAX).map((color, index) => (
+              <span key={`${index}-${color}`} style={{ backgroundColor: shownLight(color) }} />
+            ))}
+          </span>
+        )}
+      </div>
+    );
+  };
+  const alternative = (urls: string[]) =>
+    glue && (
+      <div key="alternative" className="art__fallback">
+        <ListArt
+          cover={null}
+          previews={urls}
+          {...(cellFocus && { cellFocus })}
+          tierColors={tierColors}
+          {...(title !== undefined && { title })}
+          decorative={decorative}
+          glue={glue}
+        />
+      </div>
+    );
   if (cover !== null) {
     // By the address asked, not as the list names it: the first screen's
     // copy and the live feed's name the same picture in two ways.
     const coverOffers = sizedFor(cover, COVER_BOX);
     const key = `cover-${coverOffers.src}`;
     const stood = standIn(key);
+    const fallback = glue !== undefined && !loaded.has(key) && (broken.has(key) || overdue);
     return (
       <div
+        data-shelf={glue !== undefined || undefined}
         className={
-          waiting([key]) && !hasCome(coverOffers.src) && !stood
+          !fallback && waiting([key]) && !hasCome(coverOffers.src) && !stood
             ? "art art--cover art--waiting"
             : "art art--cover"
         }
       >
+        {fallback && !stood && alternative(previews.filter((url) => url !== cover))}
         {stood && standing(stood)}
         <FocusedPicture
           key={key}
@@ -353,7 +423,9 @@ export function ListArt({
       before === null
         ? standIn(key)
         : { key: `collage-${before}`, offers: collageOffers(before), focus: null };
+    const fallback = glue !== undefined && overdue && !loaded.has(key) && stood === null;
     const pictures = [
+      ...(fallback ? [alternative(previews)] : []),
       ...(stood === null ? [] : [standing(stood)]),
       <FocusedPicture
         key={key}
@@ -373,8 +445,9 @@ export function ListArt({
     ];
     return (
       <div
+        data-shelf={glue !== undefined || undefined}
         className={
-          waiting([key]) && !hasCome(src) && stood === null
+          !fallback && waiting([key]) && !hasCome(src) && stood === null
             ? "art art--collage art--waiting"
             : "art art--collage"
         }
@@ -390,6 +463,7 @@ export function ListArt({
     return (
       <div
         ref={box}
+        data-shelf
         className={
           waiting([shownKey]) && !hasCome(glued) && stood === null
             ? "art art--collage art--waiting"
@@ -429,16 +503,27 @@ export function ListArt({
     );
   }
   if (cells.length > 0 && !cells.every(({ key }) => broken.has(key))) {
-    const coming = waiting(cells.map(({ key }) => key));
     // A board's last look stays whole until the new mosaic has come whole:
     // its pictures show together, not one by one over the old.
     const stood = glue === undefined ? null : standIn(gluedAs === null ? null : `glued-${gluedAs}`);
-    const hold = stood !== null && coming;
+    const ready = readyCells.length;
+    const cachedPartial =
+      gluedAs === null
+        ? null
+        : found?.key === gluedAs
+          ? found.partial
+          : gluedNow(partialKey(gluedAs));
+    const showPartial = cachedPartial !== null && coming && (!overdue || ready === 0);
+    const own = glue !== undefined;
+    const hold = showPartial || (stood !== null && coming && !overdue);
+    const shimmer = coming && !showPartial && stood === null && (!own || (!overdue && ready === 0));
     return (
       <div
         ref={box}
-        className={coming && stood === null ? "art art--mosaic art--waiting" : "art art--mosaic"}
-        data-count={cells.length}
+        data-shelf={own || undefined}
+        data-slots={own ? cells.length : undefined}
+        className={shimmer ? "art art--mosaic art--waiting" : "art art--mosaic"}
+        data-count={own ? ready : cells.length}
       >
         {[
           ...cells.map(({ url, key, focus: cell }) => {
@@ -451,7 +536,13 @@ export function ListArt({
             return (
               <FocusedPicture
                 key={plain.has(key) ? `${key}-plain` : key}
-                className={hold ? "art__cell" : cellClass(key, "art__cell")}
+                className={
+                  own && (!loaded.has(key) || broken.has(key))
+                    ? "art__cell art__pending"
+                    : hold
+                      ? "art__cell"
+                      : cellClass(key, "art__cell")
+                }
                 // A cell is a sixth of a tile: its card's copy that covers it on this screen, not the original.
                 {...mosaicImage(url)}
                 focus={cell}
@@ -459,6 +550,12 @@ export function ListArt({
                 crossOrigin={readable ? "anonymous" : undefined}
                 onLoad={(image) => {
                   images.current.set(key, image);
+                  setBroken((seen) => {
+                    if (!seen.has(key)) return seen;
+                    const next = new Set(seen);
+                    next.delete(key);
+                    return next;
+                  });
                   if (plain.has(key)) cameUnreadable(url);
                   add(setLoaded, key)();
                 }}
@@ -466,35 +563,33 @@ export function ListArt({
               />
             );
           }),
+          ...(own && !showPartial && overdue && ready === 0 && stood === null
+            ? [
+                <div key="palette" className="art__fallback">
+                  {palette()}
+                </div>,
+              ]
+            : []),
           // Last, so the mosaic's places count its pictures only.
-          ...(stood === null ? [] : [standing(stood)]),
+          ...(showPartial && gluedAs !== null
+            ? [
+                <FocusedPicture
+                  key={partialKey(gluedAs)}
+                  className="art__picture art__shown art__before"
+                  src={cachedPartial}
+                  focus={null}
+                  onError={() => {
+                    gluedBroken(partialKey(gluedAs));
+                    setFound({ key: gluedAs, url: null, partial: null });
+                  }}
+                />,
+              ]
+            : stood === null
+              ? []
+              : [standing(stood)]),
         ]}
       </div>
     );
   }
-  // Untitled, the tile is the tier colours themselves, the way the phone draws
-  // a board with no pictures; its name stands under it.
-  if (title === undefined && tierColors.length > 0) {
-    return (
-      <div className="art art--stripes" {...named(strings.card.noArt)}>
-        {tierColors.slice(0, BARS_MAX).map((color, index) => (
-          <span key={`${index}-${color}`} style={{ backgroundColor: shownLight(color) }} />
-        ))}
-      </div>
-    );
-  }
-  // Without a picture the tile carries the title, with the author's palette
-  // as a strip along the bottom: a titled tile, never an empty rectangle.
-  return (
-    <div className="art art--titled" {...named(title ?? strings.card.noArt)}>
-      {title !== undefined && <span className="art__title">{title}</span>}
-      {tierColors.length > 0 && (
-        <span className="art__bars" aria-hidden="true">
-          {tierColors.slice(0, BARS_MAX).map((color, index) => (
-            <span key={`${index}-${color}`} style={{ backgroundColor: shownLight(color) }} />
-          ))}
-        </span>
-      )}
-    </div>
-  );
+  return palette();
 }

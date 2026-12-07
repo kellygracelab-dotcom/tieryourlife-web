@@ -152,7 +152,7 @@ describe("ListCard", () => {
       collageUrl: "/img/collage/list-0001.webp?v=5",
     });
     const art = container.querySelector(".art--collage img");
-    expect(art).toHaveAttribute("src", "/img/collage/list-0001.webp?v=5");
+    expect(art).toHaveAttribute("src", "/img/collage/list-0001.webp?v=5&render=2");
     expect(container.querySelector(".art--mosaic")).toBeNull();
   });
 

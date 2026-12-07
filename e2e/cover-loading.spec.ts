@@ -21,7 +21,7 @@ async function slowPictures(page: Page) {
 }
 
 /** The tile while its pictures are on their way, then once they came. */
-async function waitsThenShows(art: Locator, release: () => void) {
+async function waitsThenShows(art: Locator, release: () => void, visibleCount = 6) {
   await expect(art).toHaveClass(/art--waiting/);
   const looks = await art.evaluate((tile) => {
     const after = getComputedStyle(tile, "::after");
@@ -48,7 +48,7 @@ async function waitsThenShows(art: Locator, release: () => void) {
       ),
     )
     .toEqual(["1", "1", "1", "1", "1", "0"]);
-  await expect(art).toHaveAttribute("data-count", "6");
+  await expect(art).toHaveAttribute("data-count", String(visibleCount));
 }
 
 // A cover whose pictures are on their way is one quiet surface with one soft
@@ -94,7 +94,7 @@ test("a board's collage in Your lists does the same", async ({ page }) => {
     { key: "tyl:board:" + uid, value: board },
   );
   await page.goto("/b");
-  await waitsThenShows(page.locator(".board-tile .art--mosaic").first(), held.resolve);
+  await waitsThenShows(page.locator(".board-tile .art--mosaic").first(), held.resolve, 5);
 });
 
 test("no shimmer for someone who asked for less motion", async ({ page }) => {
@@ -208,8 +208,14 @@ test("a board's collage is glued on this device and shown alone the next time", 
 });
 
 /** A board of this browser's with [urls] as its cards' pictures, shown on Your lists. */
-async function boardWith(page: Page, uid: string, urls: readonly string[]) {
+async function boardWith(
+  page: Page,
+  uid: string,
+  urls: readonly string[],
+  metadata: Record<string, unknown> = {},
+) {
   const board = {
+    ...metadata,
     uid,
     title: "Films " + uid,
     tiers: ["S", "Pool"].map((label, i) => ({ uid: label, label, isPool: i === 1, position: i })),
@@ -255,26 +261,15 @@ test("returning from the editor keeps the published cover after adding a seventh
   const urls = pictures("film");
   const id = "qa-list-1";
   const cover = `/img/collage/${id}.webp?v=e76906c3`;
-  await boardWith(page, "qa-board", urls);
-  // Set the verified public metadata after the board is seeded, before the app reads it.
-  await page.goto("/b");
-  await page.evaluate(
-    ({ urls, cover, id }) => {
-      const key = "tyl:board:qa-board";
-      const board = JSON.parse(localStorage.getItem(key)!);
-      Object.assign(board, {
-        publishedId: id,
-        publishedEditedAt: 100,
-        editedAt: 100,
-        publishedCollage: {
-          key: JSON.stringify(urls.map((url) => ({ url, focus: null }))),
-          url: cover,
-        },
-      });
-      localStorage.setItem(key, JSON.stringify(board));
+  await boardWith(page, "qa-board", urls, {
+    publishedId: id,
+    publishedEditedAt: 100,
+    editedAt: 100,
+    publishedCollage: {
+      key: JSON.stringify(urls.map((url) => ({ url, focus: null }))),
+      url: cover,
     },
-    { urls, cover, id },
-  );
+  });
   const requests: string[] = [];
   await page.route("**/img/collage/**", (route) =>
     route.fulfill({ contentType: "image/png", body: PIXEL }),
@@ -302,9 +297,9 @@ test("returning from the editor keeps the published cover after adding a seventh
       },
     }),
   );
-  await page.reload();
+  await page.goto("/b");
   const tile = page.locator(".board-tile .art").first();
-  await expect(tile.locator(".art__shown img")).toHaveAttribute("src", cover);
+  await expect(tile.locator(".art__shown img")).toHaveAttribute("src", cover + "&render=2");
   await page.locator("a.board-tile__main").first().click();
   if (hasTouch) await page.getByRole("button", { name: "Add", exact: true }).tap();
   await page.getByRole("textbox", { name: "Add a card" }).fill("Seventh film");
@@ -312,8 +307,8 @@ test("returning from the editor keeps the published cover after adding a seventh
   if (hasTouch) await page.getByRole("button", { name: /^Done/ }).tap();
   await expect(page.getByRole("button", { name: "Seventh film", exact: true })).toBeVisible();
   requests.length = 0;
-  await page.goBack();
-  await expect(tile.locator(".art__shown img")).toHaveAttribute("src", cover);
+  await page.getByRole("main").getByRole("link", { name: "Your lists" }).click();
+  await expect(tile.locator(".art__shown img")).toHaveAttribute("src", cover + "&render=2");
   await expect(tile.locator("img")).toHaveCount(1);
   expect(requests.filter((url) => urls.includes(url))).toEqual([]);
 });

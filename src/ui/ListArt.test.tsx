@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COLLAGE_RETRY_MS, FADED_IN_MS, ListArt } from "./ListArt";
+import { COLLAGE_RETRY_MS, FADED_IN_MS, SHELF_WAIT_MS, ListArt } from "./ListArt";
 import {
   gluedKey,
   gluedSettled,
@@ -214,7 +214,7 @@ describe("ListArt", () => {
     expect(container.querySelector(".art--mosaic")).toBeNull();
     const images = container.querySelectorAll(".art--collage img");
     expect(images).toHaveLength(1);
-    expect(images[0]).toHaveAttribute("src", "/img/collage/list-0001.webp?v=5");
+    expect(images[0]).toHaveAttribute("src", "/img/collage/list-0001.webp?v=5&render=2");
     expect(container.querySelectorAll("img")).toHaveLength(1);
     expect(container.querySelector(".art--collage")).toHaveClass("art--waiting");
     fireEvent.load(images[0]!);
@@ -242,8 +242,8 @@ describe("ListArt", () => {
         img.getAttribute("src"),
       );
     expect(sources()).toEqual([
-      "/img/collage/list-0009.webp?v=5",
-      "/img/collage/list-0009.webp?v=6",
+      "/img/collage/list-0009.webp?v=5&render=2",
+      "/img/collage/list-0009.webp?v=6&render=2",
     ]);
     expect(view.container.querySelector(".art__before")).toHaveClass("art__shown");
     expect(view.container.querySelector(".art--collage")).not.toHaveClass("art--waiting");
@@ -253,11 +253,11 @@ describe("ListArt", () => {
     // The old one stays, the same picture, under the new one while it fades in
     // (QA W2, 29.11: drawn anew or taken away at once, the tile blinked grey).
     expect(sources()).toEqual([
-      "/img/collage/list-0009.webp?v=5",
-      "/img/collage/list-0009.webp?v=6",
+      "/img/collage/list-0009.webp?v=5&render=2",
+      "/img/collage/list-0009.webp?v=6&render=2",
     ]);
     act(() => vi.advanceTimersByTime(FADED_IN_MS));
-    expect(sources()).toEqual(["/img/collage/list-0009.webp?v=6"]);
+    expect(sources()).toEqual(["/img/collage/list-0009.webp?v=6&render=2"]);
     view.unmount();
     // A tile drawn afresh on this visit (the feed met again) starts from the one last shown.
     const again = render(art(7));
@@ -265,7 +265,10 @@ describe("ListArt", () => {
       [...again.container.querySelectorAll(".art--collage img")].map((img) =>
         img.getAttribute("src"),
       ),
-    ).toEqual(["/img/collage/list-0009.webp?v=6", "/img/collage/list-0009.webp?v=7"]);
+    ).toEqual([
+      "/img/collage/list-0009.webp?v=6&render=2",
+      "/img/collage/list-0009.webp?v=7&render=2",
+    ]);
   });
 
   it("still shows the cover over a collage", () => {
@@ -303,7 +306,7 @@ describe("ListArt", () => {
     expect(container.querySelector(".art--mosaic")).toBeNull();
     act(() => vi.advanceTimersByTime(COLLAGE_RETRY_MS));
     const again = container.querySelector(".art--collage img")!;
-    expect(again).toHaveAttribute("src", "/img/collage/list-0001.webp?v=5&again=1");
+    expect(again).toHaveAttribute("src", "/img/collage/list-0001.webp?v=5&render=2&again=1");
     fireEvent.error(again);
     expect(container.querySelector(".art--collage")).toBeNull();
     expect(container.querySelector(".art--mosaic")).toHaveAttribute("data-count", "2");
@@ -327,6 +330,50 @@ describe("ListArt", () => {
     fireEvent.load(container.querySelector(".art--collage img")!);
     expect(container.querySelector(".art--collage")).not.toHaveClass("art--waiting");
     expect(container.querySelector(".art--mosaic")).toBeNull();
+  });
+
+  it("ends waiting for a lone private photo without discarding a late response", () => {
+    vi.useFakeTimers();
+    try {
+      const view = render(
+        <ListArt
+          cover={null}
+          previews={["https://img/slow.jpg"]}
+          tierColors={["#aa22cc"]}
+          glue={{ owner: "me", board: "one-photo" }}
+        />,
+      );
+      const img = view.container.querySelector("img")!;
+      expect(view.container.querySelector(".art--waiting")).not.toBeNull();
+      act(() => vi.advanceTimersByTime(SHELF_WAIT_MS));
+      expect(view.container.querySelector(".art--waiting")).toBeNull();
+      expect(view.container.querySelector(".art--stripes")).not.toBeNull();
+      fireEvent.load(img);
+      expect(view.container.querySelector(".art--stripes")).toBeNull();
+      expect(view.container.querySelector(".art__cell.art__shown img")).toBe(img);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("uses the board photos when its chosen cover fails and restores a late chosen cover", () => {
+    const { container } = render(
+      <ListArt
+        cover="https://img/missing-cover"
+        previews={["https://img/missing-cover", "https://img/available"]}
+        tierColors={[]}
+        glue={{ owner: "me", board: "manual" }}
+      />,
+    );
+    const cover = container.querySelector("img")!;
+    fireEvent.error(cover);
+    const other = container.querySelector(".art__fallback img")!;
+    expect(other).toHaveAttribute("src", "https://img/available");
+    fireEvent.load(other);
+    expect(other.parentElement).toHaveClass("art__shown");
+    fireEvent.load(cover);
+    expect(container.querySelector(".art__fallback")).toBeNull();
+    expect(container.querySelector(".art__shown img")).toBe(cover);
   });
 
   it("draws a feed tile's mosaic from its cards' small copies, a board's own from the originals", () => {
