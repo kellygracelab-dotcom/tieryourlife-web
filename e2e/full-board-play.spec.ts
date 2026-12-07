@@ -233,7 +233,8 @@ test("a guest can reset Mine and reopen it without altering the author's ranking
   await mockBackend(page);
   await page.addInitScript((list) => {
     const key = "tyl:draft:" + list.id;
-    if (!localStorage.getItem(key))
+    if (!sessionStorage.getItem("seeded-legacy-ranking")) {
+      sessionStorage.setItem("seeded-legacy-ranking", "1");
       localStorage.setItem(
         key,
         JSON.stringify({
@@ -243,6 +244,7 @@ test("a guest can reset Mine and reopen it without altering the author's ranking
           rows: [[1], [0]],
         }),
       );
+    }
   }, list);
   await page.goto("/l/" + list.id);
   // A version begun here opens as one's own; Start from scratch asks nothing.

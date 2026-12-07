@@ -149,7 +149,10 @@ test("a second tab's sign-in while the reader's GET is pending sends nothing of 
     // The cards placed were the first reader's: the second reader's board here
     // is their own, begun by nobody, so there is nothing of theirs to show
     // (audit WB03, W02) and nothing of the first reader's goes as theirs.
-    await expect(offer(page)).toHaveCount(0, { timeout: 12000 });
+    await expect(page.getByText("Move a card to start your version.")).toBeVisible({
+      timeout: 12000,
+    });
+    await expect(offer(page)).toHaveCount(0);
   } finally {
     release.resolve();
     await other.close();

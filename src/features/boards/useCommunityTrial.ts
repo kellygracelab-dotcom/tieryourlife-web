@@ -51,6 +51,7 @@ export function useCommunityTrial(source: Board) {
         ? null
         : { ...active, current: last, previous: active.previous.slice(0, -1) },
     );
+    return last;
   };
   return {
     board: trial?.current ?? source,

@@ -186,7 +186,7 @@ interface RankingBoardProps {
    * history does not hold: a tier taken away (night pass W15). Once the
    * board's own moves are undone, the bar's Undo and Ctrl+Z take it back.
    */
-  undoPast?: (() => void) | null;
+  undoPast?: (() => void | number | null) | null;
 }
 
 type SaveState = { status: "idle" } | { status: "saving" } | { status: "failed"; error: ApiError };
@@ -708,8 +708,10 @@ export function RankingBoard({
   const undo = useCallback(
     (own: boolean) => {
       const past = undoPastNow.current;
-      if (!own && past !== null) past();
-      else dispatch({ type: "undo" });
+      if (!own && past !== null) {
+        const returned = past();
+        if (returned !== undefined) dispatch({ type: "select", item: returned });
+      } else dispatch({ type: "undo" });
     },
     [dispatch],
   );

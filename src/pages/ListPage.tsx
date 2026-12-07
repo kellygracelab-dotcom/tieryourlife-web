@@ -23,6 +23,8 @@ import { boards as site } from "../features/boards/owners";
 import { boardOfList, seenAsCommunity } from "../features/boards/ownList";
 import {
   arrangeItems,
+  poolTier,
+  itemsIn,
   liveItems,
   isBehind,
   MAX_RANKED_TIERS,
@@ -484,10 +486,6 @@ function OpenList({
     if (changed) acted();
     return changed;
   };
-  const undo = () => {
-    acted();
-    trial.undo();
-  };
   const board = trial.board;
   const drawing = useMemo(
     () =>
@@ -498,6 +496,19 @@ function OpenList({
       ),
     [board, list.title],
   );
+  const undo = () => {
+    acted();
+    const restored = trial.undo();
+    if (!restored) return;
+    const oldPool = new Set(drawing.pool.map((index) => drawing.uids[index]));
+    const pool = poolTier(restored);
+    const returned = pool
+      ? itemsIn(restored, pool.uid).filter((card) => !oldPool.has(card.uid))
+      : [];
+    return returned.length === 1
+      ? liveItems(restored).findIndex((card) => card.uid === returned[0]?.uid)
+      : null;
+  };
   const shown: View =
     !own && (view === "mine" || trial.dirty || (!chosen && !author.known)) ? "mine" : "theirs";
   const peeking = !own && shown === "mine" && peek;
@@ -642,8 +653,9 @@ function OpenList({
       visitOpen.current = false;
     };
   }, []);
+  const isSaved = !trial.dirty && savedCopy !== null && board === savedCopy;
   const saving = {
-    saved: !trial.dirty && savedCopy !== null && board === savedCopy,
+    saved: isSaved,
     label: trial.dirty
       ? strings.list.saveToMyLists
       : shown === "theirs" && !chosen
@@ -652,7 +664,7 @@ function OpenList({
     start: () => {
       const current = trial.read();
       const existing = copyOfList(boards.all(), list.id);
-      if (!trial.dirty && saving.saved && existing?.uid === current.uid) {
+      if (isSaved && existing?.uid === current.uid) {
         void navigate(`/b/${encodeURIComponent(existing.uid)}`);
         return;
       }
@@ -850,7 +862,13 @@ function OpenList({
     const saved = uid && boards.get(uid);
     if (saved && saved.deletedAt === null) {
       const updated = edit(saved);
-      if (updated !== saved) boards.save(updated);
+      if (
+        updated !== saved &&
+        boards.save(updated) &&
+        savedAtStart.current?.uid === saved.uid &&
+        savedAtStart.current.editedAt === saved.editedAt
+      )
+        savedAtStart.current = updated;
     }
   };
   const copyEditor = (edit: number | "add", inSheet = false) => (
