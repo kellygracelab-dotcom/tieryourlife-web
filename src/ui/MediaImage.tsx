@@ -80,12 +80,15 @@ function PrivateImage({ path, loading, ref, ...props }: ImageProps & { path: str
       void Promise.resolve(now).then((url) => active && setSrc(url));
     }
     async function load() {
-      const { privatePictureBytes } = await import("../lib/privatePictureBytes");
-      if (!active) return;
-      const bytes = await privatePictureBytes(path);
+      const bytes = await import("../lib/privatePictureBytes")
+        .then(({ privatePictureBytes }) => (active ? privatePictureBytes(path) : null))
+        .catch(() => null);
       if (active && bytes) {
         held = true;
         setSrc(shareBytes(path, bytes));
+      } else if (active) {
+        // Without a blob there is no img.src and no native error event.
+        image.current?.dispatchEvent(new Event("error"));
       }
     }
     let observer: IntersectionObserver | undefined;

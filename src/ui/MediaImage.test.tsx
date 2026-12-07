@@ -4,15 +4,18 @@ import { ownPictureRef } from "../lib/privatePictureRef";
 import { MediaImage } from "./MediaImage";
 import { PrivatePictureOwner } from "./privatePictureOwner";
 
-const read = vi.hoisted(() => ({ times: 0 }));
+const read = vi.hoisted(() => ({ times: 0, missing: false }));
 vi.mock("../lib/privatePictureBytes", () => ({
   privatePictureBytes: async () => {
     read.times++;
+    if (read.missing) return null;
     return new Blob(["pixels"], { type: "image/jpeg" });
   },
 }));
 
 afterEach(() => {
+  read.missing = false;
+  read.times = 0;
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -24,6 +27,21 @@ const mine = (src: string) => (
 );
 
 describe("MediaImage", () => {
+  it("reports an unavailable owned object and never fetches another owner’s object", async () => {
+    read.missing = true;
+    const failed = vi.fn();
+    const view = (id: string) => (
+      <PrivatePictureOwner.Provider value="me">
+        <MediaImage src={ownPictureRef(id, "missing")} onError={failed} />
+      </PrivatePictureOwner.Provider>
+    );
+    const { rerender } = render(view("other"));
+    expect(read.times).toBe(0);
+    rerender(view("me"));
+    await waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(read.times).toBe(1);
+  });
+
   // Danylo, live, 04.12: a card of one's own picture moved to another row was
   // drawn anew, empty until its bytes were read again under a new address.
   it("draws one's own picture again from the first frame, at the address it is already shown by", async () => {

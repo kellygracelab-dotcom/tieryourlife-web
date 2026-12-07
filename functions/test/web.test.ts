@@ -1069,7 +1069,9 @@ describe("the router", () => {
       previewImages: [...previews, "https://x.example/broken.jpg"],
     });
     const before = [...kept.keys()];
-    assert.equal((await call(withCollage, "GET", `/img/collage/${LIST_ID}.webp`)).status, 200);
+    const partial = await call(withCollage, "GET", url);
+    assert.equal(partial.status, 200);
+    assert.equal(partial.headers["Cache-Control"], "no-store");
     assert.deepEqual([...kept.keys()], before);
 
     // Taken for review: the kept one is not sent.

@@ -58,6 +58,7 @@ export interface Cell {
 
 /** Pictures per row, as the mosaic lays out each count: five is three over two. */
 const ROWS: Readonly<Record<number, readonly number[]>> = {
+  1: [1],
   2: [2],
   3: [3],
   4: [2, 2],
@@ -71,7 +72,7 @@ const ROWS: Readonly<Record<number, readonly number[]>> = {
  * of equal width, edges rounded as a browser rounds a grid of thirds.
  */
 export function gluedCells(count: number, width: number, height: number, gap = GAP): Cell[] {
-  const rows = ROWS[Math.min(Math.max(count, GLUED_MIN), GLUED_MAX)] ?? [];
+  const rows = ROWS[Math.min(Math.max(count, 1), GLUED_MAX)] ?? [];
   const rowHeight = (height - (rows.length - 1) * gap) / rows.length;
   return rows.flatMap((perRow, row) => {
     const cellWidth = (width - (perRow - 1) * gap) / perRow;
@@ -123,6 +124,10 @@ export function gluedKey(
 }
 
 /** Where glued pictures are kept between visits. */
+// A partial snapshot only stands in while the exact same sources are retried.
+const PARTIAL = "~partial";
+export const partialKey = (key: string): string => key + PARTIAL;
+
 export interface GluedShelf {
   read(key: string): Promise<Blob | null>;
   /** Kept, the board's earlier pictures gone and the oldest beyond the limit. */
@@ -199,12 +204,24 @@ export function databaseShelf(): GluedShelf | null {
       const board = boardOf(key);
       const hash = hashIn(key);
       await within("readwrite", (store) => {
+        if (!belongsHere(key)) return;
         store.put(kept, key);
         const keys = store.getAllKeys();
         keys.onsuccess = () => {
           let left = keys.result.length;
+          const partial = key.endsWith(PARTIAL);
+          // Different tile instances can finish these draws out of order.
+          if (partial && keys.result.includes(key.slice(0, -PARTIAL.length))) {
+            store.delete(key);
+            return;
+          }
           for (const other of keys.result) {
-            if (typeof other !== "string" || !other.startsWith(board) || hashIn(other) === hash)
+            if (
+              partial ||
+              typeof other !== "string" ||
+              !other.startsWith(board) ||
+              hashIn(other) === hash
+            )
               continue;
             store.delete(other);
             left--;
@@ -359,11 +376,18 @@ const shown = new Map<string, string>();
 /** Keys that could not be drawn this visit (a picture would not load): the mosaic stays. */
 const failed = new Set<string>();
 const drawing = new Set<string>();
+// A warm return to a partly cached board can paint its decoded cells in the
+// first frame while checking for a finished collage in the background.
+const checked = new Set<string>();
+export const checkedGlued = (key: string): boolean => checked.has(key);
 const queue: (() => Promise<void>)[] = [];
 let running = 0;
 let shelf: GluedShelf | null | undefined;
 let draw: GluedDrawing = canvasDrawing;
-let who: string | null | undefined;
+let who: string | undefined;
+
+const belongsHere = (key: string): boolean =>
+  who === undefined || key.startsWith(encodeURIComponent(who) + "/");
 
 const shelfNow = (): GluedShelf | null => {
   if (shelf === undefined) {
@@ -439,7 +463,13 @@ export async function gluedKept(key: string): Promise<string | null> {
   if (kept === null) return null;
   try {
     const picture = await kept.read(key);
-    return picture === null ? null : (gluedNow(key) ?? remember(key, picture));
+    if (!belongsHere(key)) return null;
+    if (picture === null) {
+      checked.add(key);
+      if (checked.size > KEPT_MAX) checked.delete(checked.values().next().value!);
+      return null;
+    }
+    return gluedNow(key) ?? remember(key, picture);
   } catch {
     return null;
   }
@@ -450,7 +480,7 @@ export function gluedBroken(key: string): void {
   const url = shown.get(key);
   if (url !== undefined) URL.revokeObjectURL(url);
   shown.delete(key);
-  failed.add(key);
+  failed.delete(key);
   void shelfNow()
     ?.drop(key)
     .catch(() => undefined);
@@ -473,7 +503,8 @@ const next = () => {
  */
 export function glueLater(key: string, pictures: readonly GluingPicture[], shape: Shape): void {
   if (shown.has(key) || failed.has(key) || drawing.has(key)) return;
-  if (pictures.length < GLUED_MIN || pictures.length > GLUED_MAX) return;
+  if (pictures.length < (key.endsWith(PARTIAL) ? 1 : GLUED_MIN) || pictures.length > GLUED_MAX)
+    return;
   if (shape.width <= 0 || shape.height <= 0) return;
   drawing.add(key);
   queue.push(async () => {
@@ -493,6 +524,7 @@ export function glueLater(key: string, pictures: readonly GluingPicture[], shape
         failed.add(key);
         return;
       }
+      if (!belongsHere(key)) return;
       remember(key, picture);
       if (picture.size <= KEPT_BYTES) await shelfNow()?.keep(key, picture);
     } catch {
@@ -513,6 +545,7 @@ export function keepGluedOf(owner: string | null): void {
   const now = whoOf(owner);
   if (who === now) return;
   who = now;
+  checked.clear();
   const mine = encodeURIComponent(now) + "/";
   for (const [key, url] of [...shown]) {
     if (key.startsWith(mine)) continue;
@@ -534,6 +567,7 @@ export function resetGluedForTests(
   looks.clear();
   unreadable.clear();
   failed.clear();
+  checked.clear();
   drawing.clear();
   queue.length = 0;
   running = 0;

@@ -171,7 +171,7 @@ describe("gluing", () => {
     expect(drawing.written).toBe(0);
   });
 
-  it("drops a kept picture that will not show, and draws no more of it this visit", async () => {
+  it("rebuilds an unreadable cached collage from its decoded sources on the same visit", async () => {
     const shelf = memoryShelf();
     const drawing = drawingOf();
     resetGluedForTests({ shelf, drawing });
@@ -183,7 +183,8 @@ describe("gluing", () => {
     expect(shelf.kept.has(key)).toBe(false);
     glueLater(key, pictures, shape);
     await gluedSettled();
-    expect(drawing.written).toBe(0);
+    expect(drawing.written).toBe(1);
+    expect(shelf.kept.has(key)).toBe(true);
   });
 
   it("works without a shelf, for this visit only", async () => {

@@ -99,7 +99,7 @@
   grid-column: span 2;
 }
 
-.art--mosaic[data-count="5"] > .art__cell:nth-child(n + 4) {
+.art--mosaic[data-count="5"] > :nth-child(n + 4 of .art__cell:not(.art__pending)) {
   grid-column: span 3;
 }
 
@@ -141,4 +141,42 @@
 
 .art__bars span {
   flex: 1;
+}
+
+/* Pending cells stay inside the visible tile so native lazy loading and
+   private-photo observers can start them. Only decoded cells occupy tracks. */
+.art--mosaic > .art__pending {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Measure pending images at their eventual cell size for responsive sources. */
+.art:is([data-slots="2"], [data-slots="4"]) > .art__pending {
+  width: 50%;
+}
+
+.art:is([data-slots="3"], [data-slots="5"], [data-slots="6"]) > .art__pending {
+  width: 33.333%;
+}
+
+.art:is([data-slots="4"], [data-slots="5"], [data-slots="6"]) > .art__pending {
+  height: 50%;
+}
+
+.art__fallback {
+  position: absolute;
+  inset: 0;
+}
+
+.art__fallback > .art {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+/* Once a loaded photo takes a track it must fill that track on this paint. */
+.art[data-shelf] > .focused-picture > img {
+  transition: none;
 }
