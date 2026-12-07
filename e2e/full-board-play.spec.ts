@@ -1,3 +1,4 @@
+import { saveVisit } from "./fixtures";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { list, mockBackend } from "./fixtures";
 
@@ -250,6 +251,7 @@ test("a guest can reset Mine and reopen it without altering the author's ranking
   await page.getByLabel("More about this list").click();
   await page.getByRole("button", { name: "Start from scratch" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await saveVisit(page);
   await page.reload();
   await expect(mine).toBeVisible();
   const pool = page.locator(".pool__items .tile");

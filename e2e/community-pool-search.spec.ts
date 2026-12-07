@@ -1,3 +1,4 @@
+import { saveVisit } from "./fixtures";
 import { expect, test, type Page } from "@playwright/test";
 import { list, mockBackend, openPoolSearch } from "./fixtures";
 
@@ -129,11 +130,15 @@ for (const setup of [
           await openPoolSearch(page);
           await field.fill("New card");
           await field.press("Enter");
-          await expect(page).toHaveURL(/\/b\/(?!reference)[^/]+/);
+          if (await page.locator(".add-sheet__done:visible").count())
+            await page.locator(".add-sheet__done:visible").click();
+          await expect(page).toHaveURL("/l/" + list.id);
+          expect(await copies()).toHaveLength(0);
           await expect(page.locator(".pool [aria-label='New card']")).toHaveCount(1);
           await expect(page.locator('.tier[data-drop="tier:1"] [aria-label="First"]')).toHaveCount(
             1,
           );
+          await saveVisit(page);
           expect(await copies()).toHaveLength(1);
         } else {
           const mode = page.getByRole("button", { name: "One by one", exact: true });

@@ -545,6 +545,10 @@ const ptBR: Translation = {
     seedHintUnnamed: "Ao colocá-lo, sua versão começa pela classificação do autor.",
     dropToStart: "Solte para começar sua versão.",
     seedStart: "Mova um cartão para começar sua versão.",
+    savedCopyChanged:
+      "Sua cópia salva mudou. Abra a lista novamente para ver a versão mais recente.",
+    trialUnsaved: "Sua versão · não salva",
+    saveToMyLists: "Salvar nas minhas listas",
     yourVersion: "Sua versão · {see}",
     seeAuthors: "ver a de {name}",
     seeAuthorsUnnamed: "ver a do autor",

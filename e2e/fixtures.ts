@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 
 /** The same entry serves the owner's and Community's editable pools. */
@@ -140,4 +141,17 @@ export async function mockBackend(page: Page): Promise<Backend> {
   await page.route("**/fonts.gstatic.com/**", (route) => route.abort());
 
   return backend;
+}
+
+/** Commit a Community visit using the same explicit action on both layouts. */
+export async function saveVisit(page: Page) {
+  const done = page.locator(".add-sheet__done:visible");
+  if (await done.count()) await done.click();
+  const head = page.locator(".list-head__save:visible");
+  if (await head.count()) await head.click();
+  else {
+    await page.getByLabel("More about this list").click();
+    await page.getByRole("button", { name: "Save to my lists", exact: true }).click();
+  }
+  await expect(page.getByText(/Saved to your lists/).first()).toBeVisible();
 }

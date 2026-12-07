@@ -294,10 +294,10 @@ describe("ListPage rankings", () => {
     expect(within(yours).getByRole("list", { name: "Fine" })).toHaveTextContent("The Witch");
     expect(within(yours).getByRole("list", { name: "Best" })).not.toHaveTextContent("Ex Machina");
     expect(within(yours).queryByRole("list", { name: "A" })).toBeNull();
-    expect(screen.getByText("Your version starts from olena’s ranking")).toBeInTheDocument();
+    expect(screen.getByText("Your version · not saved")).toBeVisible();
 
     // Saved, the board keeps her words with the arrangement.
-    await userEvent.click(screen.getAllByRole("button", { name: "Save my list" })[0]!);
+    await userEvent.click(screen.getAllByRole("button", { name: "Save to my lists" })[0]!);
     const [saved] = boards.all();
     expect(rankedTiers(saved!).map((tier) => tier.label)).toEqual(["Best", "Fine"]);
     const fine = rankedTiers(saved!)[1]!;
@@ -323,6 +323,7 @@ describe("ListPage rankings", () => {
     const board = screen.getByRole("region", { name: "olena" });
     await userEvent.click(within(board).getByRole("button", { name: "The Witch" }));
     await userEvent.click(screen.getByRole("button", { name: "Place The Witch in Fine" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save to my lists" })[0]!);
     cleanup();
 
     // Begun here, the page opens on Mine.
@@ -676,11 +677,11 @@ describe("ListPage: showing one's ranking to others", () => {
     expect(screen.queryByText("Your ranking is in the list’s rankings")).toBeNull();
     cleanup();
     openAs({ kind: "signedIn", uid: "new-reader", displayName: null, photoUrl: null });
-    const offer = await screen.findByRole("complementary", {
-      name: "Show others how you ranked it?",
-    });
+    expect(await screen.findByRole("region", { name: "Their ranking" })).toBeVisible();
     expect(mocks.keepListRanking).not.toHaveBeenCalled();
-    await userEvent.click(within(offer).getByRole("button", { name: "Show in Rankings" }));
+    await placeAll();
+    await menu();
+    await userEvent.click(inMenu().getByRole("button", { name: "Show in Rankings" }));
     expect(mocks.keepListRanking).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       [[1], [0]],
@@ -716,28 +717,27 @@ describe("ListPage: showing one's ranking to others", () => {
     await placeAll();
     const receipt = deferred<ReaderRanking>();
     mocks.keepListRanking.mockReturnValueOnce(receipt.promise);
-    const offer = await screen.findByRole("complementary", {
-      name: "Show others how you ranked it?",
-    });
-    await userEvent.click(within(offer).getByRole("button", { name: "Show in Rankings" }));
+    await menu();
+    await userEvent.click(inMenu().getByRole("button", { name: "Show in Rankings" }));
     expect(mocks.keepListRanking).toHaveBeenCalledTimes(1);
     actionAuth.currentUser = actionUser("new-reader");
     await act(async () => receipt.resolve(me));
     expect(localStorage.getItem('tyl:ranking-offer:["new-reader","abc"]')).toBeNull();
-    expect(localStorage.getItem('tyl:ranking-offer:["u9","abc"]')).toBe("seen");
+    expect(localStorage.getItem('tyl:ranking-offer:["u9","abc"]')).toBeNull();
     expect(Object.values(localStorage).join("")).not.toContain('"rankingChoice":"ranking"');
     expect(screen.queryByText("Your ranking is in the list’s rankings")).toBeNull();
   });
 
-  it("keeps the personal board and publishes exactly once after explicitly choosing the progress offer", async () => {
+  it("shows the ranking exactly once after explicit sharing and leaves the private shelf alone", async () => {
     localStorage.clear();
     openAs();
     await placeAll();
-    const offer = await screen.findByRole("complementary", {
-      name: "Show others how you ranked it?",
-    });
+    expect(
+      screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
+    ).toBeNull();
     expect(mocks.keepListRanking).not.toHaveBeenCalled();
-    await userEvent.click(within(offer).getByRole("button", { name: "Show in Rankings" }));
+    await menu();
+    await userEvent.click(inMenu().getByRole("button", { name: "Show in Rankings" }));
     expect(await screen.findByText("Your ranking is in the list’s rankings")).toBeInTheDocument();
     expect(mocks.keepListRanking).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: "abc" }),
@@ -746,7 +746,8 @@ describe("ListPage: showing one's ranking to others", () => {
     );
     cleanup();
     openAs();
-    await screen.findByRole("region", { name: "Your ranking" });
+    await screen.findByRole("region", { name: "Their ranking" });
+    expect(boards.all()).toHaveLength(0);
     expect(
       screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
     ).toBeNull();
@@ -757,7 +758,7 @@ describe("ListPage: showing one's ranking to others", () => {
     localStorage.clear();
     openAs();
     await placeAll();
-    await userEvent.click(screen.getAllByRole("button", { name: "Save my list" })[0]!);
+    await userEvent.click(screen.getAllByRole("button", { name: "Save to my lists" })[0]!);
     const [saved] = boards.all();
     const best = rankedTiers(saved!)[0]!;
     const like = saved!.items[0]!;
@@ -831,7 +832,7 @@ describe("ListPage: showing one's ranking to others", () => {
     localStorage.clear();
   });
 
-  it("waits for every card to have its place before it asks", async () => {
+  it("keeps public sharing in the menu after placing every card", async () => {
     localStorage.clear();
     openAs();
     await arrangeMine();
@@ -841,14 +842,11 @@ describe("ListPage: showing one's ranking to others", () => {
     const mine = screen.getByRole("region", { name: "Your ranking" });
     await userEvent.click(within(mine).getByRole("button", { name: "The Witch" }));
     await userEvent.click(screen.getByRole("button", { name: "Place The Witch in S" }));
-    const offer = await screen.findByRole("complementary", {
-      name: "Show others how you ranked it?",
-    });
     expect(
-      within(offer)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual(["Show in Rankings", "Not now"]);
+      screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
+    ).toBeNull();
+    await menu();
+    expect(inMenu().getByRole("button", { name: "Show in Rankings" })).toBeVisible();
     localStorage.clear();
   });
 
@@ -856,10 +854,11 @@ describe("ListPage: showing one's ranking to others", () => {
     localStorage.clear();
     openAs({ kind: "guest", uid: "g1" });
     await placeAll();
-    const offer = await screen.findByRole("complementary", {
-      name: "Show others how you ranked it?",
-    });
-    await userEvent.click(within(offer).getByRole("button", { name: "Sign in to share" }));
+    expect(
+      screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
+    ).toBeNull();
+    await menu();
+    await userEvent.click(inMenu().getByRole("button", { name: "Sign in to share" }));
     expect(mocks.signIn).toHaveBeenCalled();
     expect(mocks.keepListRanking).not.toHaveBeenCalled();
     localStorage.clear();

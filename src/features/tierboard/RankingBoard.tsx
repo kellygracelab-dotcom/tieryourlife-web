@@ -55,6 +55,7 @@ import {
   tierForKey,
   tierOf,
   type BoardAction,
+  type BoardState,
   type Rows,
 } from "./model";
 import { useTileDrag, type HitTest } from "./useTileDrag";
@@ -142,7 +143,16 @@ export interface Seed {
   onStart: (rows: Rows) => void;
 }
 
+interface VisitingArrangement {
+  hint?: string;
+  label: string;
+  rows: Rows;
+  pool: readonly number[];
+  move: (rows: Rows, pool: readonly number[]) => void;
+}
+
 interface RankingBoardProps {
+  arrangement?: VisitingArrangement;
   list: PublishedList;
   hitTest?: HitTest;
   store?: KeyValueStore;
@@ -505,21 +515,38 @@ function useBoard(
   undoTo: Rows | null = null,
   initialPool?: readonly number[],
   undoToggles = false,
+  visiting?: VisitingArrangement,
 ) {
   const scope = scopeOf(list);
   const kept = () => (seeded ? null : loadDraft(store, scope));
   const poolOrder = () => (seeded ? undefined : (loadPoolOrder(store, scope) ?? initialPool));
-  const [state, dispatch] = useReducer(reduce, list, (l) => {
-    const start = init(l.tiers.length, l.items.length, kept() ?? initialRows, poolOrder());
-    if (undoTo === null) return start;
-    return undoToggles
-      ? { ...start, history: [undoTo], toggleAt: 0 }
-      : { ...start, history: [undoTo] };
-  });
+  const [local, dispatch] = useReducer(
+    (current: BoardState, action: BoardAction | { type: "draw"; state: BoardState }) =>
+      action.type === "draw" ? action.state : reduce(current, action),
+    list,
+    (l) => {
+      const start = init(l.tiers.length, l.items.length, kept() ?? initialRows, poolOrder());
+      if (undoTo === null) return start;
+      return undoToggles
+        ? { ...start, history: [undoTo], toggleAt: 0 }
+        : { ...start, history: [undoTo] };
+    },
+  );
   // The list changed shape under the board — the owner added or took away a
   // card — and the rows come from the page again. A state that follows a prop
   // is adjusted during the render, React's way, not in an effect.
-  if (state.itemCount !== list.items.length || state.rows.length !== list.tiers.length) {
+  const state = visiting
+    ? {
+        ...local,
+        itemCount: list.items.length,
+        rows: visiting.rows,
+        poolOrder: visiting.pool,
+      }
+    : local;
+  if (
+    !visiting &&
+    (state.itemCount !== list.items.length || state.rows.length !== list.tiers.length)
+  ) {
     dispatch({
       type: "reset",
       tierCount: list.tiers.length,
@@ -583,10 +610,28 @@ function useBoard(
     // The scope is derived from these fields of the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, seeded, list.id, list.updatedAt, list.items.length, list.tiers.length]);
-  return [state, dispatch] as const;
+  const latest = useRef({ visiting, state });
+  useLayoutEffect(() => {
+    latest.current = { visiting, state };
+  });
+  const apply = useCallback((action: BoardAction) => {
+    const now = latest.current;
+    if (!now.visiting) return dispatch(action);
+    const next = reduce(now.state, action);
+    if (next === now.state) return;
+    // Selection and automatic next-pick stay on the tile board. Content and its
+    // Undo history belong to the visit, alongside tier edits and game results.
+    const drawn = { ...next, history: [] };
+    latest.current = { ...now, state: drawn };
+    dispatch({ type: "draw", state: drawn });
+    if (next.rows !== now.state.rows || next.poolOrder !== now.state.poolOrder)
+      now.visiting.move(next.rows, pool(next));
+  }, []);
+  return [state, apply] as const;
 }
 
 export function RankingBoard({
+  arrangement,
   list,
   hitTest,
   store = localStorageStore,
@@ -602,16 +647,18 @@ export function RankingBoard({
   undoToggles = false,
   undoPast = null,
 }: RankingBoardProps) {
+  const entryHint = seed?.hint ?? arrangement?.hint;
   const seeded = seed !== undefined;
   const plainSeed = seeded && communityTools === undefined;
   const [state, dispatchBoard] = useBoard(
     list,
     store,
     seed?.rows ?? edit?.rows ?? null,
-    seeded,
+    seeded || arrangement !== undefined,
     undoTo,
     edit?.poolOrder,
     undoToggles,
+    arrangement,
   );
   // While the pool's search hides cards, a placement picks the next one among
   // those in sight: a hidden pick took the next number key unseen.
@@ -1356,7 +1403,7 @@ export function RankingBoard({
       className={["ranking", under && "ranking--under", lifted !== null && "ranking--drag"]
         .filter(Boolean)
         .join(" ")}
-      aria-label={seed?.label ?? strings.rank.yours}
+      aria-label={arrangement?.label ?? seed?.label ?? strings.rank.yours}
       ref={section}
       onFocus={followFocus}
       onDragOver={onDragOver}
@@ -1433,9 +1480,9 @@ export function RankingBoard({
         </div>
         {/* That a move starts one's own is said under the title, by the page: here,
             under the last tier, it was found only at the page's foot (Danylo, 25.11). */}
-        {seed !== undefined && (selected !== null || lifted !== null) && (
+        {entryHint !== undefined && (selected !== null || lifted !== null) && (
           <p className="ranking__seed-hint" role="status">
-            {lifted !== null ? seed.dropHint : seed.hint}
+            {lifted !== null ? (seed?.dropHint ?? strings.list.dropToStart) : entryHint}
           </p>
         )}
       </div>

@@ -102,6 +102,7 @@ export interface PlayOptions {
   rankings?: ReadyRankings | null;
   /** Where games are kept; this device's by default. The account-backed one goes here later. */
   games?: SavedGames;
+  visitOnly?: boolean;
   /**
    * Asked as Play opens: one's own board is read from the account again when
    * this tab has not for a while, so a game begun here does not go over one
@@ -330,6 +331,10 @@ export function usePlay(
     // screen only once the screens are here.)
     if (game !== null && game.history.length > 0 && shown !== null) {
       keep(game);
+      if (options.visitOnly) {
+        close();
+        return;
+      }
       const { overall } = shown.gameProgress(game);
       notify({
         text: fill(strings.play.gameSaved, { asked: overall.asked, total: overall.total }),

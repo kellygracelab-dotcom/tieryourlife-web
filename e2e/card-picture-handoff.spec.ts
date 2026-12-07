@@ -1,3 +1,4 @@
+import { saveVisit } from "./fixtures";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gate, mockBackend, nameNewList, openPoolSearch } from "./fixtures";
 import { signIn } from "./signedIn";
@@ -169,6 +170,7 @@ for (const community of [false, true]) {
           .soft([...new Set(log.map((f) => f.stage))].sort())
           .toEqual(["ghost", "pool", "tier"]);
         expect(log.filter((f) => !f.painted)).toEqual([]);
+        if (community) await saveVisit(page);
         await page.reload();
         const restored = page.locator('.tier[data-drop="tier:0"]').locator(card);
         await expect(restored).toBeVisible();
@@ -355,6 +357,7 @@ for (const community of [false, true]) {
       });
 
       expect(observed.filter((row) => !row.painted)).toEqual([]);
+      if (community) await saveVisit(page);
       await page.reload();
       await expect(dropped.locator("img")).toHaveAttribute("src", /^blob:/);
       await expect.poll(() => screenshotColour(page, dropped, "file-reopened")).toBe("original");

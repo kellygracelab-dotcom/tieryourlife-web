@@ -788,12 +788,12 @@
 
 /* "Public" in the board's status line, its globe the size of the words. */
 .list-head__public {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  white-space: nowrap;
   color: var(--ok);
 }
 
 .list-head__public .ms {
+  margin-inline-end: 3px;
+  vertical-align: -0.12em;
   font-size: 14px;
 }

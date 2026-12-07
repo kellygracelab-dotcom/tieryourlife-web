@@ -544,6 +544,10 @@ export const en = {
     dropToStart: "Drop it to start your version.",
     seedStart: "Move a card to start your version.",
     // Under the title once the version is one's own; {see} is the way to the author's.
+    savedCopyChanged:
+      "Your saved copy changed while this list was open. Reopen it to see the latest version.",
+    trialUnsaved: "Your version · not saved",
+    saveToMyLists: "Save to my lists",
     yourVersion: "Your version · {see}",
     seeAuthors: "see {name}’s",
     seeAuthorsUnnamed: "see the author’s",

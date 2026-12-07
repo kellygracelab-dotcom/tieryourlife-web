@@ -20,7 +20,7 @@ const saveToMine = async (page: Page) => {
     await page.locator(".list-head__save").click();
   } else {
     await page.getByLabel("More about this list").click();
-    await page.getByRole("button", { name: "Save my list" }).click();
+    await page.getByRole("button", { name: "Save to my lists" }).click();
   }
   await expect(page.locator(".snackbar")).toContainText("Saved to your lists.");
 };

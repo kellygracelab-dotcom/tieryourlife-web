@@ -42,7 +42,7 @@ async function visit(page: Page, placed: number, signedIn = false) {
   await expect(page.getByRole("heading", { name: source.title })).toBeVisible();
 }
 
-test("asks once when the last card is placed, keeps nothing by itself, and not again after reopening", async ({
+test("keeps the last placement within this visit and reopens the previous saved draft", async ({
   page,
 }) => {
   await visit(page, 19);
@@ -50,26 +50,20 @@ test("asks once when the last card is placed, keeps nothing by itself, and not a
   await expect(offer(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Film 19", exact: true }).click();
   await page.keyboard.press("1");
-  await expect(offer(page)).toBeVisible();
-  // Two answers, the app's, a guest's first one to sign in: no private copy is made behind the question.
-  await expect(offer(page).getByRole("button")).toHaveText(["Sign in to share", "Not now"]);
-  await offer(page).getByRole("button", { name: "Not now" }).click();
   await expect(offer(page)).toHaveCount(0);
+  await expect(page.getByText("Your version · not saved")).toBeVisible();
   await page.goto("/b");
   await expect(page.getByRole("heading", { level: 1, name: "Your lists" })).toBeVisible();
   // No list of one's own was made; a list with every card placed is not offered to Continue (designer 17.11).
   await expect(page.locator(".board-card", { hasText: source.title })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Continue" })).toHaveCount(0);
+
   await page.goto("/l/abc");
-  await expect(page.getByText("20 of 20 placed")).toBeVisible();
+  await expect(page.getByText("19 of 20 placed")).toBeVisible();
   await expect(offer(page)).toHaveCount(0);
 });
 
-test("a draft with every card placed gets the offer on its first visit", async ({ page }) => {
+test("a completed legacy draft opens without a public sharing prompt", async ({ page }) => {
   await visit(page, 20);
-  await expect(offer(page)).toBeVisible();
-  await offer(page).getByRole("button", { name: "Not now" }).click();
-  await page.reload();
   await expect(page.getByText("20 of 20 placed")).toBeVisible();
   await expect(offer(page)).toHaveCount(0);
 });
@@ -115,7 +109,8 @@ test("a second tab's sign-in while the reader's GET is pending sends nothing of 
     r.fulfill({ json: { following: false, followers: 0 } }),
   );
   await visit(page, 20, true);
-  const show = offer(page).getByRole("button", { name: "Show in Rankings" });
+  await page.getByLabel("More about this list").click();
+  const show = page.getByRole("button", { name: "Show in Rankings" });
   await expect(show).toBeVisible();
   const sentBy: string[] = [];
   await page.route("**/lists/abc/rankings/mine", async (route) => {
