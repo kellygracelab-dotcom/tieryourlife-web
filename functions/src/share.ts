@@ -158,6 +158,7 @@ const tile = (item: ShareItem, pictures: Pictures, width: number, height: number
         // One long word is wider than a tile and used to lose its last letters.
         wordBreak: "break-word",
         lineClamp: height > 100 ? 4 : 3,
+        ...authored(item.title, "center"),
       },
       item.title.slice(0, 40),
     ),
@@ -246,6 +247,7 @@ const band = (tier: ShareTier, size: number): Node => {
           // Only a word wider than the square even at the floor is broken.
           wordBreak: "break-word",
           lineClamp: fit.lines,
+          ...authored(tier.label, "center"),
         },
         tier.label,
       ),
@@ -263,6 +265,7 @@ const band = (tier: ShareTier, size: number): Node => {
                 textAlign: "center",
                 wordBreak: "break-word",
                 lineClamp: CAPTION.lines,
+                ...authored(caption, "center"),
               },
               caption,
             ),
@@ -291,6 +294,37 @@ const bylineOf = (template: string, name: string, after = ""): Byline & { name: 
 
 const RTL_LETTER = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u;
 const LETTER = /\p{L}/u;
+
+/** The scripts written from right to left; their letters, and the marks RLM and ALM, are strong R. */
+const RIGHT_TO_LEFT_LETTER =
+  /[‏؜]|(?=\p{L})[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\p{Script=Yezidi}\p{Script=Mende_Kikakui}\p{Script=Imperial_Aramaic}\p{Script=Phoenician}\p{Script=Kharoshthi}\p{Script=Avestan}\p{Script=Nabataean}\p{Script=Palmyrene}\p{Script=Old_South_Arabian}\p{Script=Old_North_Arabian}\p{Script=Manichaean}\p{Script=Psalter_Pahlavi}\p{Script=Inscriptional_Pahlavi}\p{Script=Inscriptional_Parthian}\p{Script=Hatran}\p{Script=Lydian}\p{Script=Cypriot}\p{Script=Old_Hungarian}\p{Script=Sogdian}\p{Script=Old_Sogdian}\p{Script=Elymaic}\p{Script=Chorasmian}\p{Script=Old_Uyghur}\p{Script=Meroitic_Cursive}\p{Script=Meroitic_Hieroglyphs}]/u;
+/** Any other letter, and LRM, is strong L. Digits, marks, spaces and signs are neither. */
+const LEFT_TO_RIGHT_LETTER = /‎|\p{L}/u;
+
+/**
+ * The direction a person's own text is written in, as a browser takes it for
+ * dir="auto", the way the site shows titles and names: that of its first
+ * letter, past any digits, spaces or signs. Null for text with no letter,
+ * which goes the way of the line it stands in.
+ */
+export function textDirection(text: string): "ltr" | "rtl" | null {
+  for (const char of text) {
+    if (RIGHT_TO_LEFT_LETTER.test(char)) return "rtl";
+    if (LEFT_TO_RIGHT_LETTER.test(char)) return "ltr";
+  }
+  return null;
+}
+
+/**
+ * The style that lays a person's text out in its own direction. Satori orders
+ * a line's words and numbers by the Unicode algorithm, but from the left
+ * unless told otherwise: "أفضل 10 games 2026" came out "10 أفضل games 2026".
+ * From the right it reads as written, and the text still starts on the side
+ * [align] says, where the card's other lines start. Left-to-right text gets
+ * nothing: as before.
+ */
+const authored = (text: string, align: "left" | "center" = "left"): Record<string, string> =>
+  textDirection(text) === "rtl" ? { direction: "rtl", textAlign: align } : {};
 const CLOSING = /[.,:;!?،؛؟…]+$/u;
 
 /**
@@ -375,12 +409,20 @@ function lineIn(
 const numberIn = (locale: string | undefined, n: number): string =>
   new Intl.NumberFormat(locale ?? AS_WRITTEN).format(n);
 
-const heading = (card: ShareCard, line: Byline): Node =>
-  el("div", { display: "flex", flexDirection: "column", gap: 8 }, [
+const heading = (card: ShareCard, line: Byline): Node => {
+  const title = card.title.trim() || wordsFor(card.locale ?? AS_WRITTEN).untitled;
+  return el("div", { display: "flex", flexDirection: "column", gap: 8 }, [
     el(
       "div",
-      { fontSize: 44, fontWeight: 500, lineHeight: 1.15, color: INK, lineClamp: 2 },
-      card.title.trim() || wordsFor(card.locale ?? AS_WRITTEN).untitled,
+      {
+        fontSize: 44,
+        fontWeight: 500,
+        lineHeight: 1.15,
+        color: INK,
+        lineClamp: 2,
+        ...authored(title),
+      },
+      title,
     ),
     line.name === null
       ? directionOf(card.locale ?? AS_WRITTEN) === "rtl"
@@ -390,12 +432,19 @@ const heading = (card: ShareCard, line: Byline): Node =>
           ...(line.before === "" ? [] : [line.before]),
           el(
             "div",
-            { flexShrink: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+            {
+              flexShrink: 1,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              ...authored(line.name),
+            },
             line.name,
           ),
           ...(line.after === "" ? [] : [line.after]),
         ]),
   ]);
+};
 
 /** The site's own icon (public/favicon.svg) at the size of a line of text. */
 const mark = (size: number): Node =>
@@ -610,6 +659,7 @@ const tierCell = (tier: ShareTier, width: number, height: number, most: number):
         textAlign: "center",
         wordBreak: "break-word",
         lineClamp: fit.lines,
+        ...authored(tier.label, "center"),
       },
       tier.label,
     ),
@@ -648,6 +698,7 @@ const topTile = (item: ShareItem, pictures: Pictures): Node => {
         textAlign: "center",
         wordBreak: "break-word",
         lineClamp: 6,
+        ...authored(item.title, "center"),
       },
       item.title.trim().slice(0, 60),
     ),
@@ -713,6 +764,7 @@ function authorCard(
   const { shown, more } = topCells(top.row.items);
   const nextTier = top.next === null ? undefined : card.tiers[top.next.tier];
   const strip = stripText(card, top.next);
+  const title = card.title.trim() || words.untitled;
   const line = bylineOf(
     words.by,
     author,
@@ -739,8 +791,15 @@ function authorCard(
     [
       el(
         "div",
-        { fontSize: 46, fontWeight: 800, lineHeight: 1.15, color: NIGHT_INK, lineClamp: 2 },
-        card.title.trim() || words.untitled,
+        {
+          fontSize: 46,
+          fontWeight: 800,
+          lineHeight: 1.15,
+          color: NIGHT_INK,
+          lineClamp: 2,
+          ...authored(title),
+        },
+        title,
       ),
       lineIn(locale, { marginTop: 10, fontSize: 24, color: NIGHT_DIM }, [
         ...(line.before === "" ? [] : [line.before]),
@@ -753,6 +812,7 @@ function authorCard(
             whiteSpace: "nowrap",
             fontWeight: 700,
             color: NIGHT_INK,
+            ...authored(line.name),
           },
           line.name,
         ),
@@ -815,6 +875,7 @@ function authorCard(
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
+                        ...authored(strip.names),
                       },
                       strip.names,
                     ),
@@ -940,8 +1001,36 @@ export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
  * its own name, a house list's card in its reader's language, and a tier's
  * whole name on its band, smaller and between words, not its first three
  * letters. 7: a person's list as their own top row on the app's dark page.
+ * The next look of every card is 9 (see [MARKED_LOOK]).
  */
 export const SHARE_LOOK = 7;
+
+/**
+ * 8, only for a card whose drawing changed with it: Arabic and Hebrew from
+ * whole fonts of their own, every mark at the height its font means
+ * (fontMarks.ts), and a person's right-to-left words in their order. That is
+ * a card in a right-to-left language, or one with a right-to-left letter or a
+ * combining mark anywhere in its words. Every other card is the same picture
+ * as at 7 and keeps its copy and its address.
+ */
+export const MARKED_LOOK = 8;
+
+/** A combining mark, but for the variation selectors an emoji carries: those drew as before. */
+const MARK = /(?![︀-️])\p{M}/u;
+
+/** The look a card is drawn and kept under. */
+export function shareLookOf(card: ShareCard): number {
+  if (directionOf(card.locale ?? AS_WRITTEN) === "rtl") return MARKED_LOOK;
+  const words = [
+    card.title,
+    card.authorName,
+    ...card.tiers.flatMap((tier) => [tier.label, tier.caption ?? ""]),
+    ...card.items.map((item) => item.title),
+  ];
+  return words.some((text) => RIGHT_TO_LEFT_LETTER.test(text) || MARK.test(text))
+    ? MARKED_LOOK
+    : SHARE_LOOK;
+}
 
 /** Where a chat fetches the picture from; versioned, so a republish (?v=its updatedAt) gets a new one. */
 export const shareImageUrl = (
@@ -950,13 +1039,18 @@ export const shareImageUrl = (
   id: string,
   version: number | string,
   locale: string = AS_WRITTEN,
+  look: number = SHARE_LOOK,
 ): string =>
-  `https://${host}/og/${kind}/${encodeURIComponent(id)}.png?v=${version}.${SHARE_LOOK}` +
+  `https://${host}/og/${kind}/${encodeURIComponent(id)}.png?v=${version}.${look}` +
   (locale === AS_WRITTEN ? "" : `&hl=${encodeURIComponent(locale)}`);
 
 /** The one copy kept per version of a list or ranking, and per look of the card. */
-export const shareImagePath = (kind: "l" | "r", id: string, version: number | string): string =>
-  `${shareImageFolder(kind, id)}${version}.${SHARE_LOOK}.png`;
+export const shareImagePath = (
+  kind: "l" | "r",
+  id: string,
+  version: number | string,
+  look: number = SHARE_LOOK,
+): string => `${shareImageFolder(kind, id)}${version}.${look}.png`;
 
 /** Where every copy of one list's or ranking's card lives. The slash keeps `abc` out of `abcd`. */
 export const shareImageFolder = (kind: "l" | "r", id: string): string => `share/${kind}/${id}/`;
