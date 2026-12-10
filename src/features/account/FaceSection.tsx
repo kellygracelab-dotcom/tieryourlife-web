@@ -300,7 +300,7 @@ export function FaceSection({
 
   return (
     <section className="settings__card" aria-labelledby="face-title">
-      <h2 id="face-title" className="settings__title">
+      <h2 id="face-title" className="section-label">
         {strings.settings.faceTitle}
       </h2>
       <p className="settings__helper">{strings.settings.faceBody}</p>

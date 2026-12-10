@@ -144,6 +144,43 @@ function AccountMenu({ name, photoUrl }: { name: string | null; photoUrl: string
   );
 }
 
+/**
+ * A guest's account on a phone's tabs bar, where the bar has room for one
+ * person icon and no words: it opens the same kind of menu a signed-in face
+ * does, with Sign in and Settings, so the language, the theme and the help are
+ * a press away however long the feed is (audit WU07). Wider bars say Sign in
+ * in words and have Settings as an icon beside it.
+ */
+function GuestMenu({ onSignIn, signing }: { onSignIn: () => void; signing: boolean }) {
+  return (
+    <Menu
+      label={strings.nav.account}
+      buttonClassName="menu__button top__guest"
+      button={<Icon name="person" className="top__guest-icon" />}
+    >
+      <>
+        <li>
+          <button
+            type="button"
+            className="menu__action menu__row"
+            onClick={onSignIn}
+            disabled={signing}
+          >
+            <Icon name="person" />
+            <span>{strings.nav.signIn}</span>
+          </button>
+        </li>
+        <li>
+          <Link to="/settings" className="menu__row">
+            <Icon name="settings" />
+            <span>{strings.nav.settings}</span>
+          </Link>
+        </li>
+      </>
+    </Menu>
+  );
+}
+
 /** Where each of the app's two tabs is "here": your own lists, or everybody's. */
 const OWN_PAGES = /^\/(b|trash)(\/|$)/;
 const COMMUNITY_PAGES = /^\/(following|s|search|l|u|r)?(\/|$)/;
@@ -426,6 +463,11 @@ export function Shell() {
   // New list button, and the foot's shorter and longer words.
   const phone = useMedia(PHONE);
   const fab = phone && NEW_LIST_PAGES.test(location.pathname);
+  // Who the bar's end is for: a face (signed in now or last time), a phone's
+  // person icon on the tabs' pages, or Sign in with Settings beside it.
+  const face = account?.kind === "signedIn" || (account === null && seen !== null);
+  const guestMenu = !face && phone && tabsPage;
+  const guestLinks = !face && !guestMenu;
   useEffect(() => {
     document.title = documentTitleOf(page, strings.brand);
   }, [page]);
@@ -500,6 +542,7 @@ export function Shell() {
           away && "top--away",
           ownList && "top--own-list",
           tabsPage && "top--tabs",
+          guestLinks && "top--guest",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -521,7 +564,7 @@ export function Shell() {
           {/* The home page's own box is its search, but scrolls away with it: on a phone the bar's icon stays at hand. */}
           {(!home || phone) && (
             <Link
-              className="top__search-link"
+              className="top__icon-link top__search-link"
               to={searchPathOf("", scope)}
               // Straight to the box, with no slide: letters typed during the
               // page's move went to this link and were lost (audit WU15, 03.12).
@@ -547,11 +590,24 @@ export function Shell() {
           ) : account === null && seen !== null ? (
             // Who was here last time, until Firebase says: Sign in flashed first.
             <AccountMenu name={seen.displayName} photoUrl={seen.photoUrl} />
+          ) : guestMenu ? (
+            <GuestMenu onSignIn={onSignIn} signing={signing} />
           ) : (
-            // On the tabs' pages of a phone only the person icon shows; the words still name it.
-            <Button className="top__sign-in" icon="person" onClick={onSignIn} disabled={signing}>
-              {strings.nav.signIn}
-            </Button>
+            // Settings beside Sign in: a guest has no account menu to find the
+            // language and the help in, and the foot can be a long feed away (audit WU07).
+            <>
+              <Link
+                className="top__icon-link"
+                to="/settings"
+                aria-label={strings.nav.settings}
+                aria-current={location.pathname === "/settings" ? "page" : undefined}
+              >
+                <Icon name="settings" />
+              </Link>
+              <Button className="top__sign-in" onClick={onSignIn} disabled={signing}>
+                {strings.nav.signIn}
+              </Button>
+            </>
           )}
         </div>
         {opening && (

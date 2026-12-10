@@ -81,7 +81,7 @@ export function LanguageCard(props: LanguageCardProps) {
   if (locales.length < 2) return null;
   return (
     <section className="settings__card" aria-labelledby="language-title">
-      <h2 id="language-title" className="settings__title">
+      <h2 id="language-title" className="section-label">
         {strings.settings.languageTitle}
       </h2>
       <LanguageChoice {...props} labelledBy="language-title" />

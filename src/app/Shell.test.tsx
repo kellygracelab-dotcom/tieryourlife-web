@@ -393,13 +393,32 @@ describe("Shell header", () => {
 
   // The theme and signing out are settings, and the header used to repeat both
   // behind three dots of its own.
-  it("has no second menu: the theme is a setting, and a guest reaches settings from the foot", () => {
+  it("has no second menu: the theme is a setting, and a guest reaches settings from the bar", () => {
     open({});
     expect(screen.queryByLabelText("More")).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Theme" })).toBeNull();
+    // The foot can be a long feed away: Settings is beside Sign in too (audit WU07).
+    const bar = within(screen.getByRole("banner"));
+    expect(bar.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+    expect(bar.getByRole("button", { name: "Sign in" })).toBeEnabled();
     const foot = within(screen.getByRole("contentinfo"));
     expect(foot.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
     expect(screen.getByRole("link", { name: "New list" })).toHaveAttribute("href", "/b/new");
+  });
+
+  it("marks a guest's Settings in the bar as here on the settings page", async () => {
+    open({}, "/settings");
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    const bar = within(screen.getByRole("banner"));
+    expect(bar.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("leaves Settings to the account menu once somebody is signed in", () => {
+    open({ account: { kind: "signedIn", uid: "u1", displayName: "Danylo", photoUrl: null } });
+    // The menu's own row is the one there, not an icon of its own in the bar.
+    const bar = screen.getByRole("banner");
+    expect(bar.querySelector(".top__icon-link[href='/settings']")).toBeNull();
+    expect(bar).not.toHaveClass("top--guest");
   });
 
   it("closes the account menu on a press anywhere else, on Escape, and after a choice", async () => {
@@ -680,6 +699,46 @@ describe("Shell's bar on a list's page in a narrow window (audit C2)", () => {
       expect(bar).not.toHaveClass("top--away");
     } finally {
       scrollTo(0);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // The bar of a phone's tabs' pages has room for one person icon: a guest's
+  // opens a menu as a signed-in face does, with Sign in and Settings (audit WU07).
+  it("gives a guest on a phone's tabs' page a menu with Sign in and Settings", async () => {
+    vi.stubGlobal("matchMedia", narrowWindow);
+    try {
+      const signIn = vi.fn(async () => ({ kind: "cancelled" as const }));
+      open({ signIn }, "/");
+      // No Sign in of the bar's own, nor a Settings icon: the person icon's menu has both.
+      const bar = screen.getByRole("banner");
+      expect(bar.querySelector(".top__sign-in, .top__icon-link[href='/settings']")).toBeNull();
+      const button = screen.getByLabelText("Your account");
+      const menu = button.closest("details")!;
+      await userEvent.click(button);
+      const inMenu = within(menu);
+      expect(inMenu.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+      await userEvent.click(inMenu.getByRole("button", { name: "Sign in" }));
+      expect(signIn).toHaveBeenCalledTimes(1);
+      expect(menu.open).toBe(false);
+      await userEvent.click(button);
+      await userEvent.click(inMenu.getByRole("link", { name: "Settings" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("gives a guest on a phone's other pages Sign in in words and Settings beside it", () => {
+    vi.stubGlobal("matchMedia", narrowWindow);
+    try {
+      open({}, "/about");
+      const bar = within(screen.getByRole("banner"));
+      expect(screen.getByRole("banner")).toHaveClass("top--guest");
+      expect(bar.getByRole("button", { name: "Sign in" })).toBeEnabled();
+      expect(bar.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+      expect(screen.queryByLabelText("Your account")).toBeNull();
+    } finally {
       vi.unstubAllGlobals();
     }
   });

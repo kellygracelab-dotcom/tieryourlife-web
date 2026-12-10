@@ -24,8 +24,9 @@ test("Community and Your lists have one bar of 56 px, with the tabs in it", asyn
   await expect(tabs.getByRole("link", { name: "Your lists" })).toBeVisible();
   expect((await bar.boundingBox())!.height).toBe(56);
   // The search and the account sit at the bar's end; the brand is its icon alone.
+  // A guest's account is the person icon, its menu Sign in and Settings (audit WU07).
   await expect(bar.getByRole("link", { name: "Search lists" })).toBeVisible();
-  await expect(bar.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(bar.getByLabel("Your account")).toBeVisible();
   await expect(bar.getByRole("link", { name: "TierYourLife" })).toBeVisible();
   await expect(bar.getByText("TierYourLife", { exact: true })).toHaveCSS("width", "1px");
   // Nothing else in a row of its own under it.
