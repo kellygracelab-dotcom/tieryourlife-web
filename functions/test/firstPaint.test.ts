@@ -274,10 +274,14 @@ describe("listPageHtml", () => {
     assert.ok(page.includes(">Fern<") && page.includes(">Stark<"));
   });
 
-  it("is the same page in every language for a person's list, which is drawn as written", () => {
+  it("draws a person's list as written in every language; only the site's own words follow the reader", () => {
+    const rootOf = (page: string) => page.slice(page.indexOf('<div id="root">'));
     const en = listPageHtml(SHELL, "abc12345", stored, { acceptLanguage: "en" }, null, "");
     for (const acceptLanguage of ["ru", "uk", "de", "ar", "ja", "pt-BR"]) {
-      assert.equal(listPageHtml(SHELL, "abc12345", stored, { acceptLanguage }, null, ""), en);
+      const page = listPageHtml(SHELL, "abc12345", stored, { acceptLanguage }, null, "");
+      assert.equal(rootOf(page), rootOf(en), acceptLanguage);
+      assert.match(page, /<title>Frieren characters · TierYourLife<\/title>/);
+      assert.ok(page.includes(`<html lang="${acceptLanguage}"`), acceptLanguage);
     }
   });
 

@@ -24,6 +24,7 @@ import { PHONE, useMedia } from "../features/play/media";
 import { appIsLive, onApple, playUrl } from "../lib/links";
 import { IN_APP_BROWSER } from "../lib/inAppBrowser";
 import { lastSeen } from "../lib/signedInHint";
+import { pageHead } from "../lib/pageHead";
 import { storageRefused, subscribeToStorageTrouble } from "../lib/storage";
 import { fill, strings } from "../strings";
 import { Button } from "../ui/Button";
@@ -471,6 +472,10 @@ export function Shell() {
   useEffect(() => {
     document.title = documentTitleOf(page, strings.brand);
   }, [page]);
+  // The description and OpenGraph tags the server wrote belong to the page the
+  // app landed on alone: any other page has the site's own (audit WB29).
+  const [head] = useState(() => pageHead());
+  useEffect(() => head.show(location.pathname === landedOn), [head, landedOn, location.pathname]);
 
   // A page whose chunk is on its way keeps the old one up until it comes: a
   // line under the bar says the click was heard.

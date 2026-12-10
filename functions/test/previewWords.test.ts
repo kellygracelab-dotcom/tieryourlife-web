@@ -1,49 +1,91 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  offeredLocales,
+  around,
+  directionOf,
+  fill,
+  pageLanguage,
   PREVIEW_LOCALES,
-  previewLocale,
   say,
   translatorFor,
   wordsFor,
 } from "../src/previewWords";
 
-describe("previewLocale", () => {
-  const offered = ["ru", "pt-BR"];
+describe("pageLanguage", () => {
+  const pick = (asked: Parameters<typeof pageLanguage>[0]) => pageLanguage(asked);
 
-  it("takes the reader's first language the list is offered in", () => {
-    assert.equal(previewLocale(undefined, "de-DE,ru;q=0.8,en;q=0.5", offered), "ru");
-    assert.equal(previewLocale(undefined, "en;q=0.4,ru;q=0.9", offered), "ru");
-    assert.equal(previewLocale(undefined, "pt-PT,pt;q=0.9", offered), "pt-BR");
+  it("takes the reader's first language the site speaks, by the weights they give", () => {
+    assert.deepEqual(pick({ acceptLanguage: "de-DE,ru;q=0.8,en;q=0.5" }), {
+      locale: "de",
+      named: false,
+    });
+    assert.equal(pick({ acceptLanguage: "en;q=0.4,ru;q=0.9" }).locale, "ru");
+    assert.equal(pick({ acceptLanguage: "pt-PT,pt;q=0.9" }).locale, "pt-BR");
+    assert.equal(pick({ acceptLanguage: "zh-CN,zh;q=0.9,uk;q=0.5" }).locale, "uk");
+    assert.equal(pick({ acceptLanguage: "AR-eg" }).locale, "ar");
   });
 
-  it("stays as written for English, for a language the list lacks, and for no language", () => {
-    assert.equal(previewLocale(undefined, "en-US,ru;q=0.9", offered), "en");
-    assert.equal(previewLocale(undefined, "de-DE", offered), "en");
-    assert.equal(previewLocale(undefined, undefined, offered), "en");
-    assert.equal(previewLocale(undefined, "*", offered), "en");
-    assert.equal(previewLocale(undefined, "ru;q=0", offered), "en");
+  it("falls back to English for no language, none the site speaks, and refused ones", () => {
+    for (const acceptLanguage of [undefined, "", "*", "ru;q=0", "zh-CN", "ru;q=0, *;q=0.1"]) {
+      assert.deepEqual(
+        pick({ acceptLanguage }),
+        { locale: "en", named: false },
+        String(acceptLanguage),
+      );
+    }
   });
 
-  it("puts the address's language first", () => {
-    assert.equal(previewLocale("ru", "en", offered), "ru");
-    assert.equal(previewLocale(["ru"], "en", offered), "en");
+  it("puts the address's language first, hl before lang, and says it was named", () => {
+    assert.deepEqual(pick({ hl: "uk", acceptLanguage: "en-US,en" }), { locale: "uk", named: true });
+    assert.deepEqual(pick({ lang: "ar", acceptLanguage: "en" }), { locale: "ar", named: true });
+    assert.equal(pick({ hl: "uk", lang: "de" }).locale, "uk");
+    assert.equal(pick({ hl: "pt" }).locale, "pt-BR");
+    assert.equal(pick({ hl: "EN" }).locale, "en");
+    assert.equal(pick({ hl: "en", acceptLanguage: "ru" }).named, true);
+  });
+
+  it("passes over an address's language the site does not speak, or one given twice", () => {
+    assert.deepEqual(pick({ hl: "xx", acceptLanguage: "ru" }), { locale: "ru", named: false });
+    assert.deepEqual(pick({ hl: "xx", lang: "fr" }), { locale: "fr", named: true });
+    assert.deepEqual(pick({ hl: ["ru"], acceptLanguage: "en" }), { locale: "en", named: false });
+    assert.deepEqual(pick({ hl: "", lang: 5 }), { locale: "en", named: false });
   });
 });
 
-describe("offeredLocales and translatorFor", () => {
+describe("fill", () => {
+  it("fills every value in one pass, a name's own braces left alone", () => {
+    assert.equal(
+      fill("en", "{title} by {author}: {n}", { title: "{author} & {n}", author: "Bo", n: 1200 }),
+      "{author} & {n} by Bo: 1,200",
+    );
+    assert.equal(fill("en", "{missing} {n}", { n: 1 }), "{missing} 1");
+    assert.equal(fill("en", "{toString}", {}), "{toString}");
+  });
+
+  it("writes numbers as the language does, Arabic's as its Intl writes them", () => {
+    for (const locale of PREVIEW_LOCALES) {
+      assert.equal(fill(locale, "{n}", { n: 12345 }), new Intl.NumberFormat(locale).format(12345));
+    }
+    assert.equal(fill("uk", "{n}", { n: 12345 }), "12\u00a0345");
+    assert.equal(fill("de", "{n}", { n: 12345 }), "12.345");
+  });
+});
+
+describe("around", () => {
+  it("splits a line round its name, wherever the language puts it", () => {
+    assert.deepEqual(around("by {name}"), { before: "by ", after: "" });
+    assert.deepEqual(around("{name} tarafından"), { before: "", after: " tarafından" });
+    assert.deepEqual(around("no name"), { before: "no name", after: "" });
+  });
+});
+
+describe("translatorFor", () => {
   const translations = {
     ru: { "Best films": "Лучшие фильмы", Alien: "Чужой" },
     de: { "Best films": "  " },
     xx: { "Best films": "?" },
     fr: "not words",
   };
-
-  it("offers the site's languages a house list has words or a title in", () => {
-    assert.deepEqual(offeredLocales(translations, { uk: "Найкращі фільми" }), ["ru", "uk"]);
-    assert.deepEqual(offeredLocales(undefined, null), []);
-  });
 
   it("reads a list's words as the site does: translated where it can, as written elsewhere", () => {
     const ru = translatorFor(translations, { ru: "Кино" }, "ru");
@@ -78,13 +120,55 @@ describe("say", () => {
           words.cards,
           words.rankedHead,
           words.moreTiers,
+          words.rankedBy,
+          words.visitorRankedOn,
+          words.rankedCards,
+          words.seeAll,
         ]) {
-          const said = say(locale, plural, n, { placed: 1 });
+          const said = say(locale, plural, n, { placed: 1, author: "Bo" });
           assert.ok(!said.includes("{"), `${locale} ${n}: ${said}`);
+          // The count is written as the language writes numbers.
+          assert.ok(said.includes(new Intl.NumberFormat(locale).format(n)) || n < 3, said);
         }
       }
       assert.ok(words.untitled.trim() !== "", locale);
       assert.match(words.ogLocale, /^[a-z]{2}_[A-Z]{2}$/, locale);
+      assert.ok(words.someone.trim() !== "", locale);
+      // A name stands once in each line around it, and nothing else is left to fill.
+      for (const line of [words.by, words.listOf]) {
+        assert.equal(line.split("{name}").length, 2, `${locale}: ${line}`);
+        assert.ok(!line.replace("{name}", "").includes("{"), `${locale}: ${line}`);
+      }
+      assert.equal(words.myTier.split("{tier}").length, 2, locale);
+      for (const text of Object.values(words.unavailable)) {
+        assert.ok(text.trim() !== "" && !text.includes("{"), locale);
+      }
+      // Every language's own words, not English's, but for English itself.
+      if (locale !== "en") {
+        assert.notEqual(words.unavailable.heading, wordsFor("en").unavailable.heading, locale);
+        assert.notEqual(words.seeAll.other, wordsFor("en").seeAll.other, locale);
+        assert.notEqual(words.myTier, wordsFor("en").myTier, locale);
+      }
     }
+    assert.equal(directionOf("ar"), "rtl");
+    for (const locale of PREVIEW_LOCALES.filter((one) => one !== "ar")) {
+      assert.equal(directionOf(locale), "ltr");
+    }
+  });
+
+  it("matches the app's eleven languages", () => {
+    assert.deepEqual([...PREVIEW_LOCALES].sort(), [
+      "ar",
+      "de",
+      "en",
+      "es",
+      "fr",
+      "ja",
+      "pl",
+      "pt-BR",
+      "ru",
+      "tr",
+      "uk",
+    ]);
   });
 });

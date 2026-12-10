@@ -14,6 +14,7 @@ import {
   listPage,
   listShareImage,
   movedPage,
+  pageLanguageOf,
   rankingPage,
   sendMoved,
   rankingShareImage,
@@ -373,7 +374,8 @@ export async function route(
     methodNotAllowed(response);
   } catch (error) {
     console.error(`Request failed: ${request.method} ${request.path}`, error);
-    if (reading && page) return unavailablePage(response);
+    // In the language the page would have spoken (audit WB29).
+    if (reading && page) return unavailablePage(response, pageLanguageOf(request));
     if (segments[0] === "api") response.setHeader("Cache-Control", "no-store");
     response.status(503).json({ error: "Unavailable", code: "UNAVAILABLE" });
   }

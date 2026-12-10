@@ -63,4 +63,26 @@ describe("LanguageCard", () => {
     expect(address.pathname).toBe(window.location.pathname);
     expect(localeInAddress(address.search)).toBe("de");
   });
+
+  // Audit WB29: a link's ?hl= wins over the kept language, so a new choice takes it off the address.
+  it("takes a link's language off the address, so the one just chosen opens", () => {
+    const before = window.location.href;
+    window.history.replaceState(null, "", "/l/abc12345?hl=uk&x=1");
+    try {
+      const go = vi.fn();
+      const store = memoryStore();
+      keepAndReload("de", store, go);
+      expect(go).toHaveBeenCalledExactlyOnceWith(`${window.location.origin}/l/abc12345?x=1`);
+      expect(store.read("tyl:locale")).toBe("de");
+
+      go.mockClear();
+      const blocked: KeyValueStore = { read: () => null, write: () => false, remove: () => {} };
+      keepAndReload("de", blocked, go);
+      const address = new URL(go.mock.calls[0]![0] as string);
+      expect(address.searchParams.has("hl")).toBe(false);
+      expect(localeInAddress(address.search)).toBe("de");
+    } finally {
+      window.history.replaceState(null, "", before);
+    }
+  });
 });

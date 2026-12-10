@@ -11,6 +11,7 @@ import {
   escapeHtml,
   renderPage,
   sectionLabelOf,
+  withLanguage,
   type PageMeta,
   type SectionNames,
 } from "./og";
@@ -20,7 +21,16 @@ import {
   srcSetOnPicturesSite,
   storedPublicMedia,
 } from "./publicMedia";
-import { AS_WRITTEN, offeredLocales, previewLocale, translatorFor, wordsFor } from "./previewWords";
+import {
+  AS_WRITTEN,
+  directionOf,
+  pageLanguage,
+  PREVIEW_LOCALES,
+  translatorFor,
+  wordsFor,
+  type AskedLanguage,
+} from "./previewWords";
+import { varyOn } from "./compress";
 import {
   fromStoredRows,
   isCode,
@@ -32,6 +42,7 @@ import {
 import {
   SHARE_HEIGHT,
   SHARE_WIDTH,
+  shareImagePath,
   shareImageUrl,
   type ShareCard,
   type ShareItem,
@@ -187,7 +198,23 @@ function guardFrames(response: Response): void {
   response.setHeader("Cross-Origin-Opener-Policy", PAGE_OPENER_POLICY);
 }
 
-function send(response: Response, html: string): void {
+/** The language a page was answered in, and whether its address named it. */
+export interface PageLanguage {
+  locale: string;
+  named: boolean;
+}
+
+/**
+ * A page in a language the reader's languages chose says so to the caches
+ * between, so each language is kept apart; one whose address named it (`?hl=`)
+ * is the same for every reader, and the address alone keeps it apart.
+ */
+function sayLanguage(response: Response, language: PageLanguage): void {
+  if (!language.named) varyOn(response, "Accept-Language");
+}
+
+function send(response: Response, html: string, language?: PageLanguage): void {
+  if (language !== undefined) sayLanguage(response, language);
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   // Short at the edge, never in the browser: a Finish must not read yesterday's list.
   response.setHeader("Cache-Control", "public, max-age=0, s-maxage=120");
@@ -200,8 +227,9 @@ function send(response: Response, html: string): void {
  * asks the proxy for the list itself. Kept nowhere, so the edge does not
  * hand out an outage's page for two minutes after it.
  */
-function sendBare(response: Response, html: string, error: unknown): void {
+function sendBare(response: Response, html: string, error: unknown, language: PageLanguage): void {
   console.warn("Firestore not read; the bare shell goes out", error);
+  sayLanguage(response, language);
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   response.setHeader("Cache-Control", "no-store");
   guardFrames(response);
@@ -210,23 +238,33 @@ function sendBare(response: Response, html: string, error: unknown): void {
 
 /** Any other address under /l/ or /r/: the site's own page, which says it is not found. */
 export async function shellPage(request: Request, response: Response): Promise<void> {
-  send(response, await loadShell(SITE_HOST));
+  const language = pageLanguageOf(request);
+  send(response, withLanguage(await loadShell(SITE_HOST), language.locale), language);
 }
 
 /**
  * What a person following a link gets when even the shell could not be had:
- * a page with a way to try again, not the API's JSON.
+ * a page with a way to try again, not the API's JSON, in the language the
+ * page would have spoken.
  */
-export function unavailablePage(response: Response): void {
+export function unavailablePage(
+  response: Response,
+  language: PageLanguage = { locale: AS_WRITTEN, named: true },
+): void {
+  sayLanguage(response, language);
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("Retry-After", "30");
   guardFrames(response);
-  response.status(503).send(UNAVAILABLE_HTML);
+  response.status(503).send(unavailableHtml(language.locale));
 }
 
-export const UNAVAILABLE_HTML = `<!doctype html>
-<html lang="en">
+/** The unavailable page in [locale]; English for a language the site does not speak. */
+export function unavailableHtml(locale: string): string {
+  const shown = PREVIEW_LOCALES.includes(locale) ? locale : AS_WRITTEN;
+  const words = wordsFor(shown).unavailable;
+  return `<!doctype html>
+<html lang="${shown}" dir="${directionOf(shown)}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -234,12 +272,16 @@ export const UNAVAILABLE_HTML = `<!doctype html>
     <title>TierYourLife</title>
   </head>
   <body style="max-width: 32rem; margin: 15vh auto; padding: 0 16px; font: 16px/1.5 system-ui, sans-serif">
-    <h1 style="font-size: 1.4rem">TierYourLife is not answering right now</h1>
-    <p>Try again in a moment.</p>
-    <p><a href="">Try again</a> · <a href="/">Go to TierYourLife</a></p>
+    <h1 style="font-size: 1.4rem">${escapeHtml(words.heading)}</h1>
+    <p>${escapeHtml(words.later)}</p>
+    <p><a href="">${escapeHtml(words.retry)}</a> · <a href="/">${escapeHtml(words.home)}</a></p>
   </body>
 </html>
 `;
+}
+
+/** The English one, as it always was. */
+export const UNAVAILABLE_HTML = unavailableHtml(AS_WRITTEN);
 
 interface StoredList {
   title?: string;
@@ -336,26 +378,33 @@ export function listPayload(id: string, data: StoredList) {
   };
 }
 
-/** What a reader's request says of the language a preview should speak. */
-export interface Asked {
-  /** `?hl=` in the address: the site's own links, and the picture's. */
-  hl?: unknown;
-  acceptLanguage?: string;
-}
+/** What a reader's request says of the language its page should speak. */
+export type Asked = AskedLanguage;
 
-const askedOf = (request: Request): Asked => ({
-  hl: (request.query as Record<string, unknown> | undefined)?.hl,
-  acceptLanguage: request.header("accept-language") ?? undefined,
-});
+const askedOf = (request: Request): Asked => {
+  const query = request.query as Record<string, unknown> | undefined;
+  return {
+    hl: query?.hl,
+    lang: query?.lang,
+    acceptLanguage: request.header("accept-language") ?? undefined,
+  };
+};
 
 /**
- * The language a list's preview speaks: a house list's reader's, when the
- * list has words in it; every other list as written.
+ * The one language a page by a link speaks, picked once for the whole answer
+ * (audit WB29): its `<html>`, title, description, OpenGraph tags, first paint
+ * and picture, and the unavailable page (previewWords.ts pageLanguage).
  */
-export function listLocale(data: StoredList, asked: Asked): string {
-  const offered = isEditorialList(data) ? offeredLocales(data.translations, data.names) : [];
-  return previewLocale(asked.hl, asked.acceptLanguage, offered);
-}
+export const pageLanguageOf = (request: Request): PageLanguage => pageLanguage(askedOf(request));
+
+/**
+ * A page's own address as its preview gives it: with the language when the
+ * address named one, so a chat that keeps previews by address keeps one per
+ * language (no canonical or hreflang yet: audit WB30).
+ */
+export const pageUrl = (host: string, path: string, language?: PageLanguage): string =>
+  `https://${host}${path}` +
+  (language?.named === true ? `?hl=${encodeURIComponent(language.locale)}` : "");
 
 const SECTIONS = "sections";
 /** A section's name changes seldom: read again after this long. */
@@ -381,28 +430,44 @@ async function sectionNames(category: unknown): Promise<SectionNames | null> {
   }
 }
 
-/** The words a chat shows for a list's link, in [locale]; [section] as its document names it. */
+/**
+ * The name a page or a card gives a list's author: none for a list published
+ * without one, or whose author never gave one (the proxy's "Anonymous", which
+ * the page says in its own language as nobody in particular).
+ */
+const shownAuthor = (list: { authorName: string; authorNameMissing?: true }): string =>
+  list.authorNameMissing === true ? "" : list.authorName;
+
+/**
+ * The words a chat shows for a list's link, in [locale], the page's language:
+ * a house list's title translated where it has one, a person's as written.
+ * [section] as its document names it.
+ */
 export function listMeta(
   host: string,
   id: string,
   data: StoredList,
   locale: string,
   section: SectionNames | null,
+  named = false,
 ): PageMeta {
   const list = listPayload(id, data);
   const words = translatorFor(data.translations, data.names, locale);
+  const title = words.title(list.title);
   return {
-    title: words.title(list.title),
+    title,
     description: describeList({
       ...list,
+      authorName: shownAuthor(list),
       editorial: isEditorialList(data),
       section: sectionLabelOf(list.category, section, locale),
       locale,
     }),
     image: shareImageUrl(host, "l", id, list.updatedAt, locale),
     imageSize: { width: SHARE_WIDTH, height: SHARE_HEIGHT },
-    url: `https://${host}/l/${id}`,
+    url: pageUrl(host, `/l/${id}`, { locale, named }),
     locale: wordsFor(locale).ogLocale,
+    language: locale,
   };
 }
 
@@ -426,11 +491,6 @@ export function stepTimes(now: () => number = () => performance.now()) {
   };
 }
 
-/** A page whose words follow the reader's language says so to the caches between. */
-const varyByLanguage = (response: Response, offered: readonly string[]): void => {
-  if (offered.length > 0) response.setHeader("Vary", "Accept-Language");
-};
-
 export async function listPage(request: Request, response: Response, id: string): Promise<void> {
   const host = SITE_HOST;
   // The shell and the list are asked for together, not one after the other:
@@ -445,32 +505,33 @@ export async function listPage(request: Request, response: Response, id: string)
   // Read below; a shell that fails first must not leave it unheard.
   listAsked.catch(() => undefined);
   const html = await shellAsked;
+  const language = pageLanguageOf(request);
   let data: StoredList | null;
   try {
     const doc = await listAsked;
     data = doc?.exists ? (doc.data() as StoredList) : null;
   } catch (error) {
     timing.tell(response);
-    return sendBare(response, html, error);
+    return sendBare(response, withLanguage(html, language.locale), error, language);
   }
   // A hidden or missing list gets the bare shell: the page will say so itself,
   // and a chat gets nothing to unfurl.
   if (data === null || data.underReview === true) {
     timing.tell(response);
-    return send(response, html);
+    return send(response, withLanguage(html, language.locale), language);
   }
 
   const names = await timing.step("section", sectionNames(data.category ?? "other"));
   timing.tell(response);
-  varyByLanguage(response, offeredLocales(data.translations, data.names));
-  send(response, listPageHtml(html, id, data, askedOf(request), names));
+  send(response, listPageHtml(html, id, data, askedOf(request), names), language);
 }
 
 /**
  * A published list's page: the shell with the words a chat shows for it, the
  * list as JSON for the board, its first cards' pictures asked at once, and
  * its title and first cards drawn in #root until the app takes over (audit
- * WB27): in the list's words, as its preview speaks them.
+ * WB27): in the list's words, as its preview speaks them, in one language
+ * from `<html lang>` to the picture (audit WB29).
  */
 export function listPageHtml(
   shell: string,
@@ -481,8 +542,8 @@ export function listPageHtml(
   origin: string = PICTURES_ORIGIN,
 ): string {
   const list = listPayload(id, data);
-  const locale = listLocale(data, asked);
-  const meta = listMeta(SITE_HOST, id, data, locale, section);
+  const { locale, named } = pageLanguage(asked);
+  const meta = listMeta(SITE_HOST, id, data, locale, section, named);
   const words = translatorFor(data.translations, data.names, locale);
   const page = withFirstPaint(shell, listFirstPaint(list, words, isEditorialList(data), origin));
   return renderPage(
@@ -564,9 +625,17 @@ function shareItemsOf(raw: unknown[] | undefined, word: (text: string) => string
 /** The version a card is drawn for: the list's last change, or nothing yet. */
 const listVersion = (data: StoredList): number => data.updatedAt?.toMillis() ?? 0;
 
-/** A card kept per language as well: a house list's in Russian is not its English one. */
+/** A card kept per language as well: a list's in Russian is not its English one. */
 const inLanguage = (version: number | string, locale: string): number | string =>
   locale === AS_WRITTEN ? version : `${version}-${locale}`;
+
+/**
+ * Every language's copy of one version of a card: keeping one must not throw
+ * the others away, or two readers in two languages would draw the card again
+ * by turns.
+ */
+export const languageCopies = (kind: "l" | "r", id: string, version: number | string): string[] =>
+  PREVIEW_LOCALES.map((locale) => shareImagePath(kind, id, inLanguage(version, locale)));
 
 /** A list's card in [locale], its section as its document names it. */
 export function listCard(
@@ -579,7 +648,8 @@ export function listCard(
     kind: "list",
     title: title(data.title ?? ""),
     editorial: isEditorialList(data),
-    authorName: data.authorName ?? "",
+    // As the page names the author: nobody for a list published without a name.
+    authorName: shownAuthor(listPayload("", data)),
     category: data.category ?? "other",
     section: sectionLabelOf(data.category ?? "other", section, locale),
     locale,
@@ -593,13 +663,19 @@ export async function listShareImage(response: Response, id: string, hl?: unknow
   const doc = LIST_ID.test(id) ? await getFirestore().collection(PUBLISHED).doc(id).get() : null;
   const data = doc?.exists ? (doc.data() as StoredList) : null;
   if (data === null || data.underReview === true) return sendShareImage(response, null);
-  // The picture is asked for in the language its page chose, and in no other.
-  const locale = listLocale(data, { hl });
+  // The picture is asked for in the language its page chose, by its address
+  // alone, and in no other: the edge keeps one per address.
+  const { locale } = pageLanguage({ hl });
   const section = await sectionNames(data.category ?? "other");
   sendShareImage(
     response,
-    await shareImageFor("l", id, inLanguage(listVersion(data), locale), async () =>
-      listCard(data, locale, section),
+    await shareImageFor(
+      "l",
+      id,
+      inLanguage(listVersion(data), locale),
+      async () => listCard(data, locale, section),
+      undefined,
+      languageCopies("l", id, listVersion(data)),
     ),
   );
 }
@@ -679,16 +755,6 @@ export const rankingCardVersion = (stored: StoredRanking, listChangedAt: number 
 const changedAt = (list: FirebaseFirestore.DocumentSnapshot): number | null =>
   list.exists ? ((list.get("updatedAt") as StoredList["updatedAt"])?.toMillis() ?? 0) : null;
 
-/**
- * The language a ranking's preview speaks: as its list's, from the words the
- * ranking kept of a house list (none before it kept them).
- */
-export function rankingLocale(snapshot: Snapshot, asked: Asked): string {
-  const offered =
-    snapshot.editorial === true ? offeredLocales(snapshot.translations, snapshot.names) : [];
-  return previewLocale(asked.hl, asked.acceptLanguage, offered);
-}
-
 /** A ranking's card in [locale]; [shown] is the snapshot as it is shown today. */
 export function rankingCard(stored: StoredRanking, shown: Snapshot, locale: string): ShareCard {
   const { title, word } = translatorFor(
@@ -726,14 +792,17 @@ export async function rankingShareImage(
     stored.snapshot.editorial === true
       ? stored.snapshot
       : shownSnapshot(stored.snapshot, standingOf(list));
-  const locale = rankingLocale(stored.snapshot, { hl });
+  const { locale } = pageLanguage({ hl });
+  const version = rankingCardVersion(stored, changedAt(list));
   sendShareImage(
     response,
     await shareImageFor(
       "r",
       code,
-      inLanguage(rankingCardVersion(stored, changedAt(list)), locale),
+      inLanguage(version, locale),
       async () => rankingCard(stored, snapshot, locale),
+      undefined,
+      languageCopies("r", code, version),
     ),
   );
 }
@@ -747,6 +816,7 @@ export function rankingMeta(
   listChangedAt: number | null,
   locale: string,
   section: SectionNames | null,
+  named = false,
 ): PageMeta {
   const words = translatorFor(stored.snapshot.translations, stored.snapshot.names, locale);
   return {
@@ -762,8 +832,9 @@ export function rankingMeta(
     }),
     image: shareImageUrl(host, "r", code, rankingCardVersion(stored, listChangedAt), locale),
     imageSize: SHARE_SIZE,
-    url: `https://${host}/r/${code}`,
+    url: pageUrl(host, `/r/${code}`, { locale, named }),
     locale: wordsFor(locale).ogLocale,
+    language: locale,
   };
 }
 
@@ -774,7 +845,8 @@ export async function rankingPage(
   database: () => Firestore = getFirestore,
 ): Promise<void> {
   const host = SITE_HOST;
-  const html = await loadShell(host);
+  const language = pageLanguageOf(request);
+  const html = withLanguage(await loadShell(host), language.locale);
   let found: { stored: StoredRanking; list: FirebaseFirestore.DocumentSnapshot } | null;
   try {
     const db = database();
@@ -788,9 +860,9 @@ export async function rankingPage(
         ? null
         : { stored, list };
   } catch (error) {
-    return sendBare(response, html, error);
+    return sendBare(response, html, error, language);
   }
-  if (found === null) return send(response, html);
+  if (found === null) return send(response, html, language);
 
   const { stored, list } = found;
   const snapshot = shownSnapshot(stored.snapshot, standingOf(list));
@@ -803,9 +875,8 @@ export async function rankingPage(
     ...(stored.poolOrder === undefined ? {} : { poolOrder: stored.poolOrder }),
     createdAt: stored.createdAt?.toMillis() ?? 0,
   };
-  const locale = rankingLocale(stored.snapshot, askedOf(request));
+  const { locale, named } = language;
   const section = await sectionNames(stored.snapshot.category);
-  const meta = rankingMeta(host, code, stored, snapshot, changedAt(list), locale, section);
-  varyByLanguage(response, offeredLocales(stored.snapshot.translations, stored.snapshot.names));
-  send(response, renderPage(html, meta, { kind: "ranking", ranking }));
+  const meta = rankingMeta(host, code, stored, snapshot, changedAt(list), locale, section, named);
+  send(response, renderPage(html, meta, { kind: "ranking", ranking }), language);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyLocale,
+  choiceInAddress,
   directionOf,
   fold,
   formatLocaleFor,
@@ -134,6 +135,34 @@ describe("locale", () => {
     expect(localeInAddress("?q=x&lang=pt-BR")).toBe("pt-BR");
     expect(localeInAddress("?lang=klingon")).toBeNull();
     expect(localeInAddress("")).toBeNull();
+  });
+
+  // Audit WB29: the same rule as the page's server (functions/src/previewWords.ts pageLanguage).
+  it("takes a link's ?hl= first, then ?lang=, read as the server reads them", () => {
+    expect(localeInAddress("?hl=uk")).toBe("uk");
+    expect(localeInAddress("?hl=uk&lang=de")).toBe("uk");
+    expect(localeInAddress("?hl=klingon&lang=de")).toBe("de");
+    expect(localeInAddress("?hl=AR")).toBe("ar");
+    expect(localeInAddress("?hl=pt")).toBe("pt-BR");
+    expect(localeInAddress("?hl=pt-PT")).toBe("pt-BR");
+    expect(localeInAddress("?hl=")).toBeNull();
+    // Only ?lang= is a choice that leaves the address once read; a link's ?hl= stays.
+    expect(choiceInAddress("?hl=uk")).toBeNull();
+    expect(choiceInAddress("?hl=uk&lang=de")).toBe("de");
+  });
+
+  it("opens a link's page in its language over the one kept here, which stays kept", () => {
+    const store = memoryStore();
+    keepLocale(store, "en");
+    const opened = pickLocale(
+      localeInAddress("?hl=uk") ?? readLocale(store),
+      ["en-US", "en"],
+      [...LOCALES],
+    );
+    expect(opened).toBe("uk");
+    // Nothing was written: the next page without the link opens in English again.
+    expect(readLocale(store)).toBe("en");
+    expect(pickLocale(localeInAddress("") ?? readLocale(store), ["uk"], [...LOCALES])).toBe("en");
   });
 
   it("folds case, accents and Turkish İ and ı away for a search", () => {

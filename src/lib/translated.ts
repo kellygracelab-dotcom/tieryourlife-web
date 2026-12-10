@@ -16,14 +16,21 @@ export function titleIn(list: Pick<ListSummary, "title" | "names">, locale: stri
   return textOf(list.names?.[locale]) ?? list.title;
 }
 
-/** A whole list, its title, tiers and cards, in the language asked for where it has them. */
+/**
+ * A whole list, its title, tiers and cards, in the language asked for where it
+ * has them. A title of its own in the language counts without any other words,
+ * as the page's server reads it (functions/src/previewWords.ts translatorFor):
+ * the heading says what the preview said (audit WB29).
+ */
 export function listIn(list: PublishedList, locale: string): PublishedList {
-  const words = list.translations?.[locale];
-  if (words === undefined || words === null || typeof words !== "object") return list;
-  const t = (text: string): string => textOf(words[text]) ?? text;
+  const kept = list.translations?.[locale];
+  const words = kept !== undefined && kept !== null && typeof kept === "object" ? kept : null;
+  const name = textOf(list.names?.[locale]);
+  if (words === null && name === null) return list;
+  const t = (text: string): string => (words === null ? null : textOf(words[text])) ?? text;
   return {
     ...list,
-    title: textOf(list.names?.[locale]) ?? t(list.title),
+    title: name ?? t(list.title),
     tiers: list.tiers.map((tier) => ({
       ...tier,
       label: t(tier.label),

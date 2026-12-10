@@ -431,16 +431,18 @@ export interface CopyShelf {
  * A card is kept per version of a list and per look of the card, and nothing
  * ever asked for the earlier ones again: each edit and each change of the
  * drawing left an orphan behind. Once a new copy is safely kept, the others
- * in its folder go. They are a cache; anything removed here can be drawn again.
+ * in its folder go, but for [alsoKeep]: the same version's copies in the
+ * other languages. They are a cache; anything removed here can be drawn again.
  */
 export async function discardOlderCopies(
   shelf: CopyShelf,
   kind: "l" | "r",
   id: string,
   keep: string,
+  alsoKeep: readonly string[] = [],
 ): Promise<number> {
   const [files] = await shelf.getFiles({ prefix: shareImageFolder(kind, id) });
-  const old = files.filter((file) => file.name !== keep);
+  const old = files.filter((file) => file.name !== keep && !alsoKeep.includes(file.name));
   await Promise.all(old.map((file) => file.delete()));
   return old.length;
 }
@@ -450,7 +452,8 @@ const sharing = limiter(2);
 /**
  * The picture for one version of a list or a ranking: from the bucket when it
  * has been drawn before, drawn and kept otherwise. A copy that will not save
- * still goes out; the next chat draws it again.
+ * still goes out; the next chat draws it again. [siblings] are the copies
+ * kept beside it, the same version in other languages.
  */
 export async function shareImageFor(
   kind: "l" | "r",
@@ -458,6 +461,7 @@ export async function shareImageFor(
   version: number | string,
   card: () => Promise<ShareCard | null>,
   fetchImpl: Fetcher = fetch,
+  siblings: readonly string[] = [],
 ): Promise<Buffer | null> {
   const bucket = getStorage().bucket();
   const kept = shareImagePath(kind, id, version);
@@ -485,7 +489,7 @@ export async function shareImageFor(
       metadata: { cacheControl: "public, max-age=31536000, immutable" },
     })
     // Only after the new copy is in: a failed save must not leave the folder empty.
-    .then(() => discardOlderCopies(bucket, kind, id, kept))
+    .then(() => discardOlderCopies(bucket, kind, id, kept, siblings))
     .catch((error: unknown) => console.warn("Share image not kept", error));
   return png;
 }
