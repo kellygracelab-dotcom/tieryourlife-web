@@ -304,3 +304,20 @@ p {
     inset: min(0px, calc(50% - 24px));
   }
 }
+
+/*
+ * A list page's first paint (functions/src/firstPaint.ts), until the app
+ * replaces it: the board's count row stands in the head on a wide window and
+ * over the board on a narrow one, as RankingBoard lends it.
+ */
+@media (max-width: 839px) {
+  [data-first-paint] .list-head__bar {
+    display: none;
+  }
+}
+
+@media (min-width: 840px) {
+  [data-first-paint] .ranking__side > .ranking__bar {
+    display: none;
+  }
+}

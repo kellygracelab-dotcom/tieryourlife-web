@@ -38,6 +38,15 @@ import {
   type ShareTier,
 } from "./share";
 import { sendShareImage, shareImageFor } from "./shareImage";
+import {
+  boardOrder,
+  listFirstPaint,
+  PRELOAD_SIZES,
+  PRELOADED_CARDS,
+  withFirstPaint,
+} from "./firstPaint";
+
+export { PRELOAD_SIZES, PRELOADED_CARDS };
 
 const PUBLISHED = "publishedLists";
 const RANKINGS = "rankings";
@@ -451,26 +460,38 @@ export async function listPage(request: Request, response: Response, id: string)
     return send(response, html);
   }
 
-  const list = listPayload(id, data);
-  const locale = listLocale(data, askedOf(request));
-  const names = await timing.step("section", sectionNames(list.category));
+  const names = await timing.step("section", sectionNames(data.category ?? "other"));
   timing.tell(response);
-  const meta = listMeta(host, id, data, locale, names);
   varyByLanguage(response, offeredLocales(data.translations, data.names));
-  send(response, renderPage(html, meta, { kind: "list", list }, cardPreloads(list.items)));
+  send(response, listPageHtml(html, id, data, askedOf(request), names));
 }
 
-/** How many of a list's first cards its page asks for with the page itself. */
-export const PRELOADED_CARDS = 16;
-
-/*
- * The tile's width as the page measures it (coverSizes.ts) before its picture
- * is there: 52 on a phone's tray and a laptop's board, 64 on a desktop's (88
- * where the tray stands beside it; either takes the 200 copy on a plain or a
- * twice-as-sharp screen). The browser picks the same copy for the preload as
- * for the tile, so it asks once.
+/**
+ * A published list's page: the shell with the words a chat shows for it, the
+ * list as JSON for the board, its first cards' pictures asked at once, and
+ * its title and first cards drawn in #root until the app takes over (audit
+ * WB27): in the list's words, as its preview speaks them.
  */
-export const PRELOAD_SIZES = "(max-width: 1199px) 52px, 64px";
+export function listPageHtml(
+  shell: string,
+  id: string,
+  data: StoredList,
+  asked: Asked,
+  section: SectionNames | null,
+  origin: string = PICTURES_ORIGIN,
+): string {
+  const list = listPayload(id, data);
+  const locale = listLocale(data, asked);
+  const meta = listMeta(SITE_HOST, id, data, locale, section);
+  const words = translatorFor(data.translations, data.names, locale);
+  const page = withFirstPaint(shell, listFirstPaint(list, words, isEditorialList(data), origin));
+  return renderPage(
+    page,
+    meta,
+    { kind: "list", list },
+    cardPreloads(list.items, origin, list.tiers.length),
+  );
+}
 
 /**
  * The first cards' pictures, asked for as the page arrives instead of after
@@ -479,10 +500,18 @@ export const PRELOAD_SIZES = "(max-width: 1199px) 52px, 64px";
  * check the first picture waited 0.25 s on a computer and 0.5 s on a phone for
  * the scripts. Only the list's own copies: their srcset is the tile's, word
  * for word, at the pictures' own site as the page asks there (publicMedia.ts).
- * No href, so a browser that reads no imagesrcset asks for nothing.
+ * No href, so a browser that reads no imagesrcset asks for nothing. Given the
+ * list's tier count, in the order a new reader's board shows them, the
+ * author's rows first, which are the ones the page draws first (audit WB27).
  */
-export function cardPreloads(items: readonly unknown[], origin = PICTURES_ORIGIN): string[] {
-  const stored = items
+export function cardPreloads(
+  items: readonly unknown[],
+  origin = PICTURES_ORIGIN,
+  tierCount?: number,
+): string[] {
+  const shown =
+    tierCount === undefined ? items : boardOrder(items, tierCount).map((at) => items[at]);
+  const stored = shown
     .map((item) => {
       const url = (item as { imageUrl?: unknown } | null)?.imageUrl;
       return typeof url === "string" ? storedPublicMedia(url) : null;

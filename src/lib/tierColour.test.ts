@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as firstPaint from "../../functions/src/firstPaint";
 import { paletteCss } from "./palette";
 import {
   B_LIGHT,
@@ -99,6 +100,31 @@ describe("small words on a band (Codex AU13, Android AD25)", () => {
     for (const source of ["matcha", "peach", "sky", 280] as const) {
       const css = paletteCss(source);
       expect(css, String(source)).not.toMatch(/--(on-band|band-words|words-|band-light|tier-)/);
+    }
+  });
+});
+
+// The list page's first paint (functions/src/firstPaint.ts) keeps a copy: its bands are the board's.
+describe("the list page's first paint", () => {
+  it("colours a band and its words as the board does", () => {
+    const colours = [
+      ...Object.values(DEFAULTS).flatMap(({ light, dark }) => [light, dark]),
+      OLD_B_LIGHT,
+      "#a98b1f",
+      "#F2E36B",
+      "#2B3A8C",
+      "#3A2A60",
+      "#000000",
+      "#FFFFFF",
+      "#808080",
+    ];
+    for (const colour of colours) {
+      expect(firstPaint.shownLight(colour), colour).toBe(shownLight(colour));
+      for (const letter of [ON_BAND, DARK_LETTER]) {
+        expect(firstPaint.smallTextOn(colour, letter), `${colour} ${letter}`).toBe(
+          smallTextOn(colour, letter),
+        );
+      }
     }
   });
 });
