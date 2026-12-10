@@ -306,6 +306,10 @@ export const en = {
     uploading: { one: "Uploading {n}…", other: "Uploading {n}…" },
     webPictureSignIn: "Sign in to add this image from the web.",
     webPictureCopy: "We’ll save a copy to your account.",
+    // Before the picker opens for a guest's Upload images (audit WU08).
+    uploadSignIn: "Sign in to add your own pictures.",
+    uploadSignInCopy: "They’re kept in your account.",
+    cancel: "Cancel",
     pictureSignIn: "Sign in to add your own pictures; they live in your account.",
     pictureNotImage: "{name} is not a picture.",
     pictureTooBig: "{name} is too big even after shrinking.",
@@ -351,6 +355,20 @@ export const en = {
       "Web search is used up for today. The catalogues still answer; tomorrow it’s everywhere again.",
     webOff: "Web search is off for now. The catalogues still answer.",
     pictureUploadLimit: "You’ve added a lot of pictures today. Try again tomorrow.",
+    // Several own pictures cut to today's limit, counted by the number chosen (two or more, audit BU16).
+    uploadedSome: {
+      one: "Added {added} of {n} picture. That’s the limit for today.",
+      other: "Added {added} of {n} pictures. That’s the limit for today.",
+    },
+    uploadedNoneLimit: {
+      one: "The picture wasn’t added. That’s the limit for today.",
+      other: "None of the {n} pictures were added. That’s the limit for today.",
+    },
+    // {reason}: why the ones that fit today did not go up, as a single picture's failure says it.
+    uploadedNone: {
+      one: "The picture wasn’t added. {reason}",
+      other: "None of the {n} pictures were added. {reason}",
+    },
     pictureDailyLimit:
       "That’s all the web pictures for today. Pick one from a catalogue or upload your own.",
     kinds: {
@@ -1341,8 +1359,8 @@ export const en = {
       "Asks only about cards that could still change tier. Nearly the same tiers in far fewer duels.",
     smartShort: "Best tiers, fewer duels",
     swiss: "Losers stay",
-    swissLine: "Everyone plays every round. Slower, best for filling tiers.",
-    swissShort: "Everyone plays every round",
+    swissLine: "Round after round. Slower, best for filling tiers.",
+    swissShort: "Round after round · fine tiers",
     hill: "King of the hill",
     hillLine: "The winner stays and meets the next card. Quick; tiers come out rough.",
     hillShort: "Winner stays · rough tiers",

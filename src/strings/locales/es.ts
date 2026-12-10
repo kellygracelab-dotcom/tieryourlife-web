@@ -312,6 +312,9 @@ const es: Translation = {
     uploading: { other: "Subiendo {n}…" },
     webPictureSignIn: "Inicia sesión para añadir esta imagen de internet.",
     webPictureCopy: "Guardaremos una copia en tu cuenta.",
+    uploadSignIn: "Inicia sesión para añadir tus propias imágenes.",
+    uploadSignInCopy: "Se guardan en tu cuenta.",
+    cancel: "Cancelar",
     pictureSignIn: "Inicia sesión para añadir tus propias imágenes; se guardan en tu cuenta.",
     pictureNotImage: "{name} no es una imagen.",
     pictureTooBig: "{name} es demasiado grande incluso después de reducirla.",
@@ -354,6 +357,9 @@ const es: Translation = {
       "La búsqueda web de hoy se agotó. Los catálogos siguen buscando; mañana, otra vez en todas partes.",
     webOff: "La búsqueda web está desactivada por ahora. Los catálogos siguen buscando.",
     pictureUploadLimit: "Hoy agregaste muchas imágenes. Vuelve a intentarlo mañana.",
+    uploadedSome: { other: "Imágenes añadidas: {added} de {n}. Es el límite de hoy." },
+    uploadedNoneLimit: { other: "No se añadió ninguna de las {n} imágenes. Es el límite de hoy." },
+    uploadedNone: { other: "No se añadió ninguna de las {n} imágenes. {reason}" },
     pictureDailyLimit:
       "Ya no quedan imágenes de la web por hoy. Elige una de un catálogo o sube la tuya.",
     kinds: {
@@ -1427,8 +1433,8 @@ const es: Translation = {
       "Solo pregunta por las tarjetas que aún podrían cambiar de nivel. Casi los mismos niveles con muchos menos duelos.",
     smartShort: "Mejores niveles, menos duelos",
     swiss: "Nadie queda fuera",
-    swissLine: "Todas juegan cada ronda. Más lento, lo mejor para llenar los niveles.",
-    swissShort: "Todos juegan cada ronda",
+    swissLine: "Ronda tras ronda. Más lento, lo mejor para llenar los niveles.",
+    swissShort: "Ronda tras ronda · niveles precisos",
     hill: "Rey de la colina",
     hillLine:
       "La ganadora se queda y se enfrenta a la siguiente tarjeta. Rápido; los niveles salen aproximados.",

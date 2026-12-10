@@ -835,7 +835,7 @@ describe("AddCardBox", () => {
     const png = (name: string) => new File(["x"], name, { type: "image/png" });
     await userEvent.upload(picker, [png("a.png"), png("b.png"), png("c.png")]);
     expect(
-      await screen.findByText("You’ve added a lot of pictures today. Try again tomorrow."),
+      await screen.findByText("None of the 3 pictures were added. That’s the limit for today."),
     ).toBeInTheDocument();
     expect(askUploads).toHaveBeenCalledTimes(1);
     expect(askUploads).toHaveBeenCalledWith(3);
@@ -843,7 +843,7 @@ describe("AddCardBox", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("sends the first pictures that still fit today, and says why the rest did not go", async () => {
+  it("sends the first pictures that still fit today, and says how many went in and why not the rest", async () => {
     const upload = vi.fn<Upload>(async (file) => ({
       pictureId: file.name,
       previewUrl: `https://dl/${file.name}`,
@@ -854,10 +854,94 @@ describe("AddCardBox", () => {
     const png = (name: string) => new File(["x"], name, { type: "image/png" });
     await userEvent.upload(picker, [png("a.png"), png("b.png"), png("c.png")]);
     expect(
-      await screen.findByText("You’ve added a lot of pictures today. Try again tomorrow."),
+      await screen.findByText("Added 2 of 3 pictures. That’s the limit for today."),
     ).toBeInTheDocument();
     expect(upload.mock.calls.map(([file]) => file.name)).toEqual(["a.png", "b.png"]);
     expect(dispatch).toHaveBeenCalledTimes(2);
+  });
+
+  // Audit BU16: the result of a selection cut to today's limit counts what actually went in.
+  it("partialBatchReportsActualUploadedFiles", async () => {
+    let refuse = false;
+    const upload = vi.fn<Upload>(async (file) => {
+      if (refuse) throw new PictureRefused("upload");
+      return { pictureId: file.name, previewUrl: `https://dl/${file.name}` };
+    });
+    const askUploads = vi.fn(async () => 1);
+    const { dispatch } = setup({ find: async () => page([]), upload, askUploads });
+    const picker = document.querySelector<HTMLInputElement>("input[type='file']")!;
+    const png = (name: string) => new File(["x"], name, { type: "image/png" });
+
+    await userEvent.upload(picker, [png("a.png"), png("b.png"), png("c.png")]);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Added 1 of 3 pictures. That’s the limit for today.",
+    );
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls.map(([file]) => file.name)).toEqual(["a.png"]);
+
+    // The one picture that fit is refused: nothing went in, and the line says so with why.
+    refuse = true;
+    await userEvent.upload(picker, [png("d.png"), png("e.png"), png("f.png")]);
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "None of the 3 pictures were added. d.png could not be uploaded. Try again.",
+      ),
+    );
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls.map(([file]) => file.name)).toEqual(["a.png", "d.png"]);
+  });
+
+  // Audit WU08: a guest reads that their own pictures need an account before the picker opens.
+  it("guestKnowsUploadRequirementBeforePicker", async () => {
+    const opened = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    const dispatch = vi.fn<(action: EditorAction) => void>();
+    const signIn = vi.fn(async () => ({ kind: "cancelled" as const }));
+    render(
+      <SessionContext.Provider
+        value={{ account: GUEST, signIn, signOut: async () => {}, refresh: () => {} }}
+      >
+        <AddCardBox
+          items={[]}
+          category="anime"
+          dispatch={dispatch}
+          find={async () => page([])}
+          upload={vi.fn<Upload>()}
+        />
+      </SessionContext.Provider>,
+    );
+    const button = screen.getByRole("button", { name: "Upload images" });
+    await userEvent.click(button);
+    const prompt = screen.getByRole("dialog", { name: "Sign in to add your own pictures." });
+    expect(within(prompt).getByText("They’re kept in your account.")).toBeVisible();
+    expect(opened).not.toHaveBeenCalled();
+
+    // Cancel: as it was, the focus back on Upload images, and no picker, no sign-in.
+    await userEvent.click(within(prompt).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button).toHaveFocus();
+    expect(opened).not.toHaveBeenCalled();
+    expect(signIn).not.toHaveBeenCalled();
+
+    // A card by its name needs no account.
+    const field = screen.getByRole("textbox", { name: "Add a card" });
+    fireEvent.change(field, { target: { value: "Totoro" } });
+    fireEvent.submit(field.closest("form")!);
+    expect(dispatch).toHaveBeenCalledWith({ type: "addItem", title: "Totoro", imageUrl: null });
+
+    // Sign in from the prompt asks for the account; the picker waits for the next press.
+    await userEvent.click(button);
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(signIn).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it("opens the picker at once for an account", async () => {
+    const opened = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    setup({ find: async () => page([]) });
+    await userEvent.click(screen.getByRole("button", { name: "Upload images" }));
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("names a single picture with the words typed for it, and leaves several unnamed", async () => {

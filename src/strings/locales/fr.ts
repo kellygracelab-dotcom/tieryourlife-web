@@ -320,6 +320,9 @@ const fr: Translation = {
     uploading: { other: "Envoi de {n}…" },
     webPictureSignIn: "Connectez-vous pour ajouter cette image du Web.",
     webPictureCopy: "Nous en enregistrerons une copie dans votre compte.",
+    uploadSignIn: "Connectez-vous pour ajouter vos propres images.",
+    uploadSignInCopy: "Elles sont conservées dans votre compte.",
+    cancel: "Annuler",
     pictureSignIn:
       "Connectez-vous pour ajouter vos propres images ; elles restent dans votre compte.",
     pictureNotImage: "{name} n’est pas une image.",
@@ -362,6 +365,11 @@ const fr: Translation = {
       "La recherche sur le web est épuisée pour aujourd’hui. Les catalogues cherchent toujours ; demain, partout à nouveau.",
     webOff: "La recherche sur le web est coupée pour l’instant. Les catalogues cherchent toujours.",
     pictureUploadLimit: "Vous avez ajouté beaucoup d’images aujourd’hui. Réessayez demain.",
+    uploadedSome: { other: "Images ajoutées : {added} sur {n}. C’est la limite pour aujourd’hui." },
+    uploadedNoneLimit: {
+      other: "Aucune des {n} images n’a été ajoutée. C’est la limite pour aujourd’hui.",
+    },
+    uploadedNone: { other: "Aucune des {n} images n’a été ajoutée. {reason}" },
     pictureDailyLimit:
       "C’est tout pour les images du web aujourd’hui. Choisissez-en une dans un catalogue ou importez la vôtre.",
     kinds: {
@@ -1450,8 +1458,8 @@ const fr: Translation = {
       "Ne demande que les cartes qui pourraient encore changer de rang. Presque les mêmes rangs en bien moins de duels.",
     smartShort: "Meilleurs rangs, moins de duels",
     swiss: "Personne n’est éliminé",
-    swissLine: "Tout le monde joue à chaque manche. Plus long, idéal pour remplir les rangs.",
-    swissShort: "Tout le monde joue chaque manche",
+    swissLine: "Manche après manche. Plus long, idéal pour remplir les rangs.",
+    swissShort: "Manche après manche · rangs précis",
     hill: "Roi de la colline",
     hillLine:
       "La gagnante reste et affronte la carte suivante. Rapide ; les rangs restent approximatifs.",

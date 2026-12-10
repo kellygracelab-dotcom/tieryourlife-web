@@ -312,6 +312,9 @@ const ptBR: Translation = {
     uploading: { other: "Enviando {n}…" },
     webPictureSignIn: "Entre para adicionar esta imagem da internet.",
     webPictureCopy: "Vamos salvar uma cópia na sua conta.",
+    uploadSignIn: "Entre para adicionar suas próprias imagens.",
+    uploadSignInCopy: "Elas ficam na sua conta.",
+    cancel: "Cancelar",
     pictureSignIn: "Entre para adicionar suas próprias imagens; elas ficam na sua conta.",
     pictureNotImage: "{name} não é uma imagem.",
     pictureTooBig: "{name} é grande demais, mesmo depois de reduzida.",
@@ -353,6 +356,11 @@ const ptBR: Translation = {
       "A busca na web acabou por hoje. Os catálogos continuam buscando; amanhã, em tudo de novo.",
     webOff: "A busca na web está desligada por enquanto. Os catálogos continuam buscando.",
     pictureUploadLimit: "Você adicionou muitas imagens hoje. Tente de novo amanhã.",
+    uploadedSome: { other: "Imagens adicionadas: {added} de {n}. Esse é o limite de hoje." },
+    uploadedNoneLimit: {
+      other: "Nenhuma das {n} imagens foi adicionada. Esse é o limite de hoje.",
+    },
+    uploadedNone: { other: "Nenhuma das {n} imagens foi adicionada. {reason}" },
     pictureDailyLimit:
       "Acabaram as imagens da web por hoje. Escolha uma de um catálogo ou envie a sua.",
     kinds: {
@@ -1416,8 +1424,8 @@ const ptBR: Translation = {
       "Pergunta só pelos cartões que ainda podem mudar de nível. Quase os mesmos níveis com bem menos duelos.",
     smartShort: "Melhores níveis, menos duelos",
     swiss: "Ninguém sai",
-    swissLine: "Todos jogam todas as rodadas. Mais lento, melhor para preencher os níveis.",
-    swissShort: "Todos jogam todas as rodadas",
+    swissLine: "Rodada após rodada. Mais lento, melhor para preencher os níveis.",
+    swissShort: "Rodada após rodada · níveis precisos",
     hill: "Rei da colina",
     hillLine: "O vencedor fica e enfrenta o próximo cartão. Rápido; os níveis saem aproximados.",
     hillShort: "O vencedor fica · níveis aproximados",

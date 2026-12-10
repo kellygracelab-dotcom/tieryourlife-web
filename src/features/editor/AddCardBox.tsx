@@ -46,7 +46,8 @@ import { moreLimitText, searchLimitText } from "../../lib/searchLimit";
 import { PasteBox, PasteNote, type PasteOutcome } from "./PasteBox";
 import type { FindPictureBatch } from "./pasteBatch";
 import { scopeName, scopesFrom, sourcesOf } from "./pictureNames";
-import { WebPictureSignIn } from "./WebPictureSignIn";
+import { WebPictureSignIn } from "../tierboard/WebPictureSignIn";
+import { useUploadSignIn } from "../tierboard/useUploadSignIn";
 import { PictureTile } from "./PictureTile";
 import { ownPicture, pictureFromLink, picturePicked } from "../../lib/usageEvents";
 
@@ -128,6 +129,19 @@ export function pictureFailureText(name: string, failure: unknown): string {
     default:
       return fill(strings.new.pictureFailed, { name });
   }
+}
+
+/**
+ * A selection of own pictures cut to what is left today, once its uploads
+ * have settled: the number that went in of the number chosen, never only that
+ * the day is full (audit BU16). With none in, a picture that fit but failed
+ * says why; a single picture keeps the plain line.
+ */
+function limitOutcomeText(added: number, chosen: number, failure: string | null): string {
+  if (chosen <= 1) return failure ?? strings.new.pictureUploadLimit;
+  if (added > 0) return fill(plural(strings.new.uploadedSome, chosen), { added });
+  if (failure === null) return plural(strings.new.uploadedNoneLimit, chosen);
+  return fill(plural(strings.new.uploadedNone, chosen), { reason: failure });
 }
 
 /** A refused picture from a link as the draft says it, and what the draft offers beside. */
@@ -215,6 +229,13 @@ export function AddCardBox({
   // Escape is a change of mind: it empties the field as well (Danylo, 25.11).
   const [open, setOpen] = useState(true);
   const picker = useRef<HTMLInputElement>(null);
+  const uploadArea = useRef<HTMLDivElement>(null);
+  // A guest learns that their own pictures need an account before the picker opens (audit WU08).
+  const {
+    choose: choosePictures,
+    prompt: uploadSignIn,
+    asking: askingToSignIn,
+  } = useUploadSignIn(() => picker.current?.click());
   const field = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLDivElement>(null);
   const searchFormId = useId();
@@ -252,15 +273,17 @@ export function AddCardBox({
   const web = scope === "all" && everywhere === name;
   const { state: found, more, retry } = usePictures(words, scope, web, find);
   const showing = open && (draft !== null || name.length > 0);
+  // A prompt over the answers is not a press elsewhere: they stay for its dismissal.
+  const prompting = webTrigger !== null || askingToSignIn;
   useEffect(() => {
-    if (!showing || webTrigger !== null) return;
+    if (!showing || prompting) return;
     const away = (event: PointerEvent) => {
       if (!(event.target instanceof Node) || !searchBox.current?.contains(event.target))
         setOpen(false);
     };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
-  }, [showing, webTrigger]);
+  }, [showing, prompting]);
 
   // The draft's picture is kept once it is asked for: a link a moment after
   // it stops changing, a file of one's own at once. The latest ways are used,
@@ -362,7 +385,11 @@ export function AddCardBox({
       try {
         fit = await askUploads(chosen.length);
       } catch (failure) {
-        setNote(pictureFailureText(chosen[0]?.name ?? "", failure));
+        setNote(
+          failure instanceof PictureRefused && failure.reason === "uploadLimit"
+            ? limitOutcomeText(0, files.length, null)
+            : pictureFailureText(chosen[0]?.name ?? "", failure),
+        );
         return;
       }
     }
@@ -371,6 +398,9 @@ export function AddCardBox({
     setUploading(rest.length + 1);
     const typedName = rest.length === 0 && linkTyped === null ? name : "";
     const nameFor = (file: File) => (namedFromFiles ? nameOfFile(file) : typedName);
+    // What a selection cut to today's limit says at the end: how many went in, and why not more.
+    let added = 0;
+    let lastFailure: string | null = null;
     /** Whether to go on: a guest who would not sign in has said no to all of them. */
     const take = async (file: File, picture: Promise<UploadedPicture>) => {
       try {
@@ -384,10 +414,12 @@ export function AddCardBox({
           ...(beforeExisting && { beforeExisting }),
         });
         ownPicture();
+        added += 1;
         if (typedName !== "" && !namedFromFiles) setTyped("");
         return true;
       } catch (failure) {
-        setNote(pictureFailureText(file.name, failure));
+        lastFailure = pictureFailureText(file.name, failure);
+        setNote(lastFailure);
         return !(failure instanceof PictureRefused && failure.reason === "signIn");
       } finally {
         setUploading((n) => n - 1);
@@ -401,7 +433,7 @@ export function AddCardBox({
         if (!(await take(item, result))) break;
       }
     }
-    if (fit < chosen.length) setNote(strings.new.pictureUploadLimit);
+    if (fit < chosen.length) setNote(limitOutcomeText(added, files.length, lastFailure));
     setUploading(0);
   };
   const onFiles = (event: ChangeEvent<HTMLInputElement>) => {
@@ -585,7 +617,7 @@ export function AddCardBox({
   const added = new Set(items.map((item) => item.key));
   const sources = found.status === "ready" ? sourcesOf(found.items) : null;
   const uploadAction = (
-    <div className="cards__upload" title={strings.new.upload}>
+    <div ref={uploadArea} className="cards__upload" title={strings.new.upload}>
       <input
         ref={picker}
         type="file"
@@ -598,7 +630,7 @@ export function AddCardBox({
       <Button
         variant={inSheet ? "text" : "tonal"}
         icon="upload"
-        onClick={() => picker.current?.click()}
+        onClick={() => choosePictures(uploadArea.current?.querySelector("button") ?? null)}
         disabled={uploading > 0}
       >
         {uploading > 0 ? plural(strings.new.uploading, uploading) : strings.new.upload}
@@ -885,6 +917,7 @@ export function AddCardBox({
           }}
         />
       )}
+      {uploadSignIn}
       {!inSheet && pasteAction}
       {pasted !== null && (
         <PasteNote

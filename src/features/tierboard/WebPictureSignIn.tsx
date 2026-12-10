@@ -5,14 +5,27 @@ import { Icon } from "../../ui/Icon";
 import { Button } from "../../ui/Button";
 import { useModal } from "../../ui/useModal";
 
+/**
+ * What a guest reads before something that needs an account: a picture from
+ * the web (#361), or their own pictures before the device's picker opens
+ * (audit WU08). Centred on what asked on a computer, a sheet from the bottom
+ * on a phone; closing it hands the focus back to the button that asked.
+ */
 export function WebPictureSignIn({
   trigger,
   onClose,
   onSignIn,
+  title: heading = strings.new.webPictureSignIn,
+  body: line = strings.new.webPictureCopy,
+  cancel = false,
 }: {
   trigger: HTMLButtonElement;
   onClose: () => void;
   onSignIn: () => void;
+  title?: string;
+  body?: string;
+  /** A Cancel beside Sign in, for a prompt that stands before the person's own choice. */
+  cancel?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
@@ -84,12 +97,13 @@ export function WebPictureSignIn({
         }}
       >
         <h2 tabIndex={-1} id={title} className="dialog__title">
-          {strings.new.webPictureSignIn}
+          {heading}
         </h2>
         <p id={body} className="dialog__body">
-          {strings.new.webPictureCopy}
+          {line}
         </p>
         <div className="dialog__actions">
+          {cancel && <Button onClick={onClose}>{strings.new.cancel}</Button>}
           <Button variant="filled" onClick={onSignIn}>
             {strings.nav.signIn}
           </Button>
