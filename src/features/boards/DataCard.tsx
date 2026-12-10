@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router";
-import { currentLocale, fill, plural, strings } from "../../strings";
+import { formatLocale, fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
@@ -11,7 +11,7 @@ import { useBoards } from "./useBoards";
 
 /** The day and time the reader's language writes them. */
 const whenOf = (at: number): string =>
-  new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium", timeStyle: "short" }).format(
+  new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(at),
   );
 

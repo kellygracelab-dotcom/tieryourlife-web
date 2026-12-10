@@ -1,6 +1,6 @@
 import { rowsOf, type ReaderRanking } from "../../api/community";
-import type { PublishedItem, PublishedTier } from "../../api/types";
-import { currentLocale, strings } from "../../strings";
+import { givenAuthorName, type PublishedItem, type PublishedTier } from "../../api/types";
+import { formatLocale, strings } from "../../strings";
 
 /**
  * The readers' rankings worth a row. The site's own /r/ rankings share the
@@ -26,12 +26,16 @@ export const bylineName = (name: string | null | undefined): string =>
   name?.trim() || strings.rankings.author;
 
 /**
- * A reader's name as a row says it, or null for nobody named: the backend
- * writes its own English "Anonymous" for a reader without a name.
+ * A reader's name as a row says it, or null for nobody named, which the row
+ * says in the reader's language. The backend's English "Anonymous" for a
+ * reader without a name comes marked `authorNameMissing`; without the mark it
+ * is a name somebody chose, and stays (audit BU12).
  */
-export function readerName(name: string): string | null {
-  const said = name.trim();
-  return said === "" || said === "Anonymous" ? null : said;
+export function readerName(
+  ranking: Pick<ReaderRanking, "authorName" | "authorNameMissing">,
+): string | null {
+  const said = givenAuthorName(ranking).trim();
+  return said === "" ? null : said;
 }
 
 /** A reader's ranking chosen to look at, kept in the page's history entry. */
@@ -152,5 +156,5 @@ export function placedOn(when: number, now: number = Date.now()): string {
   const days = Math.round((startOfDay(now) - startOfDay(when)) / DAY);
   if (days <= 0) return strings.rankings.today;
   if (days === 1) return strings.rankings.yesterday;
-  return new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium" }).format(new Date(when));
+  return new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium" }).format(new Date(when));
 }

@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, LOCALES, type Locale } from "../lib/locale";
+import { DEFAULT_LOCALE, formatLocaleFor, LOCALES, type Locale } from "../lib/locale";
 import { en } from "./en";
 
 /**
@@ -55,10 +55,19 @@ type PartialDeep<T> =
 export let strings: Strings = en;
 
 let locale: Locale = DEFAULT_LOCALE;
+let formats: string = DEFAULT_LOCALE;
 let numbers = new Intl.NumberFormat(DEFAULT_LOCALE);
 let rules = new Intl.PluralRules(DEFAULT_LOCALE);
 
 export const currentLocale = (): Locale => locale;
+
+/**
+ * The tag dates, times and numbers are written in: the page's language with
+ * the browser's region and digits when the browser speaks that language,
+ * "en-GB" on an English page in Britain (lib/locale formatLocaleFor). The
+ * words, plurals among them, stay currentLocale()'s.
+ */
+export const formatLocale = (): string => formats;
 
 /** Every language but English is a file of its own, fetched only by the people who read it. */
 const files = import.meta.glob<{ default: Translation }>("./locales/*.ts");
@@ -97,22 +106,32 @@ export function overlay<T>(base: T, over: unknown): T {
   return result as T;
 }
 
-export function setStrings(next: Locale, translation: Translation | null): void {
+export function setStrings(
+  next: Locale,
+  translation: Translation | null,
+  formatsIn: string = next,
+): void {
   locale = next;
-  numbers = new Intl.NumberFormat(next);
+  formats = formatsIn;
+  numbers = new Intl.NumberFormat(formatsIn);
   rules = new Intl.PluralRules(next);
   strings = translation === null ? en : overlay<Strings>(en, translation);
 }
 
-/** Fetches a language's dictionary and makes it the one in use. English needs no fetching. */
-export async function loadStrings(next: Locale): Promise<void> {
+/**
+ * Fetches a language's dictionary and makes it the one in use. English needs
+ * no fetching. `wanted`, the browser's languages, lends dates and numbers
+ * its region when it speaks the language that loaded.
+ */
+export async function loadStrings(next: Locale, wanted: readonly string[] = []): Promise<void> {
+  const english = () => setStrings(DEFAULT_LOCALE, null, formatLocaleFor(DEFAULT_LOCALE, wanted));
   const load = files[`./locales/${next}.ts`];
-  if (next === DEFAULT_LOCALE || load === undefined) return setStrings(DEFAULT_LOCALE, null);
+  if (next === DEFAULT_LOCALE || load === undefined) return english();
   try {
-    setStrings(next, (await load()).default);
+    setStrings(next, (await load()).default, formatLocaleFor(next, wanted));
   } catch {
     // A dictionary that would not come is no reason to show nothing.
-    setStrings(DEFAULT_LOCALE, null);
+    english();
   }
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ReportReason, ReportRequest, SubjectTarget } from "../../api/community";
 import { errorOf } from "../../api/errors";
+import { givenAuthorName } from "../../api/types";
 import { isEditorial } from "../../lib/editorial";
 import { fill, strings } from "../../strings";
 import { sayOnTheSite } from "../../ui/siteNotice";
@@ -19,6 +20,8 @@ export interface Reportable {
   title: string;
   authorUid: string;
   authorName: string;
+  /** The backend's "Anonymous" stands for a name never given (types.ts givenAuthorName). */
+  authorNameMissing?: boolean;
   anonymous?: boolean;
 }
 
@@ -66,7 +69,7 @@ function authorOf(what: What): { uid: string; name: string } | null {
   // An editorial list has no author to hide, and a snapshot without the uid nobody to hide by.
   return isEditorial(list) || list.authorUid === ""
     ? null
-    : { uid: list.authorUid, name: list.authorName };
+    : { uid: list.authorUid, name: givenAuthorName(list).trim() || strings.profile.someone };
 }
 
 /** The dialog's words for what is reported; a list's are the dialog's own. */

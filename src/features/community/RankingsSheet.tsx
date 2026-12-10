@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { ReaderRanking } from "../../api/community";
 import type { PublishedList } from "../../api/types";
 import { isEditorial } from "../../lib/editorial";
-import { currentLocale, fill, strings } from "../../strings";
+import { formatLocale, fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Skeleton } from "../../ui/Skeleton";
@@ -154,7 +154,7 @@ function likeTroubleText(trouble: LikeTrouble, now?: number): string {
       return trouble.until === null
         ? strings.new.failedBanned
         : fill(strings.new.failedBannedUntil, {
-            date: new Intl.DateTimeFormat(currentLocale(), { dateStyle: "long" }).format(
+            date: new Intl.DateTimeFormat(formatLocale(), { dateStyle: "long" }).format(
               trouble.until,
             ),
           });
@@ -259,8 +259,10 @@ export function RankingsSheet({
   const signedIn = account?.kind === "signedIn";
   // The first row's name, as the app gives it (20.11.2026): the house's lists
   // are TierYourLife's, with the app's mark; one with no name is Anonymous.
+  // An author who never gave a name is Someone, like a reader (audit BU12).
   const house = isEditorial(list);
-  const unnamed = !house && list.authorName.trim() === "";
+  const missing = !house && list.authorNameMissing === true;
+  const unnamed = !house && !missing && list.authorName.trim() === "";
   // A list its author placed nothing on is nobody's ranking: its row would
   // show an empty board (the Designer's rule, 20.11.2026; the app's too).
   const authorRow = list.items.some((item) => item.tierIndex != null);
@@ -326,7 +328,9 @@ export function RankingsSheet({
           {/* The author's arrangement is the list's own, drawn from it. */}
           {authorRow && (
             <Row
-              name={house ? "TierYourLife" : unnamed ? strings.rankings.anonymous : list.authorName}
+              name={
+                house ? "TierYourLife" : unnamed ? strings.rankings.anonymous : readerName(list)
+              }
               photoUrl={house || unnamed ? null : list.authorPhotoUrl}
               mark={house}
               when={list.updatedAt}
@@ -341,7 +345,7 @@ export function RankingsSheet({
             <li className="rankings__divider" role="separator" />
           )}
           {state.rankings.map((ranking) => {
-            const name = readerName(ranking.authorName);
+            const name = readerName(ranking);
             const gone = state.gone.includes(ranking.uid);
             const troubled = trouble !== null && trouble.uid === ranking.uid;
             return (

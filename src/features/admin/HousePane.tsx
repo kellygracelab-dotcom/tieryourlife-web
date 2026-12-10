@@ -16,7 +16,7 @@ import {
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { useResource } from "../../lib/useResource";
 import { useWidthClass } from "../../lib/useWidthClass";
-import { currentLocale, fill, plural, strings } from "../../strings";
+import { formatLocale, fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
@@ -92,7 +92,7 @@ type Picking = { kind: "publish" } | { kind: "replace"; list: ListSummary };
 const hrefOf = (id: string) => `/l/${encodeURIComponent(id)}`;
 
 const dayOf = (millis: number) =>
-  new Intl.DateTimeFormat(currentLocale(), { day: "numeric", month: "short" }).format(millis);
+  new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short" }).format(millis);
 
 /** Where a list is filed, as far as this page knows: its section, and its topic when it has one. */
 function placeOf(list: ListSummary, sections: readonly Section[]): string[] {

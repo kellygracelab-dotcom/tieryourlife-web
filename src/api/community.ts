@@ -106,6 +106,8 @@ export function unfollowAuthor(
 export interface ReaderRanking {
   uid: string;
   authorName: string;
+  /** True only when the reader gave no name and authorName is the backend's stand-in (types.ts givenAuthorName). */
+  authorNameMissing?: boolean;
   authorPhotoUrl: string | null;
   arrangement: (number | null)[];
   /**
@@ -166,6 +168,7 @@ export function readerRankingOf(value: unknown): ShownRanking | null {
   return {
     uid: value.uid,
     authorName: typeof value.authorName === "string" ? value.authorName : "",
+    ...(value.authorNameMissing === true ? { authorNameMissing: true } : {}),
     authorPhotoUrl:
       typeof value.authorPhotoUrl === "string" && value.authorPhotoUrl !== ""
         ? value.authorPhotoUrl

@@ -7,7 +7,7 @@ vi.mock("../lib/firebase", async (original) => ({
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, type InitialEntry } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RankingsPage, ReaderRanking } from "../api/community";
 import { ApiFailure } from "../api/errors";
 import type { PublishedList } from "../api/types";
@@ -17,6 +17,9 @@ import { useHiddenStoreForTests } from "../features/community/useHidden";
 import { itemsIn, rankedTiers } from "../features/boards/model";
 import { boards } from "../features/boards/owners";
 import { memoryStore } from "../lib/storage";
+import { setStrings, strings } from "../strings";
+import ru from "../strings/locales/ru";
+import uk from "../strings/locales/uk";
 
 const mocks = vi.hoisted(() => ({
   loadList: vi.fn<(id: string) => Promise<PublishedList>>(),
@@ -514,7 +517,8 @@ describe("ListPage rankings", () => {
       rankings: [
         reader("u1x", "", { authorPhotoUrl: "" }),
         reader("u2x", "   "),
-        reader("u3x", "Anonymous"),
+        // The backend's stand-in for no name, marked so (audit BU12).
+        reader("u3x", "Anonymous", { authorNameMissing: true }),
         reader("u4x", "😀 emoji"),
         reader("u5x", "lost face", { authorPhotoUrl: "https://lh3.example/expired" }),
       ],
@@ -1149,6 +1153,64 @@ describe("ListPage: showing one's ranking to others", () => {
     expect(within(board).getByRole("list", { name: "Best" })).toHaveTextContent(/Heat.*The Witch/);
     // What they left out, their own card too, waits unranked under the board.
     expect(document.body).toHaveTextContent("Tenet");
+  });
+
+  // Audit BU12: the backend's English "Anonymous" for a name never given comes
+  // marked authorNameMissing and is said in the reader's language; a person
+  // who chose the name Anonymous keeps it, and so does everybody else.
+  describe("unnamedRankingLocalizesWithoutRenamingRealAuthor", () => {
+    afterEach(() => setStrings("en", null));
+
+    for (const [locale, translation, someone] of [
+      ["ru", ru, "Кто-то"],
+      ["uk", uk, "Хтось"],
+    ] as const) {
+      it(`says ${someone} for a missing name in ${locale}, and keeps real names, Anonymous too`, async () => {
+        setStrings(locale, translation);
+        mocks.loadList.mockResolvedValue({
+          ...list,
+          authorName: "Anonymous",
+          authorNameMissing: true,
+        });
+        mocks.loadListRankings.mockResolvedValue({
+          rankings: [
+            reader("u3x", "Anonymous", { authorNameMissing: true }),
+            reader("u6x", "Anonymous"),
+            olena,
+          ],
+          nextCursor: null,
+        });
+        openAs();
+        await userEvent.click(await screen.findByLabelText(strings.list.more));
+        await userEvent.click(
+          screen.getByRole("button", { name: `${strings.rankings.title} · 12` }),
+        );
+        const sheet = screen.getByRole("dialog", { name: strings.rankings.title });
+        await within(sheet).findByRole("button", { name: /^olena/ });
+        expect(rowsOf(sheet)).toEqual([
+          `${someone} ${strings.rankings.author}`,
+          someone,
+          "Anonymous",
+          "olena",
+        ]);
+        // The page's own lines say no English stand-in either.
+        expect(document.querySelector(".byline")).not.toHaveTextContent("Anonymous");
+        expect(document.querySelector(".byline")).toHaveTextContent(strings.rankings.author);
+      });
+    }
+
+    it("keeps an author really called Anonymous on the list's page and in the sheet", async () => {
+      setStrings("ru", ru);
+      mocks.loadList.mockResolvedValue({ ...list, authorName: "Anonymous" });
+      mocks.loadListRankings.mockResolvedValue({ rankings: [olena], nextCursor: null });
+      openAs();
+      await userEvent.click(await screen.findByLabelText(strings.list.more));
+      await userEvent.click(screen.getByRole("button", { name: `${strings.rankings.title} · 12` }));
+      const sheet = screen.getByRole("dialog", { name: strings.rankings.title });
+      await within(sheet).findByRole("button", { name: /^olena/ });
+      expect(rowsOf(sheet)[0]).toBe(`Anonymous ${strings.rankings.author}`);
+      expect(document.querySelector(".byline")).toHaveTextContent("Anonymous");
+    });
   });
 
   it("names the author of an anonymous list Anonymous", async () => {

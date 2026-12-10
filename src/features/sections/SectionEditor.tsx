@@ -19,7 +19,7 @@ import { directionOf, LOCALE_NAMES, LOCALES } from "../../lib/locale";
 import { dataUrlOf, SECTION_PICTURE_MIN } from "../../lib/pictures";
 import type { KeyValueStore } from "../../lib/storage";
 import { useWidthClass } from "../../lib/useWidthClass";
-import { currentLocale, fill, strings } from "../../strings";
+import { formatLocale, fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { CoverAdjust } from "../../ui/CoverAdjust";
 import { SECTION_PREVIEWS } from "../../ui/focusPreviews";
@@ -152,7 +152,7 @@ function barText(trouble: Trouble, mode: SectionEditorProps["mode"]): string {
       return trouble.until === null
         ? strings.propose.banned
         : fill(strings.propose.bannedUntil, {
-            date: new Intl.DateTimeFormat(currentLocale(), { dateStyle: "long" }).format(
+            date: new Intl.DateTimeFormat(formatLocale(), { dateStyle: "long" }).format(
               trouble.until,
             ),
           });

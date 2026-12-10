@@ -1,4 +1,4 @@
-import { currentLocale, fill, plural, strings } from "../../strings";
+import { formatLocale, fill, plural, strings } from "../../strings";
 import { exportText } from "./exportText";
 
 /*
@@ -18,7 +18,7 @@ export function saveExport(
   const text = exportText(live, {
     header: strings.brand,
     exportedOn: fill(strings.export.exportedOn, {
-      date: new Intl.DateTimeFormat(currentLocale(), { dateStyle: "long" }).format(today),
+      date: new Intl.DateTimeFormat(formatLocale(), { dateStyle: "long" }).format(today),
     }),
     listCount: (n) => plural(strings.boards.count, n),
     rankedCount: (n) => plural(strings.boards.ranked, n),

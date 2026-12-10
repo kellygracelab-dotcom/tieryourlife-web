@@ -2,7 +2,7 @@ import { MediaImage } from "../ui/MediaImage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePageTitle } from "../app/pageTitle";
 import { Link, useLocation, useParams } from "react-router";
-import type { ListSummary } from "../api/types";
+import { givenAuthorName, type ListSummary } from "../api/types";
 import { useSession } from "../app/session";
 import { keepIntent, takeIntent } from "../features/community/afterSignIn";
 import { FollowButton } from "../features/community/FollowButton";
@@ -73,7 +73,7 @@ function AuthorProfile({
   // them; somebody known only by anonymous lists has no name at all.
   const known =
     (own ? account.displayName?.trim() : undefined) ||
-    first?.authorName.trim() ||
+    (first === undefined ? "" : givenAuthorName(first).trim()) ||
     hint?.name.trim() ||
     null;
   const photoUrl = own

@@ -1,5 +1,5 @@
 import type { ApiError } from "../../api/errors";
-import { currentLocale, fill, strings } from "../../strings";
+import { formatLocale, fill, strings } from "../../strings";
 
 /**
  * What a banned account is told when it ranks, as a publish ban is: when it
@@ -9,7 +9,7 @@ export function rankBanText(until: number | null): string {
   return until === null
     ? strings.rank.failedBanned
     : fill(strings.rank.failedBannedUntil, {
-        date: new Intl.DateTimeFormat(currentLocale(), { dateStyle: "long" }).format(until),
+        date: new Intl.DateTimeFormat(formatLocale(), { dateStyle: "long" }).format(until),
       });
 }
 

@@ -6,6 +6,7 @@ import {
   currentLocale,
   fill,
   formatCount,
+  formatLocale,
   loadStrings,
   overlay,
   plural,
@@ -119,6 +120,32 @@ describe("another language", () => {
     expect(merged.brand).toBe(en.brand);
     expect(merged.nav).toEqual(en.nav);
     expect("stranger" in merged).toBe(false);
+  });
+
+  // The words are the dictionary's, the digits and dates the browser's region's (audit WB25).
+  it("writes numbers the browser's regional way and keeps the dictionary's plural rules", async () => {
+    await loadStrings("en", ["en-GB", "en"]);
+    expect(currentLocale()).toBe("en");
+    expect(formatLocale()).toBe("en-GB");
+    await loadStrings("ar", ["ar-EG"]);
+    expect(currentLocale()).toBe("ar");
+    expect(formatLocale()).toBe("ar-EG");
+    const egypt = new Intl.NumberFormat("ar-EG").format(12345);
+    expect(formatCount(12345)).toBe(egypt);
+    expect(fill("{n}", { n: 12345 })).toBe(egypt);
+    // A language chosen in Settings that the browser does not speak: no borrowed region.
+    await loadStrings("de", ["en-GB"]);
+    expect(formatLocale()).toBe("de");
+    // Portuguese from Portugal reads the Brazilian dictionary, counted as Brazil counts.
+    await loadStrings("pt-BR", ["pt-PT"]);
+    expect(formatLocale()).toBe("pt-PT");
+    expect(currentLocale()).toBe("pt-BR");
+    expect(plural(strings.card.items, 0)).toBe(plural(strings.card.items, 1).replace("1", "0"));
+    // Without the browser's languages, the page's language alone, as before.
+    await loadStrings("ru");
+    expect(formatLocale()).toBe("ru");
+    setStrings("en", null);
+    expect(formatLocale()).toBe("en");
   });
 
   it("stays in English for a language that has no dictionary yet", async () => {

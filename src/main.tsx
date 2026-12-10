@@ -61,8 +61,10 @@ void boot({
       address.searchParams.delete(LOCALE_PARAM);
       window.history.replaceState(window.history.state, "", address);
     }
+    // The browser's languages lend dates and numbers their region (audit WB25).
     await loadStrings(
       pickLocale(asked ?? readLocale(localStorageStore), navigator.languages, availableLocales()),
+      navigator.languages,
     );
     // What actually loaded: a dictionary that would not come leaves the page in English.
     applyLocale(currentLocale());

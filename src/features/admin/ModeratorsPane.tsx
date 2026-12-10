@@ -6,7 +6,7 @@ import { errorOf } from "../../api/errors";
 import { useSession } from "../../app/session";
 import { appointModerator, findCandidates, loadModerators, removeModerator } from "../../lib/api";
 import { useResource } from "../../lib/useResource";
-import { currentLocale, fill, plural, strings } from "../../strings";
+import { formatLocale, fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { PaneLoading } from "./PaneLoading";
 import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
@@ -270,7 +270,7 @@ export function ModeratorsPane({ deps = moderatorsDeps }: { deps?: ModeratorsDep
                   {[
                     ...(person.email ? [person.email] : []),
                     fill(strings.admin.since, {
-                      date: new Intl.DateTimeFormat(currentLocale()).format(person.appointedAt),
+                      date: new Intl.DateTimeFormat(formatLocale()).format(person.appointedAt),
                     }),
                   ].join(" · ")}
                 </span>

@@ -685,6 +685,7 @@ const pl: Translation = {
     allPlacedNoteEdit: "Zmień zdanie, przeciągając kartę, albo zapisz to, co masz.",
     allPlacedNoteLive: "Zmiana zdania? Przeciągnij kartę. Wszystko zapisuje się na bieżąco.",
     allPlacedHint: "Przeciągnij kartę, jeśli zmienisz zdanie",
+    noCards: "Jeszcze nie ma kart",
     placeIn: "Umieść {name} w {tier}",
     cardIn: "„{name}” w {tier}",
     cardInPool: "„{name}” z powrotem wśród pozostałych kart",

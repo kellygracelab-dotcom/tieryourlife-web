@@ -33,6 +33,17 @@ export const isOwnList = (
   uid: string | null,
 ): boolean => list.mine === true || (uid !== null && list.authorUid === uid);
 
+/**
+ * The author's name as they gave it, or "" when they gave none: the backend's
+ * "Anonymous" for a missing name is its stand-in, which every place says in
+ * the reader's language instead ("Someone", "Кто-то"). A real name, a chosen
+ * "Anonymous" included, comes as it is (audit BU12).
+ */
+export const givenAuthorName = (author: {
+  authorName: string | null;
+  authorNameMissing?: boolean;
+}): string => (author.authorNameMissing === true ? "" : (author.authorName ?? ""));
+
 export type FeedSort = "recent" | "popular";
 
 /** The list another one was made from, credited the way the backend keeps it. */
@@ -56,6 +67,13 @@ export interface ListSummary {
   anonymous?: boolean;
   authorUid: string;
   authorName: string;
+  /**
+   * True, and only ever sent true, when the author gave no name and
+   * `authorName` is the backend's English stand-in, "Anonymous" (CONTRACT,
+   * Ranking; audit BU12). Absent for a name the person gave, a person really
+   * called Anonymous among them.
+   */
+  authorNameMissing?: boolean;
   authorPhotoUrl: string | null;
   /** Sent only to the one who published it: an anonymous list names nobody to compare with. */
   mine?: boolean;

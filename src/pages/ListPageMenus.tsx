@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { errorOf, type ApiError } from "../api/errors";
 import { creditAsAttribution } from "../api/pictureAttribution";
-import type { PublishedList } from "../api/types";
+import { givenAuthorName, type PublishedList } from "../api/types";
 import { boards as site } from "../features/boards/owners";
 import type { BoardsRepository } from "../features/boards/repository";
 import { boardOfList } from "../features/boards/ownList";
@@ -320,9 +320,13 @@ function VisitorMenu({
             <li>
               <Link
                 to={`/u/${encodeURIComponent(author.authorUid)}`}
-                state={{ author: { name: author.authorName, photoUrl: author.authorPhotoUrl } }}
+                state={{
+                  author: { name: givenAuthorName(author), photoUrl: author.authorPhotoUrl },
+                }}
               >
-                {fill(strings.list.viewAuthor, { name: author.authorName })}
+                {fill(strings.list.viewAuthor, {
+                  name: givenAuthorName(author).trim() || strings.profile.someone,
+                })}
               </Link>
             </li>
           )}

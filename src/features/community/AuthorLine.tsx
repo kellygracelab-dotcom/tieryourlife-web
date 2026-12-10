@@ -92,7 +92,7 @@ function FollowChip({
       setAsking("open");
     } else if (wasFollowing) {
       notify({
-        text: fill(strings.follow.unfollowed, { name }),
+        text: fill(strings.follow.unfollowed, { name: name.trim() || strings.profile.someone }),
         action: { text: strings.follow.undo, onClick: following.followNow },
       });
     }

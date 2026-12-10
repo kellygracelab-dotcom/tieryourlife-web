@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiFailure, errorOf } from "../api/errors";
 import type { PictureAsk, PicturePage } from "../api/pictures";
+import { setStrings } from "../strings";
 import {
   limitedSearch,
   pasteLimitText,
@@ -66,6 +67,18 @@ describe("the time searching works again", () => {
     expect(searchAgainAt(today14, noon)).not.toMatch(/2026/);
     const tomorrow = new Date(2026, 10, 14, 0, 0).getTime();
     expect(searchAgainAt(tomorrow, noon)).toMatch(/2026/);
+  });
+
+  describe("in the browser's region", () => {
+    afterEach(() => setStrings("en", null));
+
+    // English words with British times: 14:00, never 2:00 PM (audit WB25).
+    it("writes a British time on an English page, and an American one in the US", () => {
+      setStrings("en", null, "en-GB");
+      expect(searchAgainAt(today14, noon)).toBe("14:00");
+      setStrings("en", null, "en-US");
+      expect(searchAgainAt(today14, noon)).toMatch(/^2:00\sPM$/);
+    });
   });
 
   it("is said in the box, and after a paste with the names that went alone", () => {

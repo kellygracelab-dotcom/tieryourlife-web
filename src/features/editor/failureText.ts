@@ -1,5 +1,5 @@
 import type { ApiError } from "../../api/errors";
-import { currentLocale, fill, strings } from "../../strings";
+import { formatLocale, fill, strings } from "../../strings";
 
 /**
  * What a refused publish says, in the page's own words. The proxy's own
@@ -25,7 +25,7 @@ export function failureText(
       return error.until === null
         ? strings.new.failedBanned
         : fill(strings.new.failedBannedUntil, {
-            date: new Intl.DateTimeFormat(currentLocale(), { dateStyle: "long" }).format(
+            date: new Intl.DateTimeFormat(formatLocale(), { dateStyle: "long" }).format(
               error.until,
             ),
           });
@@ -52,7 +52,7 @@ export function failureText(
     case "tooManyLists":
       if (error.retryAt === undefined) return strings.new.failedTooMany;
       return fill(strings.new.weeklyPublicationLimit, {
-        date: new Intl.DateTimeFormat(currentLocale(), {
+        date: new Intl.DateTimeFormat(formatLocale(), {
           dateStyle: "medium",
           timeStyle: "medium",
         }).format(Math.ceil(error.retryAt / 1000) * 1000),

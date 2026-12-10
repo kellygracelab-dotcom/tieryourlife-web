@@ -20,7 +20,7 @@ import {
 } from "../../lib/api";
 import { useResource } from "../../lib/useResource";
 import { useWidthClass } from "../../lib/useWidthClass";
-import { currentLocale, fill, plural, strings } from "../../strings";
+import { formatLocale, fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Menu } from "../../ui/Menu";
@@ -98,7 +98,7 @@ function waitsOf(list: AdminList, proposals: readonly ProposedSection[]): Waits 
 }
 
 const dayOf = (millis: number) =>
-  new Intl.DateTimeFormat(currentLocale(), { day: "numeric", month: "short" }).format(millis);
+  new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short" }).format(millis);
 
 /** The list's own picture at 40 × 56: its cover, its first card, or its tier colours. */
 function Cover({ list }: { list: AdminList }) {

@@ -93,6 +93,19 @@ describe("ListCard", () => {
     expect(screen.getAllByRole("link")[1]).toHaveTextContent("?");
   });
 
+  // Audit BU12: the backend's "Anonymous" for a name never given is said in
+  // the reader's language; somebody really called Anonymous keeps the name.
+  it("says Someone for an author who gave no name, and keeps one called Anonymous", () => {
+    const { unmount } = renderCard({ authorName: "Anonymous", authorNameMissing: true });
+    const author = screen.getAllByRole("link")[1]!;
+    expect(author).toHaveTextContent("Someone");
+    expect(author).not.toHaveTextContent("Anonymous");
+    expect(author).toHaveTextContent("?");
+    unmount();
+    renderCard({ authorName: "Anonymous" });
+    expect(screen.getByRole("link", { name: "Anonymous" })).toHaveAttribute("href", "/u/u1");
+  });
+
   it("draws the tier colours as bands when the list has no picture, never its title", () => {
     const { container } = renderCard({ tierColors: ["#b03a32", "#c06a25"] });
     expect(container.querySelectorAll(".art--stripes > span")).toHaveLength(2);

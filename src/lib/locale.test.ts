@@ -3,6 +3,7 @@ import {
   applyLocale,
   directionOf,
   fold,
+  formatLocaleFor,
   holds,
   keepLocale,
   LOCALE_KEY,
@@ -60,6 +61,56 @@ describe("locale", () => {
     expect(pickLocale(null, [], all)).toBe("en");
     // A language the site will speak one day, without a dictionary today.
     expect(pickLocale(null, ["de-DE"], ["en"])).toBe("en");
+  });
+
+  // Italian has no dictionary: a clean Italian browser opens in English, the
+  // fallback; one that also lists a language the site speaks opens in that one
+  // (audit WB25, Languages: Italian fallback).
+  it("opens an Italian browser in English, or in the next of its languages the site speaks", () => {
+    const all: Locale[] = ["en", "uk", "ru", "de", "fr"];
+    expect(pickLocale(null, ["it-IT", "it"], all)).toBe("en");
+    expect(pickLocale(null, ["it-IT", "it", "de-DE", "en-US"], all)).toBe("de");
+    expect(pickLocale(null, ["it-IT", "fr-CH"], all)).toBe("fr");
+  });
+
+  // Dates and numbers keep the browser's region and digits for the page's
+  // language; the words stay the dictionary's (audit WB25, Languages).
+  it("writes dates and numbers with the browser's region when it speaks the page's language", () => {
+    const when = new Date(Date.UTC(2026, 11, 1, 17, 5));
+    const written = (tag: string) =>
+      new Intl.DateTimeFormat(tag, {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: "UTC",
+      }).format(when);
+    // en-GB: day first and 24 hours, where English alone writes 12/1/26, 5:05 PM.
+    expect(formatLocaleFor("en", ["en-GB", "en"])).toBe("en-GB");
+    expect(written(formatLocaleFor("en", ["en-GB"]))).toBe(written("en-GB"));
+    expect(written("en-GB")).toMatch(/^01\/12\/2026,? 17:05$/);
+    // en-US stays as it was.
+    expect(formatLocaleFor("en", ["en-US"])).toBe("en-US");
+    expect(written(formatLocaleFor("en", ["en-US"]))).toBe(written("en"));
+    // ar-EG: Egypt's Arabic-Indic digits, where Intl has them.
+    expect(formatLocaleFor("ar", ["ar-EG"])).toBe("ar-EG");
+    const egypt = new Intl.NumberFormat("ar-EG").format(12345);
+    expect(new Intl.NumberFormat(formatLocaleFor("ar", ["ar-EG"])).format(12345)).toBe(egypt);
+    // A Portuguese browser reads the Brazilian dictionary and keeps Portugal's dates.
+    expect(formatLocaleFor("pt-BR", ["pt-PT"])).toBe("pt-PT");
+    expect(formatLocaleFor("pt-BR", ["pt"])).toBe("pt-BR");
+    expect(formatLocaleFor("de", ["de-AT", "en-GB"])).toBe("de-AT");
+    // The first of the browser's tags in the page's language, a canonical one.
+    expect(formatLocaleFor("en", ["fr-FR", "EN-gb", "en-US"])).toBe("en-GB");
+  });
+
+  it("keeps the language chosen in Settings and borrows a region only from the same language", () => {
+    // German chosen on an English (British) browser: German dates, no British ones.
+    expect(formatLocaleFor("de", ["en-GB", "en"])).toBe("de");
+    // English as the fallback for an Italian browser: no Italian dates under English words.
+    expect(formatLocaleFor("en", ["it-IT", "it"])).toBe("en");
+    // A tag Intl cannot read is passed over.
+    expect(formatLocaleFor("en", ["en_GB", "en-AU"])).toBe("en-AU");
+    expect(formatLocaleFor("en", ["en_GB"])).toBe("en");
+    expect(formatLocaleFor("ru", [])).toBe("ru");
   });
 
   it("keeps the choice on the device and shrugs at what it cannot read", () => {
