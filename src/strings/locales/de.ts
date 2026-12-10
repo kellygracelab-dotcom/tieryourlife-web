@@ -310,6 +310,9 @@ const de: Translation = {
     uploading: { one: "{n} wird hochgeladen…", other: "{n} werden hochgeladen…" },
     webPictureSignIn: "Melde dich an, um dieses Bild aus dem Web hinzuzufügen.",
     webPictureCopy: "Wir speichern eine Kopie in deinem Konto.",
+    uploadSignIn: "Melde dich an, um eigene Bilder hinzuzufügen.",
+    uploadSignInCopy: "Sie liegen in deinem Konto.",
+    cancel: "Abbrechen",
     pictureSignIn: "Melde dich an, um eigene Bilder hinzuzufügen; sie liegen in deinem Konto.",
     pictureNotImage: "{name} ist kein Bild.",
     pictureTooBig: "{name} ist selbst verkleinert zu groß.",
@@ -351,6 +354,9 @@ const de: Translation = {
       "Die Websuche ist für heute aufgebraucht. Die Kataloge suchen weiter – morgen wieder überall.",
     webOff: "Die Websuche ist gerade aus. Die Kataloge suchen weiter.",
     pictureUploadLimit: "Du hast heute sehr viele Bilder hinzugefügt. Versuch es morgen wieder.",
+    uploadedSome: { other: "{added} von {n} Bildern hinzugefügt. Mehr geht heute nicht." },
+    uploadedNoneLimit: { other: "Keines der {n} Bilder wurde hinzugefügt. Mehr geht heute nicht." },
+    uploadedNone: { other: "Keines der {n} Bilder wurde hinzugefügt. {reason}" },
     pictureDailyLimit:
       "Für heute sind das alle Bilder aus dem Web. Nimm eins aus einem Katalog oder lade dein eigenes hoch.",
     kinds: {
@@ -1406,8 +1412,8 @@ const de: Translation = {
       "Fragt nur nach Karten, die noch die Stufe wechseln könnten. Fast dieselben Stufen mit viel weniger Duellen.",
     smartShort: "Beste Stufen, weniger Duelle",
     swiss: "Keiner fliegt raus",
-    swissLine: "Alle spielen jede Runde. Langsamer, am besten, um die Stufen zu füllen.",
-    swissShort: "Alle spielen jede Runde",
+    swissLine: "Runde um Runde. Langsamer, am besten, um die Stufen zu füllen.",
+    swissShort: "Runde um Runde · genaue Stufen",
     hill: "König des Hügels",
     hillLine:
       "Die Siegerin bleibt und trifft auf die nächste Karte. Schnell; die Stufen werden grob.",

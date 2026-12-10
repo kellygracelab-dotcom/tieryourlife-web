@@ -72,6 +72,7 @@ import { TRAY_DOTS, useTray } from "./useTray";
 import { CardName, TileCaption } from "./CardName";
 import { TierCaption, TierLabel } from "./TierLabel";
 import { useBoardSize } from "./useBoardSize";
+import { useUploadSignIn } from "./useUploadSignIn";
 import { useRowFill } from "./rowFill";
 import type { BoardSize } from "./nameFit";
 import "./board.css";
@@ -798,6 +799,11 @@ export function RankingBoard({
       box.querySelector<HTMLButtonElement>(".cards__paste button")?.click();
     else box.querySelector<HTMLInputElement>("input[type='text']")?.focus();
   };
+  // A guest reads that their own pictures need an account before the sheet or
+  // the picker opens; Cancel leaves the first cards' card as it was (audit WU08).
+  const { choose: chooseFirstPictures, prompt: firstUploadSignIn } = useUploadSignIn(() =>
+    openSheetFor("upload"),
+  );
   const addButton = tools !== undefined && !wide && (
     <button
       type="button"
@@ -870,7 +876,11 @@ export function RankingBoard({
         <span>{strings.new.linkHint}</span>
       </p>
       <div className="first-cards__chips">
-        <button type="button" className="first-cards__chip" onClick={() => openSheetFor("upload")}>
+        <button
+          type="button"
+          className="first-cards__chip"
+          onClick={(event) => chooseFirstPictures(event.currentTarget)}
+        >
           <Icon name="upload" />
           <span>{strings.new.upload}</span>
         </button>
@@ -1423,6 +1433,7 @@ export function RankingBoard({
         {!inHead && edit?.owner?.status}
 
         {firstCards}
+        {firstUploadSignIn}
 
         <div className={strip ? "board board--strip" : "board"} ref={boardBox}>
           {list.tiers.map((tier, index) => (

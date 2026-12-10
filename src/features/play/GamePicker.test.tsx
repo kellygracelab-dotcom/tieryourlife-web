@@ -156,7 +156,11 @@ describe("the game picker", () => {
         .querySelector(`.play-tile__line--${kind}`);
     expect(line(/Smart/, "short")).toHaveTextContent("Best tiers, fewer duels");
     expect(line(/Smart/, "long")).toHaveTextContent(/^Asks only about cards/);
-    expect(line(/Losers stay/, "short")).toHaveTextContent("Everyone plays every round");
+    // Agreed with the Android chat (audit WB34): the same lines as the phone's picker.
+    expect(line(/Losers stay/, "short")).toHaveTextContent("Round after round · fine tiers");
+    expect(line(/Losers stay/, "long")).toHaveTextContent(
+      "Round after round. Slower, best for filling tiers.",
+    );
     expect(line(/King of the hill/, "short")).toHaveTextContent("Winner stays · rough tiers");
     expect(line(/Bracket/, "short")).toHaveTextContent("Knockout · rough tiers");
   });
