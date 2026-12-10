@@ -72,6 +72,8 @@ export function ListCard({
   // How many people ranked it is not said: a small count makes the place look
   // empty, a big one is noise (Danylo, 01.11.2026). The cards are the list's own.
   const meta = [plural(strings.card.items, list.itemCount)];
+  // The backend's stand-in for a missing name is no name to show (api givenAuthorName).
+  const given = list.authorNameMissing === true ? "" : (list.authorName ?? "");
   // No author line to show: an anonymous or editorial list, or a page that is its author's own.
   const authorless =
     !showAuthor ||
@@ -115,7 +117,7 @@ export function ListCard({
               <Link
                 className="list-card__author list-card__author--own"
                 to={`/u/${encodeURIComponent(yours.uid)}`}
-                state={{ author: { name: list.authorName, photoUrl: list.authorPhotoUrl } }}
+                state={{ author: { name: given, photoUrl: list.authorPhotoUrl } }}
               >
                 <Face name={yours.name} photoUrl={yours.photoUrl} />
                 <span className="list-card__name">{strings.card.yours}</span>
@@ -129,7 +131,7 @@ export function ListCard({
               <Link
                 className="list-card__author"
                 to={`/u/${encodeURIComponent(list.authorUid)}`}
-                state={{ author: { name: list.authorName, photoUrl: list.authorPhotoUrl } }}
+                state={{ author: { name: given, photoUrl: list.authorPhotoUrl } }}
               >
                 {list.authorPhotoUrl !== null ? (
                   <MediaImage
@@ -140,10 +142,11 @@ export function ListCard({
                   />
                 ) : (
                   <span className="list-card__face list-card__face--initial" aria-hidden="true">
-                    {initialOf(list.authorName)}
+                    {initialOf(given)}
                   </span>
                 )}
-                <bdi className="list-card__name">{list.authorName}</bdi>
+                {/* A name never given is said in the reader's language, not the backend's "Anonymous" (audit BU12). */}
+                <bdi className="list-card__name">{given.trim() || strings.profile.someone}</bdi>
               </Link>
             )
           )}

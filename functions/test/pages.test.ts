@@ -216,6 +216,21 @@ describe("listPayload", () => {
     assert.equal(JSON.stringify(payload).includes("danylo"), false);
   });
 
+  it("says an author gave no name only when the proxy marked it", () => {
+    const missing = listPayload("abc12345", {
+      authorUid: "u1",
+      authorName: "Anonymous",
+      authorNameMissing: true,
+    });
+    assert.equal(missing.authorName, "Anonymous");
+    assert.equal(missing.authorNameMissing, true);
+    // A person really called Anonymous, or a list kept before the mark: as it is.
+    const chosen = listPayload("abc12345", { authorUid: "u1", authorName: "Anonymous" });
+    assert.equal("authorNameMissing" in chosen, false);
+    const nobody = listPayload("abc12345", { anonymous: true, authorNameMissing: true });
+    assert.equal("authorNameMissing" in nobody, false);
+  });
+
   it("carries a house list's translations and a copy's credit, as the proxy answers them", () => {
     const payload = listPayload("abc12345", {
       title: "Films",

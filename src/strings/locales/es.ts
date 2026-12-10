@@ -674,6 +674,7 @@ const es: Translation = {
     allPlacedNoteEdit: "Cambia de idea arrastrando una tarjeta, o guarda lo que tienes.",
     allPlacedNoteLive: "Si cambias de idea, arrastra una tarjeta. Todo se guarda sobre la marcha.",
     allPlacedHint: "Arrastra una tarjeta si cambias de idea",
+    noCards: "Todavía no hay tarjetas",
     placeIn: "Colocar {name} en {tier}",
     cardIn: "«{name}» en {tier}",
     cardInPool: "«{name}» vuelve a estar por colocar",

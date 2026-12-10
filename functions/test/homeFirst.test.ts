@@ -261,6 +261,25 @@ describe("Community's first screen", () => {
     assert.equal(shown.coverImageUrl, site("published/L2/cover"));
     assert.equal("collageUrl" in shown, false);
     assert.equal("mine" in shown || "viewerFollowsAuthor" in shown, false);
+    assert.equal("authorNameMissing" in shown, false);
+  });
+
+  it("says an author gave no name only when the proxy marked it, as the proxy does", () => {
+    // The proxy's stand-in, marked: the site says its own word for it (audit BU12).
+    const [, nameless] = list("L3", { authorName: "Anonymous", authorNameMissing: true });
+    const missing = guestSummary("L3", nameless) as Record<string, unknown>;
+    assert.equal(missing.authorName, "Anonymous");
+    assert.equal(missing.authorNameMissing, true);
+    // A person who chose the name, and anything stored before the mark: nothing added.
+    for (const flag of [undefined, false]) {
+      const [, chosen] = list("L4", { authorName: "Anonymous", authorNameMissing: flag });
+      const shown = guestSummary("L4", chosen) as Record<string, unknown>;
+      assert.equal(shown.authorName, "Anonymous");
+      assert.equal("authorNameMissing" in shown, false);
+    }
+    // Never on an anonymous list, which names nobody.
+    const [, hidden] = list("L5", { anonymous: true, authorNameMissing: true });
+    assert.equal("authorNameMissing" in guestSummary("L5", hidden), false);
   });
 
   it("gives the tiles of approved sections that are not hidden, ordered by the last month's lists", async () => {

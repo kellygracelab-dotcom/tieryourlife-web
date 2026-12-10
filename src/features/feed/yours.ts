@@ -1,4 +1,4 @@
-import { isOwnList, type ListSummary } from "../../api/types";
+import { givenAuthorName, isOwnList, type ListSummary } from "../../api/types";
 import { useSession } from "../../app/session";
 import type { Yours } from "../../ui/ListCard";
 import { boardOfList } from "../boards/ownList";
@@ -19,6 +19,6 @@ export function useYours(): (list: ListSummary) => Yours | null {
         ? { uid: account.uid, name: account.displayName, photoUrl: account.photoUrl }
         : null;
     if (account !== null || boardOfList(site, list.id) === null) return null;
-    return { uid: list.authorUid, name: list.authorName, photoUrl: list.authorPhotoUrl };
+    return { uid: list.authorUid, name: givenAuthorName(list), photoUrl: list.authorPhotoUrl };
   };
 }

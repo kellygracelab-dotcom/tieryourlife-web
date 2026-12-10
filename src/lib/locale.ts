@@ -95,6 +95,35 @@ export function pickLocale(
 }
 
 /**
+ * The tag dates, times and numbers are written in: the browser's own for the
+ * language the page is in, with its region and digits, so "en-GB" writes the
+ * 1st of December as 01/12/2026 and 17:05, and "ar-EG" its numbers in
+ * Arabic-Indic digits, while the words stay the dictionary's. The page's
+ * language alone when none of the browser's languages is that one (it was
+ * chosen in Settings, or English is the fallback), when it comes without a
+ * region, or when Intl does not know the tag (audit WB25).
+ */
+export function formatLocaleFor(locale: Locale, wanted: readonly string[]): string {
+  const language = locale.split("-")[0]?.toLowerCase();
+  for (const tag of wanted) {
+    if (typeof tag !== "string" || tag.split("-")[0]?.toLowerCase() !== language) continue;
+    try {
+      const [known] = Intl.DateTimeFormat.supportedLocalesOf(tag);
+      const [canonical] = Intl.getCanonicalLocales(tag);
+      if (known === undefined || canonical === undefined) continue;
+      // Only a tag that keeps the language: one Intl answers in another is no help.
+      const resolved = new Intl.DateTimeFormat(canonical).resolvedOptions().locale;
+      if (resolved.split("-")[0]?.toLowerCase() !== language) continue;
+      // "pt" alone says nothing "pt-BR" does not.
+      return canonical.toLowerCase() === language ? locale : canonical;
+    } catch {
+      // A tag Intl cannot read: the next one, or the page's language.
+    }
+  }
+  return locale;
+}
+
+/**
  * Text as a search compares it, in any language: no case, no accents, and
  * Turkish İ and ı as plain i, so "istanbul" finds "İstanbul" and "pokemon"
  * finds "Pokémon". toLowerCase alone turns İ into i and a combining dot.

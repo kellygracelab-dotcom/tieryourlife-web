@@ -14,7 +14,13 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { freshChunk } from "../lib/freshChunk";
 import type { ReaderRanking } from "../api/community";
 import { errorOf } from "../api/errors";
-import { isOwnList, type BasedOn, type ListSource, type PublishedList } from "../api/types";
+import {
+  givenAuthorName,
+  isOwnList,
+  type BasedOn,
+  type ListSource,
+  type PublishedList,
+} from "../api/types";
 import { PageTitle } from "../app/pageTitle";
 import { useVisit } from "../app/visitMemory";
 import { useSession } from "../app/session";
@@ -111,7 +117,7 @@ const MOVE_MS = 200;
 /** A reader without a name is "Someone" on the strip too, in this language. */
 const named = (ranking: ReaderRanking): ReaderRanking => ({
   ...ranking,
-  authorName: readerName(ranking.authorName) ?? strings.profile.someone,
+  authorName: readerName(ranking) ?? strings.profile.someone,
 });
 
 /** This device has a version of its own: something placed, or its cards put in an order of its own. */
@@ -157,7 +163,9 @@ function HiddenView({ list }: { list: PublishedList }) {
       <Icon name="visibility_off" className="list-page__hidden-icon" />
       <h2>
         {byAuthor
-          ? fill(strings.list.hiddenAuthorTitle, { name: list.authorName })
+          ? fill(strings.list.hiddenAuthorTitle, {
+              name: givenAuthorName(list).trim() || strings.profile.someone,
+            })
           : strings.list.hiddenTitle}
       </h2>
       <p>{strings.list.hiddenBody}</p>
@@ -635,7 +643,11 @@ function OpenList({
   }, [sheet, quit]);
   useBackCloses(sheet || playing, closeTop);
 
-  const authorName = editorial || !list.authorName.trim() ? null : list.authorName;
+  // A name the author never gave is no name: "The author’s ranking" (audit BU12).
+  const authorName =
+    editorial || list.authorNameMissing === true || !list.authorName.trim()
+      ? null
+      : list.authorName;
   const theirsName = chosen?.authorName ?? authorName;
   const theirsTitle =
     theirsName === null
@@ -1010,7 +1022,7 @@ function OpenList({
             <div className="list-head__lines">
               <AuthorLine
                 uid={list.authorUid}
-                name={list.authorName}
+                name={givenAuthorName(list)}
                 photoUrl={list.authorPhotoUrl}
                 own={own}
                 notify={setNotice}
@@ -1105,7 +1117,7 @@ function OpenList({
           onReport={(ranking) =>
             rankingReports.startSubject({
               target: { kind: "ranking", listId: list.id, uid: ranking.uid },
-              name: readerName(ranking.authorName),
+              name: readerName(ranking),
             })
           }
           onClose={() => setSheet(false)}

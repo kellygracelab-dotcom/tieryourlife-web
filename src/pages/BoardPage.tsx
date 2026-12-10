@@ -142,7 +142,7 @@ import {
   markHouseSent,
   unlinkFromHouse,
 } from "../features/boards/houseList";
-import { currentLocale, fill, plural, strings } from "../strings";
+import { formatLocale, fill, plural, strings } from "../strings";
 import { Icon } from "../ui/Icon";
 import { ResetPoolItem } from "../features/tierboard/ResetPoolItem";
 import { Menu } from "../ui/Menu";
@@ -785,7 +785,7 @@ function OpenBoard({
   const outPublicly =
     (publishKind === "published" || publishKind === "update") && board.heldForReview !== true;
   const dayOf = (at: number) =>
-    new Intl.DateTimeFormat(currentLocale(), { day: "numeric", month: "short" }).format(at);
+    new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short" }).format(at);
 
   // What the board is right now: what is kept, or the fresh one until it is.
   const latest = (): Board => repository.get(uid) ?? board;

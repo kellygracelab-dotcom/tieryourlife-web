@@ -1281,6 +1281,10 @@ export function RankingBoard({
   );
   const picked = selected !== null && left.includes(selected);
   const allPlaced = left.length === 0;
+  // A list with no card has nothing placed either: no check mark and no "The
+  // card is placed", which French and Portuguese said for 0 since their "one"
+  // covers it (audit WB25, Designer D03).
+  const noneToPlace = list.items.length === 0;
   const returningToEmpty = allPlaced && lifted !== null && (under || !wide);
   const returnHint = returningToEmpty && (
     <div className="pool__return" role="status">
@@ -1583,17 +1587,23 @@ export function RankingBoard({
             {/* On a phone a tray with every card placed says so, never "Cards left · 0" (mobile BRIEF 25.11). */}
             {returningToEmpty ? null : allPlaced && !wide && panel === null ? (
               <div className="pool__done">
-                <p className="pool__done-title">
-                  <Icon name="check_circle" className="pool__done-icon" />
-                  {single
-                    ? strings.rank.oneByOneDone
-                    : plural(strings.rank.allPlaced, list.items.length)}
-                </p>
-                <p className="pool__done-note">
-                  {edit === undefined || edit.owner?.live
-                    ? strings.rank.allPlacedNoteLive
-                    : strings.rank.allPlacedNoteEdit}
-                </p>
+                {noneToPlace ? (
+                  <p className="pool__done-title">{strings.rank.noCards}</p>
+                ) : (
+                  <>
+                    <p className="pool__done-title">
+                      <Icon name="check_circle" className="pool__done-icon" />
+                      {single
+                        ? strings.rank.oneByOneDone
+                        : plural(strings.rank.allPlaced, list.items.length)}
+                    </p>
+                    <p className="pool__done-note">
+                      {edit === undefined || edit.owner?.live
+                        ? strings.rank.allPlacedNoteLive
+                        : strings.rank.allPlacedNoteEdit}
+                    </p>
+                  </>
+                )}
                 {edit !== undefined && !edit.owner?.live && (
                   <Button
                     variant="filled"
@@ -1623,7 +1633,9 @@ export function RankingBoard({
                   }
                 >
                   <div className="pool__lead">
-                    {allPlaced && !emptyPool ? (
+                    {allPlaced && !emptyPool && noneToPlace ? (
+                      <p className="pool__done-title">{strings.rank.noCards}</p>
+                    ) : allPlaced && !emptyPool ? (
                       <p className="pool__done-title">
                         <Icon name="check_circle" className="pool__done-icon" />
                         {single && panel === null
@@ -1708,7 +1720,8 @@ export function RankingBoard({
                       </Button>
                     )
                   ) : allPlaced ? (
-                    tools === undefined && (
+                    tools === undefined &&
+                    !noneToPlace && (
                       <p className="pool__hint pool__hint--keys">{strings.rank.allPlacedHint}</p>
                     )
                   ) : (

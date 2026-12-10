@@ -60,6 +60,8 @@ interface StoredList {
   anonymous?: boolean;
   authorUid?: string;
   authorName?: string;
+  /** The proxy's: authorName is its "Anonymous" for a name never given (PX21). */
+  authorNameMissing?: boolean;
   authorPhotoUrl?: string | null;
   category?: string;
   itemCount?: number;
@@ -214,6 +216,9 @@ export function guestSummary(id: string, data: StoredList) {
           authorName: data.authorName,
           authorPhotoUrl: data.authorPhotoUrl ?? null,
           anonymous: false,
+          // As the proxy's shownAuthor: said only when true, so the site says
+          // the reader's own word for no name (audit BU12).
+          ...(data.authorNameMissing === true ? { authorNameMissing: true as const } : {}),
         }),
     tierCounts: Array.isArray(data.tierCounts)
       ? data.tierCounts

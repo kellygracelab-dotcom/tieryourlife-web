@@ -1,6 +1,6 @@
 import { ApiFailure, errorOf } from "../api/errors";
 import type { PictureAsk, PicturePage } from "../api/pictures";
-import { currentLocale, fill, plural, strings } from "../strings";
+import { formatLocale, fill, plural, strings } from "../strings";
 
 /** Without a time from the backend, a refused search waits this long. */
 const FALLBACK_WAIT_MS = 60_000;
@@ -43,7 +43,7 @@ export function searchAgainAt(retryAt: number, now: number = Date.now()): string
   const at = new Date(Math.ceil(retryAt / 60_000) * 60_000);
   const sameDay = at.toDateString() === new Date(now).toDateString();
   return new Intl.DateTimeFormat(
-    currentLocale(),
+    formatLocale(),
     sameDay ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" },
   ).format(at);
 }

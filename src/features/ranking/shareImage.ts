@@ -1,6 +1,11 @@
 import { privatePicturePath } from "../../lib/privatePictureRef";
 import { mediaSrc } from "../../../functions/src/publicMedia";
-import type { PublishedItem, PublishedList, PublishedTier } from "../../api/types";
+import {
+  givenAuthorName,
+  type PublishedItem,
+  type PublishedList,
+  type PublishedTier,
+} from "../../api/types";
 import { isEditorial } from "../../lib/editorial";
 import { drawnLines, fitText, type Measure } from "../../lib/textFit";
 import { fill, plural, strings } from "../../strings";
@@ -779,7 +784,7 @@ export async function shareBoardPicture(
 ): Promise<"saved" | void> {
   const blob = await render({
     title: list.title,
-    authorName: isEditorial(list) ? "" : list.authorName,
+    authorName: isEditorial(list) ? "" : givenAuthorName(list),
     itemCount: list.items.length,
     tiers: list.tiers,
     items: list.items,
@@ -816,7 +821,7 @@ export async function downloadShare(
 ): Promise<void> {
   const blob = await render({
     title: list.title,
-    authorName: isEditorial(list) ? "" : list.authorName,
+    authorName: isEditorial(list) ? "" : givenAuthorName(list),
     itemCount: list.items.length,
     tiers: list.tiers,
     items: list.items,

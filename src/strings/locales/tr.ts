@@ -651,6 +651,7 @@ const tr: Translation = {
       "Fikrinizi değiştirdiyseniz bir kartı sürükleyin ya da elinizdekini kaydedin.",
     allPlacedNoteLive: "Fikriniz mi değişti? Bir kartı sürükleyin. Her şey anında kaydedilir.",
     allPlacedHint: "Fikriniz değişirse bir kartı sürükleyin",
+    noCards: "Henüz kart yok",
     placeIn: "{name} kartını {tier} seviyesine yerleştir",
     cardIn: "“{name}” {tier} katmanında",
     cardInPool: "“{name}” kalan kartlara geri döndü",

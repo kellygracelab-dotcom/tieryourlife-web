@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ReaderRanking } from "../../api/community";
 import type { PublishedTier } from "../../api/types";
 import { setStrings } from "../../strings";
-import { bylineName, placedBy, placedOn, readersOf } from "./rankings";
+import { bylineName, placedBy, placedOn, readerName, readersOf } from "./rankings";
 
 const tier = (label: string): PublishedTier => ({
   label,
@@ -151,5 +151,15 @@ describe("bylineName", () => {
   it("says the public name, or Author for an author without one", () => {
     expect(bylineName(" Olena ")).toBe("Olena");
     for (const none of ["", "   ", null, undefined]) expect(bylineName(none)).toBe("Author");
+  });
+});
+
+// Audit BU12: only the backend's mark makes "Anonymous" a missing name.
+describe("readerName", () => {
+  it("is nobody for a missing or blank name, and the name itself otherwise, Anonymous too", () => {
+    expect(readerName({ authorName: "Anonymous", authorNameMissing: true })).toBeNull();
+    expect(readerName({ authorName: "   " })).toBeNull();
+    expect(readerName({ authorName: "Anonymous" })).toBe("Anonymous");
+    expect(readerName({ authorName: " olena " })).toBe("olena");
   });
 });

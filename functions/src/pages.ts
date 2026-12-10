@@ -238,6 +238,8 @@ interface StoredList {
   anonymous?: boolean;
   authorUid?: string;
   authorName?: string;
+  /** The proxy's: authorName is its "Anonymous" for a name never given (PX21). */
+  authorNameMissing?: boolean;
   authorPhotoUrl?: string | null;
   category?: string;
   itemCount?: number;
@@ -301,6 +303,9 @@ export function listPayload(id: string, data: StoredList) {
     authorUid: !anonymous && typeof data.authorUid === "string" ? data.authorUid : "",
     authorName: anonymous ? "" : (data.authorName ?? ""),
     authorPhotoUrl: anonymous ? null : (data.authorPhotoUrl ?? null),
+    // As the proxy's GET: said only when true, so the page says the reader's
+    // own word for no name, not "Anonymous" (audit BU12).
+    ...(!anonymous && data.authorNameMissing === true ? { authorNameMissing: true as const } : {}),
     anonymous,
     category: data.category ?? "other",
     itemCount: data.itemCount ?? data.items?.length ?? 0,

@@ -203,6 +203,13 @@ describe("community", () => {
       mine: false,
       likedByMe: false,
     });
+    // A name never given is marked, and only a true mark is kept (audit BU12).
+    expect(
+      readerRankingOf({ uid: "u3", authorName: "Anonymous", authorNameMissing: true }),
+    ).toMatchObject({ authorName: "Anonymous", authorNameMissing: true });
+    expect(
+      readerRankingOf({ uid: "u4", authorName: "Anonymous", authorNameMissing: "yes" }),
+    ).not.toHaveProperty("authorNameMissing");
     // The anonymous author: no uid, no name, no face.
     expect(
       readerRankingOf({ uid: "", authorName: "", authorPhotoUrl: null, isAuthor: true }),
