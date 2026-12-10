@@ -7,6 +7,7 @@ import type { Response } from "express";
 import { requireAppCheck, requireFreshAppCheck } from "./appCheck";
 import { payloadOf, reportLimiter, violationsOf, type Violation } from "./cspReport";
 import { bannedAnswer, isBanned, readBan, type Ban } from "./bans";
+import { compressReplies } from "./compress";
 import { optionalAccount, requireAccount, requireUser, type Identity } from "./auth";
 import { getStorage } from "firebase-admin/storage";
 import {
@@ -219,6 +220,9 @@ export async function route(
   response: Response,
   deps: WebDeps = production,
 ): Promise<void> {
+  // Pages and JSON go out compressed when the reader takes it; Hosting
+  // compresses only its own files (compress.ts, audit WB26).
+  compressReplies(request, response);
   const segments = request.path
     .replace(/^\/+|\/+$/g, "")
     .split("/")

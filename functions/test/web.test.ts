@@ -181,6 +181,11 @@ function call(
       answer.headers[name] = value;
       return response;
     },
+    getHeader(name: string) {
+      return Object.entries(answer.headers).find(
+        ([key]) => key.toLowerCase() === name.toLowerCase(),
+      )?.[1];
+    },
     end() {
       return response;
     },
