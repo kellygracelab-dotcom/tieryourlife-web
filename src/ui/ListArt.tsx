@@ -52,6 +52,12 @@ interface ListArtProps {
    */
   first?: boolean;
   /**
+   * The page's first tile, its largest picture as it opens (LCP): the only
+   * one asked for with high priority, so the rest of the first tiles do not
+   * share the line with it as equals (audit WB28).
+   */
+  lead?: boolean;
+  /**
    * A board of this browser's, whose (null: made without an account) and
    * which: its mosaic is glued into one picture kept on this device, and
    * shown alone the next time (cover-collage BRIEF, steps 2 and 3).
@@ -129,6 +135,7 @@ export function ListArt({
   title,
   decorative = false,
   first = false,
+  lead = false,
   glue,
 }: ListArtProps) {
   // Older browsers and CDNs could keep an incomplete WebP as immutable.
@@ -136,9 +143,11 @@ export function ListArt({
   const collage = published?.startsWith("/img/collage/")
     ? `${published}${published.includes("?") ? "&" : "?"}render=2`
     : published;
-  const asked = first
+  const asked = lead
     ? ({ loading: "eager", fetchPriority: "high" } as const)
-    : ({ loading: "lazy" } as const);
+    : first
+      ? ({ loading: "eager" } as const)
+      : ({ loading: "lazy" } as const);
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const [collageFailed, setCollageFailed] = useState<string | null>(null);
   // The collage asked for once more (after COLLAGE_RETRY_MS), and the one waiting to be.

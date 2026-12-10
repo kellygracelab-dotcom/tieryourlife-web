@@ -298,6 +298,43 @@ describe("listPageHtml", () => {
   });
 });
 
+describe("the pictures a list's page asks for as it opens (audit WB28)", () => {
+  const items = Array.from({ length: 178 }, (_, i) => ({
+    title: `Card ${i}`,
+    imageUrl: published(`p${i}`),
+    // The author placed 120 of 178, the rest wait in the tray.
+    tierIndex: i < 120 ? i % 2 : null,
+  }));
+  const stored = { title: "Every anime, ranked", authorUid: "u1", tiers, items };
+  const page = listPageHtml(SHELL, "abc12345", stored, { acceptLanguage: "en" }, null, "");
+  /** A picture by its first offer: the 200 copy's address, which names it. */
+  const firstOffer = (srcset: string) => srcset.split(" ")[0]!;
+
+  it("preloads exactly the cards it draws to be asked at once, at most the first screen's", () => {
+    const preloaded = [
+      ...page.matchAll(/<link rel="preload" as="image" imagesrcset="([^"]+)"/g),
+    ].map((match) => firstOffer(match[1]!));
+    const cards = [...page.matchAll(/<span class="focused-picture">(<img [^>]+>)/g)].map(
+      (match) => match[1]!,
+    );
+    const eager = cards
+      .filter((img) => !img.includes('loading="lazy"'))
+      .map((img) => firstOffer(/srcset="([^"]+)"/.exec(img)![1]!));
+    assert.equal(preloaded.length, PRELOADED_CARDS);
+    assert.deepEqual(eager, preloaded);
+    // The rest of the cards drawn wait for the browser to find them near.
+    assert.equal(cards.length - eager.length, FIRST_PAINT_CARDS - PRELOADED_CARDS);
+    // In the board's order: the author's first row first.
+    assert.match(preloaded[0]!, /\/p0\?v=3$/);
+    assert.match(preloaded[1]!, /\/p2\?v=3$/);
+  });
+
+  it("asks for no picture with high priority: the list's largest thing as it opens is its title", () => {
+    assert.ok(!page.includes("fetchpriority"));
+    assert.match(page, /<h1 class="list-head__title">/);
+  });
+});
+
 describe("band colours", () => {
   // The same answers as src/lib/tierColour.test.ts gives the board's.
   it("draws B's old olive as the new gold, and anything else as it is", () => {

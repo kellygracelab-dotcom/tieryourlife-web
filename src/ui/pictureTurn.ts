@@ -108,33 +108,121 @@ export function resetPictureTurn(): void {
 const inView = (box: DOMRect): boolean =>
   box.bottom > 0 && box.right > 0 && box.top < window.innerHeight && box.left < window.innerWidth;
 
+/*
+ * Once the screen's pictures have come, the rest are asked for as they come
+ * near: within a screen's height above or below it, half its width beside it
+ * (audit WB28). Left to the browser's own lazy loading, a phone on a slow line
+ * asked for everything within about 2500 px, 127 of a list's 178 cards while
+ * 42 were on the screen, and the bytes of every one of them are paid for.
+ * A screen ahead is about the next swipe's worth, asked while this one is read.
+ */
+export const AHEAD_SCREENS = 1;
+
+/** One observer for every element of a kind; each element answers to one callback. */
+interface Watching {
+  observer: IntersectionObserver;
+  callbacks: Map<Element, (near: boolean) => void>;
+  key: string;
+}
+let onScreen: Watching | null = null;
+let ahead: Watching | null = null;
+
+function watching(key: string, init: IntersectionObserverInit): Watching {
+  const callbacks = new Map<Element, (near: boolean) => void>();
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) callbacks.get(entry.target)?.(entry.isIntersecting);
+  }, init);
+  return { observer, callbacks, key };
+}
+
+/**
+ * The margin is a scroll margin: the browser grows every scrollport between
+ * a card and the screen by it, the page's own and a scrolling row's or
+ * tray's, which clips the cards inside it and which a margin around the
+ * screen alone would not reach (Chromium and WebKit both; a root margin
+ * as well would count twice, two screens ahead, as both were measured to).
+ * Where a browser has no scroll margins, the rest are asked for as before,
+ * all at once, and its own lazy loading decides.
+ */
+export const canWatchAhead = (): boolean =>
+  typeof IntersectionObserver !== "undefined" && "scrollMargin" in IntersectionObserver.prototype;
+
+function aheadWatching(): Watching {
+  const y = Math.round(window.innerHeight * AHEAD_SCREENS);
+  const x = Math.round(window.innerWidth * AHEAD_SCREENS * 0.5);
+  const key = `${x}/${y}`;
+  if (ahead === null || ahead.key !== key) {
+    // scrollMargin is not in every DOM library's types yet.
+    ahead = watching(key, { scrollMargin: `${y}px ${x}px` } as IntersectionObserverInit);
+  }
+  return ahead;
+}
+
+function watch(on: Watching, element: Element, callback: (near: boolean) => void): () => void {
+  on.callbacks.set(element, callback);
+  on.observer.observe(element);
+  return () => {
+    if (on.callbacks.get(element) !== callback) return;
+    on.callbacks.delete(element);
+    on.observer.unobserve(element);
+  };
+}
+
 /**
  * The turn of the pictures inside `element`: "now" when it is on the screen
- * as the page opens, or comes onto it, or once the screen's pictures have
- * come; "later" until then. Measured before the browser draws, so a picture
- * on the screen is asked for at once.
+ * as the page opens, or comes onto it; once the screen's pictures have come,
+ * when it is a screen away or nearer. "later" until then. Measured before
+ * the browser draws, so a picture on the screen is asked for at once; once
+ * "now", it stays so. With `all`, every one is "now" once the screen's have
+ * come, as for a row of a few large tiles beside the screen.
  */
-export function useTurn(element: RefObject<HTMLElement | null>): Turn {
+export function useTurn(
+  element: RefObject<HTMLElement | null>,
+  { all = false }: { all?: boolean } = {},
+): Turn {
   const free = useSyncExternalStore(subscribe, isTurnOpen, () => true);
   const [seen, setSeen] = useState(false);
+  const [near, setNear] = useState(false);
+  // Read once: a browser does not change what it can do mid-visit.
+  const [nearOnly] = useState(() => !all && canWatchAhead());
+  const now = seen || (free && (!nearOnly || near));
   useLayoutEffect(() => {
-    if (free || seen) return;
-    const box = element.current?.getBoundingClientRect();
-    // Not laid out (a test's page) or on the screen: now, before the browser draws.
-    const now = box === undefined || (box.width === 0 && box.height === 0) || inView(box);
+    // Seen stays; where nothing is watched ahead, the open turn is enough.
+    if (seen || (free && !nearOnly)) return;
     const see = () => setSeen(true);
-    if (now) {
+    const target = element.current;
+    const box = target?.getBoundingClientRect();
+    // Not laid out (a test's page) or on the screen: now, before the browser draws.
+    const here = !target || !box || (box.width === 0 && box.height === 0) || inView(box);
+    if (here) {
       see();
       return;
     }
-    settleSoon();
+    if (!free) settleSoon();
     if (typeof IntersectionObserver === "undefined") return;
     // Scrolled to before the rest's turn: asked for at once.
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) see();
-    });
-    observer.observe(element.current!);
-    return () => observer.disconnect();
-  }, [free, seen, element]);
-  return free || seen ? "now" : "later";
+    onScreen ??= watching("screen", {});
+    const stops = [watch(onScreen, target, (on) => on && see())];
+    // A screen away: asked for once the screen's have come, if it still is
+    // then; told again as the turn opens, and kept from there, whatever a
+    // list's fresh screen does after.
+    if (nearOnly) {
+      stops.push(
+        watch(aheadWatching(), target, (on) => {
+          setNear(on);
+          if (on && isTurnOpen()) see();
+        }),
+      );
+    }
+    return () => stops.forEach((stop) => stop());
+  }, [seen, free, element, nearOnly]);
+  return now ? "now" : "later";
+}
+
+/** For tests: the shared observers made again with the next element. */
+export function resetWatching(): void {
+  onScreen?.observer.disconnect();
+  ahead?.observer.disconnect();
+  onScreen = null;
+  ahead = null;
 }

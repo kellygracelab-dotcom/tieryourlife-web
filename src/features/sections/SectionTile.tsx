@@ -22,7 +22,8 @@ interface SectionTileProps {
 export function SectionTile({ section, row = false, onOpen }: SectionTileProps) {
   // A tile beside the screen, in a phone's row, takes its picture after those on it (pictureTurn.ts).
   const tile = useRef<HTMLElement>(null);
-  const turn = useTurn(tile);
+  // A few, in a row that scrolls sideways: all of them once the screen's have come.
+  const turn = useTurn(tile, { all: true });
   const style = sectionStyle(section, 480, turn === "now");
   const waiting = section.status === "pending";
   const className = [
