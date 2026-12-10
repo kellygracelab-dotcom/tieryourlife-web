@@ -86,7 +86,7 @@ interface SettingsPageProps {
 function ThemeCard({ note, signedIn }: { note: string | null; signedIn: boolean }) {
   return (
     <section className="settings__card" aria-labelledby="theme-title">
-      <h2 id="theme-title" className="settings__title">
+      <h2 id="theme-title" className="section-label">
         {strings.nav.theme}
       </h2>
       <ThemeSwitch />
@@ -101,7 +101,7 @@ function HiddenCard() {
   const nothing = hidden.lists.length === 0 && hidden.authors.length === 0;
   return (
     <section className="settings__card" aria-labelledby="hidden-title">
-      <h2 id="hidden-title" className="settings__title">
+      <h2 id="hidden-title" className="section-label">
         {strings.settings.hiddenTitle}
       </h2>
       {nothing ? (
@@ -199,7 +199,7 @@ function AppCard({ share }: { share: ShareSite }) {
   const feedback = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(strings.settings.feedbackSubject)}`;
   return (
     <section className="settings__card" aria-labelledby="app-title">
-      <h2 id="app-title" className="settings__title">
+      <h2 id="app-title" className="section-label">
         {strings.brand}
       </h2>
       <button
@@ -246,7 +246,7 @@ function PrivacyCard() {
   const on = useUsageOn();
   return (
     <section className="settings__card" aria-labelledby="privacy-title">
-      <h2 id="privacy-title" className="settings__title">
+      <h2 id="privacy-title" className="section-label">
         {strings.settings.privacyTitle}
       </h2>
       <div className="settings__row settings__switch">
@@ -346,7 +346,7 @@ function LeaveCard({
           {strings.settings.deleteFailed}
         </p>
       )}
-      <h2 id="leave-title" className="settings__title">
+      <h2 id="leave-title" className="section-label">
         {strings.nav.signOut}
       </h2>
       <div className="settings__actions">
@@ -356,7 +356,7 @@ function LeaveCard({
       </div>
       <p className="settings__note">{strings.settings.signOutNote}</p>
       <hr className="settings__divider" />
-      <h2 className="settings__title">{strings.settings.deleteAction}</h2>
+      <h2 className="section-label">{strings.settings.deleteAction}</h2>
       <p className="settings__helper">{strings.settings.deleteHelper}</p>
       <div className="settings__actions">
         <Button className="settings__delete" onClick={() => setDeleting("asking")}>

@@ -75,7 +75,7 @@ export function DataCard({ now = Date.now }: { now?: () => number }) {
   };
   return (
     <section className="settings__card" aria-labelledby="data-title">
-      <h2 id="data-title" className="settings__title">
+      <h2 id="data-title" className="section-label">
         {strings.sync.dataTitle}
       </h2>
       {sync.signedIn ? (

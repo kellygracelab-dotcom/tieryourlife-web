@@ -22,11 +22,6 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-.settings__title {
-  margin: 0;
-  font: var(--text-title);
-}
-
 .settings__helper {
   margin: 0;
   font: var(--text-lead);
