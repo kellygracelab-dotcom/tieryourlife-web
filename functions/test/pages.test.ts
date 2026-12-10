@@ -8,13 +8,11 @@ import {
   movedPage,
   sendMoved,
   listCard,
-  listLocale,
   listMeta,
   listPayload,
   loadShell,
   rankingCard,
   rankingCardVersion,
-  rankingLocale,
   rankingMeta,
   rankingVersion,
   resetShellForTests,
@@ -330,14 +328,12 @@ describe("a link's preview", () => {
   };
   const cars = { name: "Cars", names: { ru: "Машины" } };
 
-  it("speaks the reader's language for a house list that has it, and as written otherwise", () => {
-    assert.equal(listLocale(house, { acceptLanguage: "ru-RU,ru;q=0.9,en;q=0.8" }), "ru");
-    assert.equal(listLocale(house, { acceptLanguage: "de-DE,de;q=0.9" }), "en");
-    assert.equal(listLocale(house, {}), "en");
-    // The address asks first: the picture's own link carries it.
-    assert.equal(listLocale(house, { hl: "ru", acceptLanguage: "en" }), "ru");
-    // Anybody else's list stands in its author's words.
-    assert.equal(listLocale({ ...house, authorUid: "u1" }, { acceptLanguage: "ru" }), "en");
+  it("keeps a house list's title as written in a language it has no words in, the site's own words in that language", () => {
+    const meta = listMeta("tieryourlife.com", "abc12345", house, "de", cars);
+    assert.equal(meta.title, "Best sci-fi films");
+    assert.equal(meta.description, "1 Karte zum Einstufen · Cars");
+    assert.equal(meta.locale, "de_DE");
+    assert.ok(meta.image?.endsWith("&hl=de"));
   });
 
   it("gives a house list's title, line, picture and language in Russian", () => {
@@ -415,12 +411,6 @@ describe("a link's preview", () => {
       rows: [{ items: [0] }],
       createdAt: { toMillis: () => 5 },
     } as StoredRanking;
-    assert.equal(rankingLocale(stored.snapshot, { acceptLanguage: "ru" }), "ru");
-    // A ranking kept before it kept the words reads as written.
-    assert.equal(
-      rankingLocale({ ...stored.snapshot, translations: undefined }, { acceptLanguage: "ru" }),
-      "en",
-    );
     const meta = rankingMeta(
       "tieryourlife.web.app",
       "abcdefgh",

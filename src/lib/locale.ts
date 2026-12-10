@@ -67,9 +67,39 @@ export function keepLocale(store: KeyValueStore, locale: Locale): boolean {
  */
 export const LOCALE_PARAM = "lang";
 
+/**
+ * The language a link was sent in (`/l/{id}?hl=uk`): its server picks the
+ * page's words, preview and picture by it (functions/src/previewWords.ts
+ * pageLanguage), and the app opens that page in it too, so the heading and the
+ * tab say what the preview said (audit WB29). Only for the page it opens: never
+ * kept as the person's choice, and left in the address, which is the link.
+ */
+export const LINK_LOCALE_PARAM = "hl";
+
+/** One of the site's languages a tag names, as the server reads it: `PT` and `pt-PT` the Brazilian one. */
+function localeOfTag(tag: string | null): Locale | null {
+  const clean = tag?.trim().toLowerCase() ?? "";
+  if (clean === "") return null;
+  const language = clean.split("-")[0];
+  return (
+    LOCALES.find((locale) => locale.toLowerCase() === clean) ??
+    LOCALES.find((locale) => locale.split("-")[0]?.toLowerCase() === language) ??
+    null
+  );
+}
+
+/** A choice this device could not keep, in the address (`?lang=`): it leaves the address once read. */
+export function choiceInAddress(search: string): Locale | null {
+  return localeOfTag(new URLSearchParams(search).get(LOCALE_PARAM));
+}
+
+/**
+ * The language the address names, as the server picks it for the same
+ * address: a link's `?hl=` first, then `?lang=`; null when it names none the
+ * site speaks. It wins over the language kept on this device for this page.
+ */
 export function localeInAddress(search: string): Locale | null {
-  const asked = new URLSearchParams(search).get(LOCALE_PARAM);
-  return isLocale(asked) ? asked : null;
+  return localeOfTag(new URLSearchParams(search).get(LINK_LOCALE_PARAM)) ?? choiceInAddress(search);
 }
 
 /**

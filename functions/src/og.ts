@@ -3,7 +3,7 @@
  * fetches the page shell and the documents, this decides the words.
  */
 
-import { AS_WRITTEN, say, wordsFor } from "./previewWords";
+import { AS_WRITTEN, directionOf, say, wordsFor } from "./previewWords";
 
 export const SITE_NAME = "TierYourLife";
 
@@ -28,6 +28,8 @@ export interface PageMeta {
   url: string;
   /** The language the words are in, as OpenGraph names it (`ru_RU`). */
   locale?: string;
+  /** The page's language as the site names it (`uk`), for `<html lang dir>`. */
+  language?: string;
 }
 
 /**
@@ -68,12 +70,11 @@ export function sectionLabelOf(
 /** " · Film & TV" after a line, or nothing for a section without a name. */
 const inSection = (label: string | null): string => (label === null ? "" : ` · ${label}`);
 
-const plural = (n: number, one: string, other: string): string => `${n} ${n === 1 ? one : other}`;
-
 /**
- * An editorial list stands without an author: it is a list to rank, and says
- * how long it is, in [locale] (a house list's reader's). `section` is the
- * section's name as read; left out, the first nine's are known.
+ * A list's line, in [locale], the page's language. An editorial list stands
+ * without an author: it is a list to rank, and says how long it is. A
+ * person's list says whose ranking it is, the name as they gave it. `section`
+ * is the section's name as read; left out, the first nine's are known.
  */
 export function describeList(list: {
   itemCount: number;
@@ -86,13 +87,15 @@ export function describeList(list: {
   const section = inSection(
     list.section === undefined ? categoryLabel(list.category) : list.section,
   );
-  if (list.editorial === true) {
-    const locale = list.locale ?? AS_WRITTEN;
-    return `${say(locale, wordsFor(locale).toRank, list.itemCount)}${section}`;
-  }
-  const items = plural(list.itemCount, "item", "items");
-  const author = list.authorName.trim() || "someone";
-  return `${items} ranked by ${author}${section}`;
+  const locale = list.locale ?? AS_WRITTEN;
+  const words = wordsFor(locale);
+  const line =
+    list.editorial === true
+      ? say(locale, words.toRank, list.itemCount)
+      : say(locale, words.rankedBy, list.itemCount, {
+          author: list.authorName.trim() || words.someone,
+        });
+  return `${line}${section}`;
 }
 
 export function describeRanking(ranking: {
@@ -107,16 +110,29 @@ export function describeRanking(ranking: {
   const section = inSection(
     ranking.section === undefined ? categoryLabel(ranking.category) : ranking.section,
   );
-  if (ranking.editorial === true) {
-    const locale = ranking.locale ?? AS_WRITTEN;
-    const ranked = say(locale, wordsFor(locale).visitorRanked, ranking.itemCount, {
-      placed: ranking.placed,
-    });
-    return `${ranked}${section}`;
-  }
-  const ranked = `A visitor ranked ${ranking.placed} of ${plural(ranking.itemCount, "item", "items")}`;
-  const author = ranking.authorName.trim() || "someone";
-  return `${ranked} on ${author}’s list${section}`;
+  const locale = ranking.locale ?? AS_WRITTEN;
+  const words = wordsFor(locale);
+  const ranked =
+    ranking.editorial === true
+      ? say(locale, words.visitorRanked, ranking.itemCount, { placed: ranking.placed })
+      : say(locale, words.visitorRankedOn, ranking.itemCount, {
+          placed: ranking.placed,
+          author: ranking.authorName.trim() || words.someone,
+        });
+  return `${ranked}${section}`;
+}
+
+/**
+ * The shell's `<html>` in the page's language and direction, so a browser, a
+ * reader and the stylesheet see the language the words are in before the app
+ * says so (audit WB29). As it was for no language.
+ */
+export function withLanguage(shell: string, language: string | undefined): string {
+  if (language === undefined) return shell;
+  return shell.replace(
+    /<html\b[^>]*>/i,
+    () => `<html lang="${escapeHtml(language)}" dir="${directionOf(language)}">`,
+  );
 }
 
 export function escapeHtml(text: string): string {
@@ -177,7 +193,7 @@ export function renderPage(
 
   // Replacers, not replacement strings: in a string "$&" or "$'" from a title
   // would pull pieces of the shell into the page.
-  return shell
+  return withLanguage(shell, page.language)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
     .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/, () =>
       meta("name", "description", page.description),

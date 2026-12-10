@@ -53,9 +53,18 @@ describe("a house list in the reader's language", () => {
     expect(ru.items.map((item) => item.title)).toEqual(["Унесённые призраками", "Porco Rosso"]);
   });
 
+  // Audit WB29: as the page's server gives it, so the heading says what the preview said.
+  it("takes a title of its own in the language even without other words in it", () => {
+    const named = { ...list, names: { uk: "Фільми студії Ghibli" } };
+    const uk = listIn(named, "uk");
+    expect(uk.title).toBe("Фільми студії Ghibli");
+    expect(uk.items.map((item) => item.title)).toEqual(["Spirited Away", "Porco Rosso"]);
+    expect(uk.tiers[0]?.caption).toBe("Masterpiece");
+  });
+
   it("leaves a list with nothing for the language as it is", () => {
     expect(listIn(list, "ja")).toBe(list);
-    const { translations: _, ...plain } = list;
+    const { translations: _, names: __, ...plain } = list;
     expect(listIn(plain, "ru")).toBe(plain);
   });
 });

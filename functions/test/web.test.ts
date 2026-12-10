@@ -31,6 +31,7 @@ import {
   PAGE_SCRIPT_POLICY,
   resetShellForTests,
   UNAVAILABLE_HTML,
+  unavailableHtml,
 } from "../src/pages";
 import { route, type WebDeps } from "../src/web";
 
@@ -1268,7 +1269,9 @@ describe("the router", () => {
 });
 
 describe("the pages a link opens", () => {
-  const SHELL = "<html><head><title>TierYourLife</title></head><body></body></html>";
+  // As index.html has it, and as every page without a language of its own gets it back.
+  const SHELL =
+    '<html lang="en" dir="ltr"><head><title>TierYourLife</title></head><body></body></html>';
 
   /** Hosting answering with the shell, or not at all; the logs kept quiet. */
   async function withHosting<T>(up: boolean, work: () => Promise<T>): Promise<T> {
@@ -1454,6 +1457,105 @@ describe("the pages a link opens", () => {
     assert.equal(answer.status, 503);
     assert.equal(answer.headers["Content-Type"], "text/html; charset=utf-8");
     assert.equal(answer.body, UNAVAILABLE_HTML);
+  });
+
+  // Audit WB29: one language per answer, from <html> to the picture's address.
+  const htmlOf = (answer: { body: unknown }) => String(answer.body);
+  const varies = (answer: { headers: Record<string, string> }) =>
+    (answer.headers["Vary"] ?? "")
+      .split(",")
+      .map((one) => one.trim())
+      .includes("Accept-Language");
+  const metaOf = (html: string, property: string) =>
+    new RegExp(`<meta property="${property}" content="([^"]*)"`).exec(html)?.[1];
+
+  it("speaks the reader's language on a ranking's page, and says so to the caches", async () => {
+    const { deps, table } = setup();
+    table("rankings").set("abcdefgh", ranking("guest", true));
+    const answer = await withHosting(true, () =>
+      call(deps, "GET", "/r/abcdefgh", undefined, { "Accept-Language": "uk-UA,uk;q=0.9,en;q=0.5" }),
+    );
+    const html = htmlOf(answer);
+    assert.ok(html.startsWith('<html lang="uk" dir="ltr">'), html.slice(0, 40));
+    assert.equal(metaOf(html, "og:locale"), "uk_UA");
+    assert.equal(metaOf(html, "og:url"), "https://tieryourlife.com/r/abcdefgh");
+    // The author's title as written; the site's words in Ukrainian.
+    assert.equal(metaOf(html, "og:title"), "Kept");
+    assert.match(
+      metaOf(html, "og:description") ?? "",
+      /^Відвідувач розклав 1 із 3 карток у списку від danylo/,
+    );
+    assert.ok(metaOf(html, "og:image")?.endsWith("&amp;hl=uk"));
+    assert.ok(varies(answer));
+  });
+
+  it("takes the address's language over the reader's, hl before lang, and keeps it in og:url", async () => {
+    const { deps, table } = setup();
+    table("rankings").set("abcdefgh", ranking("guest", true));
+    const ask = (query: Record<string, string>) =>
+      withHosting(true, () =>
+        call(deps, "GET", "/r/abcdefgh", undefined, { "Accept-Language": "en-US,en" }, query),
+      );
+    const arabic = await ask({ hl: "ar" });
+    const html = htmlOf(arabic);
+    assert.ok(html.startsWith('<html lang="ar" dir="rtl">'));
+    assert.equal(metaOf(html, "og:url"), "https://tieryourlife.com/r/abcdefgh?hl=ar");
+    assert.equal(metaOf(html, "og:locale"), "ar_AR");
+    assert.ok(metaOf(html, "og:image")?.endsWith("&amp;hl=ar"));
+    // Named in the address, the page is the same for every reader: the address keeps it apart.
+    assert.equal(varies(arabic), false);
+    const german = htmlOf(await ask({ lang: "de" }));
+    assert.ok(german.startsWith('<html lang="de" dir="ltr">'));
+    assert.equal(metaOf(german, "og:url"), "https://tieryourlife.com/r/abcdefgh?hl=de");
+    assert.ok(htmlOf(await ask({ hl: "uk", lang: "de" })).startsWith('<html lang="uk"'));
+    // A language the site does not speak is passed over for the reader's.
+    const unknown = await ask({ hl: "xx" });
+    assert.ok(htmlOf(unknown).startsWith('<html lang="en" dir="ltr">'));
+    assert.equal(metaOf(htmlOf(unknown), "og:url"), "https://tieryourlife.com/r/abcdefgh");
+    assert.ok(varies(unknown));
+  });
+
+  it("gives the bare and the not-found shell the page's language too", async () => {
+    const { deps } = setup();
+    const down: WebDeps = {
+      ...deps,
+      db: () => {
+        throw new Error("Firestore went away");
+      },
+    };
+    const arabic = { "Accept-Language": "ar-EG" };
+    for (const [path, through] of [
+      [`/l/${LIST_ID}`, down],
+      ["/r/abcdefgh", down],
+      ["/r/zzzzzzzz", deps],
+      ["/l/list-0001/extra", deps],
+    ] as const) {
+      const answer = await withHosting(true, () => call(through, "GET", path, undefined, arabic));
+      assert.equal(answer.status, 200, path);
+      assert.equal(
+        htmlOf(answer),
+        SHELL.replace('lang="en" dir="ltr"', 'lang="ar" dir="rtl"'),
+        path,
+      );
+      assert.ok(varies(answer), path);
+    }
+  });
+
+  it("says it is not answering in the page's language", async () => {
+    const { deps } = setup();
+    const ukrainian = await withHosting(false, () =>
+      call(deps, "GET", `/l/${LIST_ID}`, undefined, { "Accept-Language": "uk" }),
+    );
+    assert.equal(ukrainian.status, 503);
+    assert.equal(ukrainian.body, unavailableHtml("uk"));
+    assert.match(htmlOf(ukrainian), /<html lang="uk" dir="ltr">/);
+    assert.match(htmlOf(ukrainian), /TierYourLife зараз не відповідає/);
+    const arabic = await withHosting(false, () =>
+      call(deps, "GET", `/l/${LIST_ID}`, undefined, { "Accept-Language": "uk" }, { hl: "ar" }),
+    );
+    assert.equal(arabic.body, unavailableHtml("ar"));
+    assert.match(htmlOf(arabic), /<html lang="ar" dir="rtl">/);
+    assert.equal(arabic.headers["Cache-Control"], "no-store");
   });
 });
 

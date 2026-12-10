@@ -1,9 +1,9 @@
 /**
- * The words of a link's preview in the site's languages. A house list is
- * translated on the site, so its preview speaks the language its reader
- * asked for when the list has it; every other list, and a house list in a
- * language it lacks, previews as written, in English words. Pure: pages.ts
- * reads the documents and the request, this decides the words.
+ * The words of a link's preview in the site's languages. A page speaks one
+ * language, its reader's (pageLanguage): the site's own words in it, a house
+ * list's words translated where the list has them, and a person's list as
+ * they wrote it, never translated. Pure: pages.ts reads the documents and
+ * the request, this decides the words.
  */
 
 type Plural = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
@@ -22,6 +22,24 @@ interface Words {
   untitled: string;
   /** OpenGraph's name for the language. */
   ogLocale: string;
+  /** A person's list's line: so many cards, ranked by `{author}`. */
+  rankedBy: Plural;
+  /** A ranking of a person's list: `{placed}` of `{n}`, on `{author}`'s list. */
+  visitorRankedOn: Plural;
+  /** The author a list without a name is put down to, as `{name}` reads in [by] and [listOf]. */
+  someone: string;
+  /** A card's byline: `{name}`, laid out on its own. */
+  by: string;
+  /** Whose list a ranking card ranks: `{name}`. */
+  listOf: string;
+  /** A person's card: the cards they placed. English says it with the section's noun. */
+  rankedCards: Plural;
+  /** A person's card, after the next tier's names: every card the list has. */
+  seeAll: Plural;
+  /** A person's card's invitation, with the label of the row shown: `{tier}`. */
+  myTier: string;
+  /** The page a link gets when the site is not answering (503). */
+  unavailable: { heading: string; later: string; retry: string; home: string };
 }
 
 /**
@@ -44,6 +62,23 @@ const WORDS: Record<string, Words> = {
     moreTiers: { one: "and {n} more tier", other: "and {n} more tiers" },
     untitled: "Untitled list",
     ogLocale: "en_US",
+    rankedBy: { one: "{n} item ranked by {author}", other: "{n} items ranked by {author}" },
+    visitorRankedOn: {
+      one: "A visitor ranked {placed} of {n} item on {author}’s list",
+      other: "A visitor ranked {placed} of {n} items on {author}’s list",
+    },
+    someone: "someone",
+    by: "by {name}",
+    listOf: "{name}’s list",
+    rankedCards: { one: "{n} card ranked", other: "{n} cards ranked" },
+    seeAll: { other: "open the list to see all {n}" },
+    myTier: "My {tier} tier. What’s yours?",
+    unavailable: {
+      heading: "TierYourLife is not answering right now",
+      later: "Try again in a moment.",
+      retry: "Try again",
+      home: "Go to TierYourLife",
+    },
   },
   ar: {
     toRank: {
@@ -79,6 +114,39 @@ const WORDS: Record<string, Words> = {
     },
     untitled: "قائمة بلا عنوان",
     ogLocale: "ar_AR",
+    rankedBy: {
+      zero: "لا بطاقات رتّبها {author}",
+      one: "بطاقة واحدة رتّبها {author}",
+      two: "بطاقتان رتّبهما {author}",
+      few: "{n} بطاقات رتّبها {author}",
+      many: "{n} بطاقة رتّبها {author}",
+      other: "{n} بطاقة رتّبها {author}",
+    },
+    visitorRankedOn: {
+      one: "رتّب زائر {placed} من بطاقة واحدة في قائمة {author}",
+      two: "رتّب زائر {placed} من بطاقتين في قائمة {author}",
+      few: "رتّب زائر {placed} من {n} بطاقات في قائمة {author}",
+      other: "رتّب زائر {placed} من {n} بطاقة في قائمة {author}",
+    },
+    someone: "شخص ما",
+    by: "بواسطة {name}",
+    listOf: "قائمة {name}",
+    rankedCards: {
+      zero: "لا بطاقات مرتّبة",
+      one: "بطاقة واحدة مرتّبة",
+      two: "بطاقتان مرتّبتان",
+      few: "{n} بطاقات مرتّبة",
+      many: "{n} بطاقة مرتّبة",
+      other: "{n} بطاقة مرتّبة",
+    },
+    seeAll: { other: "افتح القائمة لرؤية جميع البطاقات وعددها {n}" },
+    myTier: "مستواي {tier}. وأنت؟",
+    unavailable: {
+      heading: "TierYourLife لا يستجيب الآن",
+      later: "حاول مرة أخرى بعد قليل.",
+      retry: "إعادة المحاولة",
+      home: "الانتقال إلى TierYourLife",
+    },
   },
   de: {
     toRank: { one: "{n} Karte zum Einstufen", other: "{n} Karten zum Einstufen" },
@@ -91,6 +159,26 @@ const WORDS: Record<string, Words> = {
     moreTiers: { one: "und {n} weitere Stufe", other: "und {n} weitere Stufen" },
     untitled: "Unbenannte Liste",
     ogLocale: "de_DE",
+    rankedBy: {
+      one: "{n} Karte, eingestuft von {author}",
+      other: "{n} Karten, eingestuft von {author}",
+    },
+    visitorRankedOn: {
+      one: "Ein Besucher hat {placed} von {n} Karte in der Liste von {author} eingestuft",
+      other: "Ein Besucher hat {placed} von {n} Karten in der Liste von {author} eingestuft",
+    },
+    someone: "jemandem",
+    by: "von {name}",
+    listOf: "Liste von {name}",
+    rankedCards: { one: "{n} Karte eingestuft", other: "{n} Karten eingestuft" },
+    seeAll: { other: "öffne die Liste, um alle {n} zu sehen" },
+    myTier: "Meine Stufe {tier}. Und deine?",
+    unavailable: {
+      heading: "TierYourLife antwortet gerade nicht",
+      later: "Versuche es gleich noch einmal.",
+      retry: "Erneut versuchen",
+      home: "Zu TierYourLife",
+    },
   },
   es: {
     toRank: { one: "{n} tarjeta para clasificar", other: "{n} tarjetas para clasificar" },
@@ -103,6 +191,26 @@ const WORDS: Record<string, Words> = {
     moreTiers: { one: "y {n} nivel más", other: "y {n} niveles más" },
     untitled: "Lista sin título",
     ogLocale: "es_ES",
+    rankedBy: {
+      one: "{n} tarjeta clasificada por {author}",
+      other: "{n} tarjetas clasificadas por {author}",
+    },
+    visitorRankedOn: {
+      one: "Un visitante clasificó {placed} de {n} tarjeta en la lista de {author}",
+      other: "Un visitante clasificó {placed} de {n} tarjetas en la lista de {author}",
+    },
+    someone: "alguien",
+    by: "de {name}",
+    listOf: "lista de {name}",
+    rankedCards: { one: "{n} tarjeta clasificada", other: "{n} tarjetas clasificadas" },
+    seeAll: { other: "abre la lista para ver las {n}" },
+    myTier: "Mi nivel {tier}. ¿Y el tuyo?",
+    unavailable: {
+      heading: "TierYourLife no responde en este momento",
+      later: "Vuelve a intentarlo en un momento.",
+      retry: "Reintentar",
+      home: "Ir a TierYourLife",
+    },
   },
   fr: {
     toRank: { one: "{n} carte à classer", other: "{n} cartes à classer" },
@@ -115,6 +223,23 @@ const WORDS: Record<string, Words> = {
     moreTiers: { one: "et {n} autre rang", other: "et {n} autres rangs" },
     untitled: "Liste sans titre",
     ogLocale: "fr_FR",
+    rankedBy: { one: "{n} carte classée par {author}", other: "{n} cartes classées par {author}" },
+    visitorRankedOn: {
+      one: "Un visiteur a classé {placed} carte sur {n} dans la liste de {author}",
+      other: "Un visiteur a classé {placed} cartes sur {n} dans la liste de {author}",
+    },
+    someone: "quelqu’un",
+    by: "par {name}",
+    listOf: "liste de {name}",
+    rankedCards: { one: "{n} carte classée", other: "{n} cartes classées" },
+    seeAll: { other: "ouvrez la liste pour voir les {n}" },
+    myTier: "Mon rang {tier}. Et le tien ?",
+    unavailable: {
+      heading: "TierYourLife ne répond pas pour le moment",
+      later: "Réessayez dans un instant.",
+      retry: "Réessayer",
+      home: "Aller sur TierYourLife",
+    },
   },
   ja: {
     toRank: { other: "ランク付けするカード {n} 枚" },
@@ -124,6 +249,20 @@ const WORDS: Record<string, Words> = {
     moreTiers: { other: "ほか{n}個のティア" },
     untitled: "無題のリスト",
     ogLocale: "ja_JP",
+    rankedBy: { other: "{author} がランク付けしたカード {n} 枚" },
+    visitorRankedOn: { other: "訪問者が {author} のリストの {n} 枚中 {placed} 枚をランク付け" },
+    someone: "誰か",
+    by: "{name} 作",
+    listOf: "{name} のリスト",
+    rankedCards: { other: "{n} 枚をランク付け" },
+    seeAll: { other: "リストを開いて全 {n} 枚を見る" },
+    myTier: "私の {tier} ティア。あなたは？",
+    unavailable: {
+      heading: "TierYourLife は現在応答していません",
+      later: "しばらくしてからもう一度お試しください。",
+      retry: "再試行",
+      home: "TierYourLife へ移動",
+    },
   },
   pl: {
     toRank: {
@@ -148,6 +287,35 @@ const WORDS: Record<string, Words> = {
     },
     untitled: "Lista bez tytułu",
     ogLocale: "pl_PL",
+    rankedBy: {
+      one: "{n} karta · ranking autorstwa {author}",
+      few: "{n} karty · ranking autorstwa {author}",
+      many: "{n} kart · ranking autorstwa {author}",
+      other: "{n} karty · ranking autorstwa {author}",
+    },
+    visitorRankedOn: {
+      one: "Odwiedzający ocenił {placed} z {n} karty na liście autorstwa {author}",
+      few: "Odwiedzający ocenił {placed} z {n} kart na liście autorstwa {author}",
+      many: "Odwiedzający ocenił {placed} z {n} kart na liście autorstwa {author}",
+      other: "Odwiedzający ocenił {placed} z {n} karty na liście autorstwa {author}",
+    },
+    someone: "kogoś",
+    by: "autorstwa {name}",
+    listOf: "lista autorstwa {name}",
+    rankedCards: {
+      one: "{n} karta oceniona",
+      few: "{n} karty ocenione",
+      many: "{n} kart ocenionych",
+      other: "{n} karty ocenione",
+    },
+    seeAll: { other: "otwórz listę, aby zobaczyć wszystkie {n}" },
+    myTier: "Mój poziom {tier}. A twój?",
+    unavailable: {
+      heading: "TierYourLife w tej chwili nie odpowiada",
+      later: "Spróbuj ponownie za chwilę.",
+      retry: "Spróbuj ponownie",
+      home: "Przejdź do TierYourLife",
+    },
   },
   "pt-BR": {
     toRank: { one: "{n} card para classificar", other: "{n} cards para classificar" },
@@ -160,6 +328,26 @@ const WORDS: Record<string, Words> = {
     moreTiers: { one: "e mais {n} nível", other: "e mais {n} níveis" },
     untitled: "Lista sem título",
     ogLocale: "pt_BR",
+    rankedBy: {
+      one: "{n} card classificado por {author}",
+      other: "{n} cards classificados por {author}",
+    },
+    visitorRankedOn: {
+      one: "Um visitante classificou {placed} de {n} card na lista de {author}",
+      other: "Um visitante classificou {placed} de {n} cards na lista de {author}",
+    },
+    someone: "alguém",
+    by: "por {name}",
+    listOf: "lista de {name}",
+    rankedCards: { one: "{n} card classificado", other: "{n} cards classificados" },
+    seeAll: { other: "abra a lista para ver todos os {n}" },
+    myTier: "Meu nível {tier}. E o seu?",
+    unavailable: {
+      heading: "O TierYourLife não está respondendo agora",
+      later: "Tente novamente em instantes.",
+      retry: "Tentar novamente",
+      home: "Ir para o TierYourLife",
+    },
   },
   ru: {
     toRank: {
@@ -189,6 +377,35 @@ const WORDS: Record<string, Words> = {
     },
     untitled: "Список без названия",
     ogLocale: "ru_RU",
+    rankedBy: {
+      one: "{n} карточка · рейтинг от {author}",
+      few: "{n} карточки · рейтинг от {author}",
+      many: "{n} карточек · рейтинг от {author}",
+      other: "{n} карточки · рейтинг от {author}",
+    },
+    visitorRankedOn: {
+      one: "Посетитель разложил {placed} из {n} карточки в списке от {author}",
+      few: "Посетитель разложил {placed} из {n} карточек в списке от {author}",
+      many: "Посетитель разложил {placed} из {n} карточек в списке от {author}",
+      other: "Посетитель разложил {placed} из {n} карточки в списке от {author}",
+    },
+    someone: "кого-то",
+    by: "от {name}",
+    listOf: "список от {name}",
+    rankedCards: {
+      one: "{n} карточка в рейтинге",
+      few: "{n} карточки в рейтинге",
+      many: "{n} карточек в рейтинге",
+      other: "{n} карточки в рейтинге",
+    },
+    seeAll: { other: "откройте список, чтобы увидеть все {n}" },
+    myTier: "Мой уровень {tier}. А твой?",
+    unavailable: {
+      heading: "TierYourLife сейчас не отвечает",
+      later: "Попробуйте ещё раз через минуту.",
+      retry: "Попробовать снова",
+      home: "Перейти на TierYourLife",
+    },
   },
   tr: {
     toRank: { other: "Sıralanacak {n} kart" },
@@ -198,6 +415,23 @@ const WORDS: Record<string, Words> = {
     moreTiers: { other: "ve {n} seviye daha" },
     untitled: "Başlıksız liste",
     ogLocale: "tr_TR",
+    rankedBy: { other: "{author} tarafından sıralanan {n} kart" },
+    visitorRankedOn: {
+      other:
+        "Bir ziyaretçi, {author} tarafından hazırlanan listedeki {n} karttan {placed} tanesini sıraladı",
+    },
+    someone: "birisi",
+    by: "{name} tarafından",
+    listOf: "{name} tarafından hazırlanan liste",
+    rankedCards: { other: "{n} kart sıralandı" },
+    seeAll: { other: "{n} kartın hepsini görmek için listeyi aç" },
+    myTier: "Benim {tier} seviyem. Seninki?",
+    unavailable: {
+      heading: "TierYourLife şu anda yanıt vermiyor",
+      later: "Birazdan tekrar dene.",
+      retry: "Tekrar dene",
+      home: "TierYourLife’a git",
+    },
   },
   uk: {
     toRank: {
@@ -222,30 +456,91 @@ const WORDS: Record<string, Words> = {
     },
     untitled: "Список без назви",
     ogLocale: "uk_UA",
+    rankedBy: {
+      one: "{n} картка · рейтинг від {author}",
+      few: "{n} картки · рейтинг від {author}",
+      many: "{n} карток · рейтинг від {author}",
+      other: "{n} картки · рейтинг від {author}",
+    },
+    visitorRankedOn: {
+      one: "Відвідувач розклав {placed} із {n} картки в списку від {author}",
+      few: "Відвідувач розклав {placed} із {n} карток у списку від {author}",
+      many: "Відвідувач розклав {placed} із {n} карток у списку від {author}",
+      other: "Відвідувач розклав {placed} із {n} картки в списку від {author}",
+    },
+    someone: "когось",
+    by: "від {name}",
+    listOf: "список від {name}",
+    rankedCards: {
+      one: "{n} картка в рейтингу",
+      few: "{n} картки в рейтингу",
+      many: "{n} карток у рейтингу",
+      other: "{n} картки в рейтингу",
+    },
+    seeAll: { other: "відкрийте список, щоб побачити всі {n}" },
+    myTier: "Мій рівень {tier}. А твій?",
+    unavailable: {
+      heading: "TierYourLife зараз не відповідає",
+      later: "Спробуйте ще раз за хвилину.",
+      retry: "Спробувати ще раз",
+      home: "Перейти на TierYourLife",
+    },
   },
 };
 
-/** The language a list is written in: the house writes its lists in English. */
+/** The language a house list is written in, and the one a page falls back to. */
 export const AS_WRITTEN = "en";
 
 export const PREVIEW_LOCALES: readonly string[] = Object.keys(WORDS);
 
 export const wordsFor = (locale: string): Words => WORDS[locale] ?? (WORDS.en as Words);
 
+/**
+ * [template] with each `{name}` filled in at once: a number in the language's
+ * own way of writing it (Arabic's digits as Intl writes them), a text as it
+ * is. In one pass, so a title that says "{author}" stays as it was written.
+ */
+export function fill(
+  locale: string,
+  template: string,
+  values: Record<string, number | string>,
+): string {
+  const number = new Intl.NumberFormat(locale);
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    const value = Object.hasOwn(values, name) ? values[name] : undefined;
+    if (value === undefined) return whole;
+    return typeof value === "number" ? number.format(value) : value;
+  });
+}
+
 /** One of a plural's forms for [n], with [n] and any other value filled in. */
 export function say(
   locale: string,
   plural: Plural,
   n: number,
-  values: Record<string, number> = {},
+  values: Record<string, number | string> = {},
 ): string {
   const form = plural[new Intl.PluralRules(locale).select(n)] ?? plural.other;
-  const number = new Intl.NumberFormat(locale);
-  return Object.entries({ ...values, n }).reduce(
-    (text, [name, value]) => text.split(`{${name}}`).join(number.format(value)),
-    form,
-  );
+  return fill(locale, form, { ...values, n });
 }
+
+/**
+ * A line around a name, in the two pieces either side of it: a card lays the
+ * name out on its own, so a name in another script does not turn the words
+ * beside it round.
+ */
+export function around(template: string): { before: string; after: string } {
+  const at = template.indexOf("{name}");
+  return at < 0
+    ? { before: template, after: "" }
+    : { before: template.slice(0, at), after: template.slice(at + "{name}".length) };
+}
+
+/** The site's languages written from right to left. */
+const RIGHT_TO_LEFT: ReadonlySet<string> = new Set(["ar"]);
+
+export const directionOf = (locale: string): "ltr" | "rtl" =>
+  RIGHT_TO_LEFT.has(locale) ? "rtl" : "ltr";
 
 /** One of the site's locales a tag names, `pt` and `pt-PT` the Brazilian one; null for none. */
 function localeOf(tag: string): string | null {
@@ -270,23 +565,33 @@ function wantedOf(header: string): string[] {
     .map((one) => one.tag);
 }
 
+/** What a request says of the language its page should speak. */
+export interface AskedLanguage {
+  /** `?hl=` in the address: the site's own links, and the picture's. */
+  hl?: unknown;
+  /** `?lang=`, the app's own word for the same (src/lib/locale.ts), taken as well. */
+  lang?: unknown;
+  acceptLanguage?: string;
+}
+
 /**
- * The language a preview speaks: the one asked for in the address (`hl`),
- * else the first of the reader's languages, among those the list is offered
- * in; else as written. A chat that sends no language gets the list as written.
+ * The one language a page speaks, picked once for the whole answer (audit
+ * WB29): the one the address names (`hl`, else `lang`), else the first of the
+ * reader's languages the site speaks, else English. Any list: a house list's
+ * words follow where it has them, a person's own words never do. `named`
+ * says the address chose it, so the answer does not depend on the reader's
+ * languages. The app opens a page by the same rule (src/lib/locale.ts).
  */
-export function previewLocale(
-  asked: unknown,
-  acceptLanguage: string | undefined,
-  offered: readonly string[],
-): string {
-  const wanted = [...(typeof asked === "string" ? [asked] : []), ...wantedOf(acceptLanguage ?? "")];
-  for (const tag of wanted) {
-    const locale = localeOf(tag);
-    if (locale === AS_WRITTEN) return AS_WRITTEN;
-    if (locale !== null && offered.includes(locale)) return locale;
+export function pageLanguage(asked: AskedLanguage): { locale: string; named: boolean } {
+  for (const named of [asked.hl, asked.lang]) {
+    const locale = typeof named === "string" ? localeOf(named) : null;
+    if (locale !== null) return { locale, named: true };
   }
-  return AS_WRITTEN;
+  for (const tag of wantedOf(asked.acceptLanguage ?? "")) {
+    const locale = localeOf(tag);
+    if (locale !== null) return { locale, named: false };
+  }
+  return { locale: AS_WRITTEN, named: false };
 }
 
 const isMap = (value: unknown): value is Record<string, unknown> =>
@@ -294,18 +599,6 @@ const isMap = (value: unknown): value is Record<string, unknown> =>
 
 const textOf = (value: unknown): string | null =>
   typeof value === "string" && value.trim() !== "" ? value : null;
-
-/** The site's languages a house list has words or a title in. */
-export function offeredLocales(translations: unknown, names: unknown): string[] {
-  return PREVIEW_LOCALES.filter(
-    (locale) =>
-      locale !== AS_WRITTEN &&
-      ((isMap(translations) &&
-        isMap(translations[locale]) &&
-        Object.values(translations[locale]).some((word) => textOf(word) !== null)) ||
-        (isMap(names) && textOf(names[locale]) !== null)),
-  );
-}
 
 export interface Translator {
   title: (title: string) => string;

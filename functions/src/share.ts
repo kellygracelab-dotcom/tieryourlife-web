@@ -6,7 +6,7 @@
 
 import { SITE_LOGO_SRC } from "./siteLogo";
 import { categoryLabel, SITE_NAME } from "./og";
-import { AS_WRITTEN, say, wordsFor } from "./previewWords";
+import { AS_WRITTEN, around, directionOf, fill, say, wordsFor } from "./previewWords";
 
 export const SHARE_WIDTH = 1200;
 export const SHARE_HEIGHT = 630;
@@ -59,7 +59,10 @@ export interface ShareList {
   items: ShareItem[];
   /** The section's name as read; left out, only the first nine's are known. */
   section?: string | null;
-  /** The language of a house list's card, its words translated already; as written by default. */
+  /**
+   * The page's language: the site's own words on the card are in it, and a
+   * house list's words are translated already; a person's are as written.
+   */
   locale?: string;
 }
 
@@ -280,6 +283,98 @@ interface Byline {
   after: string;
 }
 
+/** A line's name and the words either side of it, by [template]'s `{name}`. */
+const bylineOf = (template: string, name: string, after = ""): Byline & { name: string } => {
+  const { before, after: rest } = around(template);
+  return { before, name, after: rest + after };
+};
+
+const RTL_LETTER = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u;
+const LETTER = /\p{L}/u;
+const CLOSING = /[.,:;!?،؛؟…]+$/u;
+
+/**
+ * A right-to-left line's words as runs a reader takes one after another:
+ * satori sets every line left to right, so an Arabic line put down whole
+ * came out with its number and its Latin words on the wrong side. Each
+ * right-to-left word, number or mark stands alone, to be laid out from the
+ * right; a run of left-to-right words ("Card 10, Card 11") stays whole, in
+ * its own order.
+ */
+export function rtlRuns(text: string): string[] {
+  const words = text.split(/\s+/).filter((part) => part.length > 0);
+  // "l" a left-to-right word, "r" a right-to-left one, "n" a number or a mark.
+  const kinds = words.map((word) => (RTL_LETTER.test(word) ? "r" : LETTER.test(word) ? "l" : "n"));
+  const runs: string[] = [];
+  let latin: string | null = null;
+  words.forEach((word, at) => {
+    // A number after a left-to-right word belongs to its run ("Wolf 359"), and
+    // so does a mark between two of them; a mark before an Arabic word does not.
+    const inside =
+      kinds[at] === "n" &&
+      latin !== null &&
+      (/\d/.test(word) || kinds.slice(at + 1).find((k) => k !== "n") === "l");
+    if (kinds[at] === "l" || inside) {
+      latin = latin === null ? word : `${latin} ${word}`;
+      return;
+    }
+    if (latin !== null) runs.push(latin);
+    latin = null;
+    runs.push(word);
+  });
+  if (latin !== null) runs.push(latin);
+  // A run's closing mark stands after it, to its left: satori put "؟" on the right.
+  return runs.flatMap((run) => {
+    const mark = CLOSING.exec(run)?.[0];
+    return mark === undefined || mark.length === run.length
+      ? [run]
+      : [run.slice(0, -mark.length), mark];
+  });
+}
+
+/**
+ * One line of a card in its language's direction: as it was for a
+ * left-to-right one; for a right-to-left one its words from the right, the
+ * line still standing where the others start. [pieces] are in reading order;
+ * a node (a name) stays whole.
+ */
+function lineIn(
+  locale: string | undefined,
+  style: Record<string, string | number>,
+  pieces: (Node | string)[],
+): Node {
+  if (directionOf(locale ?? AS_WRITTEN) === "ltr") {
+    return el(
+      "div",
+      { display: "flex", alignItems: "baseline", whiteSpace: "pre", ...style },
+      pieces,
+    );
+  }
+  const size = typeof style.fontSize === "number" ? style.fontSize : 22;
+  return el(
+    "div",
+    {
+      display: "flex",
+      flexDirection: "row-reverse",
+      justifyContent: "flex-end",
+      alignItems: "baseline",
+      whiteSpace: "nowrap",
+      gap: Math.round(size * 0.28),
+      ...style,
+    },
+    // Each run in a box of its own: satori joins strings side by side into one text.
+    pieces.flatMap((piece) =>
+      typeof piece === "string"
+        ? rtlRuns(piece).map((run) => el("div", { flexShrink: 0 }, run))
+        : [piece],
+    ),
+  );
+}
+
+/** "1,234" in the language's own way of writing numbers. */
+const numberIn = (locale: string | undefined, n: number): string =>
+  new Intl.NumberFormat(locale ?? AS_WRITTEN).format(n);
+
 const heading = (card: ShareCard, line: Byline): Node =>
   el("div", { display: "flex", flexDirection: "column", gap: 8 }, [
     el(
@@ -288,26 +383,18 @@ const heading = (card: ShareCard, line: Byline): Node =>
       card.title.trim() || wordsFor(card.locale ?? AS_WRITTEN).untitled,
     ),
     line.name === null
-      ? el("div", { fontSize: 22, color: INK_DIM, lineClamp: 1 }, line.before + line.after)
-      : el(
-          "div",
-          {
-            display: "flex",
-            alignItems: "baseline",
-            fontSize: 22,
-            color: INK_DIM,
-            whiteSpace: "pre",
-          },
-          [
-            ...(line.before === "" ? [] : [line.before]),
-            el(
-              "div",
-              { flexShrink: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-              line.name,
-            ),
-            ...(line.after === "" ? [] : [line.after]),
-          ],
-        ),
+      ? directionOf(card.locale ?? AS_WRITTEN) === "rtl"
+        ? lineIn(card.locale, { fontSize: 22, color: INK_DIM }, [line.before + line.after])
+        : el("div", { fontSize: 22, color: INK_DIM, lineClamp: 1 }, line.before + line.after)
+      : lineIn(card.locale, { fontSize: 22, color: INK_DIM }, [
+          ...(line.before === "" ? [] : [line.before]),
+          el(
+            "div",
+            { flexShrink: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+            line.name,
+          ),
+          ...(line.after === "" ? [] : [line.after]),
+        ]),
   ]);
 
 /** The site's own icon (public/favicon.svg) at the size of a line of text. */
@@ -340,18 +427,19 @@ const frame = (children: (Node | string)[]): Node =>
   );
 
 function listCard(card: ShareList, pictures: Pictures): Node {
-  const author = card.authorName.trim() || "someone";
   const locale = card.locale ?? AS_WRITTEN;
+  const words = wordsFor(locale);
+  const author = card.authorName.trim() || words.someone;
   const section = card.section === undefined ? categoryLabel(card.category) : card.section;
   // No count of rankings: the card is kept until the list changes, and a
   // count drawn on its first day said "0 rankings" for good.
-  const rest = [say(locale, wordsFor(locale).cards, card.itemCount), section]
+  const rest = [say(locale, words.cards, card.itemCount), section]
     .filter((part) => part !== null)
     .join(" · ");
   const line: Byline =
     card.editorial === true
       ? { before: rest, name: null, after: "" }
-      : { before: "by ", name: author, after: ` · ${rest}` };
+      : bylineOf(words.by, author, ` · ${rest}`);
   const shown = card.items.filter((item) => item.imageUrl !== null).slice(0, LIST_TILES);
   const tiles = (shown.length > 0 ? shown : card.items.slice(0, LIST_TILES)).map((item) =>
     tile(item, pictures, 96, 140),
@@ -421,8 +509,8 @@ export function topCells(row: readonly number[]): { shown: number[]; more: numbe
 }
 
 /**
- * What the count says the cards are, by section, in English: a person's list
- * is drawn as written. A section with no clear noun says "cards".
+ * What the count says the cards are, by section, in English. A section with
+ * no clear noun says "cards"; another language says "cards" (rankedIn).
  */
 const NOUNS: Record<string, readonly [string, string]> = {
   games: ["game", "games"],
@@ -451,6 +539,17 @@ const NOUNS: Record<string, readonly [string, string]> = {
 export function rankedCount(category: string, section: string | null | undefined, n: number) {
   const noun = NOUNS[category] ?? NOUNS[(section ?? "").trim().toLowerCase()] ?? ["card", "cards"];
   return `${new Intl.NumberFormat("en").format(n)} ${n === 1 ? noun[0] : noun[1]}`;
+}
+
+/** "149 games ranked" in English, "149 карток у рейтингу" in Ukrainian: a person's card's count. */
+export function rankedIn(
+  locale: string,
+  category: string,
+  section: string | null | undefined,
+  n: number,
+): string {
+  if (locale === AS_WRITTEN) return `${rankedCount(category, section, n)} ranked`;
+  return say(locale, wordsFor(locale).rankedCards, n);
 }
 
 /** The colour a tier is drawn in on the dark card: its dark one, else its light one. */
@@ -555,7 +654,7 @@ const topTile = (item: ShareItem, pictures: Pictures): Node => {
   );
 };
 
-const moreTile = (more: number): Node =>
+const moreTile = (more: number, locale: string | undefined): Node =>
   el(
     "div",
     {
@@ -571,15 +670,19 @@ const moreTile = (more: number): Node =>
       fontWeight: 700,
       flexShrink: 0,
     },
-    `+${new Intl.NumberFormat("en").format(more)}`,
+    `+${numberIn(locale, more)}`,
   );
 
-/** «A, B, C, D — open the list to see all 176»: the next tier's first names, or the invitation alone. */
+/**
+ * «A, B, C, D — open the list to see all 176»: the next tier's first names,
+ * or the invitation alone, the invitation in the card's language.
+ */
 export function stripText(
   card: ShareList,
   next: AuthorRow | null,
 ): { names: string; rest: string } {
-  const all = `open the list to see all ${new Intl.NumberFormat("en").format(card.itemCount)}`;
+  const locale = card.locale ?? AS_WRITTEN;
+  const all = say(locale, wordsFor(locale).seeAll, card.itemCount);
   const names = (next?.items ?? [])
     .map((index) => card.items[index]?.title.trim() ?? "")
     .filter((title) => title.length > 0)
@@ -588,11 +691,11 @@ export function stripText(
   return names === "" ? { names: "", rest: all } : { names, rest: ` — ${all}` };
 }
 
-/** «My S tier. What's yours?», with the label of the row shown. */
-export const pillText = (tier: ShareTier): string => {
+/** «My S tier. What's yours?», with the label of the row shown, in the card's language. */
+export const pillText = (tier: ShareTier, locale: string = AS_WRITTEN): string => {
   const label = tier.label.trim();
   const short = label.length > 24 ? `${label.slice(0, 23)}…` : label;
-  return `My ${short} tier. What’s yours?`;
+  return fill(locale, wordsFor(locale).myTier, { tier: short });
 };
 
 function authorCard(
@@ -600,7 +703,9 @@ function authorCard(
   top: { row: AuthorRow; next: AuthorRow | null },
   pictures: Pictures,
 ): Node {
-  const author = card.authorName.trim() || "someone";
+  const locale = card.locale ?? AS_WRITTEN;
+  const words = wordsFor(locale);
+  const author = card.authorName.trim() || words.someone;
   const tier = card.tiers[top.row.tier] as ShareTier;
   const placed = card.items.filter(
     (item) => typeof item.tierIndex === "number" && card.tiers[item.tierIndex] !== undefined,
@@ -608,6 +713,11 @@ function authorCard(
   const { shown, more } = topCells(top.row.items);
   const nextTier = top.next === null ? undefined : card.tiers[top.next.tier];
   const strip = stripText(card, top.next);
+  const line = bylineOf(
+    words.by,
+    author,
+    ` · ${rankedIn(locale, card.category, card.section, placed)}`,
+  );
   const panelHeight = TOP.height + 2 * TOP.pad;
 
   return el(
@@ -630,35 +740,24 @@ function authorCard(
       el(
         "div",
         { fontSize: 46, fontWeight: 800, lineHeight: 1.15, color: NIGHT_INK, lineClamp: 2 },
-        card.title.trim() || wordsFor(AS_WRITTEN).untitled,
+        card.title.trim() || words.untitled,
       ),
-      el(
-        "div",
-        {
-          display: "flex",
-          alignItems: "baseline",
-          marginTop: 10,
-          fontSize: 24,
-          color: NIGHT_DIM,
-          whiteSpace: "pre",
-        },
-        [
-          "by ",
-          el(
-            "div",
-            {
-              flexShrink: 1,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              fontWeight: 700,
-              color: NIGHT_INK,
-            },
-            author,
-          ),
-          ` · ${rankedCount(card.category, card.section, placed)} ranked`,
-        ],
-      ),
+      lineIn(locale, { marginTop: 10, fontSize: 24, color: NIGHT_DIM }, [
+        ...(line.before === "" ? [] : [line.before]),
+        el(
+          "div",
+          {
+            flexShrink: 1,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            fontWeight: 700,
+            color: NIGHT_INK,
+          },
+          line.name,
+        ),
+        ...(line.after === "" ? [] : [line.after]),
+      ]),
       el(
         "div",
         {
@@ -677,7 +776,7 @@ function authorCard(
               const item = card.items[index];
               return item === undefined ? [] : [topTile(item, pictures)];
             }),
-            ...(more > 0 ? [moreTile(more)] : []),
+            ...(more > 0 ? [moreTile(more, locale)] : []),
           ]),
         ],
       ),
@@ -694,10 +793,9 @@ function authorCard(
         },
         [
           ...(nextTier === undefined ? [] : [tierCell(nextTier, STRIP.label, STRIP.height, 30)]),
-          el(
-            "div",
+          lineIn(
+            locale,
             {
-              display: "flex",
               flexGrow: 1,
               minWidth: 0,
               paddingLeft: 18,
@@ -705,7 +803,6 @@ function authorCard(
               fontSize: 21,
               fontWeight: 500,
               color: NIGHT_DIM,
-              whiteSpace: "pre",
             },
             [
               ...(strip.names === ""
@@ -722,7 +819,7 @@ function authorCard(
                       strip.names,
                     ),
                   ]),
-              el("div", { flexShrink: 0 }, strip.rest),
+              directionOf(locale) === "rtl" ? strip.rest : el("div", { flexShrink: 0 }, strip.rest),
             ],
           ),
         ],
@@ -736,10 +833,9 @@ function authorCard(
           marginTop: "auto",
         },
         [
-          el(
-            "div",
+          lineIn(
+            locale,
             {
-              display: "flex",
               alignItems: "center",
               height: 46,
               padding: "0 22px",
@@ -749,7 +845,7 @@ function authorCard(
               fontSize: 21,
               fontWeight: 500,
             },
-            pillText(tier),
+            [pillText(tier, locale)],
           ),
           el(
             "div",
@@ -770,15 +866,16 @@ function authorCard(
 }
 
 function rankingCard(card: ShareRanking, pictures: Pictures): Node {
-  const author = card.authorName.trim() || "someone";
   const locale = card.locale ?? AS_WRITTEN;
   const words = wordsFor(locale);
+  const author = card.authorName.trim() || words.someone;
   const placed = card.rows.reduce((sum, row) => sum + row.length, 0);
   const head = say(locale, words.rankedHead, card.items.length, { placed });
+  const whose = around(words.listOf);
   const line: Byline =
     card.editorial === true
       ? { before: head, name: null, after: "" }
-      : { before: `${head} · `, name: author, after: "’s list" };
+      : { before: `${head} · ${whose.before}`, name: author, after: whose.after };
   const rows = card.tiers.slice(0, SHARE_TIERS).map((tier, index) => {
     const row = card.rows[index] ?? [];
     const items = row
@@ -804,7 +901,7 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
                 color: INK_DIM,
                 fontSize: 14,
               },
-              `+${more}`,
+              `+${numberIn(locale, more)}`,
             ),
           ]
         : []),
@@ -815,10 +912,10 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
     heading(card, line),
     el("div", { display: "flex", flexDirection: "column", gap: 6 }, rows),
     el("div", { display: "flex", justifyContent: "space-between", alignItems: "center" }, [
-      el(
-        "div",
+      lineIn(
+        locale,
         { fontSize: 16, color: INK_FAINT },
-        hidden > 0 ? say(locale, words.moreTiers, hidden) : "",
+        hidden > 0 ? [say(locale, words.moreTiers, hidden)] : [""],
       ),
       brand(),
     ]),

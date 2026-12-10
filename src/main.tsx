@@ -5,7 +5,14 @@ import { SIGN_IN_TAB_PATH } from "./lib/redirectPage";
 import { recover } from "./lib/freshChunk";
 import { askHomeFirst } from "./lib/homeFirst";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
-import { applyLocale, LOCALE_PARAM, localeInAddress, pickLocale, readLocale } from "./lib/locale";
+import {
+  applyLocale,
+  choiceInAddress,
+  LOCALE_PARAM,
+  localeInAddress,
+  pickLocale,
+  readLocale,
+} from "./lib/locale";
 import { localStorageStore, sessionStorageStore } from "./lib/storage";
 import { availableLocales, currentLocale, loadStrings, strings } from "./strings";
 // Roboto from the site itself, every script it has, each fetched only when a page needs it.
@@ -53,10 +60,12 @@ void boot({
   // reasons in a report), so the dictionary has to be in place before any of
   // them loads. Changing the language reloads the page for the same reason.
   load: async () => {
-    // A language the address asks for is a choice this device could not keep
-    // (LanguageCard): it wins, and leaves the address, which may be shared.
+    // A language the address asks for wins for this page, as the server's
+    // words and preview for the same address follow it (audit WB29): a link's
+    // ?hl= stays, it is the link; a choice this device could not keep
+    // (LanguageCard, ?lang=) leaves the address, which may be shared.
     const asked = localeInAddress(window.location.search);
-    if (asked !== null) {
+    if (choiceInAddress(window.location.search) !== null) {
       const address = new URL(window.location.href);
       address.searchParams.delete(LOCALE_PARAM);
       window.history.replaceState(window.history.state, "", address);

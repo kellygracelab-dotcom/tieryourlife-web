@@ -1,4 +1,10 @@
-import { keepLocale, LOCALE_NAMES, LOCALE_PARAM, type Locale } from "../../lib/locale";
+import {
+  keepLocale,
+  LINK_LOCALE_PARAM,
+  LOCALE_NAMES,
+  LOCALE_PARAM,
+  type Locale,
+} from "../../lib/locale";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { availableLocales, currentLocale, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
@@ -8,7 +14,8 @@ import { onRadioKeys, radioTabIndex } from "../../ui/radioKeys";
  * The texts are copied into several modules as they load, so a new language
  * takes a fresh load of the page; it opens in the language just kept. A
  * device that keeps nothing gets the language in the address instead, or
- * the reload would come back in the old one.
+ * the reload would come back in the old one. A link's own language (`?hl=`)
+ * leaves the address: it would win over the one just chosen.
  */
 export function keepAndReload(
   locale: Locale,
@@ -16,8 +23,10 @@ export function keepAndReload(
   go: (address: string | null) => void = (address) =>
     address === null ? window.location.reload() : window.location.replace(address),
 ): void {
-  if (keepLocale(store, locale)) return go(null);
   const address = new URL(window.location.href);
+  const linked = address.searchParams.has(LINK_LOCALE_PARAM);
+  address.searchParams.delete(LINK_LOCALE_PARAM);
+  if (keepLocale(store, locale)) return go(linked ? address.toString() : null);
   address.searchParams.set(LOCALE_PARAM, locale);
   go(address.toString());
 }

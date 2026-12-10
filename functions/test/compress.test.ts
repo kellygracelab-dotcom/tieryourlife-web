@@ -96,7 +96,7 @@ describe("Vary", () => {
 /* -------------------------------------------------------------------------- */
 
 const SHELL_HEAD = `<!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="utf-8" />
     <title>TierYourLife</title>
