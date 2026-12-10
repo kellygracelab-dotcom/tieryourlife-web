@@ -335,6 +335,18 @@ describe("SettingsPage", () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  // Design D11: the cards' headings are the site's section labels, as a
+  // section's TOPICS and LISTS are; the page's own title stays its h1.
+  it("titles every card with the site's section label, under the page's one heading", () => {
+    open();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const titles = screen.getAllByRole("heading", { level: 2 });
+    expect(titles.map((title) => title.textContent)).toEqual(
+      expect.arrayContaining(["Your data", "Hidden", "Privacy", "Theme", "Language"]),
+    );
+    for (const title of titles) expect(title).toHaveClass("section-label");
+  });
+
   it("greys out a guest's sign-in while it is under way, and says so when it fails", async () => {
     let answer: (value: Awaited<ReturnType<Session["signIn"]>>) => void = () => undefined;
     const { session } = open({ kind: "guest", uid: "g1" });

@@ -203,6 +203,19 @@ p {
   font-size: 16px;
 }
 
+/*
+ * A block's title, as the app's section headers: capitals in the page's
+ * language (the root's lang), dimmed, spaced. A section's TOPICS and LISTS,
+ * and the settings' cards (design D11), where it was a card's own heading.
+ */
+.section-label {
+  margin: 0;
+  color: var(--ink-dim);
+  font: 500 14px/20px var(--font);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
 /* Said to a screen reader, not shown: live announcements and labels the layout already makes plain. */
 .visually-hidden {
   position: absolute;
@@ -268,7 +281,7 @@ p {
     .board-page__edit,
     .field-clear,
     .duel__icon,
-    .top__search-link
+    .top__icon-link
   ) {
     position: relative;
   }
@@ -284,7 +297,7 @@ p {
     .board-page__edit,
     .field-clear,
     .duel__icon,
-    .top__search-link
+    .top__icon-link
   )::after {
     content: "";
     position: absolute;

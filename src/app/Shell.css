@@ -201,8 +201,9 @@
   height: 28px;
 }
 
-.top__search-link {
-  display: none;
+/* The bar's round icons that lead somewhere: the search page, and a guest's settings. */
+.top__icon-link {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 40px;
@@ -211,12 +212,19 @@
   color: var(--ink-dim);
 }
 
-.top__search-link:hover {
+.top__icon-link:hover {
   background: var(--hover);
   color: var(--ink);
 }
 
-/* The way to the person's own boards: an icon, since the words are in the account menu. */
+/* Settings while on them: the colour of a tab that is here. */
+.top__icon-link[aria-current="page"] {
+  color: var(--link);
+}
+
+.top__search-link {
+  display: none;
+}
 
 @media (min-width: 720px) {
   .top__search {
@@ -234,11 +242,20 @@
   .top__search-link {
     display: inline-flex;
   }
-}
 
-/* The person icon stands for Sign in only in a phone's bar on the tabs' pages. */
-.top__sign-in .btn__icon {
-  display: none;
+  /*
+   * A guest's bar holds Settings beside Sign in, and below 720 the room for it
+   * is the brand's name: the icon alone, its name still the link's for a
+   * screen reader, rather than a name cut to "Tier…" (audit WU07).
+   */
+  .top--guest .brand__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 599px) {
@@ -712,16 +729,14 @@ span.foot__app {
     padding: 0;
   }
 
-  .top--tabs .top__sign-in {
-    justify-content: center;
+  /* A guest's account, the size of a signed-in face; its menu has Sign in and Settings. */
+  .top--tabs .top__guest {
     width: 40px;
     height: 40px;
-    padding: 0;
-    color: var(--ink-dim);
   }
 
   /* The person in a ring: the app's account icon, drawn from the icons the site's font has. */
-  .top--tabs .top__sign-in .btn__icon {
+  .top__guest-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -732,13 +747,15 @@ span.foot__app {
     font-size: 18px;
   }
 
-  .top--tabs .top__sign-in > span:not(.btn__icon) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  /*
+   * Below 360 the two tabs need the brand's room, whole in every language
+   * ("Ваши списки" and "Сообщество" were cut to "Ваши списк…", audit WU09):
+   * the icon goes, and the Community tab is the way home it was.
+   */
+  @media (max-width: 359px) {
+    .top--tabs .brand {
+      display: none;
+    }
   }
 }
 

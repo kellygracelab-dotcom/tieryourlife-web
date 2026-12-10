@@ -90,7 +90,7 @@ export function HeadArt({
 /** A block's title in the section headers' style, with its count when there is one: «TOPICS · 8». */
 export function BlockTitle({ title, count }: { title: string; count?: number | null }) {
   return (
-    <h2 className="section-block__title">
+    <h2 className="section-label">
       {count === undefined || count === null ? title : `${title} · ${formatCount(count)}`}
     </h2>
   );

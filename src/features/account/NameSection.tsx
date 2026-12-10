@@ -47,7 +47,7 @@ export function NameSection({
 
   return (
     <section className="settings__card" aria-labelledby="name-title">
-      <h2 id="name-title" className="settings__title">
+      <h2 id="name-title" className="section-label">
         {strings.settings.nameTitle}
       </h2>
       <p className="settings__helper">{strings.settings.nameBody}</p>
