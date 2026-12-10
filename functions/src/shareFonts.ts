@@ -10,7 +10,25 @@
  */
 
 import { readCapped } from "./capped";
+import { turnMarkHeights } from "./fontMarks";
 import type { Fetcher } from "./shareImage";
+
+/**
+ * The fonts kept beside the function (assets/fonts), read once per instance.
+ * Roboto draws the card. Arabic and Hebrew come whole as well, some 480 KB
+ * (OFL.txt): satori keeps every font it was given for the instance's later
+ * cards and asks for none for a letter one of them has, so a later card's
+ * "وُضع" was drawn with an earlier card's cut-down Arabic, which had no damma,
+ * and got a box for it. A whole font has every letter and mark of its script.
+ */
+export const BUNDLED_FONTS = [
+  { file: "Roboto-Regular.ttf", name: "Roboto", weight: 400 },
+  { file: "Roboto-Medium.ttf", name: "Roboto", weight: 500 },
+  { file: "NotoSansArabic-Regular.ttf", name: "Noto Sans Arabic", weight: 400 },
+  { file: "NotoSansArabic-Medium.ttf", name: "Noto Sans Arabic", weight: 500 },
+  { file: "NotoSansHebrew-Regular.ttf", name: "Noto Sans Hebrew", weight: 400 },
+  { file: "NotoSansHebrew-Medium.ttf", name: "Noto Sans Hebrew", weight: 500 },
+] as const;
 
 /** A font or an emoji that takes longer than this is left out. */
 export const ASSET_TIMEOUT_MS = 2500;
@@ -116,7 +134,8 @@ async function fonts(languageCode: string, text: string, fetchImpl: Fetcher): Pr
       if (data === null || data.length === 0) return null;
       const font: AddedFont = {
         name: `${families[index] ?? families[0]} ${text}`,
-        data,
+        // Its marks at the heights the font means, as the bundled fonts' (fontMarks.ts).
+        data: turnMarkHeights(data),
         weight: 400,
         style: "normal",
         ...(lang === undefined ? {} : { lang }),

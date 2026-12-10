@@ -41,9 +41,11 @@ import {
 } from "./ranking";
 import {
   SHARE_HEIGHT,
+  SHARE_LOOK,
   SHARE_WIDTH,
   shareImagePath,
   shareImageUrl,
+  shareLookOf,
   type ShareCard,
   type ShareItem,
   type ShareTier,
@@ -463,7 +465,14 @@ export function listMeta(
       section: sectionLabelOf(list.category, section, locale),
       locale,
     }),
-    image: shareImageUrl(host, "l", id, list.updatedAt, locale),
+    image: shareImageUrl(
+      host,
+      "l",
+      id,
+      list.updatedAt,
+      locale,
+      shareLookOf(listCard(data, locale, section)),
+    ),
     imageSize: { width: SHARE_WIDTH, height: SHARE_HEIGHT },
     url: pageUrl(host, `/l/${id}`, { locale, named }),
     locale: wordsFor(locale).ogLocale,
@@ -632,10 +641,17 @@ const inLanguage = (version: number | string, locale: string): number | string =
 /**
  * Every language's copy of one version of a card: keeping one must not throw
  * the others away, or two readers in two languages would draw the card again
- * by turns.
+ * by turns. [lookIn] is the look of the card in each language (shareLookOf).
  */
-export const languageCopies = (kind: "l" | "r", id: string, version: number | string): string[] =>
-  PREVIEW_LOCALES.map((locale) => shareImagePath(kind, id, inLanguage(version, locale)));
+export const languageCopies = (
+  kind: "l" | "r",
+  id: string,
+  version: number | string,
+  lookIn: (locale: string) => number = () => SHARE_LOOK,
+): string[] =>
+  PREVIEW_LOCALES.map((locale) =>
+    shareImagePath(kind, id, inLanguage(version, locale), lookIn(locale)),
+  );
 
 /** A list's card in [locale], its section as its document names it. */
 export function listCard(
@@ -667,15 +683,19 @@ export async function listShareImage(response: Response, id: string, hl?: unknow
   // alone, and in no other: the edge keeps one per address.
   const { locale } = pageLanguage({ hl });
   const section = await sectionNames(data.category ?? "other");
+  const card = listCard(data, locale, section);
   sendShareImage(
     response,
     await shareImageFor(
       "l",
       id,
       inLanguage(listVersion(data), locale),
-      async () => listCard(data, locale, section),
+      async () => card,
       undefined,
-      languageCopies("l", id, listVersion(data)),
+      languageCopies("l", id, listVersion(data), (other) =>
+        shareLookOf(listCard(data, other, section)),
+      ),
+      shareLookOf(card),
     ),
   );
 }
@@ -794,15 +814,19 @@ export async function rankingShareImage(
       : shownSnapshot(stored.snapshot, standingOf(list));
   const { locale } = pageLanguage({ hl });
   const version = rankingCardVersion(stored, changedAt(list));
+  const card = rankingCard(stored, snapshot, locale);
   sendShareImage(
     response,
     await shareImageFor(
       "r",
       code,
       inLanguage(version, locale),
-      async () => rankingCard(stored, snapshot, locale),
+      async () => card,
       undefined,
-      languageCopies("r", code, version),
+      languageCopies("r", code, version, (other) =>
+        shareLookOf(rankingCard(stored, snapshot, other)),
+      ),
+      shareLookOf(card),
     ),
   );
 }
@@ -830,7 +854,14 @@ export function rankingMeta(
       section: sectionLabelOf(stored.snapshot.category, section, locale),
       locale,
     }),
-    image: shareImageUrl(host, "r", code, rankingCardVersion(stored, listChangedAt), locale),
+    image: shareImageUrl(
+      host,
+      "r",
+      code,
+      rankingCardVersion(stored, listChangedAt),
+      locale,
+      shareLookOf(rankingCard(stored, shown, locale)),
+    ),
     imageSize: SHARE_SIZE,
     url: pageUrl(host, `/r/${code}`, { locale, named }),
     locale: wordsFor(locale).ogLocale,

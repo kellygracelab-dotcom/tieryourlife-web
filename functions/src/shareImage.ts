@@ -22,13 +22,15 @@ import {
   shareImageFolder,
   shareImagePath,
   SHARE_HEIGHT,
+  SHARE_LOOK,
   SHARE_WIDTH,
   tileSizeOf,
   type Pictures,
   type ShareCard,
 } from "./share";
 import { readCapped } from "./capped";
-import { missingAssets } from "./shareFonts";
+import { turnMarkHeights } from "./fontMarks";
+import { BUNDLED_FONTS, missingAssets } from "./shareFonts";
 
 /** A picture that takes longer than this is drawn as a tile with its name. */
 export const PICTURE_TIMEOUT_MS = 3000;
@@ -73,10 +75,14 @@ function loadRenderer(): Promise<Renderer> {
   if (renderer !== null) return renderer;
   const loading = (async (): Promise<Renderer> => {
     const fontsDir = await fontsDirectory();
-    const [regular, medium] = await Promise.all([
-      readFile(path.join(fontsDir, "Roboto-Regular.ttf")),
-      readFile(path.join(fontsDir, "Roboto-Medium.ttf")),
-    ]);
+    const fonts = await Promise.all(
+      BUNDLED_FONTS.map(async ({ file, name, weight }) => ({
+        name,
+        data: turnMarkHeights(await readFile(path.join(fontsDir, file))),
+        weight,
+        style: "normal" as const,
+      })),
+    );
     const satoriModule = (await import("satori")) as { default: Satori };
     const resvg = (await import("@resvg/resvg-wasm")) as {
       initWasm: (wasm: Buffer) => Promise<void>;
@@ -86,10 +92,8 @@ function loadRenderer(): Promise<Renderer> {
     return {
       satori: satoriModule.default,
       Resvg: resvg.Resvg,
-      fonts: [
-        { name: "Roboto", data: regular, weight: 400, style: "normal" },
-        { name: "Roboto", data: medium, weight: 500, style: "normal" },
-      ],
+      // Roboto first: a letter it has is drawn with it, as before.
+      fonts,
     };
   })();
   renderer = loading;
@@ -387,11 +391,17 @@ export async function fetchPictures(
   return pictures;
 }
 
-/** The card as satori lays it out, with the fonts for any letters Roboto lacks fetched on the way. */
+/**
+ * The card as satori lays it out, with the fonts for any letters the bundled
+ * ones lack fetched on the way. [asText] leaves each run of letters as text
+ * where satori put it, not as outlines: for a test to read which word went
+ * where.
+ */
 export async function renderShareSvg(
   card: ShareCard,
   pictures: Pictures,
   fetchImpl: Fetcher = fetch,
+  asText = false,
 ): Promise<string> {
   const { satori, fonts } = await loadRenderer();
   return satori(shareCardOf(card, pictures), {
@@ -399,6 +409,7 @@ export async function renderShareSvg(
     height: SHARE_HEIGHT,
     fonts,
     loadAdditionalAsset: missingAssets(fetchImpl),
+    ...(asText ? { embedFont: false } : {}),
   });
 }
 
@@ -453,7 +464,8 @@ const sharing = limiter(2);
  * The picture for one version of a list or a ranking: from the bucket when it
  * has been drawn before, drawn and kept otherwise. A copy that will not save
  * still goes out; the next chat draws it again. [siblings] are the copies
- * kept beside it, the same version in other languages.
+ * kept beside it, the same version in other languages; [look] is the card's
+ * (shareLookOf).
  */
 export async function shareImageFor(
   kind: "l" | "r",
@@ -462,9 +474,10 @@ export async function shareImageFor(
   card: () => Promise<ShareCard | null>,
   fetchImpl: Fetcher = fetch,
   siblings: readonly string[] = [],
+  look: number = SHARE_LOOK,
 ): Promise<Buffer | null> {
   const bucket = getStorage().bucket();
-  const kept = shareImagePath(kind, id, version);
+  const kept = shareImagePath(kind, id, version, look);
   const file = bucket.file(kept);
   const [exists] = await file.exists().catch(() => [false] as [boolean]);
   if (exists) {

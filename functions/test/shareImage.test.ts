@@ -377,7 +377,7 @@ describe("renderShareSvg", () => {
     assert.ok(markBottom(await renderShareSvg(ranking, new Map(), offline)) <= SHARE_HEIGHT);
   });
 
-  // Roboto has no Japanese, Arabic or emoji: each was a crossed box.
+  // Roboto has no Japanese or emoji: each was a crossed box. Arabic comes with the function.
   it("asks for the fonts and emoji Roboto does not have, and draws anyway when they do not come", async () => {
     resetAssetsForTests();
     const asked: string[] = [];
@@ -402,10 +402,7 @@ describe("renderShareSvg", () => {
       ),
       fonts.join("\n"),
     );
-    assert.ok(
-      fonts.some((url) => url.includes("family=Noto+Sans+Arabic")),
-      fonts.join("\n"),
-    );
+    assert.ok(!fonts.some((url) => url.includes("Arabic")), fonts.join("\n"));
     assert.ok(
       asked.some((url) => url.endsWith("/1f355.svg")),
       asked.join("\n"),
