@@ -113,13 +113,14 @@ test("guestCanReachLanguageFromNavigation", async ({ page }) => {
 // One browser is enough to measure the bar's words, at the widths that matter.
 const TAB_LOCALES = ["ru", "uk", "en", "ar"] as const;
 
-test("russianTabsFitAtMinimumWidth", async ({ page, browserName }) => {
-  test.skip(
-    browserName !== "chromium" || page.viewportSize()!.width >= 600,
-    "measured once, on the phone's Chromium",
-  );
-  await guestBackend(page);
-  for (const locale of TAB_LOCALES) {
+// One test a language, so a slow runner has the whole time for its four pages.
+for (const locale of TAB_LOCALES) {
+  test(`russianTabsFitAtMinimumWidth: ${locale}`, async ({ page, browserName }) => {
+    test.skip(
+      browserName !== "chromium" || page.viewportSize()!.width >= 600,
+      "measured once, on the phone's Chromium",
+    );
+    await guestBackend(page);
     await page.goto("/about");
     await page.evaluate((chosen) => localStorage.setItem("tyl:locale", chosen), locale);
     for (const width of [320, 360]) {
@@ -155,5 +156,5 @@ test("russianTabsFitAtMinimumWidth", async ({ page, browserName }) => {
         ).toEqual(["3px"]);
       }
     }
-  }
-});
+  });
+}
