@@ -413,14 +413,20 @@ describe("ListArt", () => {
     expect(tile.querySelector(".art__bars")).toBeNull();
   });
 
-  it("asks for a first tile's pictures at once and before the rest, the others when near", () => {
+  it("asks for a first tile's pictures at once, the lead's before the rest, the others when near", () => {
     const pictures = ["https://img/a.jpg", "https://img/b.jpg"];
     const { container, rerender } = render(
-      <ListArt cover={null} previews={pictures} tierColors={[]} first />,
+      <ListArt cover={null} previews={pictures} tierColors={[]} first lead />,
     );
     for (const img of Array.from(container.querySelectorAll("img"))) {
       expect(img).toHaveAttribute("loading", "eager");
       expect(img).toHaveAttribute("fetchpriority", "high");
+    }
+    // A first tile after the lead: at once, but not with the lead's priority (audit WB28).
+    rerender(<ListArt cover={null} previews={pictures} tierColors={[]} first />);
+    for (const img of Array.from(container.querySelectorAll("img"))) {
+      expect(img).toHaveAttribute("loading", "eager");
+      expect(img).not.toHaveAttribute("fetchpriority");
     }
     rerender(<ListArt cover={null} previews={pictures} tierColors={[]} />);
     for (const img of Array.from(container.querySelectorAll("img"))) {
@@ -428,7 +434,7 @@ describe("ListArt", () => {
       expect(img).not.toHaveAttribute("fetchpriority");
     }
     rerender(
-      <ListArt cover="https://img/c.jpg" previews={[]} collage={null} tierColors={[]} first />,
+      <ListArt cover="https://img/c.jpg" previews={[]} collage={null} tierColors={[]} first lead />,
     );
     expect(container.querySelector("img")).toHaveAttribute("fetchpriority", "high");
   });

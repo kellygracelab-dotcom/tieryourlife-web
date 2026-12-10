@@ -25,6 +25,8 @@ interface ListCardProps {
   menu?: ReactNode;
   /** One of the first cards the page opens on: its picture comes first. */
   first?: boolean;
+  /** The very first, the page's largest picture as it opens: asked for before any other (audit WB28). */
+  lead?: boolean;
 }
 
 /** One's own face, the one this device knows, which a new face reaches first. */
@@ -68,6 +70,7 @@ export function ListCard({
   showAuthor = true,
   menu = null,
   first = false,
+  lead = false,
 }: ListCardProps) {
   // How many people ranked it is not said: a small count makes the place look
   // empty, a big one is noise (Danylo, 01.11.2026). The cards are the list's own.
@@ -94,6 +97,7 @@ export function ListCard({
             tierColors={list.tierColors}
             decorative
             first={first}
+            lead={lead}
           />
           {fresh && <span className="list-card__new">{strings.card.fresh}</span>}
           <span className="list-card__text">

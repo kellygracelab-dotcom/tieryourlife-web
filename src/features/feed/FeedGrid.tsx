@@ -229,6 +229,7 @@ export function FeedGrid({
                 <ListCard
                   list={list}
                   first={at < FIRST_CARDS}
+                  lead={at === 0}
                   reason={reasonOf?.(list) ?? null}
                   fresh={freshIds?.has(list.id) === true}
                   yours={yours(list)}
