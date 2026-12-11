@@ -1042,6 +1042,21 @@ const ja: Translation = {
         published: "公開した",
       },
       ofStep: "前のステップの{share}",
+      pushAsks: "通知のお願い",
+      pushAsksNote:
+        "Androidアプリが3か所で通知をオンにするよう頼んだとき、表示・オンにした・許可された回数です。「オンにした」と「許可」の下には「表示」に対する割合を出します。「できたら知らせる」では、表示はシステムのダイアログ、「今はしない」はそこでの拒否です。",
+      pushAsksWaiting:
+        "頼むのはAndroidアプリの新しいバージョンからです。それまではゼロのままです。",
+      moment: "お願い",
+      moments: {
+        search: "空の検索のあとの「できたら知らせる」",
+        published: "「リストを公開しました」",
+        result: "ゲームの結果",
+      },
+      shown: "表示",
+      turnedOn: "オンにした",
+      granted: "許可",
+      notNow: "今はしない",
       retention: "初回起動の週ごとの継続率",
       perInstall: "インストールごと。初回起動後に統計をオフにした端末は離脱として数えます。",
       week: "週",

@@ -1044,6 +1044,21 @@ export const en = {
         published: "Published",
       },
       ofStep: "{share} of the step before",
+      pushAsks: "Notification asks",
+      pushAsksNote:
+        "How often the Android app’s three asks to turn notifications on were shown, turned on and granted; under Turned on and Granted, their share of Shown. For “Notify me when it’s made”, Shown is the system dialog and Not now a refusal in it.",
+      pushAsksWaiting:
+        "Only the Android app asks, from its new version on: until then these stay at zero.",
+      moment: "Ask",
+      moments: {
+        search: "“Notify me when it’s made” after an empty search",
+        published: "“Your list is live”",
+        result: "A game’s result",
+      },
+      shown: "Shown",
+      turnedOn: "Turned on",
+      granted: "Granted",
+      notNow: "Not now",
       retention: "Retention by week of first open",
       perInstall:
         "Per install. A device that turned statistics off after its first open counts as gone.",

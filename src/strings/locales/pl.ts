@@ -1160,6 +1160,21 @@ const pl: Translation = {
         published: "Opublikowano",
       },
       ofStep: "{share} z poprzedniego kroku",
+      pushAsks: "Prośby o powiadomienia",
+      pushAsksNote:
+        "Jak często trzy prośby aplikacji na Androida o włączenie powiadomień były pokazane, przyjęte i zatwierdzone; pod Włączone i Zezwolone ich część Pokazanych. Przy „Powiadom mnie, gdy będzie gotowa” Pokazane to okno systemowe, a Nie teraz to odmowa w nim.",
+      pushAsksWaiting:
+        "Prosi tylko aplikacja na Androida, od nowej wersji: do tego czasu te liczby wynoszą zero.",
+      moment: "Prośba",
+      moments: {
+        search: "„Powiadom mnie, gdy będzie gotowa” po pustym wyszukiwaniu",
+        published: "„Twoja lista jest już opublikowana”",
+        result: "Wynik gry",
+      },
+      shown: "Pokazane",
+      turnedOn: "Włączone",
+      granted: "Zezwolone",
+      notNow: "Nie teraz",
       retention: "Utrzymanie według tygodnia pierwszego otwarcia",
       perInstall:
         "Na instalację. Urządzenie, które wyłączyło statystyki po pierwszym otwarciu, liczy się jako utracone.",

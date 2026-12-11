@@ -1077,6 +1077,21 @@ const de: Translation = {
         published: "Veröffentlicht",
       },
       ofStep: "{share} vom Schritt davor",
+      pushAsks: "Bitten um Benachrichtigungen",
+      pushAsksNote:
+        "Wie oft die drei Bitten der Android-App, Benachrichtigungen einzuschalten, gezeigt, angenommen und erlaubt wurden; unter Eingeschaltet und Erlaubt ihr Anteil an Gezeigt. Bei „Bescheid geben, wenn sie fertig ist“ ist Gezeigt der Systemdialog und Nicht jetzt eine Ablehnung darin.",
+      pushAsksWaiting:
+        "Nur die Android-App fragt, ab ihrer neuen Version: Bis dahin bleiben diese Zahlen bei null.",
+      moment: "Bitte",
+      moments: {
+        search: "„Bescheid geben, wenn sie fertig ist“ nach einer leeren Suche",
+        published: "„Deine Liste ist online“",
+        result: "Ergebnis eines Spiels",
+      },
+      shown: "Gezeigt",
+      turnedOn: "Eingeschaltet",
+      granted: "Erlaubt",
+      notNow: "Nicht jetzt",
       retention: "Bindung nach Woche des ersten Starts",
       perInstall:
         "Pro Installation. Ein Gerät, das die Statistik nach dem ersten Start ausgeschaltet hat, zählt als weg.",

@@ -1050,6 +1050,21 @@ const tr: Translation = {
         published: "Yayımladı",
       },
       ofStep: "Önceki adımın {share} kadarı",
+      pushAsks: "Uyarı istekleri",
+      pushAsksNote:
+        "Android uygulamasının uyarıları açma yönündeki üç isteğinin kaç kez gösterildiği, açıldığı ve izin aldığı; Açıldı ve İzin verildi altında Gösterildi içindeki payları. “Yapılınca haber ver” için Gösterildi sistem penceresi, Şimdi değil ise oradaki bir reddediştir.",
+      pushAsksWaiting:
+        "Yalnızca Android uygulaması sorar, yeni sürümünden itibaren: o zamana kadar bu sayılar sıfır kalır.",
+      moment: "İstek",
+      moments: {
+        search: "Boş bir aramadan sonra “Yapılınca haber ver”",
+        published: "“Listeniz yayında”",
+        result: "Bir oyunun sonucu",
+      },
+      shown: "Gösterildi",
+      turnedOn: "Açıldı",
+      granted: "İzin verildi",
+      notNow: "Şimdi değil",
       retention: "İlk açılış haftasına göre elde tutma",
       perInstall:
         "Kurulum başına. İlk açılıştan sonra istatistikleri kapatan cihaz ayrılmış sayılır.",
