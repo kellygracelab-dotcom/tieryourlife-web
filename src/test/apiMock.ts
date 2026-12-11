@@ -131,6 +131,16 @@ export function apiStubs() {
     loadSearchMisses: pending(),
     loadStatistics: pending(),
     noteSearchMiss: vi.fn(async () => undefined),
+    findPushPeople: pending(),
+    previewPush: pending(),
+    sendPush: pending(),
+    loadPushHistory: pending(),
+    previewSearchNotice: pending(),
+    sendSearchNotice: pending(),
+    loadSearchWaits: pending(),
+    waitForSearch: pending(),
+    cancelSearchWait: pending(),
+    seenSearchMade: vi.fn(async () => undefined),
     noteTake: vi.fn(async () => undefined),
   };
 }

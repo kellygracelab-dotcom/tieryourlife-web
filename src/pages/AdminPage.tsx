@@ -5,6 +5,7 @@ import { ApprovalsPane } from "../features/admin/ApprovalsPane";
 import { HousePane } from "../features/admin/HousePane";
 import { ListsPane } from "../features/admin/ListsPane";
 import { ModeratorsPane } from "../features/admin/ModeratorsPane";
+import { NotificationsPane } from "../features/admin/NotificationsPane";
 import { ProposalsPane } from "../features/admin/ProposalsPane";
 import { SectionsPane } from "../features/admin/SectionsPane";
 import { StatisticsPane } from "../features/admin/StatisticsPane";
@@ -35,6 +36,7 @@ const PANE_LOOK: Record<Pane, { icon: IconName; label: string }> = {
   house: { icon: "public", label: strings.admin.house },
   statistics: { icon: "leaderboard", label: strings.admin.statistics.title },
   moderators: { icon: "shield", label: strings.admin.moderators },
+  notifications: { icon: "mail", label: strings.push.pane },
 };
 
 function PaneList({
@@ -88,7 +90,7 @@ function PaneBody({ pane, adminRole: role }: { pane: Pane; adminRole: AdminRole 
     case "updates":
       return <UpdatesPane />;
     case "reports":
-      return <ModerationPage />;
+      return <ModerationPage adminRole={role} />;
     case "proposals":
       return <ProposalsPane adminRole={role} />;
     case "sections":
@@ -103,6 +105,8 @@ function PaneBody({ pane, adminRole: role }: { pane: Pane; adminRole: AdminRole 
       return <HousePane />;
     case "statistics":
       return <StatisticsPane />;
+    case "notifications":
+      return <NotificationsPane />;
   }
 }
 

@@ -385,6 +385,11 @@ describe("SearchPage", () => {
       "href",
       "/b/new?title=zzzz&category=anime",
     );
+    // Told when it is made: a guest is offered the sign-in first (brief of 11.12, П4).
+    expect(
+      await screen.findByText("We read empty searches and make the lists people ask for."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in to be notified" })).toBeInTheDocument();
     // The heading first: it is there only once the second request has been
     // answered. Asked about before that, the request is an effect that may not
     // have run yet, which is how this failed on a slow CI machine.

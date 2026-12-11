@@ -1,6 +1,7 @@
 import { MediaImage } from "../../ui/MediaImage";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router";
 import type {
   AdminList,
   AdminListsQuery,
@@ -25,6 +26,8 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Menu } from "../../ui/Menu";
 import { PaneLoading } from "./PaneLoading";
+import { notifyPersonPath } from "./pushLinks";
+import { isEditorialAuthor } from "../../lib/editorial";
 import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
 import { useModal } from "../../ui/useModal";
 import { sectionOf, sectionStyle, type Section } from "../sections/model";
@@ -137,6 +140,18 @@ function ListRow({
         ? fill(strings.admin.anonymousOf, { name: list.publishedBy?.name ?? "" })
         : strings.admin.anonymousAuthor
       : list.publishedBy?.name || list.authorName;
+  // The owner may send its author a notification (brief of 11.12, П3); the house has no phones.
+  const authorUid = list.publishedBy?.uid ?? (list.anonymous === true ? null : list.authorUid);
+  const notifyUid =
+    role === "owner" && authorUid && !isEditorialAuthor(authorUid) ? authorUid : null;
+  const notify =
+    notifyUid === null ? null : (
+      <li>
+        <Link className="menu__action" to={notifyPersonPath(notifyUid)}>
+          {strings.push.sendNotification}
+        </Link>
+      </li>
+    );
   const waiting =
     typeof list.proposedSection === "string" && list.proposedSection !== ""
       ? (list.proposedSectionName ?? list.proposedSection)
@@ -179,6 +194,7 @@ function ListRow({
               {strings.admin.moveList}
             </button>
           </li>
+          {notify}
         </Menu>
       ) : (
         <span className="admin-list__actions">
@@ -186,6 +202,14 @@ function ListRow({
             {strings.admin.open}
           </Button>
           <Button onClick={onMove}>{strings.admin.moveList}</Button>
+          {notify !== null && (
+            <Menu
+              label={fill(strings.admin.listActions, { title: list.title })}
+              button={<Icon name="more_vert" />}
+            >
+              {notify}
+            </Menu>
+          )}
         </span>
       )}
     </li>

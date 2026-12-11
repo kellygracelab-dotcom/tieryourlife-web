@@ -51,11 +51,19 @@ const takeDown = vi.fn<TakeDown>();
 const leaveUp = vi.fn<LeaveUp>();
 const settle = vi.fn<SettleSubject>();
 
-const open = (account: Session["account"] = member) => {
+const open = (account: Session["account"] = member, adminRole?: "owner" | "moderator") => {
   const routes: RouteObject[] = [
     {
       path: "/mod",
-      element: <ModerationPage load={load} takeDown={takeDown} leaveUp={leaveUp} settle={settle} />,
+      element: (
+        <ModerationPage
+          load={load}
+          takeDown={takeDown}
+          leaveUp={leaveUp}
+          settle={settle}
+          adminRole={adminRole}
+        />
+      ),
     },
   ];
   render(
@@ -116,6 +124,34 @@ describe("ModerationPage", () => {
     expect(first).toHaveTextContent("2 days ago");
     expect(within(first).getByRole("link", { name: "Open list" })).toHaveAttribute("href", "/l/l1");
     expect(cards[1]).toHaveTextContent("Kept once already, so reports no longer hide it");
+  });
+
+  it("lets the owner send a reported list's author a notification, never a moderator", async () => {
+    load.mockResolvedValue({
+      reports: [
+        queued("l1"),
+        queued("l2", { authorUid: null }),
+        queued("l3", { authorUid: "tyl-editorial" }),
+      ],
+    });
+    open(member, "owner");
+    const cards = within(await screen.findByRole("list", { name: "Reports" })).getAllByRole(
+      "listitem",
+    );
+    expect(within(cards[0]!).getByRole("link", { name: "Send a notification" })).toHaveAttribute(
+      "href",
+      "/admin/notifications?uid=u2",
+    );
+    // Nobody to send to: an author the queue does not name, and the house.
+    expect(within(cards[1]!).queryByRole("link", { name: "Send a notification" })).toBeNull();
+    expect(within(cards[2]!).queryByRole("link", { name: "Send a notification" })).toBeNull();
+  });
+
+  it("offers no notification to a moderator", async () => {
+    load.mockResolvedValue({ reports: [queued("l1")] });
+    open(member, "moderator");
+    await screen.findByText("List l1");
+    expect(screen.queryByRole("link", { name: "Send a notification" })).toBeNull();
   });
 
   it("puts a hidden list back, and the card goes with a word in the snackbar", async () => {

@@ -26,6 +26,17 @@ import type {
   TopicDraft,
 } from "../api/admin";
 import * as boards from "../api/boards";
+import * as push from "../api/push";
+import type {
+  PushAudience,
+  PushMessage,
+  PushPerson,
+  PushPreview,
+  PushSend,
+  PushSent,
+  SearchNotice,
+  SearchWaits,
+} from "../api/push";
 import * as settings from "../api/settings";
 import * as started from "../api/started";
 import type { KeepBoardRequest, KeptBoard, KeptBoardIndex } from "../api/boards";
@@ -587,3 +598,37 @@ export const loadStatistics = (query: StatsQuery): Promise<Statistics> =>
   admin.loadStatistics(api, query);
 
 export const noteSearchMiss = (q: string): Promise<void> => community.noteSearchMiss(api, q);
+
+/** The owner's pushes to Android phones (CONTRACT, 11.12.2026); the backend refuses anybody else. */
+export const findPushPeople = (ask: { q: string } | { uid: string }): Promise<PushPerson[]> =>
+  push.findPushPeople(api, ask);
+
+export const previewPush = (audience: PushAudience): Promise<PushPreview> =>
+  push.previewPush(api, audience);
+
+export const sendPush = (
+  audience: PushAudience,
+  message: PushMessage,
+  previewId: string | null = null,
+): Promise<PushSent> => push.sendPush(api, audience, message, previewId);
+
+export const loadPushHistory = (): Promise<PushSend[]> => push.loadPushHistory(api);
+
+export const previewSearchNotice = (
+  searches: readonly string[],
+): Promise<{ people: number; devices: number }> => push.previewSearchNotice(api, searches);
+
+export const sendSearchNotice = (
+  notice: SearchNotice,
+): Promise<{ id: string; people: number; devices: number; sent: number }> =>
+  push.sendSearchNotice(api, notice);
+
+/** "Notify me when it's made": a signed-in account's own waits, in the page's language. */
+export const loadSearchWaits = (): Promise<SearchWaits> => push.loadSearchWaits(api);
+
+export const waitForSearch = (q: string): Promise<{ q: string; expiresAtMs: number }> =>
+  push.waitForSearch(api, q, currentLocale());
+
+export const cancelSearchWait = (q: string): Promise<void> => push.cancelSearchWait(api, q);
+
+export const seenSearchMade = (id: string): Promise<void> => push.seenSearchMade(api, id);

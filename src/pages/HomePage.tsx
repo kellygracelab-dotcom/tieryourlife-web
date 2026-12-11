@@ -3,6 +3,7 @@ import { usePageTitle } from "../app/pageTitle";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useSession } from "../app/session";
 import { AppCard } from "../features/android/AppCard";
+import { MadeBanner } from "../features/asked/MadeBanner";
 import { FeedGrid } from "../features/feed/FeedGrid";
 import {
   freshOnTop,
@@ -166,6 +167,8 @@ export function HomePage({
           {strings.settings.deleted}
         </p>
       )}
+      {/* A search this account waited for, made into a list: said once (brief of 11.12, П4). */}
+      <MadeBanner />
       <section className="home__intro">
         <h1 className="home__hero">{strings.home.hero}</h1>
         <SearchBox

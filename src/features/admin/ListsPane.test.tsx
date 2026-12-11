@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminList, AdminListsQuery, ProposedSection } from "../../api/admin";
 import { ApiFailure } from "../../api/errors";
@@ -133,7 +134,7 @@ async function openGames() {
 
 describe("ListsPane", () => {
   it("lists the sections in the admin order with their counts, Other last, and opens one", async () => {
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await screen.findByRole("button", { name: /^Games/ });
     const heads = screen
       .getAllByRole("button", { expanded: false })
@@ -168,7 +169,7 @@ describe("ListsPane", () => {
   });
 
   it("names an anonymous list's author to the owner only", async () => {
-    render(<ListsPane adminRole="moderator" deps={deps} />);
+    render(<ListsPane adminRole="moderator" deps={deps} />, { wrapper: MemoryRouter });
     const group = await openGames();
     expect((await group.findByText("Alpha")).closest("li")).toHaveTextContent(
       "12 rankings · Anonymous · Sep 2",
@@ -180,7 +181,7 @@ describe("ListsPane", () => {
   });
 
   it("says when a search finds nothing in an open section", async () => {
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     const group = await openGames();
     await group.findByText("Alpha");
     await userEvent.type(screen.getByRole("searchbox"), "zzzz");
@@ -192,7 +193,7 @@ describe("ListsPane", () => {
   });
 
   it("shows twenty more from where the page ended", async () => {
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     const group = await openGames();
     await group.findByText("Bravo");
     await userEvent.click(group.getByRole("button", { name: "Show 20 more" }));
@@ -211,7 +212,7 @@ describe("ListsPane", () => {
       if (query.after === "b") throw new ApiFailure({ kind: "cursorGone" });
       return PAGES[`${query.section}/${query.topic ?? ""}/`] ?? { lists: [], nextCursor: null };
     });
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     const group = await openGames();
     await group.findByText("Bravo");
     await userEvent.click(group.getByRole("button", { name: "Show 20 more" }));
@@ -229,7 +230,7 @@ describe("ListsPane", () => {
       if (query.after === "b") throw new ApiFailure({ kind: "offline" });
       return PAGES[`${query.section}/${query.topic ?? ""}/`] ?? { lists: [], nextCursor: null };
     });
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     const group = await openGames();
     await group.findByText("Bravo");
     await userEvent.click(group.getByRole("button", { name: "Show 20 more" }));
@@ -237,7 +238,7 @@ describe("ListsPane", () => {
   });
 
   it("moves a list into another section in a dialog, slides it out, and undoes it", async () => {
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     const group = await openGames();
     const alpha = (await group.findByText("Alpha")).closest("li")!;
     await userEvent.click(within(alpha).getByRole("button", { name: "Move" }));
@@ -269,7 +270,7 @@ describe("ListsPane", () => {
 
   it("says a list by staff is the owner's to move, and keeps the dialog open", async () => {
     vi.mocked(deps.move).mockRejectedValueOnce(new ApiFailure({ kind: "targetIsModerator" }));
-    render(<ListsPane adminRole="moderator" deps={deps} />);
+    render(<ListsPane adminRole="moderator" deps={deps} />, { wrapper: MemoryRouter });
     await openGames();
     const alpha = (await screen.findByText("Alpha")).closest("li")!;
     await userEvent.click(within(alpha).getByRole("button", { name: "Move" }));
@@ -282,7 +283,7 @@ describe("ListsPane", () => {
   });
 
   it("moves a list into a topic of its section", async () => {
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await openGames();
     const delta = (await screen.findByText("Delta")).closest("li")!;
     await userEvent.click(within(delta).getByRole("button", { name: "Move" }));
@@ -298,7 +299,7 @@ describe("ListsPane", () => {
   });
 
   it("asks again before moving a list that waits for a proposed section", async () => {
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await userEvent.click(await screen.findByRole("button", { name: /^Food/ }));
     const echo = (await screen.findByText("Echo")).closest("li")!;
     expect(within(echo).getByText("Waits for Street food")).toBeInTheDocument();
@@ -313,7 +314,7 @@ describe("ListsPane", () => {
   });
 
   it("warns that a list without a topic may wait, where the backend does not say", async () => {
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await userEvent.click(await screen.findByRole("button", { name: /^Food/ }));
     const foxtrot = (await screen.findByText("Foxtrot")).closest("li")!;
     await userEvent.click(within(foxtrot).getByRole("button", { name: "Move" }));
@@ -329,7 +330,7 @@ describe("ListsPane", () => {
     deps.move = vi.fn(async () => {
       throw new ApiFailure({ kind: "offline" });
     });
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await openGames();
     const delta = (await screen.findByText("Delta")).closest("li")!;
     await userEvent.click(within(delta).getByRole("button", { name: "Move" }));
@@ -341,7 +342,7 @@ describe("ListsPane", () => {
   });
 
   it("narrows what the open sections read by title or author", async () => {
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await openGames();
     await screen.findByText("Delta");
     await userEvent.type(
@@ -359,7 +360,7 @@ describe("ListsPane", () => {
 
   it("folds a row's actions into a menu below 840", async () => {
     window.innerWidth = 600;
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await openGames();
     const alpha = (await screen.findByText("Alpha")).closest("li")!;
     expect(alpha.querySelector(".admin-list__actions")).toBeNull();
@@ -369,19 +370,46 @@ describe("ListsPane", () => {
     expect(screen.getByRole("dialog", { name: "Move “Alpha”" })).toHaveClass("move-dialog--sheet");
   });
 
+  it("lets the owner send a list's author a notification, the anonymous one's too, never a moderator", async () => {
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
+    await openGames();
+    const alpha = (await screen.findByText("Alpha")).closest("li")!;
+    await userEvent.click(within(alpha).getByLabelText("More for Alpha"));
+    expect(within(alpha).getByRole("link", { name: "Send a notification" })).toHaveAttribute(
+      "href",
+      "/admin/notifications?uid=u0",
+    );
+    const bravo = screen.getByText("Bravo").closest("li")!;
+    await userEvent.click(within(bravo).getByLabelText("More for Bravo"));
+    expect(within(bravo).getByRole("link", { name: "Send a notification" })).toHaveAttribute(
+      "href",
+      "/admin/notifications?uid=u1",
+    );
+  });
+
+  it("keeps Send a notification from a moderator, on a phone too", async () => {
+    window.innerWidth = 600;
+    render(<ListsPane adminRole="moderator" deps={deps} />, { wrapper: MemoryRouter });
+    await openGames();
+    const bravo = (await screen.findByText("Bravo")).closest("li")!;
+    await userEvent.click(within(bravo).getByLabelText("More for Bravo"));
+    expect(within(bravo).getByRole("button", { name: "Move" })).toBeInTheDocument();
+    expect(within(bravo).queryByRole("link", { name: "Send a notification" })).toBeNull();
+  });
+
   it("offers another try when the sections did not come", async () => {
     deps.sections = vi
       .fn<ListsDeps["sections"]>()
       .mockRejectedValueOnce(new ApiFailure({ kind: "offline" }))
       .mockResolvedValueOnce({ sections: [stats("games", { listCount: 5 })] });
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load this.");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: /^Games/ })).toBeInTheDocument();
   });
 
   it("shows the lists whose topic is no approved one of the section, and moves one out", async () => {
-    render(<ListsPane adminRole="moderator" deps={deps} />);
+    render(<ListsPane adminRole="moderator" deps={deps} />, { wrapper: MemoryRouter });
     await openGames();
     const other = within(await screen.findByRole("region", { name: "Lists in other topics" }));
     const golf = (await other.findByText("Golf")).closest("li")!;
@@ -409,7 +437,7 @@ describe("ListsPane", () => {
         throw new ApiFailure({ kind: "invalid", detail: null, code: "INVALID" });
       return lists(query);
     });
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await openGames();
     await screen.findByText("Delta");
     await userEvent.click(screen.getByRole("button", { name: /^Food/ }));
@@ -427,7 +455,7 @@ describe("ListsPane", () => {
           }
         : { lists: [], nextCursor: null },
     );
-    render(<ListsPane adminRole="moderator" deps={deps} />);
+    render(<ListsPane adminRole="moderator" deps={deps} />, { wrapper: MemoryRouter });
     await userEvent.click(await screen.findByRole("button", { name: /^Games/ }));
     const delta = (await screen.findByText("Delta")).closest("li")!;
     expect(delta).toHaveTextContent("Anonymous");
@@ -440,7 +468,7 @@ describe("ListsPane", () => {
       .fn<ListsDeps["topics"]>()
       .mockRejectedValueOnce(new ApiFailure({ kind: "offline" }))
       .mockResolvedValue({ topics: [] });
-    render(<ListsPane adminRole="owner" deps={deps} />);
+    render(<ListsPane adminRole="owner" deps={deps} />, { wrapper: MemoryRouter });
     await userEvent.click(await screen.findByRole("button", { name: /^Other/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load this.");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));

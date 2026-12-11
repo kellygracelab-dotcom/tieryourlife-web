@@ -108,7 +108,7 @@ describe("AdminPage", () => {
     expect(mocks.loadAdminCounts).not.toHaveBeenCalled();
   });
 
-  it("opens all ten panes to the owner, with the lists awaiting approval first", async () => {
+  it("opens all eleven panes to the owner, with the lists awaiting approval first", async () => {
     mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "owner", version: 1 });
     open();
     expect(await screen.findByRole("heading", { name: "Admin" })).toBeInTheDocument();
@@ -123,6 +123,7 @@ describe("AdminPage", () => {
       "/admin/house",
       "/admin/statistics",
       "/admin/moderators",
+      "/admin/notifications",
     ]);
     expect(screen.getByRole("link", { name: "Awaiting approval" })).toHaveAttribute(
       "aria-current",

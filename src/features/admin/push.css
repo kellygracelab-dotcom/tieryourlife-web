@@ -1,0 +1,279 @@
+/* The owner's pushes to Android phones (Designer's brief of 11.12, П3, П4). */
+.push-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 560px;
+}
+
+.push-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Me / One person / Everyone on Android: one pill; on a narrow phone the words wrap inside it. */
+.push-seg {
+  display: flex;
+  min-height: 40px;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  overflow: hidden;
+}
+
+.push-seg__option {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: none;
+  border-inline-start: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink-dim);
+  font: var(--text-label);
+  cursor: pointer;
+}
+
+.push-seg__option:first-child {
+  border-inline-start: none;
+}
+
+.push-seg__option:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.push-seg__option[aria-checked="true"] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.push-seg__option:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* The person chosen, or one found: face, name, phones. */
+.push-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.push-person .btn {
+  margin-inline-start: auto;
+}
+
+.push-person--choice {
+  width: 100%;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.push-person--choice:hover {
+  background: var(--hover);
+}
+
+.push-person__none {
+  font: 400 13px/18px var(--font);
+  color: var(--error);
+}
+
+/* A list chosen or found: its cover, its name. */
+.push-found {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.push-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.push-pick .btn {
+  margin-inline-start: auto;
+}
+
+.push-pick--choice {
+  width: 100%;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.push-pick--choice:hover {
+  background: var(--hover);
+}
+
+.push-pick__cover {
+  flex: none;
+  width: 32px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--tile-placeholder);
+}
+
+.push-pick__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.push-pick__name {
+  min-width: 0;
+  font: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+/* The notification as an Android phone draws it. */
+.push-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.push-preview__card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 400px;
+  padding: 14px 16px;
+  border-radius: 24px;
+  background: var(--surface-container-high);
+  color: var(--ink);
+}
+
+.push-preview__mark {
+  flex: none;
+  margin-top: 2px;
+  border-radius: 50%;
+}
+
+.push-preview__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.push-preview__text p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.push-preview__app {
+  font: var(--text-small);
+  color: var(--ink-dim);
+}
+
+.push-preview__title {
+  font: 500 15px/20px var(--font);
+}
+
+.push-preview__body {
+  font: 400 14px/20px var(--font);
+  white-space: pre-line;
+}
+
+.push-preview--empty {
+  color: var(--ink-faint);
+}
+
+.push-reach {
+  margin: 0;
+  font: var(--text-label);
+  color: var(--ink);
+}
+
+.push-reach--trouble {
+  color: var(--error);
+}
+
+.push-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.push-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.push-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 560px;
+  margin-top: var(--space-4);
+}
+
+.push-history__title {
+  margin: 0;
+  font: var(--text-title);
+}
+
+/* Searches: "{n} waiting" beside a search people asked to be told about. */
+.push-waiting {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font: var(--text-label);
+}
+
+.push-waiting + .btn {
+  margin-inline-start: auto;
+}
+
+.push-searches {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.push-searches label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--text-label);
+}
+
+/* A dialog with a form: wider than a question, and it scrolls inside itself. */
+.push-dialog {
+  width: min(480px, 100%);
+  gap: var(--space-4);
+}
+
+.push-dialog .dialog__actions {
+  margin-top: 0;
+}

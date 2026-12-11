@@ -1,5 +1,7 @@
 import { MediaImage } from "../ui/MediaImage";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import type { AdminRole } from "../api/admin";
 import { errorOf } from "../api/errors";
 import {
   BAN_LENGTHS,
@@ -11,6 +13,8 @@ import {
 import { useSession } from "../app/session";
 import { REASON_TEXT } from "../features/community/reasons";
 import { noteAdminDecision } from "../features/admin/useAdminCounts";
+import { notifyPersonPath } from "../features/admin/pushLinks";
+import { isEditorialAuthor } from "../lib/editorial";
 import { BAN_TEXT, BANNED_FOR, ForeverDialog } from "../features/moderation/bans";
 import { noteReports } from "../features/moderation/useModerator";
 import { useResource } from "../lib/useResource";
@@ -34,6 +38,8 @@ interface ModerationPageProps {
   takeDown?: TakeDown;
   leaveUp?: LeaveUp;
   settle?: SettleSubject;
+  /** The owner may send the list's author a notification from their card (brief of 11.12, П3). */
+  adminRole?: AdminRole;
 }
 
 /** Notes shown before "Show N more notes". */
@@ -68,6 +74,7 @@ function QueueCard({
   takeDown,
   leaveUp,
   onDone,
+  owner,
 }: {
   item: QueuedList;
   blur: boolean;
@@ -75,6 +82,7 @@ function QueueCard({
   takeDown: TakeDown;
   leaveUp: LeaveUp;
   onDone: (notice: string) => void;
+  owner: boolean;
 }) {
   const [deciding, setDeciding] = useState<Deciding>({ status: "idle" });
   const [revealed, setRevealed] = useState(false);
@@ -265,6 +273,11 @@ function QueueCard({
               >
                 <span>{strings.mod.openList}</span>
               </a>
+              {owner && item.authorUid !== null && !isEditorialAuthor(item.authorUid) && (
+                <Link className="btn btn--text" to={notifyPersonPath(item.authorUid)}>
+                  <span>{strings.push.sendNotification}</span>
+                </Link>
+              )}
             </div>
           )}
         </div>
@@ -294,12 +307,14 @@ function Queue({
   takeDown,
   leaveUp,
   settle,
+  owner,
 }: {
   uid: string;
   load: LoadQueue;
   takeDown: TakeDown;
   leaveUp: LeaveUp;
   settle: SettleSubject;
+  owner: boolean;
 }) {
   const loadFor = useCallback(() => load(), [load]);
   const { state, retry } = useResource(uid, loadFor);
@@ -430,6 +445,7 @@ function Queue({
                 takeDown={takeDown}
                 leaveUp={leaveUp}
                 onDone={(text) => onDone(item.listId, text)}
+                owner={owner}
               />
             ))}
           </ul>
@@ -473,6 +489,7 @@ export function ModerationPage({
   takeDown = takeDownList,
   leaveUp = leaveListUp,
   settle = settleSubject,
+  adminRole,
 }: ModerationPageProps) {
   usePageTitle(strings.mod.title, { inBar: false });
   const { account } = useSession();
@@ -488,6 +505,7 @@ export function ModerationPage({
           takeDown={takeDown}
           leaveUp={leaveUp}
           settle={settle}
+          owner={adminRole === "owner"}
         />
       )}
     </section>

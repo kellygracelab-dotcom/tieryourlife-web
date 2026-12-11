@@ -15,6 +15,7 @@ import type { Topic } from "../api/sections";
 import { isSectionId, type FeedSort } from "../api/types";
 import { isOutOfSight } from "../features/community/hidden";
 import { useHidden } from "../features/community/useHidden";
+import { NotifyMe } from "../features/asked/NotifyMe";
 import { FeedGrid } from "../features/feed/FeedGrid";
 import { SearchBox } from "../features/feed/SearchBox";
 import { useFeed, type FeedState } from "../features/feed/useFeed";
@@ -364,6 +365,8 @@ export function SearchPage({
             <p className="search__empty-title">{fill(strings.search.nothing, { q: filters.q })}</p>
             <p className="search__empty-body">{fillNodes(strings.search.browseHint, { where })}</p>
           </div>
+          {/* Told when it is made, only when pressed, as the empty search staff read (brief of 11.12, П4). */}
+          {nothing && filters.topic === undefined && <NotifyMe key={filters.q} q={filters.q} />}
           <p className="search__make">
             {/* The words become the list's name, and the section searched in its section. */}
             <Link

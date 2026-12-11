@@ -119,6 +119,16 @@ export type ApiError =
    * at `retryAt`, and a picture that keeps failing is best replaced.
    */
   | { kind: "picturesNotCopied"; imageUrls: string[]; retryAt?: number }
+  /**
+   * 503 PUSH_NOT_ALLOWED (CONTRACT, Feed top, the admin's counter and pushes):
+   * the project may not send through FCM yet. Nothing went, nothing was used up.
+   */
+  | { kind: "pushNotAllowed" }
+  /**
+   * A push refused before it went: 409 NO_DEVICES, PREVIEW_MISSING, PREVIEW_USED,
+   * PREVIEW_EXPIRED (count the phones again) or NOBODY_WAITS.
+   */
+  | { kind: "pushRefused"; code: string }
   | { kind: "unavailable" }
   | { kind: "offline" }
   | { kind: "unknown"; status: number };
@@ -147,6 +157,8 @@ interface ErrorBody {
   section?: unknown;
   until?: unknown;
   retryAt?: unknown;
+  /** 429 TOO_SOON of the owner's pushes: when the next may go, in ms. */
+  retryAtMs?: unknown;
   uploads?: unknown;
   because?: unknown;
   imageUrl?: unknown;
@@ -209,6 +221,15 @@ function publicationRetryAt(value: unknown, header: string | null): number | und
   else return undefined;
   return at > 0 && Number.isFinite(new Date(at).getTime()) ? at : undefined;
 }
+
+/** The 409s of a push that did not go, each with its own words on the page. */
+const PUSH_REFUSALS: readonly string[] = [
+  "NO_DEVICES",
+  "PREVIEW_MISSING",
+  "PREVIEW_USED",
+  "PREVIEW_EXPIRED",
+  "NOBODY_WAITS",
+];
 
 export function parseApiError(
   status: number,
@@ -282,6 +303,7 @@ export function parseApiError(
         return retryAt === undefined ? { kind: "tooManyLists" } : { kind: "tooManyLists", retryAt };
       }
       if (code === "TOO_MANY_PENDING_TOPICS") return { kind: "tooManyTopics" };
+      if (code !== null && PUSH_REFUSALS.includes(code)) return { kind: "pushRefused", code };
       if (code === "TOO_MANY_FOLLOWING") return { kind: "tooManyFollowing" };
       if (code === "TOO_MANY_BOARDS") return { kind: "tooManyBoards" };
       if (code === "CURSOR_GONE") return { kind: "cursorGone" };
@@ -356,7 +378,7 @@ export function parseApiError(
           ...(quota === null ? {} : { quota }),
         };
       }
-      const retryAt = publicationRetryAt(body.retryAt, retryAfter);
+      const retryAt = publicationRetryAt(body.retryAt ?? body.retryAtMs, retryAfter);
       // The day's own uploads say how many still fit (Proxy #174).
       const uploads = body.uploads;
       const left =
@@ -382,6 +404,7 @@ export function parseApiError(
           ...(retryAt === undefined ? {} : { retryAt }),
         };
       }
+      if (code === "PUSH_NOT_ALLOWED") return { kind: "pushNotAllowed" };
       if (code !== "SOURCE_BUSY") return { kind: "unavailable" };
       const retryAt = publicationRetryAt(body.retryAt, retryAfter);
       const quota = quotaOf(body.quota);
