@@ -59,6 +59,11 @@ const STATISTICS = {
     { step: "signed_in", n: 150 },
     { step: "published", n: 40 },
   ],
+  pushAsk: [
+    { moment: "search", shown: 40, turn_on: 52, granted: 31, not_now: 9 },
+    { moment: "published", shown: 0, turn_on: 0, granted: 0, not_now: 0 },
+    { moment: "result", shown: 1200, turn_on: 300, granted: 250, not_now: 900 },
+  ],
   retention: [
     { week: "2026-W47", size: 310, d1: 0.34, d7: 0.19, d30: null },
     { week: "2026-W46", size: 280, d1: 0.31, d7: 0.17, d30: 0.09 },
@@ -121,6 +126,11 @@ async function openStatistics(page: Page) {
         body: JSON.stringify({ sections: [], role: "owner", version: 1 }),
       }),
   );
+  // The top bar's waiting count, nothing waiting.
+  await page.route(
+    (url) => url.pathname.endsWith("/lists/admin/counts"),
+    (route) => route.fulfill({ json: { reports: 0, proposals: 0, total: 0, role: "owner" } }),
+  );
   await page.route(
     (url) => url.pathname.endsWith("/lists/admin/stats"),
     (route) =>
@@ -150,6 +160,9 @@ test("Statistics fits the window: its tables scroll inside, the page never sidew
   await openStatistics(page);
   await expect(page.getByText("soulslikes")).toBeVisible();
   await expect(page.getByRole("table", { name: "Accounts on 2026-11-20" })).toBeVisible();
+  const asks = page.getByRole("table", { name: "Notification asks" });
+  await expect(asks).toBeVisible();
+  await expect(asks.getByRole("row").nth(3)).toContainText("20.8%");
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

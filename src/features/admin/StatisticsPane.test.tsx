@@ -297,6 +297,116 @@ describe("StatisticsPane", () => {
   });
 });
 
+describe("StatisticsPane: notification asks", () => {
+  const asked: StatsQuery = { from: "2026-11-01", to: "2026-11-05", platform: "android" };
+  const asks = (raw: object) => statisticsOf(raw, asked).pushAsk;
+
+  it("reads the answer's rows in their order, drops unknown moments and junk, and takes a missing moment from the totals", () => {
+    expect(
+      asks({
+        pushAsk: [
+          { moment: "result", shown: 10, turn_on: 4, granted: 3, not_now: 6 },
+          { moment: "later", shown: 99, turn_on: 99, granted: 99, not_now: 99 },
+          "junk",
+          null,
+          { moment: "search", shown: "x", turn_on: 2, granted: Infinity },
+        ],
+        totals: { "f.push.ask.published.shown": 7, "f.push.ask.published.granted": 2 },
+      }),
+    ).toEqual([
+      { moment: "search", shown: 0, turnOn: 2, granted: 0, notNow: 0 },
+      { moment: "published", shown: 7, turnOn: 0, granted: 2, notNow: 0 },
+      { moment: "result", shown: 10, turnOn: 4, granted: 3, notNow: 6 },
+    ]);
+  });
+
+  it("sums an answer without the block from the totals' push.ask features", () => {
+    expect(
+      asks({
+        totals: {
+          "f.push.ask.search.shown": 5,
+          "f.push.ask.search.turn_on": 8,
+          "f.push.ask.search.granted": 4,
+          "f.push.ask.search.not_now": 1,
+          "f.push.ask.result.not_now": 3,
+          "f.push.ask.result.later": 9,
+        },
+      }),
+    ).toEqual([
+      { moment: "search", shown: 5, turnOn: 8, granted: 4, notNow: 1 },
+      { moment: "published", shown: 0, turnOn: 0, granted: 0, notNow: 0 },
+      { moment: "result", shown: 0, turnOn: 0, granted: 0, notNow: 3 },
+    ]);
+  });
+
+  it("reads nothing anywhere, or a garbled block, as all three at zero", () => {
+    const zeros = ["search", "published", "result"].map((moment) => ({
+      moment,
+      shown: 0,
+      turnOn: 0,
+      granted: 0,
+      notNow: 0,
+    }));
+    expect(emptyStatistics(asked).pushAsk).toEqual(zeros);
+    expect(asks({ pushAsk: "no" })).toEqual(zeros);
+  });
+
+  const rowsOf = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => cell.textContent),
+      );
+
+  it("shows each ask shown, turned on and granted, with shares of shown, right after the funnel", async () => {
+    open(async (query) =>
+      statisticsOf(
+        {
+          ...answer(query),
+          pushAsk: [
+            { moment: "search", shown: 40, turn_on: 50, granted: 30, not_now: 10 },
+            { moment: "published", shown: 0, turn_on: 0, granted: 0, not_now: 0 },
+            { moment: "result", shown: 1200, turn_on: 300, granted: 250, not_now: 900 },
+          ],
+        },
+        query,
+      ),
+    );
+    const block = await screen.findByRole("region", { name: "Notification asks" });
+    expect(block.previousElementSibling).toHaveAccessibleName("Newcomers’ funnel");
+    // In the moments' own order, not by a column.
+    expect(rowsOf(within(block).getByRole("table", { name: "Notification asks" }))).toEqual([
+      ["“Notify me when it’s made” after an empty search", "40", "50", "3075%", "10"],
+      ["“Your list is live”", "0", "0—", "0—", "0"],
+      ["A game’s result", "1,200", "30025%", "25020.8%", "900"],
+    ]);
+    expect(
+      within(block).queryByText(
+        "Only the Android app asks, from its new version on: until then these stay at zero.",
+      ),
+    ).toBeNull();
+    expect(within(block).getByRole("button", { name: "Download CSV" })).toBeInTheDocument();
+  });
+
+  it("shows the block at zero with a note while the app does not send the asks", async () => {
+    open(async (query) => counted(query));
+    const block = await screen.findByRole("region", { name: "Notification asks" });
+    expect(
+      within(block).getByText(
+        "Only the Android app asks, from its new version on: until then these stay at zero.",
+      ),
+    ).toBeInTheDocument();
+    expect(rowsOf(within(block).getByRole("table")).map((row) => row.slice(1))).toEqual([
+      ["0", "0", "0—", "0"],
+      ["0", "0—", "0—", "0"],
+      ["0", "0—", "0—", "0"],
+    ]);
+  });
+});
+
 describe("StatisticsPane: Crashlytics", () => {
   const withCrashlytics =
     (state: string, extra: object = {}) =>

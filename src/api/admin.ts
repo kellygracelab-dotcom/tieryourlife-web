@@ -754,6 +754,27 @@ export const FUNNEL_STEPS = [
 ] as const;
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
 
+/**
+ * Where the Android app asks to turn notifications on (CONTRACT.md, Usage
+ * statistics → `pushAsk`): after an empty search ("Notify me when it’s
+ * made"), in "Your list is live", and on a game's result. In this order.
+ */
+export const PUSH_ASK_MOMENTS = ["search", "published", "result"] as const;
+export type PushAskMoment = (typeof PUSH_ASK_MOMENTS)[number];
+
+/**
+ * One ask summed over the period: shown (for `search` the system dialog),
+ * turned on (for `search` the button), permission granted after it, and
+ * "Not now" (for `search` a refusal in the system dialog).
+ */
+export interface PushAsk {
+  moment: PushAskMoment;
+  shown: number;
+  turnOn: number;
+  granted: number;
+  notNow: number;
+}
+
 export interface StatsCohort {
   /** The ISO week of the first launch, "2026-W47". */
   week: string;
@@ -808,6 +829,8 @@ export interface Statistics {
   /** Every event and client feature (`f.<name>`) summed over the period. */
   totals: Record<string, number>;
   funnel: { step: FunnelStep; n: number }[];
+  /** The three notification asks, always all three in their order. */
+  pushAsk: PushAsk[];
   retention: StatsCohort[];
   rolling: { dau: Counted; wau: Counted; mau: Counted };
   audience: {
@@ -914,6 +937,35 @@ const searchOf = (row: Loose): StatsSearch => ({
 
 const cutOf = (row: Loose): StatsCut => ({ value: String(row.value ?? ""), n: numberOf(row.n) });
 
+/**
+ * The asks from the answer's `pushAsk` rows; a moment missing there (or the
+ * whole block, from a backend before it) is summed from the totals'
+ * `f.push.ask.<moment>.<count>`, else nothing counted. Unknown moments drop.
+ */
+function pushAskOf(raw: unknown, totals: Record<string, number>): PushAsk[] {
+  const rows = rowsOf(raw);
+  return PUSH_ASK_MOMENTS.map((moment) => {
+    const row = rows.find((one) => one.moment === moment);
+    if (row !== undefined) {
+      return {
+        moment,
+        shown: numberOf(row.shown),
+        turnOn: numberOf(row.turn_on),
+        granted: numberOf(row.granted),
+        notNow: numberOf(row.not_now),
+      };
+    }
+    const total = (count: string) => totals[`f.push.ask.${moment}.${count}`] ?? 0;
+    return {
+      moment,
+      shown: total("shown"),
+      turnOn: total("turn_on"),
+      granted: total("granted"),
+      notNow: total("not_now"),
+    };
+  });
+}
+
 /** The admin answer as the screen reads it; `{}` stands for a backend that counts nothing yet. */
 export function statisticsOf(raw: unknown, query: StatsQuery): Statistics {
   const answer = objectOf(raw);
@@ -961,6 +1013,7 @@ export function statisticsOf(raw: unknown, query: StatsQuery): Statistics {
     funnel: rowsOf(answer.funnel)
       .filter((row) => (FUNNEL_STEPS as readonly unknown[]).includes(row.step))
       .map((row) => ({ step: row.step as FunnelStep, n: numberOf(row.n) })),
+    pushAsk: pushAskOf(answer.pushAsk, totals),
     retention: rowsOf(answer.retention).map((row) => ({
       week: String(row.week ?? ""),
       size: numberOf(row.size),

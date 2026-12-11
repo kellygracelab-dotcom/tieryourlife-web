@@ -1083,6 +1083,21 @@ const ptBR: Translation = {
         published: "Publicou",
       },
       ofStep: "{share} da etapa anterior",
+      pushAsks: "Pedidos de notificações",
+      pushAsksNote:
+        "Quantas vezes os três pedidos do app Android para ativar as notificações foram mostrados, aceitos e permitidos; sob Ativaram e Permitiram, sua parte de Mostrados. Em “Avisar quando estiver pronta”, Mostrados é a caixa do sistema e Agora não, uma recusa nela. Ali o botão vem primeiro e a janela só abre sem permissão, então Ativaram não tem porcentagem e pode passar de Mostrados.",
+      pushAsksWaiting:
+        "Só o app Android pede, a partir da nova versão: até lá estes números ficam em zero.",
+      moment: "Pedido",
+      moments: {
+        search: "“Avisar quando estiver pronta” após uma busca vazia",
+        published: "“Sua lista está no ar”",
+        result: "Resultado de um jogo",
+      },
+      shown: "Mostrados",
+      turnedOn: "Ativaram",
+      granted: "Permitiram",
+      notNow: "Agora não",
       retention: "Retenção por semana da primeira abertura",
       perInstall:
         "Por instalação. Um dispositivo que desativou as estatísticas após a primeira abertura conta como perdido.",

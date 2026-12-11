@@ -1107,6 +1107,21 @@ const fr: Translation = {
         published: "Publié",
       },
       ofStep: "{share} de l’étape précédente",
+      pushAsks: "Demandes de notifications",
+      pushAsksNote:
+        "Combien de fois les trois demandes de l’app Android pour activer les notifications ont été affichées, acceptées et autorisées ; sous Activées et Autorisées, leur part des Affichées. Pour « Me prévenir quand elle sera faite », Affichées est la fenêtre du système et Plus tard un refus dans celle-ci. Là, le bouton vient d’abord et la fenêtre ne s’ouvre que sans autorisation : Activées n’y a donc pas de part et peut dépasser Affichées.",
+      pushAsksWaiting:
+        "Seule l’app Android demande, à partir de sa nouvelle version : d’ici là, ces nombres restent à zéro.",
+      moment: "Demande",
+      moments: {
+        search: "« Me prévenir quand elle sera faite » après une recherche vide",
+        published: "« Votre liste est en ligne »",
+        result: "Résultat d’une partie",
+      },
+      shown: "Affichées",
+      turnedOn: "Activées",
+      granted: "Autorisées",
+      notNow: "Plus tard",
       retention: "Rétention par semaine de première ouverture",
       perInstall:
         "Par installation. Un appareil qui a désactivé les statistiques après sa première ouverture compte comme parti.",

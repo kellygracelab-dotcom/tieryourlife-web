@@ -83,6 +83,7 @@ function StatTable<Row>({
   file,
   hideCaption = false,
   none = words().notCounted,
+  keepOrder = false,
 }: {
   name: string;
   caption: string;
@@ -93,14 +94,17 @@ function StatTable<Row>({
   hideCaption?: boolean;
   /** What an empty table says. */
   none?: string;
+  /** Rows come in an order of their own, kept until a column is picked. */
+  keepOrder?: boolean;
 }) {
   const firstNumeric = columns.findIndex((column) => column.numeric);
-  const [sort, setSort] = useState<{ column: number; descending: boolean }>({
-    column: firstNumeric < 0 ? 0 : firstNumeric,
-    descending: firstNumeric >= 0,
-  });
+  const [sort, setSort] = useState<{ column: number; descending: boolean } | null>(
+    keepOrder
+      ? null
+      : { column: firstNumeric < 0 ? 0 : firstNumeric, descending: firstNumeric >= 0 },
+  );
   const sorted = useMemo(
-    () => sortRows(rows, columns[sort.column]!.value, sort.descending),
+    () => (sort === null ? rows : sortRows(rows, columns[sort.column]!.value, sort.descending)),
     [rows, columns, sort],
   );
   if (rows.length === 0) {
@@ -133,7 +137,7 @@ function StatTable<Row>({
                   scope="col"
                   className={column.numeric ? "stats-table__num" : undefined}
                   aria-sort={
-                    sort.column === index
+                    sort?.column === index
                       ? sort.descending
                         ? "descending"
                         : "ascending"
@@ -146,14 +150,14 @@ function StatTable<Row>({
                     aria-label={fill(words().sortBy, { column: column.label })}
                     onClick={() =>
                       setSort((before) =>
-                        before.column === index
+                        before?.column === index
                           ? { column: index, descending: !before.descending }
                           : { column: index, descending: column.numeric === true },
                       )
                     }
                   >
                     {column.label}
-                    {sort.column === index && (
+                    {sort?.column === index && (
                       <Icon name={sort.descending ? "arrow_downward" : "arrow_upward"} />
                     )}
                   </button>
@@ -368,6 +372,59 @@ function Funnel({ stats }: { stats: Statistics }) {
   );
 }
 
+/** A count with its share of the ones shown under it; a dash for the share when none were. */
+function ofShown(count: number, shown: number): ReactNode {
+  return (
+    <>
+      {formatCount(count)}
+      <span className="stats-table__share">{shown > 0 ? percentOf(count / shown) : "—"}</span>
+    </>
+  );
+}
+
+/**
+ * The Android app's three asks to turn notifications on, each shown, turned
+ * on and granted, with "Not now" apart. The site asks nothing; until the app
+ * that sends them is out, every count is 0 and the block says why.
+ */
+function PushAsks({ stats, file }: { stats: Statistics; file: string }) {
+  const silent = stats.pushAsk.every(
+    (ask) => ask.shown + ask.turnOn + ask.granted + ask.notNow === 0,
+  );
+  return (
+    <Block title={words().pushAsks} note={words().pushAsksNote}>
+      {silent && <p className="admin-pane__note">{words().pushAsksWaiting}</p>}
+      <StatTable
+        name="push-asks"
+        file={file}
+        caption={words().pushAsks}
+        hideCaption
+        keepOrder
+        rows={stats.pushAsk}
+        columns={[
+          { label: words().moment, value: (row) => words().moments[row.moment] },
+          { label: words().shown, value: (row) => row.shown, numeric: true },
+          {
+            label: words().turnedOn,
+            value: (row) => row.turnOn,
+            numeric: true,
+            // "Notify me" is pressed before its dialog, which opens only without permission.
+            show: (row) =>
+              row.moment === "search" ? formatCount(row.turnOn) : ofShown(row.turnOn, row.shown),
+          },
+          {
+            label: words().granted,
+            value: (row) => row.granted,
+            numeric: true,
+            show: (row) => ofShown(row.granted, row.shown),
+          },
+          { label: words().notNow, value: (row) => row.notNow, numeric: true },
+        ]}
+      />
+    </Block>
+  );
+}
+
 function Block({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   const id = useId();
   return (
@@ -572,6 +629,8 @@ function Report({
       <Block title={words().funnel} note={words().funnelBody}>
         <Funnel stats={stats} />
       </Block>
+
+      <PushAsks stats={stats} file={file} />
 
       <Block title={words().retention} note={words().perInstall}>
         <StatTable
@@ -855,7 +914,7 @@ function Report({
  * The owner's Statistics (Marketing's proposal, 20.11.2026, section 3; the
  * backend's `GET /lists/admin/stats`): the period and platform on top, six
  * figures against the period before, then activity, the newcomers' funnel,
- * retention, searches (the empty-searches pane among them), content,
+ * the app's notification asks, retention, searches (the empty-searches pane among them), content,
  * audience, sources, crashes and the server. Every figure is an anonymous
  * daily sum; one the apps do not send yet says it needs the new app.
  */
