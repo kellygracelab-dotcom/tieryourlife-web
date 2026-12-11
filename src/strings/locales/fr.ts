@@ -821,6 +821,7 @@ const fr: Translation = {
   admin: {
     title: "Administration",
     menu: "Administration",
+    namedWaiting: { one: "{name}, {n} en attente", other: "{name}, {n} en attente" },
     notAvailable: "Cette page n’est pas disponible.",
     reports: "Signalements",
     approvals: "En attente de validation",

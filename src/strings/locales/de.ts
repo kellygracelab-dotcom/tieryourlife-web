@@ -791,6 +791,7 @@ const de: Translation = {
   admin: {
     title: "Verwaltung",
     menu: "Verwaltung",
+    namedWaiting: { one: "{name}, {n} offen", other: "{name}, {n} offen" },
     notAvailable: "Diese Seite ist nicht verfügbar.",
     reports: "Meldungen",
     approvals: "Warten auf Freigabe",

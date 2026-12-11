@@ -822,6 +822,12 @@ const pl: Translation = {
   admin: {
     title: "Administracja",
     menu: "Administracja",
+    namedWaiting: {
+      one: "{name}, {n} czeka",
+      few: "{name}, {n} czekają",
+      many: "{name}, {n} czeka",
+      other: "{name}, {n} czeka",
+    },
     notAvailable: "Ta strona jest niedostępna.",
     reports: "Zgłoszenia",
     approvals: "Czekają na akceptację",

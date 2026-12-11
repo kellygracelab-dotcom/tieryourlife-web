@@ -888,6 +888,14 @@ const ar: Translation = {
   admin: {
     title: "الإدارة",
     menu: "الإدارة",
+    namedWaiting: {
+      zero: "{name}، لا شيء بالانتظار",
+      one: "{name}، واحد بالانتظار",
+      two: "{name}، اثنان بالانتظار",
+      few: "{name}، {n} بالانتظار",
+      many: "{name}، {n} بالانتظار",
+      other: "{name}، {n} بالانتظار",
+    },
     notAvailable: "هذه الصفحة غير متاحة.",
     reports: "البلاغات",
     approvals: "بانتظار الموافقة",

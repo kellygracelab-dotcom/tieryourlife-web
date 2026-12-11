@@ -380,6 +380,75 @@ describe("Shell moderator", () => {
   });
 });
 
+// What waits for staff on the avatar, seen without opening the menu (Designer, 11.12.2026).
+describe("Shell admin badge", () => {
+  const staff = { kind: "signedIn" as const, uid: "mod2", displayName: "Danylo", photoUrl: null };
+
+  const openAs = async (
+    counts: { reports: number; proposals: number; awaitingApproval?: number } | null,
+    moderator = true,
+  ) => {
+    const { resetModeratorForTests } = await import("../features/moderation/useModerator");
+    const { resetAdminCountsForTests } = await import("../features/admin/useAdminCounts");
+    const { ApiFailure } = await import("../api/errors");
+    resetModeratorForTests();
+    resetAdminCountsForTests();
+    const api = await import("../lib/api");
+    if (moderator) vi.mocked(api.loadReports).mockResolvedValueOnce({ reports: [] });
+    else vi.mocked(api.loadReports).mockRejectedValueOnce(new ApiFailure({ kind: "notYours" }));
+    vi.mocked(api.loadAdminCounts).mockReset();
+    if (counts !== null) vi.mocked(api.loadAdminCounts).mockResolvedValue(counts);
+    else vi.mocked(api.loadAdminCounts).mockReturnValue(new Promise(() => undefined));
+    open({ account: staff });
+    return api;
+  };
+  const badge = () => screen.getByRole("banner").querySelector(".count-badge");
+
+  it("shows staff what waits on the avatar, and says it in the button's name", async () => {
+    await openAs({ reports: 1, proposals: 0, awaitingApproval: 2 });
+    const button = await screen.findByLabelText("Your account, 3 waiting");
+    expect(badge()).toHaveTextContent(/^3$/);
+    expect(badge()).toHaveAttribute("aria-hidden", "true");
+    expect(button).toContainElement(badge() as HTMLElement);
+    // The menu's Admin row has the same number in its pill.
+    await userEvent.click(button);
+    expect(await screen.findByRole("link", { name: /Admin/ })).toHaveTextContent("3");
+  });
+
+  it("writes more than 99 as 99+", async () => {
+    await openAs({ reports: 60, proposals: 0, awaitingApproval: 40 });
+    await screen.findByLabelText("Your account, 100 waiting");
+    expect(badge()).toHaveTextContent(/^99\+$/);
+  });
+
+  it("shows nothing at all when nothing waits", async () => {
+    const api = await openAs({ reports: 0, proposals: 0 });
+    await waitFor(() => expect(api.loadAdminCounts).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(badge()).toBeNull();
+    expect(screen.getByLabelText("Your account")).toBeInTheDocument();
+  });
+
+  it("shows nothing to somebody who is not staff, and asks nothing for them", async () => {
+    const api = await openAs({ reports: 5, proposals: 5 }, false);
+    await waitFor(() => expect(api.loadReports).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(badge()).toBeNull();
+    expect(screen.getByLabelText("Your account")).toBeInTheDocument();
+    expect(api.loadAdminCounts).not.toHaveBeenCalled();
+  });
+
+  it("follows a decision: the badge falls when the count is asked again", async () => {
+    const api = await openAs({ reports: 2, proposals: 0 });
+    await screen.findByLabelText("Your account, 2 waiting");
+    vi.mocked(api.loadAdminCounts).mockResolvedValue({ reports: 1, proposals: 0 });
+    const { noteAdminDecision } = await import("../features/admin/useAdminCounts");
+    act(() => noteAdminDecision());
+    await screen.findByLabelText("Your account, 1 waiting");
+    expect(badge()).toHaveTextContent(/^1$/);
+  });
+});
+
 describe("Shell header", () => {
   it("has the app's two tabs, Your lists and Community, marking the one the page belongs to", async () => {
     open({}, "/");

@@ -349,6 +349,10 @@ export interface AdminCounts {
   updatesAwaiting?: number;
   /** Reports about rankings, people and faces (CONTRACT, 03.12.2026); absent from an older backend. */
   subjectReports?: number;
+  /** Everything that waits as one number, the server's sum of the five queues (CONTRACT, 11.12.2026); absent from an older backend. */
+  total?: number;
+  /** Who is asking (CONTRACT, 11.12.2026); absent from an older backend. */
+  role?: "owner" | "moderator";
 }
 
 /** How much waits for an admin: open reports, proposals and lists to approve. */

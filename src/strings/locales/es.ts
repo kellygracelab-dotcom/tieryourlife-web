@@ -799,6 +799,7 @@ const es: Translation = {
   admin: {
     title: "Administración",
     menu: "Administración",
+    namedWaiting: { one: "{name}, {n} en espera", other: "{name}, {n} en espera" },
     notAvailable: "Esta página no está disponible.",
     reports: "Denuncias",
     approvals: "Esperan aprobación",

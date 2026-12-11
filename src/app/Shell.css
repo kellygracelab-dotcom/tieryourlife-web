@@ -394,6 +394,22 @@
   font: var(--text-label);
 }
 
+/*
+ * The face with what waits for staff at its top corner (Designer, 11.12.2026):
+ * the badge starts 12 px in from the face's end and grows outwards, so "99+"
+ * stays on the button; in Arabic it sits at the other corner, as a badge does.
+ */
+.face-badged {
+  position: relative;
+  display: inline-flex;
+}
+
+.face-badged__badge {
+  position: absolute;
+  top: -4px;
+  inset-inline-start: calc(100% - 12px);
+}
+
 /* A segmented control: one pill, equal segments, hairlines between. */
 .theme {
   display: flex;

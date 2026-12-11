@@ -767,6 +767,8 @@ export const en = {
   admin: {
     title: "Admin",
     menu: "Admin",
+    // A count that waits for staff, said after its owner's name: the avatar's badge and a queue pane (Designer, 11.12.2026).
+    namedWaiting: { one: "{name}, {n} waiting", other: "{name}, {n} waiting" },
     notAvailable: "This page isn’t available.",
     reports: "Reports",
     // New lists wait for staff before the feed (CONTRACT, Approval before the feed; Danylo, 26.11).

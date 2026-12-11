@@ -29,6 +29,8 @@ import { storageRefused, subscribeToStorageTrouble } from "../lib/storage";
 import { fill, strings } from "../strings";
 import { Button } from "../ui/Button";
 import { ClearButton } from "../ui/ClearButton";
+import { waitingLabel } from "../ui/badgeText";
+import { CountBadge } from "../ui/CountBadge";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { ScopeChip } from "../ui/ScopeChip";
@@ -92,11 +94,16 @@ function AccountMenu({ name, photoUrl }: { name: string | null; photoUrl: string
   );
   return (
     <Menu
-      label={strings.nav.account}
+      // The badge is for the eye; a screen reader hears the count in the button's name.
+      label={waitingLabel(strings.nav.account, waiting)}
       buttonClassName="menu__button menu__button--face"
       button={
         <>
-          <FaceOf name={name} photoUrl={photoUrl} />
+          {/* What waits for staff, seen without opening the menu (Designer, 11.12.2026). */}
+          <span className="face-badged">
+            <FaceOf name={name} photoUrl={photoUrl} />
+            <CountBadge count={waiting} className="face-badged__badge" />
+          </span>
           <Icon name="expand_more" className="menu__chevron" />
         </>
       }

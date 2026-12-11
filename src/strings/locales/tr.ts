@@ -771,6 +771,7 @@ const tr: Translation = {
   admin: {
     title: "Yönetim",
     menu: "Yönetim",
+    namedWaiting: { other: "{name}, {n} bekliyor" },
     notAvailable: "Bu sayfa kullanılamıyor.",
     reports: "Şikayetler",
     approvals: "Onay bekleyenler",
