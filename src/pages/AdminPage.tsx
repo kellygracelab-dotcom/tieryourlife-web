@@ -2,6 +2,7 @@ import { Link, Navigate, useParams } from "react-router";
 import type { AdminCounts, AdminRole } from "../api/admin";
 import { useSession } from "../app/session";
 import { ApprovalsPane } from "../features/admin/ApprovalsPane";
+import { FeedTopPane } from "../features/admin/FeedTopPane";
 import { HousePane } from "../features/admin/HousePane";
 import { ListsPane } from "../features/admin/ListsPane";
 import { ModeratorsPane } from "../features/admin/ModeratorsPane";
@@ -31,6 +32,7 @@ const PANE_LOOK: Record<Pane, { icon: IconName; label: string }> = {
   reports: { icon: "flag", label: strings.admin.reports },
   proposals: { icon: "inbox", label: strings.admin.proposals },
   sections: { icon: "grid_view", label: strings.admin.sections },
+  "feed-top": { icon: "star", label: strings.feedTop.pane },
   topics: { icon: "label", label: strings.admin.topics },
   lists: { icon: "view_list", label: strings.admin.lists },
   house: { icon: "public", label: strings.admin.house },
@@ -95,6 +97,8 @@ function PaneBody({ pane, adminRole: role }: { pane: Pane; adminRole: AdminRole 
       return <ProposalsPane adminRole={role} />;
     case "sections":
       return <SectionsPane adminRole={role} />;
+    case "feed-top":
+      return <FeedTopPane />;
     case "topics":
       return <TopicsPane adminRole={role} />;
     case "lists":

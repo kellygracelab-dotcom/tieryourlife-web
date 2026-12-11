@@ -49,6 +49,24 @@ describe("ListCard", () => {
     expect(screen.queryByText(/rankings|2,140/)).toBeNull();
   });
 
+  it("says Featured on a list of the owner's top, in the link's name too, and New gives way to it", () => {
+    render(
+      <MemoryRouter>
+        <ListCard list={{ ...list, featured: true }} fresh />
+      </MemoryRouter>,
+    );
+    const link = screen.getByRole("link", { name: /Every A24 film, ranked/ });
+    expect(link).toHaveAccessibleName("Featured Every A24 film, ranked");
+    expect(link.querySelector(".list-card__featured")).toHaveTextContent("Featured");
+    expect(screen.queryByText("New")).toBeNull();
+  });
+
+  it("says nothing of the top on any other list, absent or false", () => {
+    const { container } = renderCard({ featured: false });
+    expect(container.querySelector(".list-card__featured")).toBeNull();
+    expect(screen.queryByText("Featured")).toBeNull();
+  });
+
   it("stands without an author when the list is editorial", () => {
     const { container } = renderCard({ authorUid: "tyl-editorial", authorName: "Danylo Petrov" });
     expect(screen.getByRole("link", { name: /Every A24 film, ranked/ })).toBeInTheDocument();

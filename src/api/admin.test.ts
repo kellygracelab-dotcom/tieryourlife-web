@@ -10,12 +10,14 @@ import {
   editTopic,
   finishDecision,
   loadAdminLists,
+  loadFeedTop,
   loadHouseLists,
   loadSearchMisses,
   mergeSectionIntoTopic,
   moveList,
   publishAsHouse,
   replaceHouseList,
+  saveFeedTop,
   takeDownHouseList,
 } from "./admin";
 import type { ApiClient } from "./client";
@@ -289,5 +291,64 @@ describe("admin", () => {
       words: null,
       pictures: [{ name: "x", adult: "UNKNOWN", racy: "LIKELY", violence: "UNKNOWN" }],
     });
+  });
+});
+
+describe("the feed's top (CONTRACT, Feed top, 11.12.2026)", () => {
+  const summary = {
+    id: "L1",
+    title: "Pizza",
+    authorUid: "u1",
+    authorName: "Ann",
+    authorPhotoUrl: null,
+    category: "food",
+    itemCount: 3,
+    coverImageUrl: null,
+    previewImages: ["not a picture"],
+    tierColors: [],
+    updatedAt: 1,
+    takeCount: 0,
+  };
+
+  it("reads the owner's choice, each list as a card would show it", async () => {
+    const { client, request } = recordingClient({
+      max: 3,
+      lists: [
+        { id: "L1", untilMs: 5, active: true, shown: true, list: summary },
+        { id: "L2", untilMs: null, active: false, shown: false, list: null },
+        { untilMs: 1 },
+      ],
+      updatedAtMs: 9,
+    });
+    const top = await loadFeedTop(client);
+    expect(request).toHaveBeenCalledWith("GET", "/lists/admin/feed-top");
+    expect(top.max).toBe(3);
+    expect(top.updatedAtMs).toBe(9);
+    expect(
+      top.lists.map(({ id, untilMs, active, shown }) => ({ id, untilMs, active, shown })),
+    ).toEqual([
+      { id: "L1", untilMs: 5, active: true, shown: true },
+      { id: "L2", untilMs: null, active: false, shown: false },
+    ]);
+    // Tidied as the feed's cards are: a preview that is no picture goes.
+    expect(top.lists[0]?.list?.previewImages).toEqual([]);
+    expect(top.lists[1]?.list).toBeNull();
+  });
+
+  it("saves the whole choice in its order, each end as it was chosen, and nothing else", async () => {
+    const { client, request } = recordingClient({ lists: [] });
+    const top = await saveFeedTop(client, [
+      { id: "L2", untilMs: null },
+      { id: "L1", untilMs: 1_800_000_000_000 },
+    ]);
+    expect(request).toHaveBeenCalledWith("PUT", "/lists/admin/feed-top", {
+      body: {
+        lists: [
+          { id: "L2", untilMs: null },
+          { id: "L1", untilMs: 1_800_000_000_000 },
+        ],
+      },
+    });
+    expect(top).toEqual({ max: 3, lists: [], updatedAtMs: null });
   });
 });

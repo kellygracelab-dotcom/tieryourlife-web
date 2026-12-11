@@ -41,6 +41,9 @@
   --tier-d: #3c6e99;
   --pool: #dad7e0;
   --chip: #e7e4ed;
+  /* The «Featured» chip on a card of the owner's top (Designer, 11.12.2026): M3 secondary container. */
+  --secondary-container: #dfe1f9;
+  --on-secondary-container: #424659;
   --on-band: #ffffff;
   --band-tint: 12%;
   --band-tint-hover: 24%;
@@ -137,6 +140,8 @@
     --tier-d: #86b8de;
     --pool: #26262c;
     --chip: #2a2a31;
+    --secondary-container: #424659;
+    --on-secondary-container: #dfe1f9;
     --on-band: #ffffff;
     --band-tint: 20%;
     --band-tint-hover: 32%;
@@ -190,6 +195,8 @@
   --tier-d: #86b8de;
   --pool: #26262c;
   --chip: #2a2a31;
+  --secondary-container: #424659;
+  --on-secondary-container: #dfe1f9;
   --on-band: #ffffff;
   --band-tint: 20%;
   --band-tint-hover: 32%;

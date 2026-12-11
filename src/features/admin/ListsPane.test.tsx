@@ -397,6 +397,100 @@ describe("ListsPane", () => {
     expect(within(bravo).queryByRole("link", { name: "Send a notification" })).toBeNull();
   });
 
+  describe("Pin to feed top (Designer, 11.12.2026)", () => {
+    const NOW = Date.UTC(2026, 11, 11, 12);
+    const feedTop = (lists: { id: string; untilMs: number | null }[] = []) => ({
+      load: vi.fn(async () => ({
+        max: 3,
+        lists: lists.map((one) => ({ ...one, active: true, shown: true, list: null })),
+        updatedAtMs: null,
+      })),
+      save: vi.fn(async () => ({ max: 3, lists: [], updatedAtMs: NOW })),
+      now: () => NOW,
+    });
+
+    it("pins a list for a week from its row, to the owner, and says until when", async () => {
+      const top = feedTop([{ id: "x", untilMs: null }]);
+      render(<ListsPane adminRole="owner" deps={{ ...deps, feedTop: top }} />, {
+        wrapper: MemoryRouter,
+      });
+      await openGames();
+      const alpha = (await screen.findByText("Alpha")).closest("li")!;
+      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to feed top" }));
+      await waitFor(() =>
+        expect(top.save).toHaveBeenCalledWith([
+          { id: "x", untilMs: null },
+          { id: "a", untilMs: NOW + 7 * 24 * 60 * 60 * 1000 },
+        ]),
+      );
+      expect(await screen.findByText("Pinned to the feed top until Dec 18")).toBeInTheDocument();
+      // A list under review is not in the feed: there is nothing to pin.
+      const bravo = screen.getByText("Bravo").closest("li")!;
+      expect(within(bravo).queryByRole("button", { name: "Pin to feed top" })).toBeNull();
+    });
+
+    it("adds no fourth, and says to unpin one first", async () => {
+      const top = feedTop([
+        { id: "x", untilMs: null },
+        { id: "y", untilMs: null },
+        { id: "z", untilMs: NOW + 1000 },
+      ]);
+      render(<ListsPane adminRole="owner" deps={{ ...deps, feedTop: top }} />, {
+        wrapper: MemoryRouter,
+      });
+      await openGames();
+      const alpha = (await screen.findByText("Alpha")).closest("li")!;
+      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to feed top" }));
+      expect(await screen.findByText("Three at most. Unpin one first.")).toBeInTheDocument();
+      expect(top.save).not.toHaveBeenCalled();
+    });
+
+    it("says a list the backend will not show cannot be pinned", async () => {
+      const top = feedTop();
+      top.save.mockRejectedValueOnce(new ApiFailure({ kind: "notShown", id: "a" }));
+      render(<ListsPane adminRole="owner" deps={{ ...deps, feedTop: top }} />, {
+        wrapper: MemoryRouter,
+      });
+      await openGames();
+      const alpha = (await screen.findByText("Alpha")).closest("li")!;
+      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to feed top" }));
+      expect(
+        await screen.findByText("Only an approved public list can be pinned."),
+      ).toBeInTheDocument();
+    });
+
+    it("is in a row's menu below 840", async () => {
+      window.innerWidth = 600;
+      const top = feedTop();
+      render(<ListsPane adminRole="owner" deps={{ ...deps, feedTop: top }} />, {
+        wrapper: MemoryRouter,
+      });
+      await openGames();
+      const alpha = (await screen.findByText("Alpha")).closest("li")!;
+      await userEvent.click(within(alpha).getByLabelText("More for Alpha"));
+      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to feed top" }));
+      await waitFor(() => expect(top.save).toHaveBeenCalledTimes(1));
+    });
+
+    it("is not offered to a moderator, wide or narrow", async () => {
+      const top = feedTop();
+      const { unmount } = render(
+        <ListsPane adminRole="moderator" deps={{ ...deps, feedTop: top }} />,
+      );
+      await openGames();
+      await screen.findByText("Alpha");
+      expect(screen.queryByRole("button", { name: "Pin to feed top" })).toBeNull();
+      unmount();
+      window.innerWidth = 600;
+      render(<ListsPane adminRole="moderator" deps={{ ...deps, feedTop: top }} />);
+      await openGames();
+      const alpha = (await screen.findByText("Alpha")).closest("li")!;
+      await userEvent.click(within(alpha).getByLabelText("More for Alpha"));
+      expect(within(alpha).queryByRole("button", { name: "Pin to feed top" })).toBeNull();
+      expect(top.load).not.toHaveBeenCalled();
+    });
+  });
+
   it("offers another try when the sections did not come", async () => {
     deps.sections = vi
       .fn<ListsDeps["sections"]>()

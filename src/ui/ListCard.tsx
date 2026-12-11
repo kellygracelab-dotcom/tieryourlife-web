@@ -99,7 +99,18 @@ export function ListCard({
             first={first}
             lead={lead}
           />
-          {fresh && <span className="list-card__new">{strings.card.fresh}</span>}
+          {/* One of the owner's top lists says so, rather than passing for popular (Designer, 11.12.2026); it outranks New. */}
+          {list.featured === true ? (
+            <>
+              <span className="list-card__featured">
+                <Icon name="star" />
+                {strings.feedTop.featured}
+              </span>
+              {/* A space, so the link is heard as "Featured" and then its title. */}{" "}
+            </>
+          ) : (
+            fresh && <span className="list-card__new">{strings.card.fresh}</span>
+          )}
           <span className="list-card__text">
             {reason !== null && <span className="list-card__reason">{reason}</span>}
             <bdi className="list-card__title">{titleIn(list, currentLocale())}</bdi>

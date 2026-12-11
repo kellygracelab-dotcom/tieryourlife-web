@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   loadAdminSections: vi.fn(),
   loadReports: vi.fn(),
   loadAdminCounts: vi.fn(),
+  loadFeedTop: vi.fn(),
 }));
 
 vi.mock("../lib/api", async () => ({
@@ -18,6 +19,7 @@ vi.mock("../lib/api", async () => ({
   loadAdminSections: mocks.loadAdminSections,
   loadReports: mocks.loadReports,
   loadAdminCounts: mocks.loadAdminCounts,
+  loadFeedTop: mocks.loadFeedTop,
 }));
 
 const member: Session["account"] = {
@@ -62,6 +64,7 @@ beforeEach(() => {
   mocks.loadAdminSections.mockReset();
   mocks.loadReports.mockReset();
   mocks.loadReports.mockResolvedValue({ reports: [] });
+  mocks.loadFeedTop.mockReset();
   // A wide window: the list of panes beside the pane.
   window.innerWidth = 1280;
 });
@@ -108,7 +111,7 @@ describe("AdminPage", () => {
     expect(mocks.loadAdminCounts).not.toHaveBeenCalled();
   });
 
-  it("opens all eleven panes to the owner, with the lists awaiting approval first", async () => {
+  it("opens all twelve panes to the owner, with the lists awaiting approval first", async () => {
     mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "owner", version: 1 });
     open();
     expect(await screen.findByRole("heading", { name: "Admin" })).toBeInTheDocument();
@@ -118,6 +121,7 @@ describe("AdminPage", () => {
       "/admin/reports",
       "/admin/proposals",
       "/admin/sections",
+      "/admin/feed-top",
       "/admin/topics",
       "/admin/lists",
       "/admin/house",
@@ -196,6 +200,27 @@ describe("AdminPage", () => {
       "/admin/lists",
       "/admin/house",
     ]);
+    expect(screen.getByRole("link", { name: "Awaiting approval" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("opens Feed top to the owner (Designer, 11.12.2026)", async () => {
+    mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "owner", version: 1 });
+    mocks.loadFeedTop.mockResolvedValue({ max: 3, lists: [], updatedAtMs: null });
+    open("/admin/feed-top");
+    expect(await screen.findByRole("heading", { level: 2, name: "Feed top" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Feed top" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("keeps Feed top from a moderator, in the list and at its address", async () => {
+    mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "moderator", version: 1 });
+    open("/admin/feed-top");
+    await screen.findByRole("heading", { name: "Admin" });
+    expect(screen.queryByRole("link", { name: "Feed top" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Feed top" })).toBeNull();
+    expect(mocks.loadFeedTop).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: "Awaiting approval" })).toHaveAttribute(
       "aria-current",
       "page",

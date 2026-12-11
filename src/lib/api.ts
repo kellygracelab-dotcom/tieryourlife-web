@@ -8,6 +8,8 @@ import type {
   HeldUpdate,
   AdminSections,
   Candidate,
+  FeedTop,
+  FeedTopChoice,
   Moderator,
   PendingTopic,
   ProposedSection,
@@ -574,6 +576,12 @@ export const loadAdminLists = (
 ): Promise<{ lists: AdminList[]; nextCursor: string | null }> => admin.loadAdminLists(api, query);
 
 export const moveList = (id: string, to: ListMove): Promise<void> => admin.moveList(api, id, to);
+
+/** The owner's top of the feed (CONTRACT, Feed top): read, and saved whole. */
+export const loadFeedTop = (): Promise<FeedTop> => admin.loadFeedTop(api);
+
+export const saveFeedTop = (lists: readonly FeedTopChoice[]): Promise<FeedTop> =>
+  admin.saveFeedTop(api, lists);
 
 export const loadHouseLists = (
   after: string | null = null,

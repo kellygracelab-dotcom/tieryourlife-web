@@ -123,6 +123,8 @@ export function apiStubs() {
     refuseUpdate: vi.fn(async () => undefined),
     loadAdminLists: pending(),
     moveList: pending(),
+    loadFeedTop: pending(),
+    saveFeedTop: pending(),
     loadHouseLists: pending(),
     publishAsHouse: pending(),
     replaceHouseList: pending(),

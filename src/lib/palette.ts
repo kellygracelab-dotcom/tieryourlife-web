@@ -116,6 +116,8 @@ function tokensOf(roles: Roles, dark: boolean): Record<string, string> {
     "--on-link": roles.onPrimary,
     "--primary-container": roles.primaryContainer,
     "--on-primary-container": roles.onPrimaryContainer,
+    "--secondary-container": roles.secondaryContainer,
+    "--on-secondary-container": roles.onSecondaryContainer,
     "--accent": roles.primary,
     "--accent-hover": dark ? roles.inversePrimary : roles.onPrimaryContainer,
     "--on-accent": roles.onPrimary,

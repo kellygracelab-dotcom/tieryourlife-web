@@ -3,6 +3,7 @@ import { Timestamp, type Firestore, type QueryDocumentSnapshot } from "firebase-
 import { inDemoEmulator } from "./appCheck";
 import { isBanned, type Ban } from "./bans";
 import { publicCollageVersion, focusedPreviews } from "./collage";
+import { activeFeedTop, readFeedTop, type FeedTopEntry } from "./feedTop";
 
 /*
  * Community's first screen for a browser that has no App Check token yet
@@ -15,8 +16,10 @@ import { publicCollageVersion, focusedPreviews } from "./collage";
  * Read the way TierYourLifeProxy reads them at 9e86c84 (community.ts
  * readFeed, readFreshRow, readSections and readOneSection; feedApproval.ts
  * inFeeds; freshRow.ts; anonymous.ts fillVisible, shownAuthor; publicMedia.ts
- * publicMediaJson). A change to those is a change here: the live answer then
- * replaces this one on screen, and a list in a different place would jump.
+ * publicMediaJson), and the owner's feed top as e786a18 gives it (feedTop.ts,
+ * community.ts feedTopFor). A change to those is a change here: the live
+ * answer then replaces this one on screen, and a list in a different place
+ * would jump.
  */
 
 const PUBLISHED = "publishedLists";
@@ -305,8 +308,36 @@ export function publicMediaJson(value: unknown, field = ""): unknown {
   );
 }
 
-/** Popular's first page, as GET /lists?sort=popular answers a guest. */
-async function readPopular(db: Firestore) {
+/**
+ * community.ts feedTopFor: the owner's top lists a feed gives first, in the
+ * owner's order: those in force, still in the feed (not under review, not
+ * waiting for approval, not gone), and in a section's feed only that
+ * section's. The proxy gives none to an author's, a topic's or a search's
+ * feed, nor to the fresh row; this screen asks for none of those.
+ */
+export async function feedTopFor(
+  db: Firestore,
+  entries: readonly FeedTopEntry[],
+  category: string | null,
+  nowMs: number,
+): Promise<FirebaseFirestore.DocumentSnapshot[]> {
+  const active = activeFeedTop(entries, nowMs);
+  if (active.length === 0) return [];
+  const docs = await db.getAll(...active.map((entry) => db.collection(PUBLISHED).doc(entry.id)));
+  return docs.filter((doc) => {
+    if (!doc.exists) return false;
+    const data = doc.data() as StoredList;
+    return inFeeds(data) && (category === null || data.category === category);
+  });
+}
+
+/**
+ * Popular's first page, as GET /lists?sort=popular answers a guest: the
+ * owner's top first, marked `featured`, and none of them again further down.
+ */
+async function readPopular(db: Firestore, nowMs: number) {
+  const top = await feedTopFor(db, await readFeedTop(db), null, nowMs);
+  const topIds = new Set(top.map((doc) => doc.id));
   const ordered = db
     .collection(PUBLISHED)
     .orderBy("takeCount", "desc")
@@ -314,11 +345,17 @@ async function readPopular(db: Firestore) {
   const page = await fillVisible<QueryDocumentSnapshot>(
     async (last) =>
       (await (last ? ordered.startAfter(last) : ordered).limit(FEED_PAGE_SIZE).get()).docs,
-    (doc) => inFeeds(doc.data() as StoredList),
+    (doc) => !topIds.has(doc.id) && inFeeds(doc.data() as StoredList),
     FEED_PAGE_SIZE,
   );
   return {
-    lists: page.rows.map((doc) => guestSummary(doc.id, doc.data() as StoredList)),
+    lists: [
+      ...top.map((doc) => ({
+        ...guestSummary(doc.id, doc.data() as StoredList),
+        featured: true as const,
+      })),
+      ...page.rows.map((doc) => guestSummary(doc.id, doc.data() as StoredList)),
+    ],
     nextCursor: page.next?.id ?? null,
   };
 }
@@ -432,7 +469,10 @@ async function readSectionTiles(db: Firestore, nowMs: number) {
 export interface HomeFirst {
   sections: ReturnType<typeof sectionTile>[];
   fresh: ReturnType<typeof guestSummary>[];
-  popular: { lists: ReturnType<typeof guestSummary>[]; nextCursor: string | null };
+  popular: {
+    lists: (ReturnType<typeof guestSummary> & { featured?: true })[];
+    nextCursor: string | null;
+  };
   at: number;
 }
 
@@ -440,7 +480,7 @@ export async function readHomeFirst(db: Firestore, nowMs: number): Promise<HomeF
   const [sections, fresh, popular] = await Promise.all([
     readSectionTiles(db, nowMs),
     readFresh(db, nowMs),
-    readPopular(db),
+    readPopular(db, nowMs),
   ]);
   return publicMediaJson({ sections, fresh, popular, at: nowMs }) as HomeFirst;
 }

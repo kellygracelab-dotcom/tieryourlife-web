@@ -110,6 +110,14 @@ describe("parseApiError", () => {
     [409, json({ code: "TOO_MANY_PENDING_TOPICS" }), { kind: "tooManyTopics" }],
     [409, json({ error: "That page is gone", code: "CURSOR_GONE" }), { kind: "cursorGone" }],
     [409, json({ code: "CANNOT_LIKE", detail: "own" }), { kind: "cannotLike" }],
+    // The feed's top (CONTRACT, Feed top, 11.12.2026).
+    [
+      409,
+      json({ error: "Three at most. Unpin one first.", code: "FEED_TOP_FULL", max: 3 }),
+      { kind: "feedTopFull" },
+    ],
+    [409, json({ code: "NOT_SHOWN", detail: "L9" }), { kind: "notShown", id: "L9" }],
+    [409, json({ code: "NOT_SHOWN" }), { kind: "notShown", id: null }],
     [409, json({ code: "RANK_INSTEAD", listId: "L1" }), { kind: "rankInstead", listId: "L1" }],
     // Without the list it is about, there is nothing to rank instead.
     [409, json({ code: "RANK_INSTEAD" }), { kind: "conflict" }],
