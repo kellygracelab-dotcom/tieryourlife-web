@@ -844,6 +844,12 @@ const ru: Translation = {
   admin: {
     title: "Админка",
     menu: "Админка",
+    namedWaiting: {
+      one: "{name}, {n} ждёт",
+      few: "{name}, {n} ждут",
+      many: "{name}, {n} ждут",
+      other: "{name}, {n} ждут",
+    },
     notAvailable: "Эта страница недоступна.",
     reports: "Жалобы",
     approvals: "Ждут одобрения",

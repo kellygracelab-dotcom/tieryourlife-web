@@ -798,6 +798,7 @@ const ptBR: Translation = {
   admin: {
     title: "Administração",
     menu: "Administração",
+    namedWaiting: { one: "{name}, {n} aguardando", other: "{name}, {n} aguardando" },
     notAvailable: "Esta página não está disponível.",
     reports: "Denúncias",
     approvals: "Aguardando aprovação",

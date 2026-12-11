@@ -3,18 +3,21 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiFailure } from "../api/errors";
 import { SessionContext, type Session } from "../app/session";
+import { noteAdminDecision, resetAdminCountsForTests } from "../features/admin/useAdminCounts";
 import { resetModeratorForTests } from "../features/moderation/useModerator";
 import { AdminPage } from "./AdminPage";
 
 const mocks = vi.hoisted(() => ({
   loadAdminSections: vi.fn(),
   loadReports: vi.fn(),
+  loadAdminCounts: vi.fn(),
 }));
 
 vi.mock("../lib/api", async () => ({
   ...(await import("../test/apiMock")).apiStubs(),
   loadAdminSections: mocks.loadAdminSections,
   loadReports: mocks.loadReports,
+  loadAdminCounts: mocks.loadAdminCounts,
 }));
 
 const member: Session["account"] = {
@@ -53,6 +56,9 @@ const panes = () =>
 
 beforeEach(() => {
   resetModeratorForTests();
+  resetAdminCountsForTests();
+  mocks.loadAdminCounts.mockReset();
+  mocks.loadAdminCounts.mockReturnValue(new Promise(() => undefined));
   mocks.loadAdminSections.mockReset();
   mocks.loadReports.mockReset();
   mocks.loadReports.mockResolvedValue({ reports: [] });
@@ -61,6 +67,47 @@ beforeEach(() => {
 });
 
 describe("AdminPage", () => {
+  // Each queue says how much waits in it (Designer, 11.12.2026), from the avatar badge's own count.
+  it("shows each queue pane its own count at the end of its row, and none at 0", async () => {
+    mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "moderator", version: 1 });
+    mocks.loadAdminCounts.mockResolvedValue({
+      reports: 1,
+      proposals: 2,
+      awaitingApproval: 3,
+      updatesAwaiting: 0,
+      subjectReports: 4,
+    });
+    open();
+    const approvals = await screen.findByRole("link", { name: "Awaiting approval, 3 waiting" });
+    expect(approvals.querySelector(".admin__pane-count")).toHaveTextContent(/^3$/);
+    expect(approvals.querySelector(".admin__pane-count")).toHaveAttribute("aria-hidden", "true");
+    // Reports about lists and about rankings, people and faces share one pane.
+    expect(screen.getByRole("link", { name: "Reports, 5 waiting" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Proposals, 2 waiting" })).toBeInTheDocument();
+    const updates = screen.getByRole("link", { name: "Updates to check" });
+    expect(updates.querySelector(".admin__pane-count")).toBeNull();
+    const sections = screen.getByRole("link", { name: "Sections" });
+    expect(sections.querySelector(".admin__pane-count")).toBeNull();
+    expect(mocks.loadAdminCounts).toHaveBeenCalledTimes(1);
+
+    // A decision has the count asked again, and the pane's number follows.
+    mocks.loadAdminCounts.mockResolvedValue({ reports: 1, proposals: 2, awaitingApproval: 2 });
+    act(() => noteAdminDecision());
+    expect(
+      await screen.findByRole("link", { name: "Awaiting approval, 2 waiting" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reports, 1 waiting" })).toBeInTheDocument();
+  });
+
+  it("shows no counts to somebody the backend does not take for staff", async () => {
+    mocks.loadAdminSections.mockResolvedValue({ sections: [], role: null, version: 1 });
+    mocks.loadReports.mockRejectedValue(new ApiFailure({ kind: "notYours" }));
+    mocks.loadAdminCounts.mockResolvedValue({ reports: 9, proposals: 9 });
+    open();
+    expect(await screen.findByText("This page isn’t available.")).toBeInTheDocument();
+    expect(mocks.loadAdminCounts).not.toHaveBeenCalled();
+  });
+
   it("opens all ten panes to the owner, with the lists awaiting approval first", async () => {
     mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "owner", version: 1 });
     open();

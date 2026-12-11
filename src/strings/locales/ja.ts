@@ -773,6 +773,7 @@ const ja: Translation = {
   admin: {
     title: "管理",
     menu: "管理",
+    namedWaiting: { other: "{name}、{n}件待ち" },
     notAvailable: "このページは利用できません。",
     reports: "通報",
     approvals: "承認待ち",

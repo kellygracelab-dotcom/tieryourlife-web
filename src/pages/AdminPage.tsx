@@ -1,5 +1,6 @@
 import { Link, Navigate, useParams } from "react-router";
-import type { AdminRole } from "../api/admin";
+import type { AdminCounts, AdminRole } from "../api/admin";
+import { useSession } from "../app/session";
 import { ApprovalsPane } from "../features/admin/ApprovalsPane";
 import { HousePane } from "../features/admin/HousePane";
 import { ListsPane } from "../features/admin/ListsPane";
@@ -9,9 +10,11 @@ import { SectionsPane } from "../features/admin/SectionsPane";
 import { StatisticsPane } from "../features/admin/StatisticsPane";
 import { TopicsPane } from "../features/admin/TopicsPane";
 import { UpdatesPane } from "../features/admin/UpdatesPane";
+import { paneCountOf, useAdminQueues } from "../features/admin/useAdminCounts";
 import { isPane, panesFor, useAdminRole, type Pane } from "../features/admin/useAdminRole";
 import { useWidthClass } from "../lib/useWidthClass";
 import { strings } from "../strings";
+import { badgeText, waitingLabel } from "../ui/badgeText";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import { PaneLoading } from "../features/admin/PaneLoading";
@@ -34,24 +37,45 @@ const PANE_LOOK: Record<Pane, { icon: IconName; label: string }> = {
   moderators: { icon: "shield", label: strings.admin.moderators },
 };
 
-function PaneList({ panes, current }: { panes: readonly Pane[]; current: Pane | null }) {
+function PaneList({
+  panes,
+  current,
+  counts,
+}: {
+  panes: readonly Pane[];
+  current: Pane | null;
+  counts: AdminCounts | null;
+}) {
   return (
     <nav className="admin__nav" aria-label={strings.admin.title}>
       <h1 className="admin__title">{strings.admin.title}</h1>
       <ul className="admin__panes">
-        {panes.map((pane) => (
-          <li key={pane}>
-            <Link
-              className="admin__pane-link"
-              to={`${ADMIN_PATH}/${pane}`}
-              aria-current={pane === current ? "page" : undefined}
-            >
-              <Icon name={PANE_LOOK[pane].icon} />
-              <span>{PANE_LOOK[pane].label}</span>
-              {pane !== current && <Icon name="chevron_right" className="admin__pane-chevron" />}
-            </Link>
-          </li>
-        ))}
+        {panes.map((pane) => {
+          // A queue says how much waits in it, at its end; nothing at 0 (Designer, 11.12.2026).
+          const waiting = paneCountOf(counts, pane);
+          const count = badgeText(waiting);
+          return (
+            <li key={pane}>
+              <Link
+                className="admin__pane-link"
+                to={`${ADMIN_PATH}/${pane}`}
+                aria-current={pane === current ? "page" : undefined}
+                aria-label={
+                  count === null ? undefined : waitingLabel(PANE_LOOK[pane].label, waiting)
+                }
+              >
+                <Icon name={PANE_LOOK[pane].icon} />
+                <span>{PANE_LOOK[pane].label}</span>
+                {count !== null && (
+                  <span className="admin__pane-count" aria-hidden="true">
+                    {count}
+                  </span>
+                )}
+                {pane !== current && <Icon name="chevron_right" className="admin__pane-chevron" />}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );
@@ -92,6 +116,11 @@ export function AdminPage() {
   const { pane: asked } = useParams();
   const role = useAdminRole();
   const width = useWidthClass();
+  const { account } = useSession();
+  // The same counts as the avatar's badge: one question for both.
+  const counts = useAdminQueues(
+    role.status === "admin" && account?.kind === "signedIn" ? account.uid : null,
+  );
 
   if (role.status === "unknown") {
     return (
@@ -119,14 +148,14 @@ export function AdminPage() {
   if (!wide && current === null) {
     return (
       <section className="admin">
-        <PaneList panes={panes} current={null} />
+        <PaneList panes={panes} current={null} counts={counts} />
       </section>
     );
   }
   return (
     <section className={wide ? "admin admin--wide" : "admin"}>
       {wide ? (
-        <PaneList panes={panes} current={current} />
+        <PaneList panes={panes} current={current} counts={counts} />
       ) : (
         <>
           {/* The page's one h1, as the list of panes has it on a wide screen; the link says it to the eye. */}

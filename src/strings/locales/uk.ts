@@ -839,6 +839,12 @@ const uk: Translation = {
   admin: {
     title: "Адмінка",
     menu: "Адмінка",
+    namedWaiting: {
+      one: "{name}, {n} чекає",
+      few: "{name}, {n} чекають",
+      many: "{name}, {n} чекають",
+      other: "{name}, {n} чекають",
+    },
     notAvailable: "Ця сторінка недоступна.",
     reports: "Скарги",
     approvals: "Чекають схвалення",
