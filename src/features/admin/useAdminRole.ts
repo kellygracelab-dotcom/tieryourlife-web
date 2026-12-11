@@ -57,12 +57,14 @@ export const PANES = [
   "house",
   "statistics",
   "moderators",
+  // The owner's pushes to Android phones (Danylo, 11.12.2026).
+  "notifications",
 ] as const;
 export type Pane = (typeof PANES)[number];
 
 // Statistics is the owner's alone (Marketing's proposal, section 3); the
 // empty searches it took in went with it, out of moderators' reach.
-const OWNER_ONLY: readonly Pane[] = ["statistics", "moderators"];
+const OWNER_ONLY: readonly Pane[] = ["statistics", "moderators", "notifications"];
 
 export const panesFor = (role: AdminRole): Pane[] =>
   PANES.filter((pane) => role === "owner" || !OWNER_ONLY.includes(pane));

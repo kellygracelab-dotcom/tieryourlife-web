@@ -11,6 +11,7 @@ import { SignInDialog } from "../features/community/SignInDialog";
 import { followFailureText, useFollow, type FollowDeps } from "../features/community/useFollow";
 import { useHidden } from "../features/community/useHidden";
 import { useReporting, type Report, type ReportSubject } from "../features/community/useReporting";
+import { SendNotificationItem } from "../features/admin/SendNotificationItem";
 import { FeedGrid } from "../features/feed/FeedGrid";
 import { useFeed, type LoadFeed } from "../features/feed/useFeed";
 import { report as sendReport, reportSubject as sendSubjectReport } from "../lib/api";
@@ -230,6 +231,7 @@ function AuthorProfile({
                 </button>
               </li>
             )}
+            <SendNotificationItem uid={uid} />
           </Menu>
         )}
       </header>

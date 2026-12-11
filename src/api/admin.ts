@@ -620,6 +620,12 @@ export interface SearchMiss {
   q: string;
   count: number;
   lastAt: number;
+  /** How many wait now to be told when it is made, nobody named (CONTRACT, 11.12.2026). */
+  waiting?: number;
+  /** Once they were told: when, and the list they were sent to. */
+  notifiedAtMs?: number;
+  notifiedListId?: string;
+  notifiedListTitle?: string;
 }
 
 /** The searches nothing answered, the most asked first (the backend's top hundred); staff only. */
