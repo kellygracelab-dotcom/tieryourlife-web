@@ -1085,7 +1085,7 @@ const ptBR: Translation = {
       ofStep: "{share} da etapa anterior",
       pushAsks: "Pedidos de notificações",
       pushAsksNote:
-        "Quantas vezes os três pedidos do app Android para ativar as notificações foram mostrados, aceitos e permitidos; sob Ativaram e Permitiram, sua parte de Mostrados. Em “Avisar quando estiver pronta”, Mostrados é a caixa do sistema e Agora não, uma recusa nela.",
+        "Quantas vezes os três pedidos do app Android para ativar as notificações foram mostrados, aceitos e permitidos; sob Ativaram e Permitiram, sua parte de Mostrados. Em “Avisar quando estiver pronta”, Mostrados é a caixa do sistema e Agora não, uma recusa nela. Ali o botão vem primeiro e a janela só abre sem permissão, então Ativaram não tem porcentagem e pode passar de Mostrados.",
       pushAsksWaiting:
         "Só o app Android pede, a partir da nova versão: até lá estes números ficam em zero.",
       moment: "Pedido",

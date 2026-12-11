@@ -1052,7 +1052,7 @@ const tr: Translation = {
       ofStep: "Önceki adımın {share} kadarı",
       pushAsks: "Uyarı istekleri",
       pushAsksNote:
-        "Android uygulamasının uyarıları açma yönündeki üç isteğinin kaç kez gösterildiği, açıldığı ve izin aldığı; Açıldı ve İzin verildi altında Gösterildi içindeki payları. “Yapılınca haber ver” için Gösterildi sistem penceresi, Şimdi değil ise oradaki bir reddediştir.",
+        "Android uygulamasının uyarıları açma yönündeki üç isteğinin kaç kez gösterildiği, açıldığı ve izin aldığı; Açıldı ve İzin verildi altında Gösterildi içindeki payları. “Yapılınca haber ver” için Gösterildi sistem penceresi, Şimdi değil ise oradaki bir reddediştir. Orada önce düğmeye basılır, pencere yalnızca izin yoksa açılır; bu yüzden Açıldı için oran gösterilmez ve Gösterildi’yi aşabilir.",
       pushAsksWaiting:
         "Yalnızca Android uygulaması sorar, yeni sürümünden itibaren: o zamana kadar bu sayılar sıfır kalır.",
       moment: "İstek",

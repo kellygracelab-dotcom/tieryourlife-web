@@ -1046,7 +1046,7 @@ export const en = {
       ofStep: "{share} of the step before",
       pushAsks: "Notification asks",
       pushAsksNote:
-        "How often the Android app’s three asks to turn notifications on were shown, turned on and granted; under Turned on and Granted, their share of Shown. For “Notify me when it’s made”, Shown is the system dialog and Not now a refusal in it.",
+        "How often the Android app’s three asks to turn notifications on were shown, turned on and granted; under Turned on and Granted, their share of Shown. For “Notify me when it’s made”, Shown is the system dialog and Not now a refusal in it. There the button comes first and the dialog opens only without permission, so Turned on has no share and may exceed Shown.",
       pushAsksWaiting:
         "Only the Android app asks, from its new version on: until then these stay at zero.",
       moment: "Ask",

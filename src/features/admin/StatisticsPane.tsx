@@ -408,7 +408,9 @@ function PushAsks({ stats, file }: { stats: Statistics; file: string }) {
             label: words().turnedOn,
             value: (row) => row.turnOn,
             numeric: true,
-            show: (row) => ofShown(row.turnOn, row.shown),
+            // "Notify me" is pressed before its dialog, which opens only without permission.
+            show: (row) =>
+              row.moment === "search" ? formatCount(row.turnOn) : ofShown(row.turnOn, row.shown),
           },
           {
             label: words().granted,

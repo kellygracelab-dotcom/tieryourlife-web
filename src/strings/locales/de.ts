@@ -1079,7 +1079,7 @@ const de: Translation = {
       ofStep: "{share} vom Schritt davor",
       pushAsks: "Bitten um Benachrichtigungen",
       pushAsksNote:
-        "Wie oft die drei Bitten der Android-App, Benachrichtigungen einzuschalten, gezeigt, angenommen und erlaubt wurden; unter Eingeschaltet und Erlaubt ihr Anteil an Gezeigt. Bei „Bescheid geben, wenn sie fertig ist“ ist Gezeigt der Systemdialog und Nicht jetzt eine Ablehnung darin.",
+        "Wie oft die drei Bitten der Android-App, Benachrichtigungen einzuschalten, gezeigt, angenommen und erlaubt wurden; unter Eingeschaltet und Erlaubt ihr Anteil an Gezeigt. Bei „Bescheid geben, wenn sie fertig ist“ ist Gezeigt der Systemdialog und Nicht jetzt eine Ablehnung darin. Dort kommt zuerst die Schaltfläche, und der Dialog öffnet sich nur ohne Erlaubnis; daher hat „Eingeschaltet“ dort keinen Anteil und kann „Gezeigt“ übersteigen.",
       pushAsksWaiting:
         "Nur die Android-App fragt, ab ihrer neuen Version: Bis dahin bleiben diese Zahlen bei null.",
       moment: "Bitte",

@@ -1109,7 +1109,7 @@ const fr: Translation = {
       ofStep: "{share} de l’étape précédente",
       pushAsks: "Demandes de notifications",
       pushAsksNote:
-        "Combien de fois les trois demandes de l’app Android pour activer les notifications ont été affichées, acceptées et autorisées ; sous Activées et Autorisées, leur part des Affichées. Pour « Me prévenir quand elle sera faite », Affichées est la fenêtre du système et Plus tard un refus dans celle-ci.",
+        "Combien de fois les trois demandes de l’app Android pour activer les notifications ont été affichées, acceptées et autorisées ; sous Activées et Autorisées, leur part des Affichées. Pour « Me prévenir quand elle sera faite », Affichées est la fenêtre du système et Plus tard un refus dans celle-ci. Là, le bouton vient d’abord et la fenêtre ne s’ouvre que sans autorisation : Activées n’y a donc pas de part et peut dépasser Affichées.",
       pushAsksWaiting:
         "Seule l’app Android demande, à partir de sa nouvelle version : d’ici là, ces nombres restent à zéro.",
       moment: "Demande",

@@ -379,7 +379,7 @@ describe("StatisticsPane: notification asks", () => {
     expect(block.previousElementSibling).toHaveAccessibleName("Newcomers’ funnel");
     // In the moments' own order, not by a column.
     expect(rowsOf(within(block).getByRole("table", { name: "Notification asks" }))).toEqual([
-      ["“Notify me when it’s made” after an empty search", "40", "50125%", "3075%", "10"],
+      ["“Notify me when it’s made” after an empty search", "40", "50", "3075%", "10"],
       ["“Your list is live”", "0", "0—", "0—", "0"],
       ["A game’s result", "1,200", "30025%", "25020.8%", "900"],
     ]);
@@ -400,7 +400,7 @@ describe("StatisticsPane: notification asks", () => {
       ),
     ).toBeInTheDocument();
     expect(rowsOf(within(block).getByRole("table")).map((row) => row.slice(1))).toEqual([
-      ["0", "0—", "0—", "0"],
+      ["0", "0", "0—", "0"],
       ["0", "0—", "0—", "0"],
       ["0", "0—", "0—", "0"],
     ]);

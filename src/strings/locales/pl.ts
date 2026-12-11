@@ -1162,7 +1162,7 @@ const pl: Translation = {
       ofStep: "{share} z poprzedniego kroku",
       pushAsks: "Prośby o powiadomienia",
       pushAsksNote:
-        "Jak często trzy prośby aplikacji na Androida o włączenie powiadomień były pokazane, przyjęte i zatwierdzone; pod Włączone i Zezwolone ich część Pokazanych. Przy „Powiadom mnie, gdy będzie gotowa” Pokazane to okno systemowe, a Nie teraz to odmowa w nim.",
+        "Jak często trzy prośby aplikacji na Androida o włączenie powiadomień były pokazane, przyjęte i zatwierdzone; pod Włączone i Zezwolone ich część Pokazanych. Przy „Powiadom mnie, gdy będzie gotowa” Pokazane to okno systemowe, a Nie teraz to odmowa w nim. Tam najpierw naciska się przycisk, a okno otwiera się tylko bez zgody, więc Włączone nie ma udziału i może przekroczyć Pokazane.",
       pushAsksWaiting:
         "Prosi tylko aplikacja na Androida, od nowej wersji: do tego czasu te liczby wynoszą zero.",
       moment: "Prośba",

@@ -1090,7 +1090,7 @@ const es: Translation = {
       ofStep: "{share} del paso anterior",
       pushAsks: "Peticiones de notificaciones",
       pushAsksNote:
-        "Cuántas veces se mostraron, se aceptaron y obtuvieron permiso las tres peticiones de la app de Android para activar las notificaciones; bajo Activadas y Permitidas, su parte de Mostradas. En «Avisarme cuando esté hecha», Mostradas es el diálogo del sistema y Ahora no, un rechazo en él.",
+        "Cuántas veces se mostraron, se aceptaron y obtuvieron permiso las tres peticiones de la app de Android para activar las notificaciones; bajo Activadas y Permitidas, su parte de Mostradas. En «Avisarme cuando esté hecha», Mostradas es el diálogo del sistema y Ahora no, un rechazo en él. Allí primero se pulsa el botón y el diálogo solo se abre sin permiso, así que Activadas no tiene porcentaje y puede superar a Mostradas.",
       pushAsksWaiting:
         "Solo la app de Android lo pide, desde su nueva versión: hasta entonces estos números quedan en cero.",
       moment: "Petición",
