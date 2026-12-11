@@ -219,3 +219,25 @@
   letter-spacing: 0.02em;
   pointer-events: none;
 }
+
+/* The owner's top: the same place and size as New, in the secondary container (Designer, 11.12.2026). */
+.list-card__featured {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font: 500 11px/16px var(--font);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.list-card__featured .ms {
+  font-size: 14px;
+}

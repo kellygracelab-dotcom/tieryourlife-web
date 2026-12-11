@@ -68,11 +68,21 @@ export function freshOnTop(
  * first page, and none of them shows again on any page of Popular. The cursor
  * stays the server's own, so Show more goes on where Popular left off; a page
  * shorter after the ones on top left it is as it should be.
+ *
+ * The owner's top (`featured`, CONTRACT Feed top, 11.12.2026) stays above
+ * them all, as the server put it: first in Community under any sort. A new
+ * list the owner pinned stands there once, as Featured.
  */
 export function withFreshOnTop(state: FeedState, top: readonly ListSummary[]): FeedState {
   if (state.status !== "ready" || top.length === 0) return state;
-  const onTop = new Set(top.map((list) => list.id));
-  return { ...state, lists: [...top, ...state.lists.filter((list) => !onTop.has(list.id))] };
+  const featured = state.lists.filter((list) => list.featured === true);
+  const pinned = new Set(featured.map((list) => list.id));
+  const fresh = top.filter((list) => !pinned.has(list.id));
+  const onTop = new Set([...pinned, ...fresh.map((list) => list.id)]);
+  return {
+    ...state,
+    lists: [...featured, ...fresh, ...state.lists.filter((list) => !onTop.has(list.id))],
+  };
 }
 
 /** The ids drawn with "New", for the cards. */

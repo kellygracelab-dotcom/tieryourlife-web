@@ -5,6 +5,7 @@ import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import {
   FEED_PAGE_SIZE,
+  feedTopFor,
   FRESH_DAYS,
   forgetHomeFirstForTests,
   freshRow,
@@ -16,6 +17,7 @@ import {
   readHomeFirst,
   type HomeFirst,
 } from "../src/homeFirst";
+import { activeFeedTop, storedFeedTop } from "../src/feedTop";
 import { route, type WebDeps } from "../src/web";
 
 type Data = Record<string, unknown>;
@@ -196,6 +198,187 @@ describe("Community's first screen", () => {
       answer.fresh.map((one) => one.id),
       ["free", "ann1", "bob1", "ann2", "ann3"],
     );
+  });
+
+  describe("the owner's feed top (Proxy e786a18 feedTopFor)", () => {
+    const popular = [
+      list("p1", { takeCount: 9 }),
+      list("p2", { takeCount: 8 }),
+      list("p3", { takeCount: 7 }),
+      list("t1", { takeCount: 1 }),
+      list("t2", { takeCount: 5, category: "anime" }),
+      list("t3", { takeCount: 0 }),
+    ];
+    const top = (lists: Data[]): [string, Data] => ["feedTop", { lists, updatedAtMs: NOW }];
+    const ids = (answer: HomeFirst) => answer.popular.lists.map((one) => one.id);
+
+    it("gives the chosen lists first, in the owner's order, marked featured, and not again below", async () => {
+      const db = fakeDb({
+        publishedLists: popular,
+        config: [
+          top([
+            { id: "t3", untilMs: null },
+            { id: "t1", untilMs: NOW + DAY },
+          ]),
+        ],
+      });
+      const answer = await readHomeFirst(db, NOW);
+      assert.deepEqual(ids(answer), ["t3", "t1", "p1", "p2", "p3", "t2"]);
+      assert.deepEqual(
+        answer.popular.lists.map((one) => one.featured === true),
+        [true, true, false, false, false, false],
+      );
+      // Absent on every other list, as the proxy sends it.
+      assert.equal("featured" in answer.popular.lists[2]!, false);
+      // The rest is the proxy's summary, pictures at the site's address.
+      assert.deepEqual(answer.popular.lists[0], {
+        ...(publicMediaJson(guestSummary("t3", popular[5]![1])) as object),
+        featured: true,
+      });
+    });
+
+    it("fills Popular's page past the chosen lists, so the next page does not repeat them", async () => {
+      const lists = Array.from({ length: 25 }, (_, n) => list(`l${n}`, { takeCount: 50 - n }));
+      const db = fakeDb({
+        publishedLists: lists,
+        config: [
+          top([
+            { id: "l2", untilMs: null },
+            { id: "l24", untilMs: null },
+          ]),
+        ],
+      });
+      const answer = await readHomeFirst(db, NOW);
+      assert.equal(answer.popular.lists.length, FEED_PAGE_SIZE + 2);
+      assert.deepEqual(ids(answer).slice(0, 4), ["l2", "l24", "l0", "l1"]);
+      assert.equal(ids(answer).filter((id) => id === "l2").length, 1);
+      // Twenty below the top, past the chosen l2: the page ends at l20.
+      assert.equal(answer.popular.nextCursor, "l20");
+    });
+
+    it("leaves out a choice whose time ended, one out of the feed and one gone, until it is back", async () => {
+      const db = fakeDb({
+        publishedLists: [
+          ...popular,
+          list("held", { takeCount: 3, underReview: true }),
+          list("waits", { takeCount: 3, awaitingApproval: true }),
+        ],
+        config: [
+          top([
+            { id: "t1", untilMs: NOW },
+            { id: "held", untilMs: null },
+            { id: "waits", untilMs: NOW + DAY },
+          ]),
+        ],
+      });
+      const answer = await readHomeFirst(db, NOW);
+      assert.deepEqual(ids(answer), ["p1", "p2", "p3", "t2", "t1", "t3"]);
+      assert.equal(
+        answer.popular.lists.some((one) => one.featured === true),
+        false,
+      );
+      const gone = fakeDb({
+        publishedLists: popular,
+        config: [
+          top([
+            { id: "missing", untilMs: null },
+            { id: "t3", untilMs: null },
+          ]),
+        ],
+      });
+      assert.deepEqual(ids(await readHomeFirst(gone, NOW)).slice(0, 2), ["t3", "p1"]);
+    });
+
+    it("gives a section's feed only that section's chosen lists", async () => {
+      const db = fakeDb({ publishedLists: popular });
+      const entries = [
+        { id: "t1", untilMs: null },
+        { id: "t2", untilMs: null },
+      ];
+      const ofSection = await feedTopFor(db, entries, "anime", NOW);
+      assert.deepEqual(
+        ofSection.map((doc) => doc.id),
+        ["t2"],
+      );
+      const everywhere = await feedTopFor(db, entries, null, NOW);
+      assert.deepEqual(
+        everywhere.map((doc) => doc.id),
+        ["t1", "t2"],
+      );
+    });
+
+    it("leaves the fresh row as it was: a chosen list stays in it", async () => {
+      const lists = [list("new1", { publishedAt: at(NOW - 1000) }), ...popular];
+      const without = await readHomeFirst(fakeDb({ publishedLists: lists }), NOW);
+      const db = fakeDb({ publishedLists: lists, config: [top([{ id: "new1", untilMs: null }])] });
+      const answer = await readHomeFirst(db, NOW);
+      assert.deepEqual(answer.fresh, without.fresh);
+      assert.equal(answer.fresh[0]?.id, "new1");
+      assert.equal("featured" in answer.fresh[0]!, false);
+      assert.equal(ids(answer)[0], "new1");
+    });
+
+    it("reads no choice when there is none or it cannot be read, as the proxy does", async () => {
+      const lists = [list("a", { takeCount: 2 }), list("b", { takeCount: 1 })];
+      assert.deepEqual(ids(await readHomeFirst(fakeDb({ publishedLists: lists }), NOW)), [
+        "a",
+        "b",
+      ]);
+      const broken = fakeDb({ publishedLists: lists });
+      const collection = broken.collection.bind(broken);
+      (broken as unknown as { collection: (name: string) => unknown }).collection = (name) =>
+        name === "config"
+          ? {
+              doc: () => ({
+                get: async () => {
+                  throw new Error("unavailable");
+                },
+              }),
+            }
+          : collection(name);
+      const warn = console.warn;
+      console.warn = () => undefined;
+      try {
+        assert.deepEqual(ids(await readHomeFirst(broken, NOW)), ["a", "b"]);
+      } finally {
+        console.warn = warn;
+      }
+    });
+
+    it("reads the stored choice as the proxy does: well-formed, once each, three at most", () => {
+      assert.deepEqual(
+        storedFeedTop({
+          lists: [
+            { id: "a1", untilMs: 5 },
+            { id: "a1", untilMs: null },
+            { id: "bad id", untilMs: null },
+            { id: 7 },
+            null,
+            { id: "b2", untilMs: "soon" },
+            { id: "c3" },
+            { id: "d4", untilMs: null },
+          ],
+        }),
+        [
+          { id: "a1", untilMs: 5 },
+          { id: "b2", untilMs: null },
+          { id: "c3", untilMs: null },
+        ],
+      );
+      assert.deepEqual(storedFeedTop(undefined), []);
+      assert.deepEqual(storedFeedTop({ lists: "a1" }), []);
+      assert.deepEqual(
+        activeFeedTop(
+          [
+            { id: "a", untilMs: NOW },
+            { id: "b", untilMs: NOW + 1 },
+            { id: "c", untilMs: null },
+          ],
+          NOW,
+        ).map((entry) => entry.id),
+        ["b", "c"],
+      );
+    });
   });
 
   it("tells a guest nothing of an Update held for staff or a refusal's reason", () => {

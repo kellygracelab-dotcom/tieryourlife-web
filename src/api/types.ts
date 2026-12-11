@@ -113,6 +113,11 @@ export interface ListSummary {
   basedOn?: BasedOn | null;
   /** Where a house list's cards came from, shown as "Source: {label}"; absent for none (CONTRACT, A house list's source). */
   listSource?: ListSource;
+  /**
+   * One of the owner's top lists, first on the feed's first page (CONTRACT,
+   * Feed top, 11.12.2026): the card says «Featured». Absent on all others.
+   */
+  featured?: boolean;
 }
 
 /** A house list's source: the words after "Source:", and the https page they lead to. */

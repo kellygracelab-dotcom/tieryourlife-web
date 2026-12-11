@@ -1,0 +1,184 @@
+/* Feed top, the owner's pane (Designer's brief, 11.12.2026, section 3): rows as the section order draws them. */
+.feed-top__rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface-container-low);
+  list-style: none;
+}
+
+.feed-top__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 72px;
+  padding: 8px 12px 8px 4px;
+  border-top: 1px solid var(--line);
+}
+
+.feed-top__row:first-child {
+  border-top: 0;
+}
+
+/* A mouse takes a row by any part of it but its controls; a finger by the handle. */
+@media (pointer: fine) {
+  .feed-top__row {
+    cursor: grab;
+    user-select: none;
+  }
+
+  .feed-top__row :is(button, select, a) {
+    cursor: pointer;
+  }
+}
+
+.feed-top__row--lifted {
+  position: relative;
+  z-index: 1;
+  background: var(--paper);
+  box-shadow: var(--shadow-lift);
+  cursor: grabbing;
+}
+
+.feed-top__handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 40px;
+  flex: none;
+  color: var(--ink-dim);
+  cursor: grab;
+  touch-action: none;
+}
+
+.feed-top__number {
+  flex: none;
+  width: 16px;
+  font: 400 13px/18px var(--font);
+  color: var(--ink-faint);
+  text-align: end;
+}
+
+.feed-top__text {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.feed-top__title {
+  overflow: hidden;
+  font: 500 15px/20px var(--font);
+  color: var(--ink);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.feed-top__title:hover {
+  text-decoration: underline;
+}
+
+.feed-top__meta {
+  overflow-wrap: anywhere;
+  font: 400 12px/16px var(--font);
+  color: var(--ink-dim);
+}
+
+/* Out of the feed, ended or gone: said, and the row's words stay readable. */
+.feed-top__meta--quiet {
+  font-style: italic;
+}
+
+.feed-top__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.feed-top__term {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-body);
+}
+
+.feed-top__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--ink-dim);
+}
+
+.feed-top__icon:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.feed-top__icon:disabled {
+  opacity: 0.38;
+}
+
+.feed-top__icon .ms {
+  font-size: 20px;
+}
+
+.feed-top__empty {
+  margin: 0;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--surface-container-low);
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+  text-align: center;
+}
+
+.feed-top__find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+
+.feed-top__field {
+  flex: 1 1 240px;
+}
+
+.feed-top__found {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A phone: the controls take the row's second line, under the title. */
+@media (max-width: 599px) {
+  .feed-top__row {
+    gap: 8px;
+    padding-inline-end: 8px;
+  }
+
+  .feed-top__controls {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .feed-top__term {
+    flex: 1;
+    min-width: 0;
+  }
+}

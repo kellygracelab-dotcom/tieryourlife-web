@@ -43,6 +43,10 @@ export type ApiError =
   /** An account keeps so many boards, and this would be one more. */
   | { kind: "tooManyBoards" }
   | { kind: "cursorGone" }
+  /** 409 FEED_TOP_FULL: the feed's top holds three at most (CONTRACT, Feed top). */
+  | { kind: "feedTopFull" }
+  /** 409 NOT_SHOWN: that list is not an approved public list, so it cannot be pinned; `id` is the list's. */
+  | { kind: "notShown"; id: string | null }
   /**
    * 409 RANK_INSTEAD (CONTRACT K4): the copy is of somebody else's published
    * list and differs from it, so it goes out only as one's ranking of `listId`.
@@ -307,6 +311,8 @@ export function parseApiError(
       if (code === "TOO_MANY_FOLLOWING") return { kind: "tooManyFollowing" };
       if (code === "TOO_MANY_BOARDS") return { kind: "tooManyBoards" };
       if (code === "CURSOR_GONE") return { kind: "cursorGone" };
+      if (code === "FEED_TOP_FULL") return { kind: "feedTopFull" };
+      if (code === "NOT_SHOWN") return { kind: "notShown", id: stringOrNull(body.detail) };
       if (code === "CANNOT_LIKE") return { kind: "cannotLike" };
       if (code === "RANK_INSTEAD") {
         const listId = stringOrNull(body.listId);

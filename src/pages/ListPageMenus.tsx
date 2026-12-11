@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router";
 import { errorOf, type ApiError } from "../api/errors";
 import { creditAsAttribution } from "../api/pictureAttribution";
 import { givenAuthorName, type PublishedList } from "../api/types";
+import { PinToTopItem } from "../features/admin/PinToTopItem";
 import { boards as site } from "../features/boards/owners";
 import type { BoardsRepository } from "../features/boards/repository";
 import { boardOfList } from "../features/boards/ownList";
@@ -33,6 +34,10 @@ export type Report = typeof sendReport;
 export type Unpublish = typeof unpublishList;
 
 type Notify = (notice: SnackbarNotice) => void;
+
+/** Only a list in the feed may go on its top: the owner's "Pin to feed top" waits until it is. */
+const inFeed = (list: PublishedList): boolean =>
+  list.underReview !== true && list.awaitingApproval !== true;
 
 /** The list's address, and the two ways to hand it to someone. */
 function useListLink(list: PublishedList) {
@@ -332,6 +337,7 @@ function VisitorMenu({
           )}
           <LinkItems list={list} notify={notify} />
           <CoverAboutItem list={list} onOpen={() => setCoverAbout(true)} />
+          {inFeed(list) && <PinToTopItem listId={list.id} notify={notify} />}
           {/* The head's own Save button, where a phone's head has no room for it. */}
           <li className="list-menu__narrow">
             <button type="button" className="menu__action" onClick={saving.start}>
@@ -483,6 +489,7 @@ function AuthorMenu({
           <CardNamesItem plain />
           {/* Held, the link answers nobody else yet: it is not handed out. */}
           {list.underReview !== true && <LinkItems list={list} notify={notify} />}
+          {inFeed(list) && <PinToTopItem listId={list.id} notify={notify} />}
           <li>
             <button
               type="button"

@@ -29,6 +29,8 @@ import { PaneLoading } from "./PaneLoading";
 import { notifyPersonPath } from "./pushLinks";
 import { isEditorialAuthor } from "../../lib/editorial";
 import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
+import { feedTopDeps, usePinToTop, type FeedTopDeps } from "./feedTop";
+import { PinToTopItem } from "./PinToTopItem";
 import { useModal } from "../../ui/useModal";
 import { sectionOf, sectionStyle, type Section } from "../sections/model";
 import { fileUnderChoices } from "../sections/proposal";
@@ -43,6 +45,8 @@ export interface ListsDeps {
   move: (id: string, to: ListMove) => Promise<void>;
   /** The waiting section proposals: which sections hold lists that wait for one. */
   proposals: () => Promise<{ sections: ProposedSection[] }>;
+  /** The feed's top, for the owner's "Pin to feed top" (src/features/admin/feedTop.ts). */
+  feedTop?: FeedTopDeps;
 }
 
 const listsDeps: ListsDeps = {
@@ -119,19 +123,44 @@ function Cover({ list }: { list: AdminList }) {
   );
 }
 
+/** The owner's "Pin to feed top" beside Open and Move on a wide screen. */
+function PinButton({
+  listId,
+  notify,
+  deps,
+}: {
+  listId: string;
+  notify: (notice: SnackbarNotice) => void;
+  deps: FeedTopDeps;
+}) {
+  const { pin, busy } = usePinToTop({ listId, notify, deps });
+  return (
+    <Button onClick={pin} disabled={busy}>
+      {strings.feedTop.pin}
+    </Button>
+  );
+}
+
 function ListRow({
   list,
   role,
   narrow,
   leaving,
   onMove,
+  notify,
+  feedTop,
 }: {
   list: AdminList;
   role: AdminRole;
   narrow: boolean;
   leaving: boolean;
   onMove: () => void;
+  notify: (notice: SnackbarNotice) => void;
+  feedTop: FeedTopDeps;
 }) {
+  // Only a list in the feed can be pinned, and only by the owner (CONTRACT, Feed top); the
+  // backend answers NOT_SHOWN for one still waiting for approval, which the pin then says.
+  const pinnable = role === "owner" && !list.underReview;
   const href = `/l/${encodeURIComponent(list.id)}`;
   // Who wrote an anonymous list is the owner's to know (docs/design-spec-walk-3.md, E2).
   const author =
@@ -144,7 +173,7 @@ function ListRow({
   const authorUid = list.publishedBy?.uid ?? (list.anonymous === true ? null : list.authorUid);
   const notifyUid =
     role === "owner" && authorUid && !isEditorialAuthor(authorUid) ? authorUid : null;
-  const notify =
+  const sendItem =
     notifyUid === null ? null : (
       <li>
         <Link className="menu__action" to={notifyPersonPath(notifyUid)}>
@@ -194,7 +223,8 @@ function ListRow({
               {strings.admin.moveList}
             </button>
           </li>
-          {notify}
+          <PinToTopItem listId={list.id} notify={notify} deps={feedTop} owner={pinnable} />
+          {sendItem}
         </Menu>
       ) : (
         <span className="admin-list__actions">
@@ -202,12 +232,13 @@ function ListRow({
             {strings.admin.open}
           </Button>
           <Button onClick={onMove}>{strings.admin.moveList}</Button>
-          {notify !== null && (
+          {pinnable && <PinButton listId={list.id} notify={notify} deps={feedTop} />}
+          {sendItem !== null && (
             <Menu
               label={fill(strings.admin.listActions, { title: list.title })}
               button={<Icon name="more_vert" />}
             >
-              {notify}
+              {sendItem}
             </Menu>
           )}
         </span>
@@ -236,6 +267,8 @@ interface GroupProps {
   leaving: ReadonlySet<string>;
   /** The list to move, and the group it is moved out of. */
   onMove: (list: AdminList, group: string) => void;
+  /** The pane's snackbar, for what a pin to the feed's top came to. */
+  notify: (notice: SnackbarNotice) => void;
 }
 
 /** Whether a list answers the search: by its title, or by an author this person may know. */
@@ -262,6 +295,7 @@ function ListGroup({
   gone,
   leaving,
   onMove,
+  notify,
   onSearched,
 }: GroupProps & { onSearched?: (key: string, missed: boolean) => void }) {
   const key = groupKey(section.id, other ? OTHER : (topic?.id ?? null));
@@ -353,6 +387,8 @@ function ListGroup({
               narrow={narrow}
               leaving={leaving.has(`${key}|${list.id}`)}
               onMove={() => onMove(list, key)}
+              notify={notify}
+              feedTop={deps.feedTop ?? feedTopDeps}
             />
           ))}
         </ul>
@@ -828,6 +864,7 @@ export function ListsPane({
               setFailed(null);
               setMoving({ list, group });
             }}
+            notify={setNotice}
           />
         ))}
       </div>

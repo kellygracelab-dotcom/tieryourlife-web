@@ -52,6 +52,8 @@ export const PANES = [
   "reports",
   "proposals",
   "sections",
+  // The owner's top of the feed (Designer's brief, 11.12.2026: sixth, the owner's alone).
+  "feed-top",
   "topics",
   "lists",
   "house",
@@ -64,7 +66,7 @@ export type Pane = (typeof PANES)[number];
 
 // Statistics is the owner's alone (Marketing's proposal, section 3); the
 // empty searches it took in went with it, out of moderators' reach.
-const OWNER_ONLY: readonly Pane[] = ["statistics", "moderators", "notifications"];
+const OWNER_ONLY: readonly Pane[] = ["feed-top", "statistics", "moderators", "notifications"];
 
 export const panesFor = (role: AdminRole): Pane[] =>
   PANES.filter((pane) => role === "owner" || !OWNER_ONLY.includes(pane));

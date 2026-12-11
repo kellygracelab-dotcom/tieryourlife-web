@@ -40,6 +40,33 @@ describe("fresh lists first in Popular", () => {
     expect(shown.status === "ready" && shown.next).toBe("p3");
   });
 
+  it("stand below the owner's top, which stays first as the server put it, each list once", () => {
+    const page: FeedState = {
+      status: "ready",
+      lists: [
+        { ...list("t1"), featured: true },
+        { ...list("f2"), featured: true },
+        list("p1"),
+        list("f1"),
+        list("p2"),
+      ],
+      next: "p2",
+      more: "idle",
+      followingNobody: false,
+    };
+    const shown = withFreshOnTop(page, [list("f1"), list("f2"), list("f3")]);
+    expect(shown.status === "ready" && shown.lists.map((one) => one.id)).toEqual([
+      "t1",
+      "f2",
+      "f1",
+      "f3",
+      "p1",
+      "p2",
+    ]);
+    // The pinned one keeps its mark; it is not a second card.
+    expect(shown.status === "ready" && shown.lists[1]?.featured).toBe(true);
+  });
+
   it("leave Popular alone while it loads, fails, or with none", () => {
     const loading: FeedState = { status: "loading" };
     expect(withFreshOnTop(loading, [list("f1")])).toBe(loading);

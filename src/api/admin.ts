@@ -543,6 +543,69 @@ export function moveList(client: ApiClient, id: string, to: ListMove): Promise<v
   return client.request<void>("POST", `/lists/${encodeURIComponent(id)}/move`, { body: to });
 }
 
+/** One list on top of the feed, as the owner chose it: for good (`untilMs` null) or until then. */
+export interface FeedTopChoice {
+  id: string;
+  untilMs: number | null;
+}
+
+/**
+ * One of the owner's choices as the admin shows it (CONTRACT, Feed top,
+ * 11.12.2026): `active` false once its time ended, `shown` false while the
+ * list is out of the feed (under review, waiting, withdrawn), `list` null
+ * when the list is gone.
+ */
+export interface FeedTopEntry extends FeedTopChoice {
+  active: boolean;
+  shown: boolean;
+  list: ListSummary | null;
+}
+
+export interface FeedTop {
+  /** How many the top holds: 3. */
+  max: number;
+  lists: FeedTopEntry[];
+  updatedAtMs: number | null;
+}
+
+const entryOf = (raw: Partial<FeedTopEntry>): FeedTopEntry | null =>
+  typeof raw.id === "string"
+    ? {
+        id: raw.id,
+        untilMs: typeof raw.untilMs === "number" ? raw.untilMs : null,
+        active: raw.active !== false,
+        shown: raw.shown !== false,
+        list: raw.list === null || raw.list === undefined ? null : summaryOf(raw.list),
+      }
+    : null;
+
+const feedTopOf = (raw: Partial<FeedTop>): FeedTop => ({
+  max: typeof raw.max === "number" && raw.max > 0 ? raw.max : 3,
+  lists: (raw.lists ?? []).flatMap((one) => entryOf(one) ?? []),
+  updatedAtMs: typeof raw.updatedAtMs === "number" ? raw.updatedAtMs : null,
+});
+
+/** The owner's top of the feed; 403 NOT_YOURS for anybody else, a moderator too. */
+export async function loadFeedTop(client: ApiClient): Promise<FeedTop> {
+  return feedTopOf(await client.request<Partial<FeedTop>>("GET", "/lists/admin/feed-top"));
+}
+
+/**
+ * The whole choice in its order (`[]` clears it), answered as GET. 409
+ * FEED_TOP_FULL for a fourth, 409 NOT_SHOWN for a list new to it that is not
+ * an approved public list, 400 INVALID for an end that is past or more than
+ * 32 days ahead.
+ */
+export async function saveFeedTop(
+  client: ApiClient,
+  lists: readonly FeedTopChoice[],
+): Promise<FeedTop> {
+  const body = { lists: lists.map(({ id, untilMs }) => ({ id, untilMs })) };
+  return feedTopOf(
+    await client.request<Partial<FeedTop>>("PUT", "/lists/admin/feed-top", { body }),
+  );
+}
+
 /** Where a house list went out, or what replaced it. */
 export interface HouseAnswer {
   id: string;
