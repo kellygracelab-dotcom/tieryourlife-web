@@ -95,39 +95,53 @@
 }
 
 /*
- * The picture at full brightness, darkened only in a strip under the name:
- * the bottom 45%, clear at its top and dark at the tile's edge (Content and
- * Danylo, 15.11.2026; the app draws the same). The strip is darkest where the
- * name's letters stand, and they wear a soft shadow, so white words keep 4.5:1
- * over a white picture; the same in both themes. Hover deepens the strip.
+ * The picture at full brightness, darkened by a soft gradient over the whole
+ * tile with no edge to show, as the app draws it (Designer's audit 62,
+ * 13.12.2026): clear down to a quarter of its height, then deepening. The
+ * audit's 0.22 at 55% left 1.8 to 3.7:1 under the name on a white picture
+ * (measured 13.12; the name stands at 56-87% of the 64 px tile), so the
+ * gradient reaches 0.58 where the name starts and keeps 4.5:1 there. The
+ * name's soft shadow adds to it. The same in both themes; hover deepens it.
  */
 .topic-tile::before,
 .topic-tile::after {
   content: "";
   position: absolute;
   /* A pixel past the edges, as on the section tiles: a tile a fraction of a
-   * pixel wide drew its picture to the edge but the strip a pixel short. */
-  inset: auto -1px -1px;
-  height: calc(45% + 1px);
+   * pixel wide drew its picture to the edge but the gradient a pixel short. */
+  inset: -1px;
   z-index: -1;
   background: linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.75),
-    rgba(0, 0, 0, 0.66) 45%,
-    rgba(0, 0, 0, 0.58) 80%,
-    rgba(0, 0, 0, 0.3) 90%,
-    rgba(0, 0, 0, 0)
+    180deg,
+    rgba(0, 0, 0, 0) 25%,
+    rgba(0, 0, 0, 0.4) 45%,
+    rgba(0, 0, 0, 0.58) 56%,
+    rgba(0, 0, 0, 0.7) 100%
+  );
+}
+
+.topic-tile::after {
+  content: "";
+  position: absolute;
+  /* A pixel past the edges, as on the section tiles: a tile a fraction of a
+   * pixel wide drew its picture to the edge but the gradient a pixel short. */
+  inset: -1px;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 30%,
+    rgba(0, 0, 0, 0.22) 55%,
+    rgba(0, 0, 0, 0.62) 100%
   );
 }
 
 .topic-tile::after {
   background: linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.85),
-    rgba(0, 0, 0, 0.76) 45%,
-    rgba(0, 0, 0, 0.66) 80%,
-    rgba(0, 0, 0, 0.34) 90%,
-    rgba(0, 0, 0, 0)
+    180deg,
+    rgba(0, 0, 0, 0) 20%,
+    rgba(0, 0, 0, 0.5) 45%,
+    rgba(0, 0, 0, 0.68) 56%,
+    rgba(0, 0, 0, 0.8) 100%
   );
   opacity: 0;
   transition: opacity 120ms ease;
@@ -168,7 +182,7 @@
 .topic-tile__name {
   overflow: hidden;
   font: 500 15px/20px var(--font);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
