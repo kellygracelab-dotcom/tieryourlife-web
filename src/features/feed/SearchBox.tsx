@@ -3,6 +3,7 @@ import { fill, strings } from "../../strings";
 import { ClearButton } from "../../ui/ClearButton";
 import { Icon } from "../../ui/Icon";
 import { ScopeChip } from "../../ui/ScopeChip";
+import { useFittedPlaceholder } from "./fittedPlaceholder";
 import "./search.css";
 
 interface SearchBoxProps {
@@ -43,6 +44,8 @@ export function SearchBox({
     // Only on arrival: later the focus stays where the person put it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The long hint where it fits whole, else "Search lists" (audit 66).
+  const hint = useFittedPlaceholder(field, strings.home.searchPlaceholder, strings.nav.search);
   const scoped = place !== null && onEverywhere !== undefined;
   const label = scoped ? fill(strings.nav.searchIn, { place }) : strings.nav.search;
   const everywhere = () => {
@@ -60,7 +63,7 @@ export function SearchBox({
         ref={field}
         type="search"
         value={value}
-        placeholder={strings.home.searchPlaceholder}
+        placeholder={hint}
         aria-label={scoped ? fill(strings.nav.searchIn, { place }) : strings.home.searchPlaceholder}
         autoComplete="off"
         onChange={(event) => onChange(event.target.value)}

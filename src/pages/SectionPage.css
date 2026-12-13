@@ -44,10 +44,12 @@
   );
 }
 
+/* Above the middle: a wide head shows a band of the picture, and what a
+   photo is of mostly stands in its upper part (Designer's audit 63, 13.12). */
 .section-head__art--pictured {
   background-image: var(--section-picture);
   background-size: cover;
-  background-position: center;
+  background-position: 50% 30%;
 }
 
 /* A topic's own picture over its section's art. */
@@ -103,25 +105,48 @@
 }
 
 /*
- * Clear of the back arrow above it, however many lines the name takes. The
- * darkening is a strip under the words only, as on a topic's tile: it starts
- * a little above them and is darkest at the edge, however many lines they take.
+ * Clear of the back arrow above it, however many lines the name takes. On a
+ * wide head the picture is darkened only at its start, from top to bottom
+ * under the name and Follow, and fades out by the middle (Designer's audit
+ * 63, 13.12.2026). The name and Follow keep 4.5:1 on a white picture: the
+ * darkening holds 0.55 over the first 400 px, where they stand, instead of
+ * falling to 0.2 at 30% of the width, which left 3:1 under the name. A
+ * phone's narrow head keeps the strip under the words, as on a topic's tile.
  */
 .section-head__text {
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-self: stretch;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
   padding: 56px 16px 16px;
-  background: linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.72),
-    rgba(0, 0, 0, 0.55) calc(100% - 56px),
-    rgba(0, 0, 0, 0) calc(100% - 20px)
-  );
+  --section-shade:
+    rgba(0, 0, 0, 0.6) 0, rgba(0, 0, 0, 0.55) min(400px, 60%),
+    rgba(0, 0, 0, 0) max(50%, min(640px, 100%));
+  background: linear-gradient(90deg, var(--section-shade));
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* The name stands at the right in Arabic and Hebrew: the darkening goes with it. */
+[dir="rtl"] .section-head__text {
+  background: linear-gradient(270deg, var(--section-shade));
+}
+
+@media (max-width: 599px) {
+  .section-head__text,
+  [dir="rtl"] .section-head__text {
+    /* As high as the words, so the strip starts just above them. */
+    align-self: auto;
+    background: linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.72),
+      rgba(0, 0, 0, 0.55) calc(100% - 56px),
+      rgba(0, 0, 0, 0) calc(100% - 20px)
+    );
+  }
 }
 
 .section-head__name {
