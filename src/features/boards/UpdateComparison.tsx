@@ -44,6 +44,9 @@ export function UpdateComparison({
     cover: covers(remote.coverImageUrl, remote.previewImages),
     topic: remote.topicName ?? remote.topicId,
   };
+  const keptTopic = draft.category === remote.category && !draft.noTopic ? published.topic : null;
+  const chosenTopic =
+    draft.topicId && draft.topicId === remote.topicId ? published.topic : draft.topicId;
   const yours = {
     ...draft,
     items: mine,
@@ -51,13 +54,7 @@ export function UpdateComparison({
       picture(draft.coverImageUrl, draft.coverPictureId),
       chosen.length ? chosen : auto,
     ),
-    topic:
-      draft.newTopic ??
-      (draft.noTopic
-        ? null
-        : draft.topicId === remote.topicId || !draft.topicId
-          ? published.topic
-          : draft.topicId),
+    topic: draft.newTopic ?? chosenTopic ?? keptTopic,
   };
   const labels = [strings.new.comparePublished, strings.new.compareYours];
   return (

@@ -1238,6 +1238,24 @@ describe("PublishWindow: a list out", () => {
   });
 
   describe("checking the publication behind a private draft", () => {
+    it.each([
+      ["film_tv", true],
+      ["food", false],
+    ] as const)(
+      "previews the retained topic only in its original category (%s)",
+      async (category, retained) => {
+        const remote = { ...ownerVersion(filmBoard(), 7), topicId: "cinema", topicName: "Cinema" };
+        const board = outBehind({ publicationBase: undefined, title: "Local edits", category });
+        show(board, signedIn, { loadOwned: async () => remote, republish: vi.fn() });
+        await userEvent.click(go("Update"));
+        const published = await screen.findByRole("region", { name: "Published" });
+        const yours = screen.getByRole("region", { name: "Your update" });
+        expect(published).toHaveTextContent("Cinema");
+        if (retained) expect(yours).toHaveTextContent("Cinema");
+        else expect(yours).not.toHaveTextContent("Cinema");
+      },
+    );
+
     it("sends once after an edit on a synced board, even at revision 7", async () => {
       const board = outBehind();
       const captured = captureBase(publishRequestOf(board)!, "me", "films", "L1");
