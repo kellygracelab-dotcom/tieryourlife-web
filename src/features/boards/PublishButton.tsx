@@ -2,6 +2,7 @@ import { strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import { isBehind, isOut, liveItems, type Board } from "./model";
+import type { CompareKind, RunDone } from "./publicationRuns";
 import "./boards.css";
 import "./publishing.css";
 
@@ -38,6 +39,16 @@ interface PublishButtonProps {
   waiting?: boolean;
   /** On its way for over a minute: its hint says the person may go on (BRIEF, 2). */
   long?: boolean;
+  /**
+   * How the last Update ended, said for a moment (Designer, 14.12): Updated,
+   * then Up to date. Not while there is something to send again.
+   */
+  done?: RunDone | null;
+  /**
+   * An Update met the list saying something else, and the comparison was
+   * closed: the dot says so when pointed at, in the comparison's title.
+   */
+  changedElsewhere?: CompareKind | null;
   onClick: () => void;
 }
 
@@ -57,24 +68,42 @@ export function PublishButton({
   busy = false,
   waiting = false,
   long = false,
+  done = null,
+  changedElsewhere = null,
   onClick,
 }: PublishButtonProps) {
-  const { icon, word } = LOOKS[kind];
+  const said = busy || kind === "update" ? null : done;
+  const { icon, word } =
+    said === "updated"
+      ? { icon: "check" as IconName, word: strings.updateFlow.updated }
+      : said === "upToDate"
+        ? { icon: "check_circle" as IconName, word: strings.updateFlow.upToDate }
+        : LOOKS[kind];
   const look =
-    kind === "published"
-      ? "btn--text publish-button--quiet"
-      : main && kind === "publish"
-        ? "btn--filled publish-button--main"
-        : kind === "update"
-          ? "btn--filled publish-button--update"
-          : "btn--tonal";
+    said === "updated"
+      ? "btn--tonal"
+      : kind === "published" || said === "upToDate"
+        ? "btn--text publish-button--quiet"
+        : main && kind === "publish"
+          ? "btn--filled publish-button--main"
+          : kind === "update"
+            ? "btn--filled publish-button--update"
+            : "btn--tonal";
   return (
     <button
       type="button"
       className={`btn publish-button ${look}`}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}
-      title={busy && long && !waiting ? strings.boards.stillUpdating : undefined}
+      title={
+        busy && long && !waiting
+          ? strings.boards.stillUpdating
+          : kind === "update" && !busy && changedElsewhere !== null
+            ? changedElsewhere === "baseUnknown"
+              ? strings.updateFlow.unknownTitle
+              : strings.updateFlow.conflictTitle
+            : undefined
+      }
       onClick={busy ? undefined : onClick}
     >
       {busy && waiting ? (
@@ -93,7 +122,16 @@ export function PublishButton({
               : strings.boards.publishing
             : word}
       </span>
-      {kind === "update" && !busy && <span className="publish-button__dot" aria-hidden="true" />}
+      {kind === "update" && !busy && (
+        <span
+          className={
+            changedElsewhere !== null
+              ? "publish-button__dot publish-button__dot--elsewhere"
+              : "publish-button__dot"
+          }
+          aria-hidden="true"
+        />
+      )}
     </button>
   );
 }

@@ -130,6 +130,19 @@ export interface Board {
   coverFocus?: CoverFocus;
   authorName: string | null;
   publishedId: string | null;
+  /**
+   * The revision of the list `publishedId` this board's content was last sent
+   * at or found the same as (CONTRACT, An Update's outcome): its next
+   * `baseRevision`. Kept in the account with the content it was learnt for,
+   * so another device, a new install or a restore knows which version the
+   * board is edited from. Absent when not known. Never part of the fingerprint.
+   */
+  publishedRevision?: number;
+  /**
+   * The topic the list's last answer named, kept in the account with
+   * `publishedRevision` (null for none); absent when not known.
+   */
+  publishedTopicId?: string | null;
   /** When the whole board went to the trash; null while it is in use. */
   deletedAt: number | null;
   tiers: BoardTier[];
@@ -611,12 +624,35 @@ export const setPublished = (
   authorName: string | null,
   now: number,
 ): Board => ({
-  ...unguessed(unheld(unawaited(unreviewed(board)))),
+  ...unguessed(
+    unheld(unawaited(unreviewed(publishedId === board.publishedId ? board : unbased(board)))),
+  ),
   publishedId,
   rankingOf: null,
   authorName,
   editedAt: now,
   publishedEditedAt: publishedId === null ? null : now,
+});
+
+/** Another list or none: what the board knew of its list's versions is not this one's. */
+const unbased = (board: Board): Board => {
+  if (board.publishedRevision === undefined && board.publishedTopicId === undefined) return board;
+  const { publishedRevision: _revision, publishedTopicId: _topic, ...rest } = board;
+  return rest;
+};
+
+/**
+ * The board's content stands on this revision of its list, the topic the
+ * answer named with it (CONTRACT, An Update's outcome). Not an edit.
+ */
+export const setPublishedBase = (
+  board: Board,
+  revision: number | undefined,
+  topicId?: string | null,
+): Board => ({
+  ...board,
+  ...(revision === undefined ? {} : { publishedRevision: revision }),
+  ...(topicId === undefined ? {} : { publishedTopicId: topicId }),
 });
 
 /** Sent from here: its time of sending is known, not guessed. */

@@ -127,6 +127,13 @@ export interface KeptBoard {
   coverFocus?: CoverFocus | null;
   authorName: string | null;
   publishedId: string | null;
+  /**
+   * What the board knows of its list (CONTRACT, Boards, since 14.12.2026):
+   * the revision its content was last sent at or found the same as, and the
+   * topic the list's last answer named. Absent when the account keeps none.
+   */
+  publishedRevision?: number | null;
+  topicId?: string | null;
   deletedAt: number | null;
   /** Kept only when true: published with no name or face. */
   anonymous?: boolean;
@@ -163,6 +170,12 @@ export interface KeepBoardRequest {
   coverFocus: CoverFocus | null;
   authorName: string | null;
   publishedId: string | null;
+  /**
+   * Sent with the content they were learnt for (CONTRACT, Boards, since
+   * 14.12.2026); left out, the account keeps its own while `publishedId` is the same.
+   */
+  publishedRevision?: number | null;
+  topicId?: string | null;
   deletedAt: number | null;
   anonymous?: boolean;
   takenFrom?: string | null;

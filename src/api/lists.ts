@@ -361,11 +361,19 @@ export interface PublishRequest {
   takenFrom?: string;
   sourceVersion?: number;
   /**
-   * The list's revision the board was read at, on a replace (CONTRACT, List
-   * revision): when the list has moved on since, the backend writes nothing
-   * and answers 409 LIST_CHANGED with the one it has. Left out, not checked.
+   * The list's revision the board was edited from, on a replace (CONTRACT,
+   * List revision, An Update's outcome): the last 200's, or the one the
+   * author was shown in a 409's `published`. Null when the board does not
+   * know it: since 14.12.2026 never written blind, the server answers
+   * `unchanged` or 409 `baseUnknown`. Ignored on a new publication.
    */
-  baseRevision?: number;
+  baseRevision?: number | null;
+  /**
+   * One per press of Update (CONTRACT, An Update's outcome): the same press
+   * sent again after a lost answer sends the same key with the same body, and
+   * the list that took it answers as the first time without a second write.
+   */
+  updateKey?: string;
   tiers: PublishedTier[];
   items: {
     sourceIndex?: number;
@@ -425,6 +433,12 @@ export interface Published {
   updateUnderReview?: boolean;
   /** The list's revision after this write, or the existing list's; absent on a ranking. */
   revision?: number;
+  /**
+   * An Update's outcome (CONTRACT, since 14.12.2026): `updated` when written,
+   * `unchanged` when the list already said the same and nothing was written.
+   * Absent from an older server and on a new publication.
+   */
+  outcome?: "updated" | "unchanged";
 }
 
 export function publish(

@@ -19,9 +19,18 @@ export type ApiError =
   /**
    * 409 LIST_CHANGED: the list a write stands on moved on. Of a replace sent
    * with `baseRevision`, `revision` is the one the list has now; without it,
-   * the source a copy or a ranking was made from changed.
+   * the source a copy or a ranking was made from changed. Since 14.12.2026
+   * (CONTRACT, An Update's outcome) an Update's says `outcome`: `conflict`
+   * (edited from an older version) or `baseUnknown` (sent with none), with
+   * the list as its author reads it now in `published`, to compare with.
    */
-  | { kind: "sourceChanged"; revision?: number }
+  | {
+      kind: "sourceChanged";
+      revision?: number;
+      outcome?: "conflict" | "baseUnknown";
+      /** The list as `GET /lists/{id}` gives its author, raw: read it with publishedListOf. */
+      published?: unknown;
+    }
   | { kind: "publicationChanged" }
   /**
    * 409 UPDATE_CHANGED (CONTRACT, Updates held for staff): the author sent a
@@ -180,6 +189,9 @@ interface ErrorBody {
   status?: unknown;
   revision?: unknown;
   imageUrls?: unknown;
+  /** 409 LIST_CHANGED of an Update (since 14.12.2026): conflict or baseUnknown, and the list. */
+  outcome?: unknown;
+  published?: unknown;
 }
 
 function bodyOf(text: string): ErrorBody {
@@ -295,7 +307,17 @@ export function parseApiError(
         return { kind: "rulesChanged", rules: rulesOf(body.rules ?? null) };
       if (code === "LIST_CHANGED") {
         const revision = indexOrNull(body.revision);
-        return revision === null ? { kind: "sourceChanged" } : { kind: "sourceChanged", revision };
+        const outcome =
+          body.outcome === "conflict" || body.outcome === "baseUnknown" ? body.outcome : null;
+        const published =
+          outcome !== null && typeof body.published === "object" && body.published !== null
+            ? body.published
+            : null;
+        return {
+          kind: "sourceChanged",
+          ...(revision === null ? {} : { revision }),
+          ...(outcome === null || published === null ? {} : { outcome, published }),
+        };
       }
       if (code === "PUBLICATION_CHANGED") return { kind: "publicationChanged" };
       if (code === "UPDATE_CHANGED") {

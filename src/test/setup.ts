@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { resetRunsForTests } from "../features/boards/publicationRuns";
+import { forgetEveryRevisionToGoOver } from "../features/boards/publishedRevision";
 import { resetStorageTroubleForTests } from "../lib/storage";
 import { forgetPicturesCome } from "../lib/picturesCome";
 
@@ -28,6 +29,9 @@ afterEach(() => vi.useRealTimers());
 
 // A publish on its way is kept outside the page (publicationRuns), and a test is a visit.
 afterEach(() => resetRunsForTests());
+
+// A refused Update met, kept for the tab: a test is a tab.
+afterEach(() => forgetEveryRevisionToGoOver());
 
 // The pictures that came are remembered for the visit, and a test is a visit.
 afterEach(() => forgetPicturesCome());

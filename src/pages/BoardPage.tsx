@@ -53,13 +53,16 @@ import { CopyRankingOffer } from "../features/boards/CopyRankingOffer";
 import { AS_COMMUNITY } from "../features/boards/ownList";
 import { publishProblemsOf } from "../features/boards/publish";
 import {
+  probeBase,
   publicationActions,
   publishedPath,
   usePublicationState,
   type OnPublished,
 } from "../features/boards/usePublication";
-import { runOf } from "../features/boards/publicationRuns";
-import { revisionToGoOver } from "../features/boards/publishedRevision";
+import { CompareWindow } from "../features/boards/CompareWindow";
+import { changeRun, runOf } from "../features/boards/publicationRuns";
+import { forgetRevisionToGoOver } from "../features/boards/publishedRevision";
+import { captureAccountAction } from "../lib/accountAction";
 import { noteRankingEdit } from "../features/boards/sourceRanking";
 import { RankedList } from "../features/boards/RankedList";
 import { filedUnder } from "../features/boards/sectionChoices";
@@ -77,6 +80,7 @@ import {
   proposeSection,
   publish as publishList,
   republish as republishList,
+  probeRepublish,
   unpublish as unpublishList,
   loadListAsWritten,
 } from "../lib/api";
@@ -330,6 +334,7 @@ const sitePublishing: PublishingDeps = {
   publish: publishList,
   republish: republishList,
   unpublish: unpublishList,
+  probe: probeRepublish,
 };
 
 /**
@@ -497,6 +502,44 @@ function OpenBoard({
   const { notice, setNotice, done: forget, acted } = useBoardNotice();
   // Where a publish stands: the header's button and the sheet's press the same one.
   const publication = usePublicationState(`${uid}:${me ?? ""}`);
+  // Opened again, the board has chosen nothing about a list that says
+  // something else: the comparison does not open by itself, the dot on
+  // Update stays, and the next Update asks again (Designer, mockup 5).
+  const publicationKey = publication.key;
+  useEffect(() => {
+    forgetRevisionToGoOver(uid);
+    return () => changeRun(publicationKey, { compare: null });
+  }, [uid, publicationKey]);
+  // A public board that cannot say which version of its list it says, come
+  // from another device or from before the account kept it, asks once on
+  // this visit, quietly (CONTRACT, An Update's outcome: the quiet probe).
+  const probeWith = house === null ? publishing.probe : undefined;
+  const listOut = stored?.publishedId ?? null;
+  useEffect(() => {
+    if (probeWith === undefined || me === null || listOut === null) return;
+    if (runOf(publicationKey).busy !== "idle") return;
+    const first = repository.get(uid);
+    const action = captureAccountAction(me);
+    if (first === null || action === null) return;
+    void probeBase(
+      () => repository.get(uid) ?? first,
+      (next) => void repository.save(next),
+      probeWith,
+      action,
+    );
+  }, [uid, me, listOut, probeWith, publicationKey, repository]);
+  // Another tab, or another device through the account, sent the board since:
+  // the version its content stands on moved, and what this tab was told of
+  // the list is older than that. The dot goes; the next Update asks again.
+  const standsOn = stored?.publishedRevision;
+  const stoodOn = useRef(standsOn);
+  useEffect(() => {
+    if (stoodOn.current === standsOn) return;
+    stoodOn.current = standsOn;
+    if (runOf(publicationKey).compare === null) {
+      changeRun(publicationKey, { changedElsewhere: null });
+    }
+  }, [standsOn, publicationKey]);
   // The list on screen now: a send that ends after the person went to
   // another list says nothing there (BRIEF, 3).
   const shownUid = useRef(uid);
@@ -813,6 +856,10 @@ function OpenBoard({
   const sentFrom = uid;
   const onPublished: OnPublished = (what, _id, dropped = 0) => {
     if (shownUid.current !== sentFrom) return;
+    // An Update that went through is said on its button alone, Updated and
+    // then Up to date; one held for staff by the line under the name as well
+    // (Designer, 14.12). Pictures left out are still said.
+    if ((what === "updated" || what === "updateUnderReview") && dropped === 0) return;
     const said =
       what === "unpublished"
         ? strings.boards.unpublished
@@ -869,32 +916,44 @@ function OpenBoard({
   // another press here goes over it unseen (QA З1, audit WB08).
   const publishFromHeader = () => {
     if (runOf(publication.key).busy !== "idle") return;
-    if (
-      publishKind !== "update" ||
-      me === null ||
-      publishProblemsOf(latest()).length > 0 ||
-      revisionToGoOver(latest().uid) !== null
-    ) {
+    if (publishKind !== "update" || me === null || publishProblemsOf(latest()).length > 0) {
       openPublish();
       return;
     }
     void publish.send("updated").then((out) => {
-      const { failure, rankInstead } = runOf(publication.key);
-      if (out || shownUid.current !== sentFrom || (failure === null && rankInstead === null)) {
-        return;
-      }
-      if (
-        rankInstead !== null ||
-        failure?.error.kind === "notFound" ||
-        failure?.error.kind === "sourceChanged"
-      ) {
-        openPublish();
-        return;
-      }
-      setNotice({
-        text: strings.boards.updateFailed,
-        action: { text: strings.boards.tryAgain, onClick: publishFromHeader },
-      });
+      if (!out) refused(false);
+    });
+  };
+  // What a refused send says, from the header or the window (Designer,
+  // 14.12): a list that says something else opens the comparison; an older
+  // server's list changed elsewhere, a list gone, or one's ranking instead
+  // opens the window that says so, as does any refusal of a press in the
+  // window; anything else, Try again, which sends the same press when
+  // nothing was edited since. No answer at all is waited out on the button.
+  const refused = (inWindow: boolean) => {
+    const { failure, rankInstead, compare } = runOf(publication.key);
+    // The list says something else: the comparison opens on it, in the
+    // Publish window's place (CONTRACT, An Update's outcome).
+    if (compare !== null) {
+      if (inWindow) closePanel();
+      return;
+    }
+    if (inWindow) {
+      openPublish();
+      return;
+    }
+    if (shownUid.current !== sentFrom || (failure === null && rankInstead === null)) return;
+    if (
+      rankInstead !== null ||
+      failure?.error.kind === "notFound" ||
+      failure?.error.kind === "sourceChanged"
+    ) {
+      openPublish();
+      return;
+    }
+    setNotice({
+      text: strings.boards.updateFailed,
+      action: { text: strings.boards.tryAgain, onClick: publishFromHeader },
     });
   };
 
@@ -1331,16 +1390,22 @@ function OpenBoard({
             mode={board.displayMode}
             onMode={(mode) => keep(setDisplayMode(latest(), mode, now()))}
           />
-          {publishKind !== null && (publishKind !== "published" || publishBusy || !outPublicly) && (
-            <PublishButton
-              kind={publishKind}
-              main={view.pool.length === 0}
-              busy={publishBusy}
-              waiting={publication.waiting}
-              long={longSend}
-              onClick={publishFromHeader}
-            />
-          )}
+          {publishKind !== null &&
+            (publishKind !== "published" ||
+              publishBusy ||
+              !outPublicly ||
+              publication.done !== null) && (
+              <PublishButton
+                kind={publishKind}
+                main={view.pool.length === 0}
+                busy={publishBusy}
+                waiting={publication.waiting}
+                long={longSend}
+                done={publication.done}
+                changedElsewhere={publication.changedElsewhere}
+                onClick={publishFromHeader}
+              />
+            )}
           {/* Out: Share where Published stood, filled; beside a filled Update, outlined. */}
           {outPublicly && board.publishedId !== null && !publishBusy && (
             <ShareButton
@@ -1453,6 +1518,19 @@ function OpenBoard({
           now={now}
         />
       )}
+      {publication.compare !== null && ownPublishing !== null && (
+        <CompareWindow
+          compare={publication.compare}
+          board={board}
+          busy={publication.busy === "updating"}
+          onKeepEditing={publish.keepEditing}
+          onReplace={(revision) => {
+            void publish.replace(revision).then((out) => {
+              if (!out) refused(false);
+            });
+          }}
+        />
+      )}
       {panel === "publish" && ownPublishing !== null && (
         <PublishWindow
           // Drawn afresh for whose it is: a sign-in that comes back to Publish starts it again.
@@ -1469,7 +1547,7 @@ function OpenBoard({
           publication={publication}
           topics={topics}
           onClose={closePanel}
-          onRefused={() => openPublish()}
+          onRefused={() => refused(true)}
           now={now}
           start={publishStart}
           signInToPublish={signInToPublish}

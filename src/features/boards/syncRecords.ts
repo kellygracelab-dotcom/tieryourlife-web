@@ -44,6 +44,9 @@ function read(store: KeyValueStore, accountUid: string): Kept {
           ...(typeof record.favouriteChangedAt === "number"
             ? { favouriteChangedAt: record.favouriteChangedAt }
             : {}),
+          ...(typeof record.publishedBase === "string"
+            ? { publishedBase: record.publishedBase }
+            : {}),
         };
       }
     }
@@ -99,6 +102,7 @@ export function syncRecords(store: KeyValueStore, accountUid: string): SyncRecor
             fingerprint: record.fingerprint,
             remoteFingerprint: record.remoteFingerprint,
             favouriteChangedAt: record.favouriteChangedAt,
+            publishedBase: record.publishedBase,
           },
         },
       }));

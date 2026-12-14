@@ -14,6 +14,11 @@ export interface LocalBoard {
   inTrash: boolean;
   /** When the star last changed here (favouriteChangedAtOf); null when it never did. */
   favouriteChangedAt?: number | null;
+  /**
+   * The version of its published list the board stands on (publishedBaseOf),
+   * outside the fingerprint like the star; absent while none is known.
+   */
+  publishedBase?: string;
 }
 
 /** A board as the account has it, from the index. */
@@ -43,6 +48,8 @@ export interface SyncedBoard {
   remoteFingerprint?: string;
   /** When the star last agreed on had changed; absent when none was. */
   favouriteChangedAt?: number;
+  /** The published version agreed on with the content (publishedBaseOf); absent when none was. */
+  publishedBase?: string;
 }
 
 export type SyncStep =
@@ -106,6 +113,17 @@ function starAhead(
   return synced?.favouriteChangedAt === undefined || here > synced.favouriteChangedAt;
 }
 
+/**
+ * The board here stands on a version of its published list the account was
+ * not sent: learnt from an Update, an Up to date or the quiet probe after the
+ * content went up. The content is the same, so only this tells the account,
+ * and a phone that restores the board would otherwise send the old version
+ * and be refused (Danylo 14.12: Update conflicts).
+ */
+function baseAhead(local: LocalBoard, synced: SyncedBoard | undefined): boolean {
+  return local.publishedBase !== undefined && local.publishedBase !== synced?.publishedBase;
+}
+
 function stepFor(
   local: LocalBoard,
   remote: RemoteBoard | undefined,
@@ -118,7 +136,7 @@ function stepFor(
     remote !== undefined &&
     !remote.deleted &&
     (step === null || step.kind === "remember") &&
-    starAhead(local, remote, synced)
+    (starAhead(local, remote, synced) || baseAhead(local, synced))
   ) {
     return { kind: "update", uid: local.uid, basedOn: remote.revision };
   }

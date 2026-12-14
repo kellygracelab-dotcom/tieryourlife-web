@@ -434,6 +434,17 @@ export async function signIn(
   return account;
 }
 
+/**
+ * Another tab of the same browser, signed in as the same person: the same
+ * account answers it (page routes are each page's own).
+ */
+export async function sameAccountIn(page: Page, account: Account): Promise<void> {
+  await mockBackend(page);
+  await mockAccount(page, account);
+  await mockStorage(page);
+  await mockIdentity(page, account);
+}
+
 /** Write another fixture sign-in from a second tab and let Firebase notify the first. */
 export async function writeSignedUser(page: Page, person: typeof ME, key?: string) {
   const storageKey = key ?? (await storedUserKey(page));

@@ -10,11 +10,12 @@ import {
   rename,
   setCoverFocus,
   setFavourite,
+  setPublishedBase,
   type Board,
 } from "./model";
 import { boardsRepository } from "./repository";
 import { fingerprintOf } from "./fingerprint";
-import { syncBoards, type BoardsApi, type PublishedEntry } from "./sync";
+import { olderBase, syncBoards, type BoardsApi, type PublishedEntry } from "./sync";
 import { syncRecords } from "./syncRecords";
 
 const uids = (prefix = "u") => {
@@ -400,6 +401,85 @@ describe("syncBoards", () => {
     const [down, other] = there.repository.get("theirs")!.items;
     expect(down?.pictureFocus).toEqual(focus);
     expect(other).not.toHaveProperty("pictureFocus");
+  });
+
+  // CONTRACT, Boards (since 14.12.2026): the version of its list a board's content stands on.
+  it("sends what a public board knows of its list with its content, null when it knows none", async () => {
+    const { repository, account, run } = setUp(["L1", "L2"]);
+    repository.save({
+      ...films(),
+      publishedId: "L1",
+      publishedRevision: 4,
+      publishedTopicId: "t1",
+    });
+    repository.save({ ...films("unknown"), publishedId: "L2" });
+    repository.save(films("private"));
+    await run();
+    const sent = (uid: string) => account.keeps.find((keep) => keep.uid === uid)!.request;
+    expect(sent("films")).toMatchObject({ publishedRevision: 4, topicId: "t1" });
+    expect(sent("unknown")).toHaveProperty("publishedRevision", null);
+    expect(sent("unknown")).not.toHaveProperty("topicId");
+    expect(sent("private")).not.toHaveProperty("publishedRevision");
+    expect(sent("private")).not.toHaveProperty("topicId");
+  });
+
+  it("takes the account's version with the version of its list it was learnt for", async () => {
+    const { repository, account, run } = setUp(["L1"]);
+    repository.save({ ...films(), publishedId: "L1", publishedRevision: 2 });
+    await run();
+    const theirs = account.kept.get("films")!;
+    account.kept.set("films", {
+      ...theirs,
+      revision: 2,
+      title: "Their name",
+      fingerprint: "other",
+      publishedRevision: 6,
+      topicId: "t2",
+    });
+    await run();
+    expect(repository.get("films")).toMatchObject({
+      title: "Their name",
+      publishedRevision: 6,
+      publishedTopicId: "t2",
+    });
+  });
+
+  // Review 14.12, 1: an Update after the content went up moves only the version.
+  it("sends a version learnt after the content went up, though the content is the same", async () => {
+    const { repository, account, run } = setUp(["L1"]);
+    repository.save({ ...films(), publishedId: "L1", publishedRevision: 3 });
+    await run();
+    expect(account.keeps).toHaveLength(1);
+    // Nothing new: no write.
+    await run();
+    expect(account.keeps).toHaveLength(1);
+    // An Update answered 4: the board stands on it now, its content unchanged.
+    repository.save(setPublishedBase(repository.get("films")!, 4, "t1"));
+    await run();
+    expect(account.keeps).toHaveLength(2);
+    expect(account.keeps[1]!.request).toMatchObject({ publishedRevision: 4, topicId: "t1" });
+    expect(account.kept.get("films")).toMatchObject({ publishedRevision: 4 });
+    // Agreed: the next run sends nothing.
+    await run();
+    expect(account.keeps).toHaveLength(2);
+  });
+
+  it("keeps the account's version as agreed when it brings a board down", async () => {
+    const { repository, account, run } = setUp(["L1"]);
+    account.holds({ ...films(), publishedId: "L1", publishedRevision: 6, publishedTopicId: null });
+    await run();
+    expect(repository.get("films")).toMatchObject({ publishedRevision: 6 });
+    await run();
+    expect(account.keeps).toHaveLength(0);
+  });
+
+  it("gives one content made of two copies the older version either knew", () => {
+    const here = { ...films(), publishedId: "L1", publishedRevision: 7, publishedTopicId: "a" };
+    const there = { ...films(), publishedId: "L1", publishedRevision: 5, publishedTopicId: null };
+    expect(olderBase(here, there)).toEqual({ publishedRevision: 5, publishedTopicId: null });
+    expect(olderBase(there, here)).toEqual({});
+    expect(olderBase(here, { ...there, publishedId: "L2" })).toEqual({});
+    expect(olderBase(here, { ...there, publishedRevision: undefined })).toEqual({});
   });
 
   it("sends a board changed here over the revision it was working from", async () => {

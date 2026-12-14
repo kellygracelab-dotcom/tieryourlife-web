@@ -503,6 +503,15 @@
   background: var(--tier-b);
 }
 
+/* The list changed on another device (Designer, 14.12): the dot stands out, its words on hover. */
+.publish-button__dot--elsewhere {
+  top: 4px;
+  inset-inline-end: 6px;
+  width: 9px;
+  height: 9px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
 /* How the board is shown: a button with the mode's name, the three in a popover. */
 .menu__button.view-button {
   gap: 6px;
