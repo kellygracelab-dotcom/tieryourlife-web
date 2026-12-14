@@ -829,3 +829,76 @@
 .share-card__action .ms {
   color: var(--ink-dim);
 }
+
+.publish-window:has(.update-comparison) {
+  width: min(760px, 100%);
+}
+.update-comparison {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px;
+}
+.update-comparison__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.update-comparison__columns section {
+  min-width: 0;
+}
+.update-comparison summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+.update-comparison small {
+  display: block;
+}
+.update-comparison__switch {
+  display: none;
+}
+.update-comparison__colors {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 4px;
+  vertical-align: middle;
+  border-radius: 3px;
+}
+.update-comparison__picture {
+  display: inline-block;
+  width: 38px;
+  height: 48px;
+  vertical-align: middle;
+}
+@media (max-width: 600px) {
+  .update-comparison__columns h3 {
+    display: none;
+  }
+  .update-comparison__switch {
+    margin-block-end: 12px;
+  }
+  .update-comparison__columns {
+    display: block;
+  }
+  .update-comparison__switch {
+    display: flex;
+    gap: 6px;
+  }
+  .update-comparison__switch button {
+    flex: 1;
+    min-height: 44px;
+    color: var(--ink);
+    background: var(--hover);
+    border-radius: 8px;
+    border: 1px solid transparent;
+  }
+  .update-comparison__switch button[aria-pressed="true"] {
+    border-color: currentColor;
+    font-weight: bold;
+  }
+  .update-comparison[data-side="0"] section:nth-child(2),
+  .update-comparison[data-side="1"] section:nth-child(1) {
+    display: none;
+  }
+}

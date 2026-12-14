@@ -779,7 +779,7 @@ function serverFingerprint(incoming: KeptBoard): Pick<SyncedBoard, "remoteFinger
 function boardOf(incoming: KeptBoard, now: number): Board | null {
   const parsed = parseBoard({ ...incoming, editedAt: incoming.updatedAt || now });
   if (parsed === null) return null;
-  const { favouriteChangedAt: _read, ...rest } = parsed;
+  const { favouriteChangedAt: _read, publicationBase: _local, ...rest } = parsed;
   const star = starOf(incoming);
   return {
     ...rest,

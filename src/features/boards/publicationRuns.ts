@@ -17,6 +17,7 @@ export type PublishBusy = "idle" | "publishing" | "updating" | "unpublishing";
 /** A refusal, by the press it answers: each is said beside its own button. */
 export interface PublishFailure {
   error: ApiError;
+  review?: import("./checkPublication").UpdateReview;
   on: "publish" | "update" | "takeDown";
   /** Refused as one's ranking (K3): said in a ranking's words, naming a card of one's own. */
   ranking?: readonly AddedCard[];

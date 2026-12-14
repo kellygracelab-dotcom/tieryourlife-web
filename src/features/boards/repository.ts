@@ -35,6 +35,8 @@ export const boardKey = (uid: string): string => `${BOARD_PREFIX}${uid}`;
  */
 export const HOUSE_BOARD_PREFIX = "tyl:houseBoard:";
 
+import { readPublicationBase } from "./publicationBase";
+
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 /** Staff's refusal of the last Update, as this device kept it; anything else is none. */
@@ -327,6 +329,7 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
     ...(coverFocus === null ? {} : { coverFocus }),
     authorName: text(source.authorName),
     publishedId: text(source.publishedId),
+    ...readPublicationBase(source.publicationBase, uid, text(source.publishedId)),
     ...(publicUrl && typeof storedArt?.key === "string"
       ? { publishedCollage: { key: storedArt.key, url: publicUrl } }
       : {}),
@@ -361,7 +364,7 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
 export interface BoardsRepository {
   /** Every board kept here, trash included, in no particular order. The same array until something changes. */
   all(): readonly Board[];
-  get(uid: string): Board | null;
+  get(uid: string, refresh?: boolean): Board | null;
   /** False when the browser would not keep it: its storage is full or blocked. */
   save(board: Board): boolean;
   saveAll(boards: readonly Board[]): void;
@@ -432,7 +435,10 @@ export function boardsRepository(
       snapshot ??= read();
       return snapshot;
     },
-    get(uid) {
+    get(uid, refresh = false) {
+      // A response can beat the storage event from another tab.
+      if (refresh && store.read(keyOf(uid)) !== (parsed.get(keyOf(uid))?.raw ?? null))
+        snapshot = null;
       return this.all().find((board) => board.uid === uid) ?? null;
     },
     save(board) {

@@ -19,10 +19,14 @@ import type {
   UpdateRefusal,
 } from "./types";
 
-export async function loadList(client: ApiClient, id: string): Promise<PublishedList> {
+export async function loadList(
+  client: ApiClient,
+  id: string,
+  action?: AccountAction,
+): Promise<PublishedList> {
   return publishedListOf(
     await client.request<PublishedList>("GET", `/lists/${encodeURIComponent(id)}`, {
-      auth: "reader",
+      ...(action ? { auth: "user" as const, action } : { auth: "reader" as const }),
       // A list not in the page waits for the browser's check no longer than
       // the feed does: past it the server says why at once, and the page
       // offers a way on (audit WB13: BU01, 03.12).

@@ -1451,8 +1451,8 @@ describe("ListPage for its author", () => {
       });
       openAs(author, undefined, { pathname: "/l/abc", state: AS_COMMUNITY });
       await screen.findByRole("heading", { level: 1 });
-      expect(screen.queryByText(/Changes not published yet/)).toBeNull();
       await waitFor(() => expect(boards.get("b1")?.publishedEditedAt).toBe(6500));
+      expect(screen.queryByText(/Changes not published yet/)).toBeNull();
     },
   );
 

@@ -435,8 +435,15 @@ const fr: Translation = {
       "Cette rubrique n’accepte plus de listes. Choisissez-en une autre dans Rubrique.",
     publicationChanged:
       "La liste publiée a changé pendant la mise à jour. Tes modifications sont enregistrées sur cet appareil. Réessaie de la publier.",
-    updateChangedElsewhere:
-      "Cette liste a peut-être été modifiée ailleurs depuis le dernier envoi de ce navigateur. Tes modifications sont conservées ici : appuie de nouveau sur « Mettre à jour » pour les mettre à sa place, ou ouvre d’abord la liste pour la voir.",
+    changedTitle: "La liste publiée a changé",
+    reviewTitle: "Vérifiez votre mise à jour",
+    unknownVersion:
+      "Impossible de déterminer quelle version publiée vous avez modifiée. Vos modifications sont toujours là.",
+    compareVersions: "Comparez les deux versions avant de remplacer la liste publiée.",
+    checkFailed: "Impossible de vérifier la liste publiée",
+    comparePublished: "Version publiée",
+    compareYours: "Vos modifications",
+    replaceVersion: "Remplacer la version publiée",
     weeklyPublicationLimit:
       "Tu as atteint la limite de publication sur 7 jours. Tu pourras publier une autre liste à partir du {date}.",
     failedTooMany:

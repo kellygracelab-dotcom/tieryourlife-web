@@ -66,7 +66,7 @@ const copyName = async (url: string) => {
 };
 
 const storage = (path: string) =>
-  `https://firebasestorage.googleapis.com/v0/b/tyl/o/${encodeURIComponent(path)}?alt=media`;
+  `https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/${encodeURIComponent(path)}?alt=media`;
 
 /** The list as a publish of the board would have made it: each picture as the list's copy of it. */
 const published = async (b: Board): Promise<PublishedList> => {
@@ -79,13 +79,17 @@ const published = async (b: Board): Promise<PublishedList> => {
           ? storage(`published/L1/${item.pictureId}`)
           : item.imageUrl === null
             ? null
-            : storage(`published/L1/${await copyName(item.imageUrl)}_p_3250b2c8`),
+            : storage(
+                `published/L1/${await copyName(item.imageUrl)}_p_3250b2c8-c42f-43f7-886a-bc98dbcb7722`,
+              ),
       tierIndex: item.tierIndex,
       ...(item.pictureFocus ? { pictureFocus: item.pictureFocus } : {}),
       ...(item.credit === undefined ? {} : { credit: item.credit }),
     })),
   );
   return {
+    id: "L1",
+    previewImages: [...new Set(items.flatMap((item) => (item.imageUrl ? [item.imageUrl] : [])))],
     title: request.title,
     category: request.category,
     coverImageUrl: null,
@@ -111,7 +115,7 @@ describe("sameAsPublished", () => {
     expect(await sameAsPublished(b, await published(b))).toBe(true);
     const pictured = withPictures(b, (title) => ({ imageUrl: `https://elsewhere/${title}.jpg` }));
     expect(await sameAsPublished(pictured, await published(pictured))).toBe(true);
-    // A catalogue's copy on the board, the list's own copy of it under the same name.
+    // An unverified catalogue digest without matching provenance does not establish equality.
     const catalogue = withPictures(b, (title) => ({
       imageUrl: storage(`published/catalogue/w-${"0".repeat(31)}${title.length}`),
     }));
@@ -125,7 +129,7 @@ describe("sameAsPublished", () => {
         ),
       })),
     };
-    expect(await sameAsPublished(catalogue, copied)).toBe(true);
+    expect(await sameAsPublished(catalogue, copied)).toBe(false);
     // One's own photo, the list's copy named by its id.
     const own = withPictures(b, (title) => ({
       imageUrl: `blob:${title}`,

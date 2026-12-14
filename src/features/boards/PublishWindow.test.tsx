@@ -22,12 +22,8 @@ import type { Upload } from "../editor/AddCardBox";
 import type { LoadTopics } from "./PublishPickers";
 import { PublishWindow } from "./PublishWindow";
 import type { FindTopic } from "./topic";
-import {
-  markPublishedRevision,
-  markRevisionToGoOver,
-  publishedRevisionOf,
-  revisionToGoOver,
-} from "./publishedRevision";
+import { publishRequestOf } from "./publish";
+import { captureBase } from "./publicationBase";
 import type { OnPublished, PublishingDeps } from "./usePublication";
 
 const uids = () => {
@@ -64,15 +60,38 @@ const outBehind = (more: Partial<Board> = {}): Board => ({
   publishedEditedAt: 100,
   editedAt: 200,
   authorName: "Danylo",
+  publicationBase: {
+    account: "me",
+    listId: "L1",
+    boardUid: "films",
+    lineage: "last-send",
+    revision: 1,
+  },
   ...more,
 });
+
+function ownerVersion(board: Board, revision: number): PublishedList {
+  const request = publishRequestOf(board)!;
+  return {
+    ...boardView(board, board.title).list,
+    id: "L1",
+    mine: true,
+    revision,
+    title: request.title,
+    category: request.category,
+    tiers: request.tiers,
+    items: request.items.map(({ title, imageUrl, tierIndex }) => ({ title, imageUrl, tierIndex })),
+    previewImages: [
+      ...new Set(request.items.flatMap((item) => (item.imageUrl ? [item.imageUrl] : []))),
+    ],
+  };
+}
 
 const idle: PublishingDeps = {
   publish: () => Promise.reject(new Error("not expected")),
   republish: () => Promise.reject(new Error("not expected")),
   unpublish: () => Promise.reject(new Error("not expected")),
-  // A server that says no revision: an Update is not checked, as before (audit WB08).
-  readRevision: () => Promise.resolve(undefined),
+  loadOwned: async () => ownerVersion(filmBoard(), 1),
 };
 
 // What keeping one's ranking of a list answers.
@@ -241,7 +260,12 @@ const show = (
 /** A change to the board made on the page meanwhile. */
 const edit = (change: (board: Board) => Board) => act(() => pageKeep(change(held)));
 /** Something edited since the copy went out: the list is behind the board, and Update is offered. */
-const touch = () => edit((board) => ({ ...board, editedAt: board.editedAt + 1 }));
+const touch = () =>
+  edit((board) => ({
+    ...board,
+    tiers: board.tiers.map((t, i) => (i === 0 ? { ...t, caption: (t.caption ?? "") + "!" } : t)),
+    editedAt: board.editedAt + 1,
+  }));
 
 const win = () => within(screen.getByRole("dialog"));
 /** The window's main button: Publish, or Show in Rankings for a copy of somebody else's list. */
@@ -379,7 +403,7 @@ describe("PublishWindow: the window", () => {
   });
 
   it("publishes, closes itself, keeps the id and the name, and sends it again on Update", async () => {
-    const publish = vi.fn(() => Promise.resolve({ id: "L1" }));
+    const publish = vi.fn(() => Promise.resolve({ id: "L1", revision: 1 }));
     const republish = vi.fn(() => Promise.resolve({ id: "L1" }));
     show(filmBoard(), signedIn, { publish, republish });
     expect(outStatus()).toBeNull();
@@ -595,7 +619,8 @@ describe("PublishWindow: the window", () => {
     const republish = vi.fn(async () => ({ id: "L1" }));
     show({ ...filmBoard(), title: "Films, renamed" }, signedIn, { publish, republish });
     await userEvent.click(go());
-    await waitFor(() => expect(held.publishedId).toBe("L1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Replace published version" }));
+    await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
     expect(republish).toHaveBeenCalledWith(
       "L1",
       expect.objectContaining({ title: "Films, renamed", boardUid: "films" }),
@@ -1014,7 +1039,7 @@ describe("PublishWindow: a list out", () => {
 
   it("changes the section from Change section, and sends it on Update", async () => {
     const republish = vi.fn(async () => ({ id: "L1" }));
-    show({ ...filmBoard(), publishedId: "L1", publishedEditedAt: 100 }, signedIn, { republish });
+    show(outBehind({ editedAt: 100 }), signedIn, { republish });
     expect(screen.queryByRole("radiogroup", { name: "Section" })).toBeNull();
     const change = win().getByRole("button", { name: "Change section" });
     expect(change).toHaveAttribute("aria-expanded", "false");
@@ -1160,11 +1185,13 @@ describe("PublishWindow: a list out", () => {
   });
 
   it("says a list the backend holds for a moderator waits, and offers no link to it until an Update comes back without the hold", async () => {
-    const publish = vi.fn(() => Promise.resolve({ id: "L1", topicId: null, underReview: true }));
+    const publish = vi.fn(() =>
+      Promise.resolve({ id: "L1", topicId: null, revision: 1, underReview: true }),
+    );
     const republish = vi
       .fn<PublishingDeps["republish"]>()
-      .mockResolvedValueOnce({ id: "L1", topicId: null, underReview: true })
-      .mockResolvedValueOnce({ id: "L1", topicId: null, underReview: false });
+      .mockResolvedValueOnce({ id: "L1", topicId: null, revision: 1, underReview: true })
+      .mockResolvedValueOnce({ id: "L1", topicId: null, revision: 2, underReview: false });
     show(filmBoard(), signedIn, { publish, republish });
 
     await userEvent.click(go());
@@ -1210,119 +1237,62 @@ describe("PublishWindow: a list out", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  // Audit WB08/W06 (03.12): regularUpdateCarriesReadRevision.
-  describe("an Update stands on the list's revision this browser last sent", () => {
-    const changedTo = (revision: number) =>
-      new ApiFailure(parseApiError(409, JSON.stringify({ code: "LIST_CHANGED", revision })));
-    const baseOf = (call: unknown[] | undefined) =>
-      (call?.[1] as { baseRevision?: number } | undefined)?.baseRevision;
-
-    it("sends the revision it last sent, then the one each Update wrote, a held one too", async () => {
-      markPublishedRevision("films", 3);
-      const republish = vi
-        .fn<PublishingDeps["republish"]>()
-        .mockResolvedValueOnce({ id: "L1", revision: 4, updateUnderReview: true })
-        .mockResolvedValueOnce({ id: "L1", revision: 5 });
-      show(outBehind(), signedIn, { republish });
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
-      expect(baseOf(republish.mock.calls[0])).toBe(3);
-      await waitFor(() => expect(publishedRevisionOf("films")).toBe(4));
-
-      touch();
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
-      expect(baseOf(republish.mock.calls[1])).toBe(4);
-      await waitFor(() => expect(publishedRevisionOf("films")).toBe(5));
-    });
-
-    it("keeps the changes when another device updated the list first, and goes over it only when pressed again", async () => {
-      markPublishedRevision("films", 1);
-      const republish = vi
-        .fn<PublishingDeps["republish"]>()
-        .mockRejectedValueOnce(changedTo(2))
-        .mockResolvedValueOnce({ id: "L1", revision: 3 });
+  describe("checking the publication behind a private draft", () => {
+    it("sends once after an edit on a synced board, even at revision 7", async () => {
       const board = outBehind();
-      show(board, signedIn, { republish });
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "This list may have been updated somewhere else since this browser last sent it.",
-      );
-      expect(baseOf(republish.mock.calls[0])).toBe(1);
-      // Nothing of the board was lost, and it is still behind its list.
-      expect(held.editedAt).toBe(board.editedAt);
-      expect(held.items).toEqual(board.items);
-      expect(held.publishedEditedAt).toBe(100);
-      expect(publishedRevisionOf("films")).toBe(1);
-
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
-      expect(baseOf(republish.mock.calls[1])).toBe(2);
-      await waitFor(() => expect(publishedRevisionOf("films")).toBe(3));
-      // Over that revision once: the next Update stands on the one it wrote.
-      expect(revisionToGoOver("films")).toBeNull();
+      const captured = captureBase(publishRequestOf(board)!, "me", "films", "L1");
+      const publicationBase = { ...captured.base, digest: await captured.done };
+      const loadOwned = vi.fn(async () => ownerVersion(board, 7));
+      const republish = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 8 }));
+      show({ ...board, title: "Changed here", publicationBase }, signedIn, {
+        loadOwned,
+        republish,
+      });
+      await userEvent.click(go("Update"));
+      await waitFor(() => expect(held.publicationBase?.revision).toBe(8));
+      expect(loadOwned).toHaveBeenCalledTimes(1);
+      expect(republish).toHaveBeenCalledTimes(1);
+      expect(republish.mock.calls[0]?.[1].baseRevision).toBe(7);
     });
-
-    it("stands a board with no revision here on the list as it went out, and asks once the list was updated since", async () => {
-      const readRevision = vi.fn<(id: string) => Promise<number | undefined>>();
-      const republish = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 2 }));
-      readRevision.mockResolvedValueOnce(1);
-      show(outBehind(), signedIn, { republish, readRevision });
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
-      expect(readRevision).toHaveBeenCalledWith("L1");
-      expect(baseOf(republish.mock.calls[0])).toBe(1);
-      cleanup();
-
-      // Updated since, from somewhere this browser cannot tell: nothing goes until pressed again.
-      window.localStorage.clear();
-      readRevision.mockResolvedValueOnce(4);
-      republish.mockClear();
-      show(outBehind(), signedIn, { republish, readRevision });
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("may have been updated");
+    it("ignores a legacy override, shows unknown ancestry, and replaces only by explicit choice", async () => {
+      localStorage.setItem("tyl:publishedOver", JSON.stringify({ films: 77 }));
+      const board = outBehind({ publicationBase: undefined });
+      const loadOwned = vi.fn(async () => ownerVersion({ ...board, title: "Remote title" }, 6));
+      const republish = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 7 }));
+      show(board, signedIn, { loadOwned, republish });
+      expect(screen.queryByRole("alert")).toBeNull();
+      await userEvent.click(go("Update"));
+      expect(await screen.findByRole("heading", { name: "Review your update" })).toBeVisible();
+      expect(go("Keep editing")).toHaveFocus();
       expect(republish).not.toHaveBeenCalled();
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
-      expect(baseOf(republish.mock.calls[0])).toBe(4);
+      await userEvent.click(go("Replace published version"));
+      await waitFor(() => expect(held.publicationBase?.revision).toBe(7));
+      expect(republish.mock.calls[0]?.[1].baseRevision).toBe(6);
     });
-
-    it("sends an Update on no revision when the list cannot be read, as before revisions were kept", async () => {
-      const readRevision = vi.fn<(id: string) => Promise<number | undefined>>(() =>
-        Promise.reject(new Error("offline")),
-      );
-      const republish = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 5 }));
-      show(outBehind(), signedIn, { republish, readRevision });
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
-      expect(baseOf(republish.mock.calls[0])).toBeUndefined();
-      await waitFor(() => expect(publishedRevisionOf("films")).toBe(5));
-    });
-
-    it("says the list was updated somewhere else when opened again after a reload, before its Update goes over it (QA З1, audit WB08)", async () => {
-      markPublishedRevision("films", 1);
-      markRevisionToGoOver("films", 2);
-      const republish = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 3 }));
-      show(outBehind(), signedIn, { republish });
-      expect(win().getByRole("alert")).toHaveTextContent(
-        "This list may have been updated somewhere else since this browser last sent it.",
-      );
+    it("does not write after a failed owner read or a response without a revision", async () => {
+      const board = outBehind({ publicationBase: undefined });
+      const loadOwned = vi
+        .fn<NonNullable<PublishingDeps["loadOwned"]>>()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce({ ...ownerVersion(board, 1), revision: undefined });
+      const republish = vi.fn();
+      show(board, signedIn, { loadOwned, republish });
+      await userEvent.click(go("Update"));
+      expect(
+        await screen.findByRole("heading", { name: "Couldn’t check the published list" }),
+      ).toBeVisible();
+      await userEvent.click(go("Try again"));
+      await waitFor(() => expect(loadOwned).toHaveBeenCalledTimes(2));
       expect(republish).not.toHaveBeenCalled();
-      await userEvent.click(win().getByRole("button", { name: "Update" }));
-      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
-      expect(baseOf(republish.mock.calls[0])).toBe(2);
-      await waitFor(() => expect(publishedRevisionOf("films")).toBe(3));
+      expect(held.publishedId).toBe("L1");
     });
-
-    it("forgets the revision when the list comes down", async () => {
-      markPublishedRevision("films", 7);
-      const unpublish = vi.fn<PublishingDeps["unpublish"]>(async () => undefined);
-      show(outBehind(), signedIn, { unpublish });
-      await userEvent.click(win().getByRole("button", { name: "Take it down" }));
-      const confirm = await screen.findAllByRole("button", { name: "Take it down" });
-      await userEvent.click(confirm[confirm.length - 1]!);
-      await waitFor(() => expect(held.publishedId).toBeNull());
-      expect(publishedRevisionOf("films")).toBeNull();
+    it("recognises an already-applied update without writing again", async () => {
+      const board = outBehind({ publicationBase: undefined });
+      const republish = vi.fn();
+      show(board, signedIn, { loadOwned: async () => ownerVersion(board, 12), republish });
+      await userEvent.click(go("Update"));
+      await waitFor(() => expect(held.publicationBase?.revision).toBe(12));
+      expect(republish).not.toHaveBeenCalled();
     });
   });
 
@@ -1355,7 +1325,7 @@ describe("PublishWindow: a list out", () => {
   it("says nothing of a learnt topic on the next Update, so a moderator's later move holds, and learns that one", async () => {
     const republish = vi
       .fn<PublishingDeps["republish"]>()
-      .mockResolvedValueOnce({ id: "L1", topicId: "t2" })
+      .mockResolvedValueOnce({ id: "L1", revision: 2, topicId: "t2" })
       .mockResolvedValueOnce({ id: "L1", topicId: null });
     const findTopic = vi.fn(async (id: string) => topic(id, id === "t2" ? "Neon" : "A24"));
     show(

@@ -1,12 +1,18 @@
 import type { AccountAction } from "../../api/client";
 import type { AddedCard } from "../../api/community";
-import { ApiFailure, errorOf } from "../../api/errors";
+import { errorOf } from "../../api/errors";
 import type { Published, PublishRequest } from "../../api/lists";
 import { isOwnList, type PublishedList } from "../../api/types";
 import type { Session } from "../../app/session";
 import { captureAccountAction } from "../../lib/accountAction";
 import { published } from "../../lib/usageEvents";
-import { keepListRanking, loadListAsWritten, loadTopic, withdrawListRanking } from "../../lib/api";
+import {
+  keepListRanking,
+  loadListAsWritten,
+  loadOwnedPublication,
+  loadTopic,
+  withdrawListRanking,
+} from "../../lib/api";
 import { boundToSource } from "./copiedPublication";
 import { copyRankingOf } from "./copyRanking";
 import {
@@ -23,12 +29,13 @@ import {
   type BoardTopic,
 } from "./model";
 import { publishRequestOf } from "./publish";
+import { baseOf, captureBase } from "./publicationBase";
 import {
-  markPublishedRevision,
-  markRevisionToGoOver,
-  publishedRevisionOf,
-  revisionToGoOver,
-} from "./publishedRevision";
+  checkedUpdate,
+  NeedsReview,
+  type UpdateReview,
+  type CheckedPublication,
+} from "./checkPublication";
 import {
   beginRun,
   cancelRun,
@@ -61,37 +68,7 @@ export interface PublishingDeps {
   withdraw?: (listId: string, action?: AccountAction) => Promise<unknown>;
   /** Puts one's ranking of a list among its Rankings (K3); the site's own unless told otherwise. */
   rank?: typeof keepListRanking;
-  /** One's own list's revision as it stands; the site's own read unless told otherwise. */
-  readRevision?: (id: string) => Promise<number | undefined>;
-}
-
-const readListRevision = (id: string): Promise<number | undefined> =>
-  loadListAsWritten(id).then((list) => list.revision);
-
-/**
- * The list revision an Update of board `uid` stands on, sent as its
- * `baseRevision` (audit WB08, W06, 03.12): the one this browser last sent or
- * was told, or the one a refused Update met when the person, told so,
- * pressed Update again. A board this browser never learned one for (kept
- * before revisions were, or come from another device) stands on the list as
- * it went out, revision 1; a list updated since may hold another device's
- * changes, so it is refused as changed elsewhere and the person decides.
- * A server that says no revision is not checked, as before.
- */
-async function baseRevisionOf(
-  uid: string,
-  listId: string,
-  read: (id: string) => Promise<number | undefined>,
-): Promise<number | undefined> {
-  const over = revisionToGoOver(uid);
-  if (over !== null) return over;
-  const known = publishedRevisionOf(uid);
-  if (known !== null) return known;
-  // Unread (offline, or a list gone, which the Update itself is told): it
-  // goes on no revision, as every Update did before this one was kept.
-  const now = await read(listId).catch(() => undefined);
-  if (now === undefined || now <= 1) return now;
-  throw new ApiFailure({ kind: "sourceChanged", revision: now });
+  loadOwned?: typeof loadOwnedPublication;
 }
 
 /**
@@ -103,6 +80,7 @@ export type OnPublished = (
   what:
     | "published"
     | "updated"
+    | "current"
     | "unpublished"
     | "ranking"
     | "held"
@@ -158,6 +136,7 @@ export function usePublicationState(key: string): PublicationState {
 export interface PublicationContext {
   /** The board as it is right now, for a change made after a wait on the network. */
   latest: () => Board;
+  currentDraft?: () => Board | null;
   keep: (board: Board) => void;
   publishing: PublishingDeps | null;
   account: Session["account"];
@@ -177,6 +156,7 @@ export interface PublicationActions {
     what: "published" | "updated",
     given?: AccountAction | null,
     ownSource?: PublishedList,
+    approved?: UpdateReview,
   ) => Promise<boolean>;
   /** The board as one's ranking of a list (K3, K4); true once it is in. */
   rankCopy: (listId: string, given?: AccountAction | null) => Promise<boolean>;
@@ -189,6 +169,7 @@ export function publicationActions(
   state: PublicationState,
   {
     latest,
+    currentDraft = latest,
     keep,
     publishing,
     account,
@@ -236,10 +217,22 @@ export function publicationActions(
     );
   };
 
-  const send: PublicationActions["send"] = async (what, given, ownSource) => {
+  const send: PublicationActions["send"] = async (what, given, ownSource, approved) => {
     const action = given ?? (me === null ? null : captureAccountAction(me.uid));
     if (me === null || !action?.isCurrent() || action.uid !== me.uid) return false;
     const current = latest();
+    if (
+      approved &&
+      (!current.publishedId ||
+        approved.list?.id !== current.publishedId ||
+        approved.account !== action.uid ||
+        approved.boardUid !== current.uid)
+    ) {
+      setFailure(null);
+      return false;
+    }
+    if (what === "updated" && current.publishedId === null && current.rankingOf === null)
+      return false;
     // Out as one's ranking of a list: sent again as that ranking, with the
     // cards of one's own, never as a publish, which would take them away.
     if (current.rankingOf !== null && current.publishedId === null) {
@@ -248,6 +241,17 @@ export function publicationActions(
     if (ownSource === undefined && current.takenFrom !== null && current.publishedId === null) {
       return rankCopy(current.takenFrom, action);
     }
+    let linkedId = current.publishedId;
+    let lineage = baseOf(current, action.uid)?.lineage;
+    const stillThisDraft = () => {
+      const board = currentDraft();
+      return (
+        board !== null &&
+        board.uid === current.uid &&
+        board.publishedId === linkedId &&
+        baseOf(board, action.uid)?.lineage === lineage
+      );
+    };
     const request = publishRequestOf(current);
     if (request === null || publishing === null) return false;
     // On its way in the background: the press is answered at once, the board
@@ -266,47 +270,56 @@ export function publicationActions(
           : boundToSource({ ...request, boardUid: current.uid }, ownSource);
       const publishedId = current.publishedId;
       const replacing = what === "updated" && publishedId !== null;
-      const base = replacing
-        ? await baseRevisionOf(
-            current.uid,
-            publishedId,
-            publishing.readRevision ?? readListRevision,
-          )
-        : undefined;
-      if (!action.isCurrent() || signal.aborted) return false;
-      let answer = await retrying(
-        () =>
-          onItsWay(
-            key,
-            replacing
-              ? publishing.republish(
-                  publishedId,
-                  base === undefined ? outgoing : { ...outgoing, baseRevision: base },
-                  action,
-                )
-              : publishing.publish(outgoing, action),
-          ),
-        signal,
-        waiting,
-      );
-      if (!action.isCurrent() || signal.aborted) return false;
-      // Out already: an earlier publish made the list and its answer was lost
-      // on the way. Nothing of this one was written, so the board goes again
-      // over that list's link, or the edits since would never reach it.
+      const active = () => action.isCurrent() && !signal.aborted && stillThisDraft();
+      const update = (id: string) =>
+        checkedUpdate({
+          id,
+          outgoing,
+          action,
+          approved,
+          active,
+          base: baseOf(current, action.uid),
+          load: publishing.loadOwned ?? loadOwnedPublication,
+          write: (payload) =>
+            retrying(
+              () => {
+                if (!active()) throw new Error("Publication cancelled");
+                return onItsWay(key, publishing.republish(id, payload, action));
+              },
+              signal,
+              waiting,
+            ),
+        });
+      let answer: CheckedPublication = replacing
+        ? await update(publishedId)
+        : await retrying(
+            () => onItsWay(key, publishing.publish(outgoing, action)),
+            signal,
+            waiting,
+          );
+      if (!active()) return false;
       if (answer.existing === true && answer.ranking !== true) {
-        const id = answer.id;
-        // Over that list as it is: the revision the answer named.
-        const over =
-          answer.revision === undefined ? outgoing : { ...outgoing, baseRevision: answer.revision };
-        answer = await retrying(
-          () => onItsWay(key, publishing.republish(id, over, action)),
-          signal,
-          waiting,
-        );
-        if (!action.isCurrent() || signal.aborted) return false;
+        // The first write succeeded before its response was lost. Keep the
+        // link but verify the content before any further write to that list.
+        linkedId = answer.id;
+        const linked = latest();
+        const recovered = captureBase(request, action.uid, current.uid, answer.id);
+        lineage = recovered.base.lineage;
+        keep({
+          ...linked,
+          publishedId: answer.id,
+          publicationBase: recovered.base,
+          publishedEditedAt: linked.editedAt - 1,
+        });
+        answer = await update(answer.id);
+        if (!active()) return false;
       }
-      // What the next Update stands on: the revision this one wrote; none known, none kept.
-      if (answer.ranking !== true) markPublishedRevision(current.uid, answer.revision ?? null);
+      const receipt =
+        answer.ranking === true
+          ? null
+          : captureBase(request, action.uid, current.uid, answer.id, answer.revision);
+      const digest = await receipt?.done;
+      if (!active()) return false;
       const after = latest();
       // The cards as they came from the list they were saved from: the
       // backend kept them as one's ranking of it, which has no id of its own.
@@ -329,7 +342,7 @@ export function publicationActions(
               awaits,
             ),
             reviewed,
-            null,
+            answer.refusal ?? null,
           );
       // A name proposed with it is a topic now, waiting for a moderator,
       // unless another was chosen while the request was on its way.
@@ -342,10 +355,14 @@ export function publicationActions(
             );
       // A change made while the request was on its way was not in it: the
       // published copy is behind it, and Update still has it to send.
+      const committed = {
+        ...sent,
+        publicationBase: receipt ? { ...receipt.base, digest } : undefined,
+      };
       keep(
-        after.editedAt === current.editedAt
-          ? sent
-          : { ...sent, publishedEditedAt: sent.editedAt - 1 },
+        JSON.stringify(publishRequestOf(after)) === JSON.stringify(request)
+          ? committed
+          : { ...committed, publishedEditedAt: committed.editedAt - 1 },
       );
       onPublished(
         ranking
@@ -358,7 +375,9 @@ export function publicationActions(
                 : "updatedAwaiting"
               : reviewed
                 ? "updateUnderReview"
-                : what,
+                : answer.alreadyCurrent
+                  ? "current"
+                  : what,
         answer.id,
         ranking ? 0 : (answer.droppedPictures ?? 0),
       );
@@ -376,18 +395,20 @@ export function publicationActions(
       return true;
     } catch (reason: unknown) {
       // Taken down while on its way: what was asked for is done, nothing to say.
-      if (!action.isCurrent() || signal.aborted) return false;
+      if (!action.isCurrent() || signal.aborted || !stillThisDraft()) return false;
+      if (reason instanceof NeedsReview) {
+        const draft = latest();
+        const base = baseOf(draft, action.uid);
+        if (base?.revision !== undefined && !base.refresh)
+          keep({ ...draft, publicationBase: { ...base, refresh: true } });
+        setFailure({ error: { kind: "sourceChanged" }, on: "update", review: reason.review });
+        return false;
+      }
       const error = errorOf(reason);
       // Taken down elsewhere (its page, /me, the phone): the board is no longer
       // public, and its row says so; Publish sends it out anew.
       if (what === "updated" && error.kind === "notFound") {
         keep(setPublished(latest(), null, null, now()));
-        markPublishedRevision(current.uid, null);
-      }
-      // Updated elsewhere since: nothing was written, the board keeps its
-      // changes, and the next Update, pressed after being told, goes over it.
-      if (what === "updated" && error.kind === "sourceChanged" && error.revision !== undefined) {
-        markRevisionToGoOver(current.uid, error.revision);
       }
       // A topic of one's own that a moderator turned down meanwhile is not
       // open any more: the board forgets it, and the next try goes without.
@@ -469,7 +490,7 @@ export function publicationActions(
     const was = latest();
     keep(was.rankingOf !== null ? setRanking(was, null, at) : setPublished(was, null, null, at));
     // Out again later, it is a new list: no revision of this one stands under it.
-    markPublishedRevision(was.uid, null);
+
     onPublished("unpublished", null);
     return true;
   };

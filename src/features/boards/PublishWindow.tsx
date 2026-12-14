@@ -52,8 +52,8 @@ import {
   type PublishFailure,
   type PublishingDeps,
 } from "./usePublication";
-import { runOf } from "./publicationRuns";
-import { revisionToGoOver } from "./publishedRevision";
+import { runOf, changeRun } from "./publicationRuns";
+import { UpdateComparison } from "./UpdateComparison";
 import "./boards.css";
 import "./publishing.css";
 import { cardLabel } from "../../lib/cardText";
@@ -62,6 +62,7 @@ export interface PublishWindowProps {
   board: Board;
   /** The board as it is right now, for a change made after a wait on the network. */
   latest: () => Board;
+  currentDraft?: () => Board | null;
   keep: (board: Board) => void;
   /** The sections as the site holds them, the person's own waiting ones among them. */
   sections: readonly Section[];
@@ -104,9 +105,6 @@ export interface PublishWindowProps {
 function failureOf(failure: PublishFailure, board: Board): string {
   if (failure.on === "takeDown") return strings.list.deleteFailed;
   if (failure.on === "update" && failure.error.kind === "notFound") return strings.new.listGone;
-  if (failure.on === "update" && failure.error.kind === "sourceChanged") {
-    return strings.new.updateChangedElsewhere;
-  }
   if (failure.ranking !== undefined) return rankingFailureText(failure.error, failure.ranking);
   if (failure.error.kind === "invalid" && failure.error.code === "TOPIC_UNAVAILABLE") {
     return strings.boards.topicUnavailable;
@@ -197,6 +195,7 @@ const NAME_INPUT = ".publish-window__input--name";
 export function PublishWindow({
   board,
   latest,
+  currentDraft,
   keep,
   sections,
   proposalHomes = {},
@@ -239,6 +238,7 @@ export function PublishWindow({
   const { busy, failure, rankInstead, setRankInstead, setFailure } = state;
   const { send, rankCopy, takeDown } = publicationActions(state, {
     latest,
+    currentDraft,
     keep,
     publishing,
     account,
@@ -470,16 +470,22 @@ export function PublishWindow({
     if (namingOpen) nameField.current?.focus();
   }, [namingOpen]);
 
-  // Refused because the list was updated on another device, the window says
-  // so for as long as its next Update would go over that version, after a
-  // reload too: that Update, pressed here, is the choice (QA З1, audit WB08).
-  const goesOver = board.publishedId !== null && revisionToGoOver(board.uid) !== null;
-  const said =
-    failure !== null
-      ? failureOf(failure, board)
-      : goesOver
-        ? strings.new.updateChangedElsewhere
-        : null;
+  const review = failure?.review;
+  const said = failure && !review ? failureOf(failure, board) : null;
+  const reviewFocus = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!review) return;
+    reviewFocus.current?.focus();
+    const key = state.key;
+    return () => {
+      // StrictMode remounts effects on an open dialog. Discard the review
+      // only once the dialog has actually been left.
+      queueMicrotask(() => {
+        if (!open.current && runOf(key).failure?.review === review)
+          changeRun(key, { failure: null });
+      });
+    };
+  }, [review, state.key]);
   const notes = (
     <>
       {signInNote !== null && me === null && <Alert>{signInNote}</Alert>}
@@ -530,7 +536,57 @@ export function PublishWindow({
     ) : null;
 
   let content: ReactNode;
-  if (coverStep && view !== "rank") {
+  if (review && review.account === uid) {
+    const unavailable = review.reason === "unavailable";
+    content = (
+      <>
+        {head(
+          unavailable
+            ? strings.new.checkFailed
+            : review.reason === "changed"
+              ? strings.new.changedTitle
+              : strings.new.reviewTitle,
+          unavailable
+            ? title
+            : review.reason === "changed"
+              ? strings.new.compareVersions
+              : strings.new.unknownVersion,
+        )}
+        {review.list && (
+          <UpdateComparison
+            review={review}
+            section={(value) => filedUnder(value, sections, uid, proposalHomes) ?? value}
+          />
+        )}
+        <div className="dialog__actions">
+          <button
+            type="button"
+            className="btn btn--outlined"
+            ref={reviewFocus}
+            onClick={() => {
+              setFailure(null);
+              onClose();
+            }}
+          >
+            {strings.propose.keepEditing}
+          </button>
+          <Button
+            variant="filled"
+            disabled={busyNow}
+            onClick={() => {
+              if (runOf(state.key).busy !== "idle" || runOf(state.key).failure?.review !== review)
+                return;
+              void send("updated", undefined, undefined, unavailable ? undefined : review).then(
+                closeOnce,
+              );
+            }}
+          >
+            {unavailable ? strings.boards.tryAgain : strings.new.replaceVersion}
+          </Button>
+        </div>
+      </>
+    );
+  } else if (coverStep && view !== "rank") {
     content = (
       <>
         <div className="publish-window__head">

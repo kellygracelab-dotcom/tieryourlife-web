@@ -45,7 +45,7 @@ import {
   markHouseRevision,
 } from "../features/boards/houseList";
 import { publishRequestOf } from "../features/boards/publish";
-import { markPublishedRevision } from "../features/boards/publishedRevision";
+
 import {
   noteReports,
   resetModeratorForTests,
@@ -78,14 +78,20 @@ const filmBoard = () => {
   return arrangeItems(b, [[ia!], [], [], [], []], 100);
 };
 
+const lastFilmsPublication = {
+  account: "me",
+  boardUid: "films",
+  listId: "L1",
+  revision: 1,
+  lineage: "previous-send",
+};
 let clock = 1000;
 const noPublishing: PublishingDeps = {
   publish: () => Promise.reject(new Error("no publishing here")),
   republish: () => Promise.reject(new Error("no publishing here")),
   unpublish: () => Promise.reject(new Error("no publishing here")),
   loadOriginal: () => Promise.reject(new Error("no lists here")),
-  // A server that says no revision: an Update is not checked, as before (audit WB08).
-  readRevision: () => Promise.resolve(undefined),
+  loadOwned: () => Promise.reject(new Error("no owner snapshot here")),
 };
 const member: Session["account"] = {
   kind: "signedIn",
@@ -1559,6 +1565,7 @@ describe("BoardPage: Publish beside Play", () => {
     expect(headerPublish()).toHaveTextContent("Publishing…");
     expect(headerPublish()).toHaveAttribute("aria-disabled", "true");
     await act(async () => answer({ id: "L1", topicId: null }));
+    await waitFor(() => expect(repository.get("films")?.publishedId).toBe("L1"));
     expect(publishing.publish).toHaveBeenCalledTimes(1);
     expect(repository.get("films")).toMatchObject({ publishedId: "L1" });
     expect(said()).toHaveTextContent(/^Your list is live/);
@@ -1603,6 +1610,7 @@ describe("BoardPage: Publish beside Play", () => {
       ...filmBoard(),
       category: "film_tv",
       publishedId: "L1",
+      publicationBase: lastFilmsPublication,
       publishedEditedAt: 50,
       authorName: "Danylo",
       awaitingApproval: true,
@@ -1627,6 +1635,7 @@ describe("BoardPage: Publish beside Play", () => {
       ...filmBoard(),
       category: "film_tv",
       publishedId: "L1",
+      publicationBase: lastFilmsPublication,
       publishedEditedAt: 50,
       authorName: "Danylo",
     });
@@ -1653,6 +1662,7 @@ describe("BoardPage: Publish beside Play", () => {
       ...filmBoard(),
       category: "film_tv",
       publishedId: "L1",
+      publicationBase: lastFilmsPublication,
       publishedEditedAt: 50,
       authorName: "Danylo",
       updateRefused: { reason: "Nudity on card 3", at: 60 },
@@ -1768,6 +1778,9 @@ describe("BoardPage: Publish beside Play", () => {
       repository.save(board);
       const request = publishRequestOf(board)!;
       const asItIs = {
+        id: "L1",
+        previewImages: [],
+        coverImageUrl: null,
         title: request.title,
         category: request.category,
         tiers: request.tiers,
@@ -1805,6 +1818,9 @@ describe("BoardPage: Publish beside Play", () => {
       repository.save(board);
       const request = publishRequestOf(board)!;
       const list = {
+        id: "L1",
+        previewImages: [],
+        coverImageUrl: null,
         title: "Older name",
         category: request.category,
         tiers: request.tiers,
@@ -1833,6 +1849,7 @@ describe("BoardPage: Publish beside Play", () => {
       ...filmBoard(),
       category: "film_tv",
       publishedId: "L1",
+      publicationBase: lastFilmsPublication,
       publishedEditedAt: 50,
       authorName: "Danylo",
     });
@@ -1867,6 +1884,7 @@ describe("BoardPage: Publish beside Play", () => {
       ...filmBoard(),
       category: "film_tv",
       publishedId: "L1",
+      publicationBase: lastFilmsPublication,
       publishedEditedAt: 50,
       authorName: "Danylo",
     });
@@ -1900,39 +1918,74 @@ describe("BoardPage: Publish beside Play", () => {
       ...filmBoard(),
       category: "film_tv",
       publishedId: "L1",
+      publicationBase: lastFilmsPublication,
       publishedEditedAt: 50,
       authorName: "Danylo",
     });
-    markPublishedRevision(filmBoard().uid, 1);
     const republish = vi
       .fn<PublishingDeps["republish"]>()
       .mockRejectedValueOnce(new ApiFailure({ kind: "sourceChanged", revision: 2 }))
       .mockResolvedValueOnce({ id: "L1", revision: 3 });
+    const remote = {
+      ...publishRequestOf(repository.get("films")!)!,
+      id: "L1",
+      mine: true,
+      revision: 2,
+      title: "From another device",
+      previewImages: [],
+    } as unknown as PublishedList;
+    const loadOwned = vi.fn(async () => remote);
     open(repository, "/b/films", {
-      publishing: { ...noPublishing, republish },
+      publishing: { ...noPublishing, republish, loadOwned },
       account: member,
     });
-    const elsewhere =
-      "This list may have been updated somewhere else since this browser last sent it.";
     await userEvent.click(headerPublish()!);
-    const window = await screen.findByRole("dialog");
-    expect(within(window).getByRole("alert")).toHaveTextContent(elsewhere);
-    expect(screen.queryByText("Couldn’t update. Your changes are safe here.")).toBeNull();
-    expect(republish).toHaveBeenCalledTimes(1);
-
-    // Closed and pressed again in the header: the window says it again, nothing is sent.
-    await userEvent.click(within(window).getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    const window = await screen.findByRole("dialog", { name: "The published list has changed" });
+    expect(within(window).getByText("From another device")).toBeVisible();
+    await userEvent.click(within(window).getByRole("button", { name: "Keep editing" }));
     await userEvent.click(headerPublish()!);
-    const again = await screen.findByRole("dialog");
-    expect(within(again).getByRole("alert")).toHaveTextContent(elsewhere);
+    const again = await screen.findByRole("dialog", { name: "The published list has changed" });
+    expect(loadOwned).toHaveBeenCalledTimes(2);
     expect(republish).toHaveBeenCalledTimes(1);
-
-    // The window's Update is the choice to put this board in that version's place.
-    await userEvent.click(within(again).getByRole("button", { name: "Update" }));
-    await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
-    expect(republish.mock.calls[1]?.[1]).toMatchObject({ baseRevision: 2 });
+    await userEvent.click(within(again).getByRole("button", { name: "Replace published version" }));
+    await waitFor(() => expect(republish.mock.calls[1]?.[1]).toMatchObject({ baseRevision: 2 }));
     expect(await screen.findByText("Updated in Community")).toBeInTheDocument();
+  });
+
+  it("does not attach a late Update receipt to a replaced draft from another tab, even before its storage event", async () => {
+    const store = memoryStore();
+    const repository = boardsRepository(store);
+    const board = {
+      ...filmBoard(),
+      category: "film_tv",
+      publishedId: "L1",
+      publishedEditedAt: 50,
+      publicationBase: lastFilmsPublication,
+    };
+    repository.save(board);
+    let finish: (answer: { id: string; revision: number }) => void = () => undefined;
+    const republish = vi.fn(
+      () =>
+        new Promise<{ id: string; revision: number }>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+    await userEvent.click(headerPublish()!);
+    await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
+    const secondTab = boardsRepository(store);
+    secondTab.save({
+      ...board,
+      title: "Private edits in tab B",
+      publicationBase: { ...lastFilmsPublication, lineage: "tab-B", revision: 9 },
+    });
+    await act(async () => finish({ id: "L1", revision: 2 }));
+    await waitFor(() => expect(headerPublish()).not.toHaveAttribute("aria-disabled", "true"));
+    expect(boardsRepository(store).get("films")).toMatchObject({
+      title: "Private edits in tab B",
+      publicationBase: { lineage: "tab-B", revision: 9 },
+    });
+    expect(screen.queryByText("Updated in Community")).toBeNull();
   });
 
   // Without a connection it tries three times, then waits for one, saying so
@@ -1944,6 +1997,7 @@ describe("BoardPage: Publish beside Play", () => {
       ...filmBoard(),
       category: "film_tv",
       publishedId: "L1",
+      publicationBase: lastFilmsPublication,
       publishedEditedAt: 50,
       authorName: "Danylo",
     });
@@ -2064,6 +2118,7 @@ describe("BoardPage: one's own list from its ⋮ menu", () => {
       ...filmBoard(),
       category: "film_tv",
       publishedId: "L1",
+      publicationBase: lastFilmsPublication,
       publishedEditedAt: 50,
       authorName: "Danylo",
     });
@@ -3225,7 +3280,7 @@ describe("BoardPage: usage statistics", () => {
     repository.save({ ...filmBoard(), category: "film_tv" });
     const publishing: PublishingDeps = {
       ...noPublishing,
-      publish: vi.fn(() => Promise.resolve({ id: "L1" })),
+      publish: vi.fn(() => Promise.resolve({ id: "L1", revision: 1 })),
       republish: vi.fn(() => Promise.resolve({ id: "L1", topicId: null })),
     };
     open(repository, "/b/films", { publishing, account: member });

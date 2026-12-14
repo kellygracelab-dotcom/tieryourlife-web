@@ -411,8 +411,15 @@ const tr: Translation = {
     failedCategory: "Bu bölüm artık liste kabul etmiyor. Bölüm alanından başka birini seçin.",
     publicationChanged:
       "Yayımlanan liste güncelleme sırasında değişti. Düzenlemelerin bu cihazda kayıtlı. Tekrar yayımlamayı dene.",
-    updateChangedElsewhere:
-      "Bu liste, bu tarayıcı onu en son gönderdiğinden beri başka bir yerde güncellenmiş olabilir. Düzenlemelerin burada duruyor: listenin yerine koymak için “Güncelle”ye tekrar bas ya da önce listeyi açıp bak.",
+    changedTitle: "Yayımlanan liste değişti",
+    reviewTitle: "Güncellemeni gözden geçir",
+    unknownVersion:
+      "Yayımlanan hangi sürümü düzenlediğini doğrulayamadık. Değişikliklerin hâlâ burada.",
+    compareVersions: "Yayımlanan listeyi değiştirmeden önce iki sürümü karşılaştır.",
+    checkFailed: "Yayımlanan liste kontrol edilemedi",
+    comparePublished: "Yayımlanan",
+    compareYours: "Değişikliklerin",
+    replaceVersion: "Yayımlanan sürümü değiştir",
     weeklyPublicationLimit:
       "Son 7 gün için yayın sınırına ulaştın. {date} itibarıyla yeni bir liste yayınlayabilirsin.",
     failedTooMany:

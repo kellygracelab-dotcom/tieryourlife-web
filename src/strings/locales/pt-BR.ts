@@ -424,8 +424,15 @@ const ptBR: Translation = {
     failedCategory: "Esta seção não aceita mais listas. Escolha outra em Seção.",
     publicationChanged:
       "A lista publicada mudou durante a atualização. Suas alterações estão salvas neste dispositivo. Tente publicar novamente.",
-    updateChangedElsewhere:
-      "Esta lista pode ter sido atualizada em outro lugar desde a última vez que este navegador a enviou. Suas alterações foram mantidas aqui: toque em “Atualizar” de novo para colocá-las no lugar da lista, ou abra a lista antes para vê-la.",
+    changedTitle: "A lista publicada mudou",
+    reviewTitle: "Revise a atualização",
+    unknownVersion:
+      "Não conseguimos identificar qual versão publicada você editou. Suas alterações continuam aqui.",
+    compareVersions: "Compare as duas versões antes de substituir a lista publicada.",
+    checkFailed: "Não foi possível verificar a lista publicada",
+    comparePublished: "Publicada",
+    compareYours: "Suas alterações",
+    replaceVersion: "Substituir a versão publicada",
     weeklyPublicationLimit:
       "Você atingiu o limite de publicações em 7 dias. Poderá publicar outra lista a partir de {date}.",
     failedTooMany:

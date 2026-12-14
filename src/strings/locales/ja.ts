@@ -413,8 +413,14 @@ const ja: Translation = {
       "このセクションには、もうリストを入れられません。「セクション」で別のものを選んでください。",
     publicationChanged:
       "更新中に公開リストが変更されました。編集内容はこの端末に保存されています。もう一度公開してください。",
-    updateChangedElsewhere:
-      "このブラウザーが前回送信してから、このリストは別の場所で更新された可能性があります。編集内容はここに残っています。もう一度「更新」を押すとリストが置き換わります。先にリストを開いて内容を確認することもできます。",
+    changedTitle: "公開済みのリストが変更されました",
+    reviewTitle: "更新内容を確認",
+    unknownVersion: "どの公開版を編集したか確認できませんでした。編集内容はここに残っています。",
+    compareVersions: "公開済みのリストを置き換える前に、両方の内容を比較してください。",
+    checkFailed: "公開済みのリストを確認できませんでした",
+    comparePublished: "公開版",
+    compareYours: "今回の更新",
+    replaceVersion: "公開版を置き換える",
     weeklyPublicationLimit:
       "直近7日間の公開上限に達しました。{date}から新しいリストを公開できます。",
     failedTooMany:

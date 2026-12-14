@@ -154,6 +154,8 @@ export interface Board {
   arrivedFrom: string | null;
   /** This device's: the edit time the published copy was sent at, so "behind" can be told. Never sent. */
   publishedEditedAt: number | null;
+  /** Device-local lineage of this draft. Never included in the account backup. */
+  publicationBase?: import("./publicationBase").PublicationBase;
   /** On this device only: the verified public URL for these local cover pictures and crops. */
   publishedCollage?: { key: string; url: string };
   /**
@@ -612,6 +614,7 @@ export const setPublished = (
   now: number,
 ): Board => ({
   ...unguessed(unheld(unawaited(unreviewed(board)))),
+  publicationBase: undefined,
   publishedId,
   rankingOf: null,
   authorName,

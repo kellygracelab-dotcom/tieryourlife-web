@@ -130,6 +130,8 @@ export const listAtHand = (id: string, asAccount = false): PublishedList | undef
  * word an admin could have saved since. Saving translations replaces them
  * whole, so a sheet opened on anything less would wipe the rest.
  */
+export const loadOwnedPublication = (id: string, action: AccountAction) =>
+  lists.loadList(api, id, action);
 export const loadListAsWritten = (id: string): Promise<PublishedList> => lists.loadList(api, id);
 
 /**

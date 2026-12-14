@@ -178,7 +178,7 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
 
   const boards: BoardsRepository = {
     all: () => (settled ? of(owner).all() : EMPTY),
-    get: (uid) => (settled ? of(owner).get(uid) : null),
+    get: (uid, refresh) => (settled ? of(owner).get(uid, refresh) : null),
     save: (board) => of(owner).save(board),
     saveAll: (all) => of(owner).saveAll(all),
     remove: (uid) => of(owner).remove(uid),

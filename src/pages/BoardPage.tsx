@@ -59,7 +59,7 @@ import {
   type OnPublished,
 } from "../features/boards/usePublication";
 import { runOf } from "../features/boards/publicationRuns";
-import { revisionToGoOver } from "../features/boards/publishedRevision";
+import { observePublication } from "../features/boards/publicationBase";
 import { noteRankingEdit } from "../features/boards/sourceRanking";
 import { RankedList } from "../features/boards/RankedList";
 import { filedUnder } from "../features/boards/sectionChoices";
@@ -434,6 +434,18 @@ function OpenBoard({
     [uid, madeAt, named, filed],
   );
   const board = stored ?? fresh;
+  // Keep the pre-edit snapshot with the private draft. A sync takeover creates
+  // a fresh lineage; another tab's receipt cannot advance this draft's base.
+  useEffect(() => {
+    if (me && house === null && stored?.publishedId) {
+      observePublication(
+        stored,
+        me,
+        () => repository.get(uid, true),
+        (next) => repository.save(next),
+      );
+    }
+  }, [me, house, stored, repository, uid]);
   // Once a board for the house is kept, this device remembers it as the house's.
   const houseListId = house?.listId ?? null;
   const toRemember = house !== null && remembered === null && stored !== null;
@@ -824,11 +836,13 @@ function OpenBoard({
               ? strings.boards.updatedAwaiting
               : what === "updateUnderReview"
                 ? strings.boards.updateUnderReview
-                : what === "updated"
-                  ? strings.boards.updatedInCommunity
-                  : what === "ranking"
-                    ? strings.boards.rankedShort
-                    : strings.boards.publishedShort;
+                : what === "current"
+                  ? strings.publishWindow.upToDate
+                  : what === "updated"
+                    ? strings.boards.updatedInCommunity
+                    : what === "ranking"
+                      ? strings.boards.rankedShort
+                      : strings.boards.publishedShort;
     // Pictures from other sites that could not be fetched or checked in time (QA S11).
     const lost = plural(strings.boards.picturesDropped, dropped);
     const text =
@@ -851,30 +865,21 @@ function OpenBoard({
   };
   // A house list never goes out under the person's name: it has none of this.
   const ownPublishing = house === null ? publishing : null;
+  const currentDraft = () => repository.get(uid, true);
   const publish = publicationActions(publication, {
     latest,
+    currentDraft,
     keep,
     publishing: ownPublishing,
     account,
     onPublished,
     now,
   });
-  // The header's button (Danylo's canvas, 16.11.2026): Update sends the
-  // changes at once in the background, the others open the Publish window. A
-  // press while a send is on its way does nothing: the button says it is busy
-  // (BRIEF, 1). Refused, Update is there again with one line and Try again;
-  // the window opens only where the refusal needs it (BRIEF, 4). A list
-  // updated on another device since is one: the window says so, and only its
-  // Update puts this board in that version's place, so neither Try again nor
-  // another press here goes over it unseen (QA З1, audit WB08).
+  // The primary action sends in the background. Only a verified conflict,
+  // unknown ancestry or an unreadable owner version needs the review dialog.
   const publishFromHeader = () => {
     if (runOf(publication.key).busy !== "idle") return;
-    if (
-      publishKind !== "update" ||
-      me === null ||
-      publishProblemsOf(latest()).length > 0 ||
-      revisionToGoOver(latest().uid) !== null
-    ) {
+    if (publishKind !== "update" || me === null || publishProblemsOf(latest()).length > 0) {
       openPublish();
       return;
     }
@@ -1459,6 +1464,7 @@ function OpenBoard({
           key={JSON.stringify(["publish", board.uid, me, publishStart])}
           board={board}
           latest={latest}
+          currentDraft={currentDraft}
           keep={keep}
           sections={sections}
           proposalHomes={homes}

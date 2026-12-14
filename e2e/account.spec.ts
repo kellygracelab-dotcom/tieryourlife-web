@@ -229,11 +229,108 @@ test("keeps local edits after PUBLICATION_CHANGED and retries the same publicati
   expect(account.published.get("L1")).toEqual(refusedBody);
 });
 
-// Updated on another device since this browser last sent it: the header says
-// what the Publish window says, and the board goes over that version only
-// from the window's Update, never from Try again or another press of the
-// header's Update, a reload between too (QA З1, audit WB08).
-test("says a list updated somewhere else as the Publish window does, and goes over it only from the window", async ({
+test("updates a synced film list in one click with verified catalogue art", async ({
+  page,
+  hasTouch,
+}) => {
+  const uid = "qa-films",
+    id = "qa-film-publication";
+  const originalUrl = "https://image.tmdb.org/t/p/w342/qa-dune.jpg";
+  const digest = Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(originalUrl)),
+    ).slice(0, 16),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
+  const picture = (path: string) =>
+    "https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/" +
+    encodeURIComponent(path) +
+    "?alt=media";
+  const local = picture("published/catalogue/w-" + digest);
+  const publicArt = picture(
+    "published/" + id + "/catalogue-w-" + digest + "_p_3250b2c8-c42f-43f7-886a-bc98dbcb7722",
+  );
+  const attribution = {
+    source: "tmdb",
+    id: "tmdb:movie:438631",
+    link: "https://www.themoviedb.org/movie/438631",
+    originalUrl,
+  };
+  const tier = { label: "S", caption: null, colorLight: "#B03A32", colorDark: "#F1948C" };
+  const title = "Films from the phone";
+  const body = {
+    title,
+    displayMode: "WRAP",
+    category: "film_tv",
+    publishedId: id,
+    authorName: "Danylo",
+    coverImageUrl: null,
+    coverImageUrls: [],
+    deletedAt: null,
+    tiers: [
+      { ...tier, uid: "s", position: 0, isPool: false },
+      { ...tier, uid: "pool", position: 1, isPool: true, label: "Unranked" },
+    ],
+    items: [
+      {
+        uid: "dune",
+        title: "Dune",
+        tierUid: "s",
+        position: 0,
+        source: "MANUAL",
+        imageUrl: local,
+        pictureId: null,
+        deletedAt: null,
+        credit: null,
+        attribution,
+      },
+    ],
+  };
+  const account = await signIn(page, {
+    boards: new Map([[uid, { uid, title, revision: 21, deleted: false, body }]]),
+  });
+  const remote = {
+    ...list,
+    id,
+    title,
+    authorUid: "me",
+    mine: true,
+    category: "film_tv",
+    coverImageUrl: null,
+    previewImages: [publicArt],
+    topicId: null,
+    basedOn: null,
+    tiers: [tier],
+    items: [{ title: "Dune", imageUrl: publicArt, tierIndex: 0, attribution }],
+    revision: 7,
+  };
+  account.published.set(id, { ...remote, boardUid: uid });
+  account.revisions.set(id, 7);
+  const writes: number[] = [];
+  await page.route("**/lists/" + id, async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: remote });
+    if (route.request().method() === "POST")
+      writes.push(route.request().postDataJSON().baseRevision);
+    return route.fallback();
+  });
+  await page.goto("/b");
+  await page
+    .getByRole("link", { name: new RegExp(title) })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await nameNewList(page, "Films edited here");
+  await page.reload();
+  await press(page.locator(".list-head .publish-button"), hasTouch);
+  await expect(page.locator(".snackbar")).toContainText("Updated in Community");
+  expect(writes).toEqual([7]);
+  expect(account.published.get(id)).toMatchObject({
+    title: "Films edited here",
+    items: [{ title: "Dune", imageUrl: local, attribution }],
+  });
+});
+
+test("compares the owner version again after close and reload, then replaces just the reviewed revision", async ({
   page,
   hasTouch,
 }) => {
@@ -245,42 +342,60 @@ test("says a list updated somewhere else as the Publish window does, and goes ov
   await press(publishing.getByRole("radio", { name: "Film & TV" }), hasTouch);
   await press(publishing.getByRole("button", { name: "Publish", exact: true }), hasTouch);
   await expect(page.locator(".snackbar")).toContainText("Your list is live");
-
   await moveTierAndShowRankedList(page, hasTouch);
-  await expect(header.locator(".publish-button__word")).toHaveText("Update");
-  const updates: { baseRevision?: number }[] = [];
+  const other = {
+    ...list,
+    ...account.published.get("L1")!,
+    id: "L1",
+    authorUid: "me",
+    mine: true,
+    title: "Films from the phone",
+    revision: 2,
+    previewImages: [],
+  };
+  const writes: number[] = [];
   await page.route("**/lists/L1", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: other });
     if (route.request().method() !== "POST") return route.fallback();
-    updates.push(route.request().postDataJSON() as { baseRevision?: number });
-    // The first Update meets the version another device sent: revision 2.
-    if (updates.length > 1) return route.fallback();
-    return route.fulfill({ status: 409, json: { code: "LIST_CHANGED", revision: 2 } });
+    const revision = route.request().postDataJSON().baseRevision;
+    writes.push(revision);
+    if (revision !== other.revision)
+      return route.fulfill({
+        status: 409,
+        json: { code: "LIST_CHANGED", revision: other.revision },
+      });
+    return route.fallback();
   });
-  const elsewhere =
-    "This list may have been updated somewhere else since this browser last sent it.";
-  const window = page.getByRole("dialog", { name: "Films of two devices" });
-
+  const review = page.getByRole("dialog", { name: "The published list has changed" });
   await press(header, hasTouch);
-  await expect(window.getByRole("alert")).toContainText(elsewhere);
-  await expect(page.getByText("Couldn’t update. Your changes are safe here.")).toHaveCount(0);
-  expect(updates).toEqual([expect.objectContaining({ baseRevision: 1 })]);
-
-  // Closed, the page loaded again, and Update pressed in the header: the window
-  // says it again, and nothing is sent.
-  await press(window.getByRole("button", { name: "Close" }), hasTouch);
-  await expect(window).toHaveCount(0);
+  await expect(review.getByText(other.title)).toBeVisible();
+  await expect(review.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  if (phoneHead(page)) {
+    await press(review.getByRole("button", { name: "Your update", exact: true }), hasTouch);
+    await expect(review.getByText("Films of two devices", { exact: true })).toBeVisible();
+  }
+  await shot(page, "publication-review-" + test.info().project.name);
+  expect(writes).toEqual([1]);
+  await press(review.getByRole("button", { name: "Keep editing" }), hasTouch);
   await page.reload();
   await expectRankedList(page, hasTouch);
+  other.title = "Another phone edit";
+  other.revision = 3;
   await press(header, hasTouch);
-  await expect(window.getByRole("alert")).toContainText(elsewhere);
-  expect(updates).toHaveLength(1);
-
-  // The window's Update is the choice: this board goes over revision 2.
-  await press(window.getByRole("button", { name: "Update", exact: true }), hasTouch);
+  await expect(review.getByText(other.title)).toBeVisible();
+  expect(writes).toEqual([1]);
+  other.title = "Changed while comparing";
+  other.revision = 4;
+  await press(review.getByRole("button", { name: "Replace published version" }), hasTouch);
+  await expect(review.getByText(other.title)).toBeVisible();
+  expect(writes).toEqual([1, 3]);
+  await press(review.getByRole("button", { name: "Replace published version" }), hasTouch);
   await expect(page.locator(".snackbar")).toContainText("Updated");
-  expect(updates).toHaveLength(2);
-  expect(updates[1]).toMatchObject({ baseRevision: 2, title: "Films of two devices" });
-  expect(account.published.get("L1")).toEqual(updates[1]);
+  expect(writes).toEqual([1, 3, 4]);
+  expect(account.published.get("L1")).toMatchObject({
+    baseRevision: 4,
+    title: "Films of two devices",
+  });
 });
 
 test("shows the people followed, unfollows from Manage, and brings a row back when that failed", async ({
