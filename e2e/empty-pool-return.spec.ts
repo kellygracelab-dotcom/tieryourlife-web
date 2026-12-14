@@ -61,12 +61,29 @@ test("the first card from S can pause at the empty tray and drop without scrolli
   const edge = (await tray.boundingBox())!;
   const lip = Math.round(edge.y - 4),
     inside = Math.round(edge.y + edge.height / 2);
+  // The board scrolls a few pixels a frame while the finger crosses the band above
+  // the tray, and each move here reaches the page some frames late, more on a busy
+  // machine (CI 14.12: 91 and 101 px, 68 on an idle one; 90-135 px under CPU
+  // throttling). So the approach is judged per frame the page drew while it lasted:
+  // 85 px over the 60 frames it takes on an idle machine, as before.
+  const frames = () => page.evaluate(() => (window as { tylFrames?: number }).tylFrames ?? 0);
+  await page.evaluate(() => {
+    const counted = window as { tylFrames?: number };
+    counted.tylFrames = 0;
+    const tick = () => {
+      counted.tylFrames! += 1;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   const start = await scroll();
+  const firstFrame = await frames();
   await travel(y + 9, lip);
   const atLip = await scroll();
+  const approach = (await frames()) - firstFrame;
   await page.waitForTimeout(850);
   expect(await scroll()).toBe(atLip);
-  expect(atLip - start).toBeLessThan(85);
+  expect((atLip - start) / approach).toBeLessThan(85 / 60);
   await expect(tray).toContainText("Back to Cards left");
   await travel(lip, inside);
   await expect(tray).toContainText("Release here");
@@ -86,7 +103,7 @@ test("the first card from S can pause at the empty tray and drop without scrolli
   await page.screenshot({ path: info.outputPath("after-return.png") });
   await info.attach("scroll positions", {
     contentType: "application/json",
-    body: JSON.stringify({ start, atLip, inside: insideY, end: await scroll() }),
+    body: JSON.stringify({ start, atLip, approach, inside: insideY, end: await scroll() }),
   });
 });
 test("an ordinary swipe scrolls and a held card can scroll to another tier or cancel", async ({
