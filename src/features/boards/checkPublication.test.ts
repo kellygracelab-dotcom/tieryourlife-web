@@ -128,6 +128,38 @@ describe("owner snapshot and guarded Update", () => {
       ),
     ).toBe(true);
   });
+  it("preserves a synced list's unknown topic only for a same-category update without a topic instruction", async () => {
+    const { request, list } = await fixture();
+    const { topicId: _privateSyncOmits, ...synced } = request;
+    const captured = captureBase(synced, action.uid, boardUid, listId);
+    const base = { ...captured.base, digest: await captured.done };
+    const load = vi.fn(async () => list);
+    const write = vi.fn(async () => ({ id: listId, revision: 8 }));
+    const options = { id: listId, base, action, active: () => true, load, write };
+    const moved = { ...synced, items: synced.items.map((c) => ({ ...c, tierIndex: null })) };
+    await checkedUpdate({ ...options, outgoing: moved });
+    expect(write).toHaveBeenCalledExactlyOnceWith({ ...moved, baseRevision: 7 });
+    write.mockClear();
+    for (const edit of [
+      { category: "games" },
+      { topicId: "new-topic" },
+      { noTopic: true },
+      { newTopic: "New" },
+    ]) {
+      await expect(
+        checkedUpdate({ ...options, outgoing: { ...moved, ...edit } }),
+      ).rejects.toMatchObject({ review: { reason: "unknown" } });
+    }
+    await expect(
+      checkedUpdate({
+        ...options,
+        outgoing: moved,
+        load: async () => ({ ...list, items: [...list.items].reverse() }),
+      }),
+    ).rejects.toMatchObject({ review: { reason: "unknown" } });
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("keeps a constant-size publication proof for 2,000 pictured cards", async () => {
     const { request } = await fixture();
     const large = {

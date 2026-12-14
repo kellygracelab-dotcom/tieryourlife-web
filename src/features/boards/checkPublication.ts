@@ -5,6 +5,7 @@ import { isOwnList, type UpdateRefusal, type PublishedList } from "../../api/typ
 import {
   matchesPublication,
   baseDigest,
+  comparesTopic,
   draftDigest,
   ownerDigest,
   type PublicationBase,
@@ -87,7 +88,11 @@ export async function checkedUpdate({
         };
       }
       const expected = await expectedDigest;
-      if (allowBase && expected && expected === (await ownerDigest(list, true)))
+      const preservesTopic =
+        base?.implicitTopicCategory === outgoing.category &&
+        outgoing.category === list.category &&
+        !comparesTopic(outgoing);
+      if (allowBase && expected && expected === (await ownerDigest(list, !preservesTopic)))
         return list.revision!;
     } catch {
       stop();

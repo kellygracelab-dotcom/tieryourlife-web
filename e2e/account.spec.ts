@@ -298,7 +298,7 @@ test("updates a synced film list in one click with verified catalogue art", asyn
     category: "film_tv",
     coverImageUrl: null,
     previewImages: [publicArt],
-    topicId: null,
+    topicId: "cinema",
     basedOn: null,
     tiers: [tier],
     items: [{ title: "Dune", imageUrl: publicArt, tierIndex: 0, attribution }],
@@ -306,6 +306,9 @@ test("updates a synced film list in one click with verified catalogue art", asyn
   };
   account.published.set(id, { ...remote, boardUid: uid });
   account.revisions.set(id, 7);
+  await page.route("**/img/*/published/catalogue/**", (route) =>
+    route.fulfill({ contentType: "image/png", body: PIXEL }),
+  );
   const writes: number[] = [];
   await page.route("**/lists/" + id, async (route) => {
     if (route.request().method() === "GET") return route.fulfill({ json: remote });

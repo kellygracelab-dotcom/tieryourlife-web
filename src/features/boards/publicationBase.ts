@@ -14,6 +14,8 @@ export interface PublicationBase {
   lineage: string;
   revision?: number;
   refresh?: true;
+  /** The private backup did not name a topic. Proxy preserves it for a same-section update with no topic instruction. */
+  implicitTopicCategory?: string;
   digest?: string;
 }
 
@@ -38,6 +40,9 @@ export function readPublicationBase(
       listId,
       lineage: b.lineage,
       revision: revisionOf(b.revision),
+      ...(typeof b.implicitTopicCategory === "string"
+        ? { implicitTopicCategory: b.implicitTopicCategory }
+        : {}),
       ...(b.refresh === true ? { refresh: true } : {}),
       ...(typeof b.digest === "string" && /^[a-f0-9]{64}$/.test(b.digest)
         ? { digest: b.digest }
@@ -223,6 +228,7 @@ export function captureBase(
     listId,
     lineage,
     revision,
+    ...(!comparesTopic(request) ? { implicitTopicCategory: request.category } : {}),
   };
   const done = publicationDigest(request, listId, true).catch(() => undefined);
   hashing.set(lineage, done);
