@@ -2714,7 +2714,6 @@ const ar: Translation = {
     tiersChanged: "تغيّرت المستويات",
     differences: "الاختلافات",
     wholeList: "القائمة كاملة",
-    tierSame: "{cards}، بلا اختلافات",
     from: "من {tier}",
     more: "و{n} أخرى",
     showAll: "عرض الكل",
@@ -2729,8 +2728,6 @@ const ar: Translation = {
     changedAgain: "تغيّرت مرة أخرى للتو. ألقِ نظرة ثانية.",
     unknownTitle: "قارن قبل التحديث",
     unknownBody: "لا نعرف إن كانت القائمة المنشورة قد تغيّرت. قارنها بقائمتك أولًا.",
-    checkFailed: "تعذّر التحقق من القائمة. تغييراتك محفوظة.",
-    tryAgain: "حاول مرة أخرى",
   },
 };
 

@@ -2263,7 +2263,6 @@ const de: Translation = {
     tiersChanged: "Stufen geändert",
     differences: "Unterschiede",
     wholeList: "Ganze Liste",
-    tierSame: "{cards}, keine Unterschiede",
     from: "aus {tier}",
     more: "und {n} weitere",
     showAll: "Alle anzeigen",
@@ -2280,8 +2279,6 @@ const de: Translation = {
     unknownTitle: "Erst vergleichen, dann aktualisieren",
     unknownBody:
       "Wir wissen nicht, ob sich die veröffentlichte Liste geändert hat. Vergleiche sie zuerst mit deiner.",
-    checkFailed: "Die Liste konnte nicht geprüft werden. Deine Änderungen sind sicher.",
-    tryAgain: "Erneut versuchen",
   },
 };
 

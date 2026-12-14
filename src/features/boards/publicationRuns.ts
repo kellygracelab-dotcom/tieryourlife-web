@@ -4,6 +4,7 @@ import type { ApiError } from "../../api/errors";
 import { errorOf } from "../../api/errors";
 import type { PublishRequest } from "../../api/lists";
 import type { PublishedList } from "../../api/types";
+import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 
 /**
  * Publish and Update run in the background (Designer's decision, Danylo's yes
@@ -61,7 +62,8 @@ export interface Run {
   /**
    * An Update met a published list that says something else, and the person
    * has not sent over it yet: the button's dot says so, in the comparison
-   * window's title, until an Update goes through. This tab's only, never on the disk.
+   * window's title, until an Update goes through. Its look and words are
+   * kept on the disk too (`elsewhereOf`), never a choice.
    */
   changedElsewhere: CompareKind | null;
   /** The comparison window, open on what the last Update met; null when closed. */
@@ -115,8 +117,82 @@ const told = () => {
 
 export const runOf = (key: string): Run => runs.get(key) ?? IDLE;
 
+/**
+ * Where the yellow dot of a list changed somewhere else is kept across
+ * reloads, by the board and the account (QA 14.12, H6): its look and its
+ * words only. Nothing in it lets an Update through: the next one asks the
+ * server again. It holds for the list and the version the board stood on
+ * when the server said so; an Update or Up to date, a takedown, or the
+ * board's version moving on (another tab or device sent it) ends it.
+ */
+export const ELSEWHERE_KEY = "tyl:changedElsewhere";
+
+interface Elsewhere {
+  kind: CompareKind;
+  listId: string;
+  revision: number | null;
+}
+
+function elsewhereKept(store: KeyValueStore): Record<string, Elsewhere> {
+  try {
+    const parsed: unknown = JSON.parse(store.read(ELSEWHERE_KEY) ?? "{}");
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>).filter(
+        (entry): entry is [string, Elsewhere] => {
+          const mark = entry[1] as Partial<Elsewhere> | null;
+          return (
+            mark !== null &&
+            typeof mark === "object" &&
+            (mark.kind === "conflict" || mark.kind === "baseUnknown") &&
+            typeof mark.listId === "string" &&
+            (mark.revision === null || Number.isSafeInteger(mark.revision))
+          );
+        },
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** The server said the list of the run `key` changed somewhere else: kept for the next visit. */
+export function markElsewhere(
+  key: string,
+  mark: Elsewhere,
+  store: KeyValueStore = localStorageStore,
+): void {
+  store.write(ELSEWHERE_KEY, JSON.stringify({ ...elsewhereKept(store), [key]: mark }));
+}
+
+function forgetElsewhere(key: string, store: KeyValueStore = localStorageStore): void {
+  const { [key]: was, ...rest } = elsewhereKept(store);
+  if (was === undefined) return;
+  if (Object.keys(rest).length === 0) store.remove(ELSEWHERE_KEY);
+  else store.write(ELSEWHERE_KEY, JSON.stringify(rest));
+}
+
+/**
+ * What an earlier visit was told of the list of the run `key`, for the board
+ * out as `listId` and standing on `revision` now; null when nothing, or
+ * when it was told of another list or version.
+ */
+export function elsewhereOf(
+  key: string,
+  listId: string | null,
+  revision: number | null,
+  store: KeyValueStore = localStorageStore,
+): CompareKind | null {
+  if (listId === null) return null;
+  const mark = elsewhereKept(store)[key];
+  return mark !== undefined && mark.listId === listId && mark.revision === revision
+    ? mark.kind
+    : null;
+}
+
 /** Changes the run of `key`; one with nothing left to say is forgotten. */
 export function changeRun(key: string, part: Partial<Run>): void {
+  if (part.changedElsewhere === null) forgetElsewhere(key);
   const next = { ...runOf(key), ...part };
   if (next.busy === "idle") next.waiting = false;
   if (

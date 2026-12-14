@@ -3,6 +3,10 @@ import { ApiFailure } from "../../api/errors";
 import {
   beginRun,
   cancelRun,
+  changeRun,
+  ELSEWHERE_KEY,
+  elsewhereOf,
+  markElsewhere,
   endRun,
   onItsWay,
   passing,
@@ -106,5 +110,40 @@ describe("publication runs", () => {
     expect(runOf("b1:me").busy).toBe("updating");
     endRun("b1:me", next);
     expect(runOf("b1:me").busy).toBe("idle");
+  });
+
+  // QA 14.12, H6: the yellow dot after Keep editing, kept across a reload: its look only.
+  describe("a list changed somewhere else", () => {
+    it("is remembered for the list and the version the board stood on, and nothing else", () => {
+      markElsewhere("films:me", { kind: "conflict", listId: "L1", revision: 3 });
+      expect(elsewhereOf("films:me", "L1", 3)).toBe("conflict");
+      // Another list, another version, another account or board, a private board: nothing.
+      expect(elsewhereOf("films:me", "L2", 3)).toBeNull();
+      expect(elsewhereOf("films:me", "L1", 4)).toBeNull();
+      expect(elsewhereOf("films:me", "L1", null)).toBeNull();
+      expect(elsewhereOf("films:other", "L1", 3)).toBeNull();
+      expect(elsewhereOf("films:me", null, 3)).toBeNull();
+    });
+
+    it("is forgotten once the run says the list is no longer changed elsewhere", () => {
+      markElsewhere("films:me", { kind: "baseUnknown", listId: "L1", revision: null });
+      markElsewhere("other:me", { kind: "conflict", listId: "L2", revision: 1 });
+      expect(elsewhereOf("films:me", "L1", null)).toBe("baseUnknown");
+      changeRun("films:me", { done: "updated", changedElsewhere: null });
+      expect(elsewhereOf("films:me", "L1", null)).toBeNull();
+      expect(elsewhereOf("other:me", "L2", 1)).toBe("conflict");
+      changeRun("other:me", { changedElsewhere: null });
+      expect(window.localStorage.getItem(ELSEWHERE_KEY)).toBeNull();
+    });
+
+    it("reads nothing from a broken record", () => {
+      window.localStorage.setItem(ELSEWHERE_KEY, "{not json");
+      expect(elsewhereOf("films:me", "L1", 3)).toBeNull();
+      window.localStorage.setItem(
+        ELSEWHERE_KEY,
+        JSON.stringify({ "films:me": { kind: "yes", listId: "L1", revision: 3 } }),
+      );
+      expect(elsewhereOf("films:me", "L1", 3)).toBeNull();
+    });
   });
 });

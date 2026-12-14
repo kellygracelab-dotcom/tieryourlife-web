@@ -45,6 +45,7 @@ import {
   markHouseRevision,
 } from "../features/boards/houseList";
 import { publishRequestOf } from "../features/boards/publish";
+import { resetRunsForTests } from "../features/boards/publicationRuns";
 
 import {
   noteReports,
@@ -2062,6 +2063,111 @@ describe("BoardPage: Publish beside Play", () => {
       expect(await screen.findByRole("dialog")).toBeInTheDocument();
       expect(republish).toHaveBeenCalledTimes(2);
       expect(republish.mock.calls[1]?.[1]).toMatchObject({ baseRevision: 3 });
+    });
+
+    // Designer's BRIEF 2 after QA 14.12 (H7): rows of "no differences" pushed the difference down.
+    it("shows only the tiers that differ, never an empty one, and every tier with cards in the whole list", async () => {
+      const base = filmBoard();
+      const [ex, witch] = liveItems(base).map((item) => item.uid);
+      const board = outBoard({
+        items: arrangeItems(base, [[ex!], [witch!], [], [], []], 100).items,
+      });
+      // The list without Climax: the cards left differ, S and A do not, B to D are empty.
+      const request = publishRequestOf(board)!;
+      const list = {
+        id: "L1",
+        title: request.title,
+        category: request.category,
+        coverImageUrl: null,
+        tiers: request.tiers,
+        items: request.items
+          .filter((item) => item.title !== "Climax")
+          .map((item) => ({
+            title: item.title,
+            imageUrl: item.imageUrl,
+            tierIndex: item.tierIndex,
+          })),
+        revision: 5,
+      } as unknown as PublishedList;
+      const repository = boardsRepository(memoryStore());
+      repository.save(board);
+      const republish = vi.fn<PublishingDeps["republish"]>(() =>
+        Promise.reject(refused("conflict", list)),
+      );
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      await userEvent.click(headerPublish()!);
+      const window = await screen.findByRole("dialog");
+      const tiersIn = (name: string) =>
+        [
+          ...within(window)
+            .getByRole("region", { name })
+            .querySelectorAll(".compare__row .compare__tier"),
+        ].map((label) => label.textContent);
+      expect(within(window).queryByText(/no differences/)).toBeNull();
+      expect(tiersIn("Yours")).toEqual(["Cards left"]);
+      expect(tiersIn("Published")).toEqual([]);
+      // Filter chips, as on Android (Designer, 14.12): Differences on by default, filled
+      // with a check; Whole list outlined; pressing it moves the fill and the check.
+      const differences = within(window).getByRole("button", { name: "Differences" });
+      const wholeList = within(window).getByRole("button", { name: "Whole list" });
+      expect(differences.parentElement).toHaveAttribute("role", "group");
+      expect(differences).toHaveAttribute("aria-pressed", "true");
+      expect(differences).toHaveClass("chip", "chip--selected");
+      expect(differences.querySelector(".chip__icon")).toHaveTextContent("check");
+      expect(wholeList).toHaveAttribute("aria-pressed", "false");
+      expect(wholeList).not.toHaveClass("chip--selected");
+      expect(wholeList.querySelector(".chip__icon")).toBeNull();
+      await userEvent.click(wholeList);
+      expect(wholeList).toHaveAttribute("aria-pressed", "true");
+      expect(wholeList).toHaveClass("chip--selected");
+      expect(wholeList.querySelector(".chip__icon")).toHaveTextContent("check");
+      expect(differences).toHaveAttribute("aria-pressed", "false");
+      expect(differences.querySelector(".chip__icon")).toBeNull();
+      expect(tiersIn("Yours")).toEqual(["S", "A", "Cards left"]);
+      // Nothing left over in the published list: no row for it there.
+      expect(tiersIn("Published")).toEqual(["S", "A"]);
+    });
+
+    // QA 14.12, H6: after a reload the dot was an ordinary one, its words gone.
+    it("keeps the dot and its words across a reload, lets nothing through for it, and drops it at the next answer", async () => {
+      const board = outBoard();
+      const repository = boardsRepository(memoryStore());
+      repository.save(board);
+      const republish = vi
+        .fn<PublishingDeps["republish"]>()
+        .mockRejectedValueOnce(refused("baseUnknown", theirs(board, 5)))
+        .mockResolvedValueOnce({ id: "L1", revision: 5, outcome: "unchanged" });
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      await userEvent.click(headerPublish()!);
+      const window = await screen.findByRole("dialog", { name: "Compare before you update" });
+      await userEvent.click(within(window).getByRole("button", { name: "Keep editing" }));
+
+      // A reload: this tab's runs are gone, the browser's storage is not.
+      cleanup();
+      resetRunsForTests();
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      expect(compare()).toBeNull();
+      expect(headerPublish()).toHaveAttribute("title", "Compare before you update");
+      expect(headerPublish()!.querySelector(".publish-button__dot--elsewhere")).not.toBeNull();
+
+      // The board's version moved on elsewhere: what was said is about an older one.
+      cleanup();
+      resetRunsForTests();
+      repository.save({ ...repository.get("films")!, publishedRevision: 4 });
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      expect(headerPublish()).not.toHaveAttribute("title");
+      expect(headerPublish()!.querySelector(".publish-button__dot--elsewhere")).toBeNull();
+      repository.save({ ...repository.get("films")!, publishedRevision: 3 });
+      await waitFor(() =>
+        expect(headerPublish()).toHaveAttribute("title", "Compare before you update"),
+      );
+
+      // The next Update asks the server on the version the board stands on, not over anything.
+      await userEvent.click(headerPublish()!);
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
+      expect(republish.mock.calls[1]?.[1]).toMatchObject({ baseRevision: 3 });
+      await waitFor(() => expect(repository.get("films")!.publishedRevision).toBe(5));
+      expect(globalThis.localStorage.getItem("tyl:changedElsewhere")).toBeNull();
     });
 
     it("replaces the published version with the same body over the version shown, a key of its own, and closes on Updated", async () => {

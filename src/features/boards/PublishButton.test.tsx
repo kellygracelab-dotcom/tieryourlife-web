@@ -123,4 +123,18 @@ describe("PublishButton", () => {
       "Still updating — you can keep going",
     );
   });
+
+  // QA 14.12, H8: another tab's answer made the board look published while this Update went on.
+  it("says Updating… for an Update on its way, whatever the board looks like meanwhile", () => {
+    const { rerender } = render(
+      <PublishButton kind="published" main={false} busy updating onClick={() => undefined} />,
+    );
+    expect(screen.getByRole("button", { name: "Updating…" })).toBeInTheDocument();
+    rerender(<PublishButton kind="update" main={false} busy updating onClick={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Updating…" })).toBeInTheDocument();
+    rerender(
+      <PublishButton kind="publish" main={false} busy updating={false} onClick={() => undefined} />,
+    );
+    expect(screen.getByRole("button", { name: "Publishing…" })).toBeInTheDocument();
+  });
 });

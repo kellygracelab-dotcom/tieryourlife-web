@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { shownLight } from "../../lib/tierColour";
 import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
+import { Chip } from "../../ui/Chip";
 import { Icon } from "../../ui/Icon";
 import { Spinner } from "../../ui/Spinner";
 import { useModal } from "../../ui/useModal";
@@ -112,17 +113,21 @@ export function CompareWindow({
         {which === "published" ? list.publishedTitle : list.yoursTitle}
       </p>
       <ol className="compare__rows">
-        {list.rows.map((row) => (
-          <RowView
-            key={row.index ?? "pool"}
-            row={row}
-            side={which}
-            list={list}
-            whole={whole}
-            open={open.has(`${which}:${row.index ?? "pool"}`)}
-            onShowAll={() => setOpen((was) => new Set([...was, `${which}:${row.index ?? "pool"}`]))}
-          />
-        ))}
+        {list.rows
+          .filter((row) => rowShown(row, which, whole))
+          .map((row) => (
+            <RowView
+              key={row.index ?? "pool"}
+              row={row}
+              side={which}
+              list={list}
+              whole={whole}
+              open={open.has(`${which}:${row.index ?? "pool"}`)}
+              onShowAll={() =>
+                setOpen((was) => new Set([...was, `${which}:${row.index ?? "pool"}`]))
+              }
+            />
+          ))}
       </ol>
     </section>
   );
@@ -160,15 +165,7 @@ export function CompareWindow({
             <>
               <div className="compare__summary">
                 <Chips list={comparison} />
-                {!phone && (
-                  <ViewSwitch
-                    label={title}
-                    first={strings.updateFlow.differences}
-                    second={strings.updateFlow.wholeList}
-                    second_on={whole}
-                    onChange={setWhole}
-                  />
-                )}
+                {!phone && <ViewChips label={title} whole={whole} onChange={setWhole} />}
               </div>
               {phone && (
                 <ViewSwitch
@@ -277,7 +274,43 @@ function Chips({ list }: { list: ListComparison }) {
   );
 }
 
-/** Two choices, one of them on: Differences or Whole list; on a phone, Published or Yours. */
+/**
+ * Differences or Whole list, as filter chips (Designer, 14.12, as on
+ * Android): the one on filled with a check, the other outlined; Differences
+ * first and on by default. Each says whether it is pressed.
+ */
+function ViewChips({
+  label,
+  whole,
+  onChange,
+}: {
+  label: string;
+  whole: boolean;
+  onChange: (whole: boolean) => void;
+}) {
+  return (
+    <div className="compare__views" role="group" aria-label={label}>
+      <Chip
+        className="compare__view"
+        selected={!whole}
+        icon={whole ? undefined : "check"}
+        onClick={() => onChange(false)}
+      >
+        {strings.updateFlow.differences}
+      </Chip>
+      <Chip
+        className="compare__view"
+        selected={whole}
+        icon={whole ? "check" : undefined}
+        onClick={() => onChange(true)}
+      >
+        {strings.updateFlow.wholeList}
+      </Chip>
+    </div>
+  );
+}
+
+/** Two choices, one of them on: on a phone, Published or Yours. */
 function ViewSwitch({
   label,
   first,
@@ -321,6 +354,17 @@ function tierName(list: ListComparison, side: Side, index: number | null | undef
   return tier?.label ?? "";
 }
 
+/**
+ * A tier drawn on `side` (Designer's BRIEF 2, 14.12 after QA): one with no
+ * cards there never, in any mode; in Differences only one that differs, so
+ * the first difference is at the top, on a phone too.
+ */
+function rowShown(row: ComparedRow, side: Side, whole: boolean): boolean {
+  const tier = side === "published" ? row.published : row.yours;
+  if (tier === null || tier.cards.length === 0) return false;
+  return whole || row.changed;
+}
+
 function RowView({
   row,
   side,
@@ -337,17 +381,8 @@ function RowView({
   onShowAll: () => void;
 }) {
   const tier = side === "published" ? row.published : row.yours;
-  if (tier === null) return <li className="compare__row compare__row--none" aria-hidden="true" />;
-  const label = <TierLabel tier={tier} small={!row.changed && !whole} />;
-  const count = plural(strings.boards.cards, tier.cards.length);
-  if (!row.changed && !whole) {
-    return (
-      <li className="compare__row compare__row--same">
-        {label}
-        <span className="compare__same">{fill(strings.updateFlow.tierSame, { cards: count })}</span>
-      </li>
-    );
-  }
+  if (tier === null) return null;
+  const label = <TierLabel tier={tier} />;
   const cap = whole ? WHOLE_SHOWN : DIFFERENCES_SHOWN;
   let shown: readonly ComparedCard[] = tier.cards;
   if (!open && tier.cards.length > cap) {
@@ -380,13 +415,13 @@ function RowView({
   );
 }
 
-function TierLabel({ tier, small }: { tier: ComparedTier; small: boolean }) {
+function TierLabel({ tier }: { tier: ComparedTier }) {
   if (tier.isPool) {
     return <span className="compare__tier compare__tier--pool">{strings.boards.cardsLeft}</span>;
   }
   return (
     <span
-      className={small ? "compare__tier compare__tier--small band" : "compare__tier band"}
+      className="compare__tier band"
       style={
         {
           "--band-light": shownLight(tier.colorLight),

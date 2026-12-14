@@ -395,6 +395,12 @@ test("compares with another device's version, and replaces it only by choice, ov
   await expect(window.getByText("1 removed")).toBeVisible();
   await expect(window.getByText("Title changed")).toBeVisible();
   await expect(window.getByText("Tiers changed")).toBeVisible();
+  // Differences shows the tiers that differ alone, and no tier without cards
+  // (Designer's BRIEF 2 after QA 14.12, H7).
+  await expect(window.getByText(/no differences/)).toHaveCount(0);
+  await expect(
+    window.locator(".compare__row").filter({ hasNot: page.locator(".compare__card") }),
+  ).toHaveCount(0);
   if (hasTouch) {
     // One column at a time on a phone, Published first.
     await expect(window.getByRole("region", { name: "Published" })).toBeVisible();
@@ -404,6 +410,17 @@ test("compares with another device's version, and replaces it only by choice, ov
   } else {
     await expect(window.getByRole("region", { name: "Published" })).toBeVisible();
     await expect(window.getByRole("region", { name: "Yours" })).toBeVisible();
+    // Filter chips (Designer, 14.12): Differences on, with its check; Whole list moves both.
+    const differences = window.getByRole("button", { name: "Differences" });
+    const wholeList = window.getByRole("button", { name: "Whole list" });
+    await expect(differences).toHaveAttribute("aria-pressed", "true");
+    await expect(differences.locator(".chip__icon")).toHaveCount(1);
+    await expect(wholeList.locator(".chip__icon")).toHaveCount(0);
+    await wholeList.click();
+    await expect(wholeList).toHaveAttribute("aria-pressed", "true");
+    await expect(wholeList.locator(".chip__icon")).toHaveCount(1);
+    await expect(differences.locator(".chip__icon")).toHaveCount(0);
+    await differences.click();
   }
   expect(server.writes).toBe(0);
 
@@ -443,6 +460,9 @@ test("lets the comparison go with nothing allowed, and asks again on the next Up
   await page.reload();
   await expect(word(page)).toHaveText("Update");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The dot and its words stay after a reload (QA 14.12, H6); nothing is allowed by them.
+  await expect(header(page)).toHaveAttribute("title", "This list was changed somewhere else");
+  await expect(header(page).locator(".publish-button__dot--elsewhere")).toHaveCount(1);
   await press(header(page), hasTouch);
   await expect(window).toBeVisible();
   expect(server.posts.map((post) => post.baseRevision)).toEqual([3, 3]);
@@ -473,6 +493,51 @@ test("lets a second tab stand on the version the first one sent", async ({ page,
   await expect(second.getByRole("dialog")).toHaveCount(0);
   expect(server.posts.at(-1)).toMatchObject({ baseRevision: 4 });
   expect(server.writes).toBe(2);
+});
+
+// QA 14.12, H8: both tabs pressed at once; the first one's button said Publishing… for a moment.
+test("says Updating… all the way while another tab's Update of the same board lands first", async ({
+  page,
+  hasTouch,
+}) => {
+  const { server, account, routeTab } = await openBoard(page, CARDS);
+  const second = await page.context().newPage();
+  await stubEverything(second);
+  await sameAccountIn(second, account);
+  await routeTab(second);
+  await second.goto("/b/k1");
+  await expect(second.getByRole("heading", { level: 1 })).toHaveText("Films of two devices");
+  await edit(page);
+  await expect(word(second)).toHaveText("Update");
+
+  // The first tab's Update is held at the server until the second one's is answered.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let first = true;
+  server.before = async () => {
+    if (!first) return false;
+    first = false;
+    await held;
+    return false;
+  };
+  await page.bringToFront();
+  await press(header(page), hasTouch);
+  await expect(word(page)).toHaveText("Updating…");
+  await second.bringToFront();
+  await press(header(second), hasTouch);
+  await expect(word(second)).toHaveText("Updated");
+  expect(server.writes).toBe(1);
+  // The board here looks published now; the button still says what it does.
+  await page.bringToFront();
+  await page.waitForTimeout(1000);
+  await expect(word(page)).toHaveText("Updating…");
+  release();
+  await expect(word(page)).not.toHaveText("Updating…");
+  await expect(word(page)).not.toHaveText("Publishing…");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(server.writes).toBe(1);
 });
 
 // Scenario 7: the answer is lost; the same press goes again and is not written twice.

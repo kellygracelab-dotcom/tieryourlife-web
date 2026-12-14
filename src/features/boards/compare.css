@@ -120,6 +120,31 @@
   color: var(--compare-moved-ink);
 }
 
+.compare__views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Material filter chips (Designer, 14.12, as on Android): outlined, the one on filled with a check. */
+.chip.compare__view {
+  min-height: 32px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink);
+}
+
+.chip.compare__view.chip--selected {
+  padding-inline-start: 8px;
+  background: var(--secondary-container);
+  box-shadow: none;
+  color: var(--on-secondary-container);
+}
+
+.chip.compare__view.chip--selected:hover {
+  color: var(--on-secondary-container);
+}
+
 .compare__switch {
   display: inline-flex;
   border: 1px solid var(--line-strong);
@@ -207,15 +232,6 @@
   background: var(--surface-container-low);
 }
 
-.compare__row--same {
-  align-items: center;
-}
-
-.compare__row--none {
-  border: 1px dashed var(--line-strong);
-  background: transparent;
-}
-
 .compare__tier {
   display: grid;
   flex: none;
@@ -231,21 +247,10 @@
   overflow-wrap: anywhere;
 }
 
-.compare__tier--small {
-  min-width: 36px;
-  min-height: 36px;
-  font-size: 15px;
-}
-
 .compare__tier--pool {
   background: var(--pool);
   color: var(--ink);
   font: 500 13px/18px var(--font);
-}
-
-.compare__same {
-  font: 400 14px/20px var(--font);
-  color: var(--ink-dim);
 }
 
 .compare__cards-place {

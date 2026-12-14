@@ -60,7 +60,7 @@ import {
   type OnPublished,
 } from "../features/boards/usePublication";
 import { CompareWindow } from "../features/boards/CompareWindow";
-import { changeRun, runOf } from "../features/boards/publicationRuns";
+import { changeRun, elsewhereOf, runOf } from "../features/boards/publicationRuns";
 import { forgetRevisionToGoOver } from "../features/boards/publishedRevision";
 import { captureAccountAction } from "../lib/accountAction";
 import { noteRankingEdit } from "../features/boards/sourceRanking";
@@ -1399,10 +1399,15 @@ function OpenBoard({
                 kind={publishKind}
                 main={view.pool.length === 0}
                 busy={publishBusy}
+                updating={publication.busy === "updating"}
                 waiting={publication.waiting}
                 long={longSend}
                 done={publication.done}
-                changedElsewhere={publication.changedElsewhere}
+                changedElsewhere={
+                  publication.changedElsewhere ??
+                  // Told on an earlier visit, of this list as the board stands on it now (QA 14.12, H6).
+                  elsewhereOf(publicationKey, board.publishedId, board.publishedRevision ?? null)
+                }
                 onClick={publishFromHeader}
               />
             )}

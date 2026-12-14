@@ -2341,7 +2341,6 @@ const fr: Translation = {
     tiersChanged: "Rangs modifiés",
     differences: "Différences",
     wholeList: "Liste entière",
-    tierSame: "{cards}, sans différence",
     from: "de {tier}",
     more: "et {n} de plus",
     showAll: "Tout afficher",
@@ -2357,8 +2356,6 @@ const fr: Translation = {
     unknownTitle: "Comparez avant de mettre à jour",
     unknownBody:
       "Nous ne savons pas si la liste publiée a changé. Comparez-la d’abord avec la vôtre.",
-    checkFailed: "Impossible de vérifier la liste. Vos modifications sont en sécurité.",
-    tryAgain: "Réessayer",
   },
 };
 

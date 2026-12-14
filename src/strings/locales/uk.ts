@@ -2484,7 +2484,6 @@ const uk: Translation = {
     tiersChanged: "Рівні змінено",
     differences: "Відмінності",
     wholeList: "Увесь список",
-    tierSame: "{cards}, без відмінностей",
     from: "з {tier}",
     more: "і ще {n}",
     showAll: "Показати всі",
@@ -2500,8 +2499,6 @@ const uk: Translation = {
     unknownTitle: "Порівняйте перед оновленням",
     unknownBody:
       "Ми не знаємо, чи змінювався опублікований список. Спершу порівняйте його зі своїм.",
-    checkFailed: "Не вдалося перевірити список. Ваші зміни збережено.",
-    tryAgain: "Спробувати ще",
   },
 };
 

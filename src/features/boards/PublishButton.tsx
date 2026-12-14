@@ -35,6 +35,12 @@ interface PublishButtonProps {
   main: boolean;
   /** On its way: a ring in place of the icon, the button as wide as before. */
   busy?: boolean;
+  /**
+   * On its way as an Update of the list already out: Updating… while it is,
+   * whatever the board looks like meanwhile (QA 14.12, H8). Without it, the
+   * kind tells.
+   */
+  updating?: boolean;
   /** On its way, but waiting for a connection to try again (BRIEF, 4). */
   waiting?: boolean;
   /** On its way for over a minute: its hint says the person may go on (BRIEF, 2). */
@@ -66,6 +72,7 @@ export function PublishButton({
   kind,
   main,
   busy = false,
+  updating = kind === "update",
   waiting = false,
   long = false,
   done = null,
@@ -117,7 +124,7 @@ export function PublishButton({
         {busy && waiting
           ? strings.boards.waitingConnection
           : busy
-            ? kind === "update"
+            ? updating
               ? strings.boards.updating
               : strings.boards.publishing
             : word}
