@@ -2322,7 +2322,6 @@ const es: Translation = {
     tiersChanged: "Niveles cambiados",
     differences: "Diferencias",
     wholeList: "Lista completa",
-    tierSame: "{cards}, sin diferencias",
     from: "de {tier}",
     more: "y {n} más",
     showAll: "Mostrar todo",
@@ -2337,8 +2336,6 @@ const es: Translation = {
     changedAgain: "Acaba de cambiar otra vez. Vuelve a mirarla.",
     unknownTitle: "Compara antes de actualizar",
     unknownBody: "No sabemos si la lista publicada ha cambiado. Compárala primero con la tuya.",
-    checkFailed: "No se pudo comprobar la lista. Tus cambios están a salvo.",
-    tryAgain: "Reintentar",
   },
 };
 

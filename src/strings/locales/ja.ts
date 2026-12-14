@@ -2179,7 +2179,6 @@ const ja: Translation = {
     tiersChanged: "ティアを変更",
     differences: "違い",
     wholeList: "リスト全体",
-    tierSame: "{cards}、違いなし",
     from: "{tier}から",
     more: "ほか{n}件",
     showAll: "すべて表示",
@@ -2195,8 +2194,6 @@ const ja: Translation = {
     unknownTitle: "更新の前に比べてください",
     unknownBody:
       "公開中のリストが変更されたかどうかわかりません。先に自分のリストと比べてください。",
-    checkFailed: "リストを確認できませんでした。変更は残っています。",
-    tryAgain: "もう一度",
   },
 };
 

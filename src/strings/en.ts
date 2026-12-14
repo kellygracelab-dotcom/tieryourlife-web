@@ -2248,7 +2248,6 @@ export const en = {
     tiersChanged: "Tiers changed",
     differences: "Differences",
     wholeList: "Whole list",
-    tierSame: "{cards}, no differences",
     from: "from {tier}",
     more: "and {n} more",
     showAll: "Show all",
@@ -2263,7 +2262,5 @@ export const en = {
     changedAgain: "It changed again just now. Have another look.",
     unknownTitle: "Compare before you update",
     unknownBody: "We can’t tell if the published list has changed. Compare it with yours first.",
-    checkFailed: "Couldn’t check the list. Your changes are safe.",
-    tryAgain: "Try again",
   },
 } as const;

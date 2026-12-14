@@ -2195,7 +2195,6 @@ const tr: Translation = {
     tiersChanged: "Seviyeler değişti",
     differences: "Farklar",
     wholeList: "Tüm liste",
-    tierSame: "{cards}, fark yok",
     from: "önce: {tier}",
     more: "ve {n} tane daha",
     showAll: "Tümünü göster",
@@ -2211,8 +2210,6 @@ const tr: Translation = {
     unknownTitle: "Güncellemeden önce karşılaştırın",
     unknownBody:
       "Yayımlanan listenin değişip değişmediğini bilemiyoruz. Önce sizinkiyle karşılaştırın.",
-    checkFailed: "Liste kontrol edilemedi. Değişiklikleriniz güvende.",
-    tryAgain: "Tekrar dene",
   },
 };
 

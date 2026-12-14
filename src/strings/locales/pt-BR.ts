@@ -2310,7 +2310,6 @@ const ptBR: Translation = {
     tiersChanged: "Níveis alterados",
     differences: "Diferenças",
     wholeList: "Lista inteira",
-    tierSame: "{cards}, sem diferenças",
     from: "de {tier}",
     more: "e mais {n}",
     showAll: "Mostrar tudo",
@@ -2325,8 +2324,6 @@ const ptBR: Translation = {
     changedAgain: "Ela acabou de mudar de novo. Olhe outra vez.",
     unknownTitle: "Compare antes de atualizar",
     unknownBody: "Não sabemos se a lista publicada mudou. Compare com a sua primeiro.",
-    checkFailed: "Não foi possível verificar a lista. Suas alterações estão seguras.",
-    tryAgain: "Tentar de novo",
   },
 };
 

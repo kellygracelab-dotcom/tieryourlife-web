@@ -2480,7 +2480,6 @@ const pl: Translation = {
     tiersChanged: "Zmieniono poziomy",
     differences: "Różnice",
     wholeList: "Cała lista",
-    tierSame: "{cards}, bez różnic",
     from: "z {tier}",
     more: "i jeszcze {n}",
     showAll: "Pokaż wszystkie",
@@ -2495,8 +2494,6 @@ const pl: Translation = {
     changedAgain: "Właśnie znów się zmieniła. Spójrz jeszcze raz.",
     unknownTitle: "Porównaj przed aktualizacją",
     unknownBody: "Nie wiemy, czy opublikowana lista się zmieniła. Najpierw porównaj ją ze swoją.",
-    checkFailed: "Nie udało się sprawdzić listy. Twoje zmiany są bezpieczne.",
-    tryAgain: "Spróbuj ponownie",
   },
 };
 

@@ -34,6 +34,7 @@ import {
   changeRun,
   endRun,
   onItsWay,
+  markElsewhere,
   presses,
   probed,
   probing,
@@ -345,7 +346,13 @@ export function publicationActions(
     // On its way in the background: the press is answered at once, the board
     // stays open to edit, and the page may be left (BRIEF, 1). It sends the
     // board as it is now; a change made meanwhile waits for the next Update.
-    const signal = beginRun(key, what === "published" ? "publishing" : "updating");
+    // A board already out goes as an Update whichever press sent it, and says
+    // so all the way (QA 14.12, H8: Publishing… showed while another tab's
+    // answer made this board look published).
+    const signal = beginRun(
+      key,
+      what === "published" && current.publishedId === null ? "publishing" : "updating",
+    );
     const waiting = (now: boolean) => {
       if (!signal.aborted) changeRun(key, { waiting: now });
     };
@@ -536,6 +543,11 @@ export function publicationActions(
             again: over !== undefined,
           },
           changedElsewhere: error.outcome,
+        });
+        markElsewhere(key, {
+          kind: error.outcome,
+          listId: current.publishedId ?? "",
+          revision: current.publishedRevision ?? null,
         });
         setFailure({
           error: { kind: "sourceChanged", revision: error.revision, outcome: error.outcome },

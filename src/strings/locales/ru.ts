@@ -2499,7 +2499,6 @@ const ru: Translation = {
     tiersChanged: "Уровни изменены",
     differences: "Отличия",
     wholeList: "Весь список",
-    tierSame: "{cards}, без отличий",
     from: "из {tier}",
     more: "и ещё {n}",
     showAll: "Показать все",
@@ -2514,8 +2513,6 @@ const ru: Translation = {
     changedAgain: "Он только что снова изменился. Посмотрите ещё раз.",
     unknownTitle: "Сравните перед обновлением",
     unknownBody: "Мы не знаем, менялся ли опубликованный список. Сначала сравните его со своим.",
-    checkFailed: "Не удалось проверить список. Ваши изменения сохранены.",
-    tryAgain: "Повторить",
   },
 };
 
