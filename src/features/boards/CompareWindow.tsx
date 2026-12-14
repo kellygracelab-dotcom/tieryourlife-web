@@ -1,4 +1,12 @@
-import { useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import {
+  Fragment,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import { createPortal } from "react-dom";
 import { shownLight } from "../../lib/tierColour";
 import { fill, plural, strings } from "../../strings";
@@ -85,10 +93,19 @@ export function CompareWindow({
       : strings.updateFlow.published;
   const revision = compare.published.revision;
 
-  const column = (which: Side, list: ListComparison) => (
+  /**
+   * One side of the comparison. Side by side (Designer's BRIEF 2, 14.12 after
+   * QA Web #383), `rows` are the same on both: a tier shown on either side
+   * stands in both, an empty row with its name where this side has no cards,
+   * and the two columns share their rows' heights (`compare__columns--rows`,
+   * a subgrid), so a tier sits level with itself. Each column is still read
+   * whole, Published first.
+   */
+  const column = (which: Side, list: ListComparison, rows: readonly ComparedRow[]) => (
     <section
       className="compare__column"
       aria-label={which === "published" ? publishedName : strings.updateFlow.yours}
+      style={phone ? undefined : { gridRow: `span ${Math.max(rows.length, 1) + 2}` }}
     >
       {!phone && (
         <div className="compare__column-head">
@@ -112,10 +129,14 @@ export function CompareWindow({
       >
         {which === "published" ? list.publishedTitle : list.yoursTitle}
       </p>
-      <ol className="compare__rows">
-        {list.rows
-          .filter((row) => rowShown(row, which, whole))
-          .map((row) => (
+      <ol
+        className="compare__rows"
+        style={phone ? undefined : { gridRow: `span ${Math.max(rows.length, 1)}` }}
+      >
+        {rows.map((row) =>
+          !rowShown(row, which, whole) ? (
+            <EmptyRow key={row.index ?? "pool"} row={row} side={which} />
+          ) : (
             <RowView
               key={row.index ?? "pool"}
               row={row}
@@ -127,7 +148,8 @@ export function CompareWindow({
                 setOpen((was) => new Set([...was, `${which}:${row.index ?? "pool"}`]))
               }
             />
-          ))}
+          ),
+        )}
       </ol>
     </section>
   );
@@ -176,15 +198,30 @@ export function CompareWindow({
                   onChange={(yours) => setSide(yours ? "yours" : "published")}
                 />
               )}
-              <div className="compare__columns">
-                {phone
-                  ? column(side, comparison)
-                  : (["published", "yours"] as const).map((which) => (
-                      <div key={which} className="compare__column-place">
-                        {column(which, comparison)}
-                      </div>
-                    ))}
-              </div>
+              {phone ? (
+                <div className="compare__columns">
+                  {column(
+                    side,
+                    comparison,
+                    comparison.rows.filter((row) => rowShown(row, side, whole)),
+                  )}
+                </div>
+              ) : (
+                <div className="compare__columns compare__columns--rows">
+                  {(["published", "yours"] as const).map((which) => (
+                    <Fragment key={which}>
+                      {column(
+                        which,
+                        comparison,
+                        comparison.rows.filter(
+                          (row) =>
+                            rowShown(row, "published", whole) || rowShown(row, "yours", whole),
+                        ),
+                      )}
+                    </Fragment>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -363,6 +400,23 @@ function rowShown(row: ComparedRow, side: Side, whole: boolean): boolean {
   const tier = side === "published" ? row.published : row.yours;
   if (tier === null || tier.cards.length === 0) return false;
   return whole || row.changed;
+}
+
+/**
+ * A tier this side does not show, beside the other side's row: its name, and
+ * a thin row with nothing in it, as tall as the other side's.
+ */
+function EmptyRow({ row, side }: { row: ComparedRow; side: Side }) {
+  const tier = (side === "published" ? row.published : row.yours) ?? row.published ?? row.yours;
+  if (tier === null) return null;
+  return (
+    <li className="compare__row compare__row--empty">
+      <TierLabel tier={tier} />
+      <div className="compare__cards-place compare__empty">
+        <span className="visually-hidden">{plural(strings.boards.cards, 0)}</span>
+      </div>
+    </li>
+  );
 }
 
 function RowView({

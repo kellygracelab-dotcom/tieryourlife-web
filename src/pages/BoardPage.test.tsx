@@ -1856,7 +1856,9 @@ describe("BoardPage: Publish beside Play", () => {
       expect.objectContaining({ uid: "me" }),
     );
     // Updated, then Up to date, on the button alone (Designer, 14.12), then Share's place.
-    await waitFor(() => expect(headerPublish()).toHaveTextContent("Updated"));
+    // "Updated" stays 2 s; a loaded full run can pass it before looking, so either word
+    // counts here (the e2e sees "Updated" on its own).
+    await waitFor(() => expect(headerPublish()).toHaveTextContent(/Updated|Up to date/));
     expect(said()).toBeNull();
     expect(shareButton()).toHaveClass("btn--filled");
     await waitFor(() => expect(headerPublish()).toHaveTextContent("Up to date"), {
@@ -2066,7 +2068,7 @@ describe("BoardPage: Publish beside Play", () => {
     });
 
     // Designer's BRIEF 2 after QA 14.12 (H7): rows of "no differences" pushed the difference down.
-    it("shows only the tiers that differ, never an empty one, and every tier with cards in the whole list", async () => {
+    it("shows only the tiers that differ, never an empty one, every tier with cards in the whole list, and each tier level in both columns", async () => {
       const base = filmBoard();
       const [ex, witch] = liveItems(base).map((item) => item.uid);
       const board = outBoard({
@@ -2105,7 +2107,14 @@ describe("BoardPage: Publish beside Play", () => {
         ].map((label) => label.textContent);
       expect(within(window).queryByText(/no differences/)).toBeNull();
       expect(tiersIn("Yours")).toEqual(["Cards left"]);
-      expect(tiersIn("Published")).toEqual([]);
+      // Side by side a tier stands in both columns (Designer's BRIEF 2, 14.12 after QA Web #383):
+      // nothing left over in the published list, so its name and an empty row there.
+      expect(tiersIn("Published")).toEqual(["Cards left"]);
+      const emptyIn = (name: string) =>
+        within(window).getByRole("region", { name }).querySelectorAll(".compare__row--empty");
+      expect(emptyIn("Published")).toHaveLength(1);
+      expect(emptyIn("Published")[0]).toHaveTextContent("0 cards");
+      expect(emptyIn("Yours")).toHaveLength(0);
       // Filter chips, as on Android (Designer, 14.12): Differences on by default, filled
       // with a check; Whole list outlined; pressing it moves the fill and the check.
       const differences = within(window).getByRole("button", { name: "Differences" });
@@ -2124,8 +2133,13 @@ describe("BoardPage: Publish beside Play", () => {
       expect(differences).toHaveAttribute("aria-pressed", "false");
       expect(differences.querySelector(".chip__icon")).toBeNull();
       expect(tiersIn("Yours")).toEqual(["S", "A", "Cards left"]);
-      // Nothing left over in the published list: no row for it there.
-      expect(tiersIn("Published")).toEqual(["S", "A"]);
+      expect(tiersIn("Published")).toEqual(["S", "A", "Cards left"]);
+      expect(emptyIn("Published")).toHaveLength(1);
+      // Each column takes the same rows: its title, its name, and one row per tier.
+      const spans = ["Published", "Yours"].map(
+        (name) => (within(window).getByRole("region", { name }) as HTMLElement).style.gridRow,
+      );
+      expect(spans).toEqual(["span 5", "span 5"]);
     });
 
     // QA 14.12, H6: after a reload the dot was an ordinary one, its words gone.

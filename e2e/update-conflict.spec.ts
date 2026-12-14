@@ -297,6 +297,30 @@ async function edit(page: Page) {
   await expect(word(page)).toHaveText("Update");
 }
 
+/**
+ * Side by side: as many tier rows in each column, each at the same height and
+ * place (a tier by its place: one moved or renamed has its new name in Yours).
+ */
+async function expectRowsLevel(window: Locator) {
+  const rowsOf = (name: string) =>
+    window.getByRole("region", { name }).locator(".compare__rows > .compare__row");
+  const theirs = rowsOf("Published");
+  const yours = rowsOf("Yours");
+  const count = await theirs.count();
+  expect(count).toBeGreaterThan(0);
+  await expect(yours).toHaveCount(count);
+  for (let at = 0; at < count; at++) {
+    const [left, right] = await Promise.all([
+      theirs.nth(at).boundingBox(),
+      yours.nth(at).boundingBox(),
+    ]);
+    expect(left).not.toBeNull();
+    expect(right).not.toBeNull();
+    expect(Math.abs(left!.y - right!.y)).toBeLessThan(1);
+    expect(Math.abs(left!.height - right!.height)).toBeLessThan(1);
+  }
+}
+
 const CARDS: Card[] = [
   { title: "Dune", tier: 0 },
   { title: "Arrival", tier: 0 },
@@ -420,6 +444,11 @@ test("compares with another device's version, and replaces it only by choice, ov
     await expect(wholeList).toHaveAttribute("aria-pressed", "true");
     await expect(wholeList.locator(".chip__icon")).toHaveCount(1);
     await expect(differences.locator(".chip__icon")).toHaveCount(0);
+    await differences.click();
+    // Side by side, each tier level with itself (Designer's BRIEF 2, 14.12 after QA Web #383).
+    await expectRowsLevel(window);
+    await wholeList.click();
+    await expectRowsLevel(window);
     await differences.click();
   }
   expect(server.writes).toBe(0);
