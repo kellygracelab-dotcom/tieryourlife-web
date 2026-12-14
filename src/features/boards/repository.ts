@@ -361,10 +361,17 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
   };
 }
 
+export interface DraftWatch {
+  current(): boolean;
+  end(): void;
+}
+
 export interface BoardsRepository {
   /** Every board kept here, trash included, in no particular order. The same array until something changes. */
   all(): readonly Board[];
   get(uid: string, refresh?: boolean): Board | null;
+  /** Tracks this tab's writes while a publish is in flight. */
+  followWrites(uid: string): DraftWatch;
   /** False when the browser would not keep it: its storage is full or blocked. */
   save(board: Board): boolean;
   saveAll(boards: readonly Board[]): void;
@@ -387,6 +394,17 @@ export function boardsRepository(
 ): BoardsRepository {
   const keyOf = (uid: string): string => `${prefix}${uid}`;
   const listeners = new Set<() => void>();
+  const watches = new Set<{ key: string; expected: string | null; diverged: boolean }>();
+  const write = (board: Board) => {
+    const key = keyOf(board.uid);
+    const raw = JSON.stringify(board);
+    for (const watch of watches) {
+      if (watch.key !== key) continue;
+      if (store.read(key) !== watch.expected) watch.diverged = true;
+      watch.expected = raw;
+    }
+    return store.write(key, raw) !== false;
+  };
   let snapshot: readonly Board[] | null = null;
   // Each board as last parsed, by the text it was parsed from: a board that did
   // not change is the same object after another one's save, so the shelf draws
@@ -441,13 +459,24 @@ export function boardsRepository(
         snapshot = null;
       return this.all().find((board) => board.uid === uid) ?? null;
     },
+    followWrites(uid) {
+      const key = keyOf(uid);
+      const watch = { key, expected: store.read(key), diverged: false };
+      watches.add(watch);
+      return {
+        current: () => !watch.diverged && store.read(key) === watch.expected,
+        end: () => {
+          watches.delete(watch);
+        },
+      };
+    },
     save(board) {
-      const kept = store.write(keyOf(board.uid), JSON.stringify(board)) !== false;
+      const kept = write(board);
       changed();
       return kept;
     },
     saveAll(boards) {
-      for (const board of boards) store.write(keyOf(board.uid), JSON.stringify(board));
+      for (const board of boards) write(board);
       changed();
     },
     remove(uid) {

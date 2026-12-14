@@ -247,9 +247,13 @@ test("updates a synced film list in one click with verified catalogue art", asyn
     encodeURIComponent(path) +
     "?alt=media";
   const local = picture("published/catalogue/w-" + digest);
-  const publicArt = picture(
-    "published/" + id + "/catalogue-w-" + digest + "_p_3250b2c8-c42f-43f7-886a-bc98dbcb7722",
-  );
+  // GET /lists/:id rewrites stored public bytes to this display URL.
+  const publicArt =
+    "https://tieryourlife.com/img/original/published/" +
+    id +
+    "/catalogue-w-" +
+    digest +
+    "_p_3250b2c8-c42f-43f7-886a-bc98dbcb7722";
   const attribution = {
     source: "tmdb",
     id: "tmdb:movie:438631",

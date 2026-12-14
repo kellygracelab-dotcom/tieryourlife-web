@@ -63,6 +63,7 @@ export interface PublishWindowProps {
   /** The board as it is right now, for a change made after a wait on the network. */
   latest: () => Board;
   currentDraft?: () => Board | null;
+  followDraft?: () => import("./repository").DraftWatch;
   keep: (board: Board) => void;
   /** The sections as the site holds them, the person's own waiting ones among them. */
   sections: readonly Section[];
@@ -196,6 +197,7 @@ export function PublishWindow({
   board,
   latest,
   currentDraft,
+  followDraft,
   keep,
   sections,
   proposalHomes = {},
@@ -239,6 +241,7 @@ export function PublishWindow({
   const { send, rankCopy, takeDown } = publicationActions(state, {
     latest,
     currentDraft,
+    followDraft,
     keep,
     publishing,
     account,

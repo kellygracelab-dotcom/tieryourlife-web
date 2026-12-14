@@ -137,6 +137,7 @@ export interface PublicationContext {
   /** The board as it is right now, for a change made after a wait on the network. */
   latest: () => Board;
   currentDraft?: () => Board | null;
+  followDraft?: () => import("./repository").DraftWatch;
   keep: (board: Board) => void;
   publishing: PublishingDeps | null;
   account: Session["account"];
@@ -170,6 +171,7 @@ export function publicationActions(
   {
     latest,
     currentDraft = latest,
+    followDraft,
     keep,
     publishing,
     account,
@@ -243,7 +245,9 @@ export function publicationActions(
     }
     let linkedId = current.publishedId;
     let lineage = baseOf(current, action.uid)?.lineage;
+    let watch: import("./repository").DraftWatch | undefined;
     const stillThisDraft = () => {
+      if (watch && !watch.current()) return false;
       const board = currentDraft();
       return (
         board !== null &&
@@ -257,6 +261,7 @@ export function publicationActions(
     // On its way in the background: the press is answered at once, the board
     // stays open to edit, and the page may be left (BRIEF, 1). It sends the
     // board as it is now; a change made meanwhile waits for the next Update.
+    watch = followDraft?.();
     const signal = beginRun(key, what === "published" ? "publishing" : "updating");
     const waiting = (now: boolean) => {
       if (!signal.aborted) changeRun(key, { waiting: now });
@@ -375,7 +380,7 @@ export function publicationActions(
                 : "updatedAwaiting"
               : reviewed
                 ? "updateUnderReview"
-                : answer.alreadyCurrent
+                : answer.alreadyCurrent && what === "updated"
                   ? "current"
                   : what,
         answer.id,
@@ -420,6 +425,7 @@ export function publicationActions(
       else setFailure({ error, on: what === "published" ? "publish" : "update" });
       return false;
     } finally {
+      watch?.end();
       endRun(key, signal);
     }
   };

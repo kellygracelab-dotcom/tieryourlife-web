@@ -866,9 +866,11 @@ function OpenBoard({
   // A house list never goes out under the person's name: it has none of this.
   const ownPublishing = house === null ? publishing : null;
   const currentDraft = () => repository.get(uid, true);
+  const followDraft = () => repository.followWrites(uid);
   const publish = publicationActions(publication, {
     latest,
     currentDraft,
+    followDraft,
     keep,
     publishing: ownPublishing,
     account,
@@ -1465,6 +1467,7 @@ function OpenBoard({
           board={board}
           latest={latest}
           currentDraft={currentDraft}
+          followDraft={followDraft}
           keep={keep}
           sections={sections}
           proposalHomes={homes}

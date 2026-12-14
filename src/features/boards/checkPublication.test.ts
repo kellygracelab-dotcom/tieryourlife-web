@@ -128,6 +128,69 @@ describe("owner snapshot and guarded Update", () => {
       ),
     ).toBe(true);
   });
+  it("compares the actual owner GET display URLs for both posters, automatic previews and a chosen collage", async () => {
+    const { request, hash, picture, privateCopy } = await fixture();
+    const otherOriginal = original.replace("test-film.jpg", "other.jpg");
+    const otherHash = Array.from(
+      new Uint8Array(
+        await crypto.subtle.digest("SHA-256", new TextEncoder().encode(otherOriginal)),
+      ).slice(0, 16),
+      (b) => b.toString(16).padStart(2, "0"),
+    ).join("");
+    const other = {
+      ...request.items[0]!,
+      title: "Another film",
+      imageUrl: storage("published/catalogue/w-" + otherHash),
+      attribution: { ...attribution, originalUrl: otherOriginal },
+    };
+    const local = { ...request, items: [request.items[0]!, other] };
+    const wire = (id: string, h: string) =>
+      `https://tieryourlife.com/img/original/published/${id}/catalogue-w-${h}${suffix}`;
+    const urls = [wire(listId, hash), wire(listId, otherHash)];
+    const { list: originalList } = await fixture();
+    const list = {
+      ...originalList,
+      previewImages: urls,
+      items: local.items.map((card, i) => ({
+        ...card,
+        imageUrl: urls[i]!,
+        pictureFocus: undefined,
+      })),
+    };
+    expect(await matchesPublication(local, list)).toBe(true);
+    const chosen = { ...local, coverImageUrls: [other.imageUrl, local.items[0]!.imageUrl!] };
+    expect(await matchesPublication(chosen, { ...list, previewImages: [...urls].reverse() })).toBe(
+      true,
+    );
+    const cover = { ...local, coverImageUrl: other.imageUrl, coverImageUrls: [other.imageUrl] };
+    expect(
+      await matchesPublication(cover, {
+        ...list,
+        coverImageUrl: urls[1]!,
+        previewImages: [urls[1]!],
+      }),
+    ).toBe(true);
+    for (const changedUrl of [
+      urls[1]!,
+      urls[0]!.replace("tieryourlife.com", "not-the-site.example"),
+      wire("other-list", hash),
+    ]) {
+      expect(
+        await matchesPublication(local, {
+          ...list,
+          items: [{ ...list.items[0]!, imageUrl: changedUrl }, list.items[1]!],
+        }),
+      ).toBe(false);
+    }
+    expect(
+      await matchesPublication(request, {
+        ...originalList,
+        items: [{ ...originalList.items[0]!, imageUrl: urls[0]! }, originalList.items[1]!],
+        previewImages: [picture, privateCopy],
+      }),
+    ).toBe(true);
+  });
+
   it("preserves a synced list's unknown topic only for a same-category update without a topic instruction", async () => {
     const { request, list } = await fixture();
     const { topicId: _privateSyncOmits, ...synced } = request;

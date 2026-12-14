@@ -1952,41 +1952,47 @@ describe("BoardPage: Publish beside Play", () => {
     expect(await screen.findByText("Updated in Community")).toBeInTheDocument();
   });
 
-  it("does not attach a late Update receipt to a replaced draft from another tab, even before its storage event", async () => {
-    const store = memoryStore();
-    const repository = boardsRepository(store);
-    const board = {
-      ...filmBoard(),
-      category: "film_tv",
-      publishedId: "L1",
-      publishedEditedAt: 50,
-      publicationBase: lastFilmsPublication,
-    };
-    repository.save(board);
-    let finish: (answer: { id: string; revision: number }) => void = () => undefined;
-    const republish = vi.fn(
-      () =>
-        new Promise<{ id: string; revision: number }>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
-    await userEvent.click(headerPublish()!);
-    await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
-    const secondTab = boardsRepository(store);
-    secondTab.save({
-      ...board,
-      title: "Private edits in tab B",
-      publicationBase: { ...lastFilmsPublication, lineage: "tab-B", revision: 9 },
-    });
-    await act(async () => finish({ id: "L1", revision: 2 }));
-    await waitFor(() => expect(headerPublish()).not.toHaveAttribute("aria-disabled", "true"));
-    expect(boardsRepository(store).get("films")).toMatchObject({
-      title: "Private edits in tab B",
-      publicationBase: { lineage: "tab-B", revision: 9 },
-    });
-    expect(screen.queryByText("Updated in Community")).toBeNull();
-  });
+  it.each([
+    ["tab-B", 9],
+    ["previous-send", 1],
+  ] as const)(
+    "does not attach a late receipt to independent edits in another tab (lineage %s, revision %i)",
+    async (lineage, revision) => {
+      const store = memoryStore();
+      const repository = boardsRepository(store);
+      const board = {
+        ...filmBoard(),
+        category: "film_tv",
+        publishedId: "L1",
+        publishedEditedAt: 50,
+        publicationBase: lastFilmsPublication,
+      };
+      repository.save(board);
+      let finish: (answer: { id: string; revision: number }) => void = () => undefined;
+      const republish = vi.fn(
+        () =>
+          new Promise<{ id: string; revision: number }>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      await userEvent.click(headerPublish()!);
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
+      const secondTab = boardsRepository(store);
+      secondTab.save({
+        ...board,
+        title: "Private edits in tab B",
+        publicationBase: { ...lastFilmsPublication, lineage, revision },
+      });
+      await act(async () => finish({ id: "L1", revision: 2 }));
+      await waitFor(() => expect(headerPublish()).not.toHaveAttribute("aria-disabled", "true"));
+      expect(boardsRepository(store).get("films")).toMatchObject({
+        title: "Private edits in tab B",
+        publicationBase: { lineage, revision },
+      });
+      expect(screen.queryByText("Updated in Community")).toBeNull();
+    },
+  );
 
   // Without a connection it tries three times, then waits for one, saying so
   // on the button; the board stays open to edit meanwhile (BRIEF, 1 and 4).

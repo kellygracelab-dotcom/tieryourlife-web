@@ -3,7 +3,7 @@ import { revisionOf } from "../../api/lists";
 import type { PublishedList } from "../../api/types";
 import type { PictureAttribution } from "../../api/pictureAttribution";
 import type { CoverFocus } from "../../api/coverFocus";
-import { firebaseConfig } from "../../lib/firebaseConfig";
+import { storedPublicMedia } from "../../../functions/src/publicMedia";
 import type { Board } from "./model";
 import { publishRequestOf } from "./publish";
 
@@ -69,15 +69,10 @@ async function sha256(value: string): Promise<string> {
 }
 
 function storedPicture(url: string) {
-  const prefix = `https://firebasestorage.googleapis.com/v0/b/${firebaseConfig.storageBucket}/o/`;
-  if (!url.startsWith(prefix)) return null;
-  try {
-    const path = decodeURIComponent(url.slice(prefix.length).split(/[?#]/, 1)[0]!);
-    const match = /^published\/([^/]+)\/([^/]+)$/.exec(path);
-    return match ? { owner: match[1]!, name: match[2]! } : null;
-  } catch {
-    return null;
-  }
+  const path = storedPublicMedia(url);
+  if (!path) return null;
+  const [kind, owner, name] = path.split("/");
+  return kind === "published" && owner && name ? { path, owner, name } : null;
 }
 
 const crop = (f?: CoverFocus | null) => (f ? [f.x, f.y, f.zoom] : null);
@@ -118,7 +113,12 @@ async function publicationDigest(
   const sources = new Map(
     data.items.flatMap((card) =>
       card.imageUrl && card.attribution?.originalUrl
-        ? [[card.imageUrl, card.attribution.originalUrl] as const]
+        ? [
+            [
+              storedPublicMedia(card.imageUrl) ?? card.imageUrl,
+              card.attribution.originalUrl,
+            ] as const,
+          ]
         : [],
     ),
   );
@@ -127,14 +127,14 @@ async function publicationDigest(
     if (!url) return null;
     const file = storedPicture(url);
     if (!file) return "url:" + (await hashName(url));
-    if (file.owner !== id && file.owner !== "catalogue") return "address:" + url;
+    if (file.owner !== id && file.owner !== "catalogue") return "address:" + file.path;
     const name =
       file.owner === id
         ? file.name.replace(/_p_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, "")
         : file.name;
     const catalogue = /^(?:catalogue-)?(w-[0-9a-f]{32})$/.exec(name);
     if (catalogue) {
-      const source = original ?? sources.get(url);
+      const source = original ?? sources.get(file.path);
       if (
         source &&
         (await hashName(source)) === catalogue[1] &&
@@ -144,9 +144,9 @@ async function publicationDigest(
       // A direct outside URL can be recognised against its own list's plain
       // w-H copy without a catalogue attribution. Other aliases need provenance.
       if (file.owner === id && !source && name === catalogue[1]) return "url:" + name;
-      return "address:" + url;
+      return "address:" + file.path;
     }
-    return file.owner === id ? "private:" + name : "address:" + url;
+    return file.owner === id ? "private:" + name : "address:" + file.path;
   };
   const items = await Promise.all(
     data.items.map(async (card) => ({
