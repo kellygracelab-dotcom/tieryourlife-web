@@ -3,7 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { PublishedList } from "../../api/types";
 import { addToPool, liveItems, moveItem, newBoard, rankedTiers, rename, type Board } from "./model";
 import { publishRequestOf } from "./publish";
-import { changesAgainst, sameAsPublished, usePublishedChanges } from "./publishedChanges";
+import {
+  changesAgainst,
+  pictureNames,
+  sameAsPublished,
+  samePicture,
+  usePublishedChanges,
+} from "./publishedChanges";
 
 const uids = () => {
   let n = 0;
@@ -230,4 +236,113 @@ it("compares later edits to the same fetched list when an already-edited board i
   rerender(rename(changed, "A newer edit", 5));
   expect(result.current.sameAt).toBeNull();
   expect(load).toHaveBeenCalledTimes(1);
+});
+
+// Danylo 14.12, finding 3: the same picture under another address read as a change.
+describe("pictureNames and samePicture", () => {
+  const tmdb = (size: string) => `https://image.tmdb.org/t/p/${size}/abc123.jpg`;
+  const sent = (imageUrl: string, more: Partial<Parameters<typeof samePicture>[0]> = {}) => ({
+    imageUrl,
+    pictureId: null,
+    ...more,
+  });
+
+  it("takes a catalogue's picture at another size as the same, another file as not", async () => {
+    expect(await samePicture(sent(tmdb("w500")), tmdb("w780"))).toBe(true);
+    expect(await samePicture(sent(tmdb("w500")), "https://image.tmdb.org/t/p/w780/other.jpg")).toBe(
+      false,
+    );
+    const igdb = (size: string) => `https://images.igdb.com/igdb/image/upload/t_${size}/co1x2y.jpg`;
+    expect(await samePicture(sent(igdb("cover_big")), igdb("1080p"))).toBe(true);
+    const commons = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Red_panda.jpg";
+    expect(
+      await samePicture(
+        sent(commons),
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Red_panda.jpg/960px-Red_panda.jpg",
+      ),
+    ).toBe(true);
+  });
+
+  it("takes the list's copy as the picture it was copied from, or showed before", async () => {
+    const copy = storage(`published/L1/w-${"b".repeat(32)}`);
+    expect(await samePicture(sent(tmdb("w500")), copy, { originalUrl: tmdb("w780") })).toBe(true);
+    // The picture refresh moved the copy to a new poster: the old one is among its former addresses.
+    expect(
+      await samePicture(sent(tmdb("w500")), copy, {
+        originalUrl: "https://image.tmdb.org/t/p/w780/new.jpg",
+        formerUrls: [tmdb("w780")],
+      }),
+    ).toBe(true);
+    // The board holds the copy with its original; the list shows it at the site's smaller size.
+    expect(
+      await samePicture(
+        sent(copy, { attribution: { originalUrl: tmdb("w780") } }),
+        storage(`published/L1/w400/w-${"b".repeat(32)}`),
+      ),
+    ).toBe(true);
+    expect(
+      await samePicture(
+        sent(copy),
+        `https://tieryourlife-img.web.app/img/400/published/L1/w-${"b".repeat(32)}?v=3`,
+      ),
+    ).toBe(true);
+    expect(
+      await samePicture(sent(tmdb("w500")), copy, {
+        originalUrl: "https://image.tmdb.org/t/p/w780/new.jpg",
+      }),
+    ).toBe(false);
+  });
+
+  it("names a picture by every address it is known by", () => {
+    expect(
+      [...pictureNames(storage(`published/L1/AbCdEfGhIjKlMn-pic9_p_3250b2c8`))].sort(),
+    ).toEqual(
+      [
+        `url:${storage("published/L1/AbCdEfGhIjKlMn-pic9_p_3250b2c8")}`,
+        "file:AbCdEfGhIjKlMn-pic9",
+        "file:pic9",
+      ].sort(),
+    );
+  });
+});
+
+describe("sameAsPublished on a list of 2000 cards", () => {
+  it("tells it in well under 50 ms when the list holds copies of the board's pictures", async () => {
+    const next = uids();
+    let b: Board = {
+      ...addToPool(
+        newBoard("big", "Everything", 1, next),
+        Array.from({ length: 2000 }, (_, at) => ({
+          title: `Card ${at}`,
+          imageUrl: `https://image.tmdb.org/t/p/w500/poster${at}.jpg`,
+        })),
+        1,
+        next,
+      ),
+      category: "film_tv",
+    };
+    const s = rankedTiers(b)[0]!.uid;
+    for (const item of liveItems(b).slice(0, 1000)) b = moveItem(b, item.uid, s, 9999, 2);
+    const sent = publishRequestOf(b)!;
+    const list = {
+      title: sent.title,
+      category: sent.category,
+      coverImageUrl: null,
+      tiers: sent.tiers,
+      items: sent.items.map((item, at) => ({
+        title: item.title,
+        imageUrl: storage(`published/L1/w-${at.toString(16).padStart(32, "0")}_p_1`),
+        attribution: { source: "tmdb", originalUrl: item.imageUrl?.replace("w500", "w780") },
+        tierIndex: item.tierIndex,
+      })),
+    } as unknown as PublishedList;
+    expect(await sameAsPublished(b, list)).toBe(true);
+    const runs: number[] = [];
+    for (let run = 0; run < 5; run++) {
+      const start = performance.now();
+      await sameAsPublished(b, list);
+      runs.push(performance.now() - start);
+    }
+    expect(Math.min(...runs)).toBeLessThan(50);
+  });
 });

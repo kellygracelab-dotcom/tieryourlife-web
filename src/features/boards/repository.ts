@@ -262,6 +262,25 @@ function pictureFocusField(
  * does not parse is left out rather than guessed at. A board with no pool is
  * given one, since every move needs somewhere to put a card.
  */
+/**
+ * What a board knows of its list's versions: as kept here (`publishedTopicId`),
+ * or as the account sends it (`topicId`). Only with the list they are for.
+ */
+function baseOf(
+  source: Record<string, unknown>,
+): Pick<Board, "publishedRevision" | "publishedTopicId"> {
+  if (text(source.publishedId) === null) return {};
+  const revision = source.publishedRevision;
+  const topic = "publishedTopicId" in source ? source.publishedTopicId : source.topicId;
+  return {
+    ...(isInt(revision) && revision >= 0 ? { publishedRevision: revision } : {}),
+    ...(topic === null ? { publishedTopicId: null } : {}),
+    ...(typeof topic === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(topic)
+      ? { publishedTopicId: topic }
+      : {}),
+  };
+}
+
 export function parseBoard(raw: unknown, owner: string | null = null): Board | null {
   if (raw === null || typeof raw !== "object") return null;
   const source = raw as Record<string, unknown>;
@@ -327,6 +346,7 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
     ...(coverFocus === null ? {} : { coverFocus }),
     authorName: text(source.authorName),
     publishedId: text(source.publishedId),
+    ...baseOf(source),
     ...(publicUrl && typeof storedArt?.key === "string"
       ? { publishedCollage: { key: storedArt.key, url: publicUrl } }
       : {}),

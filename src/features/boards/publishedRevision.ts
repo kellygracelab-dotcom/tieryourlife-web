@@ -1,20 +1,21 @@
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 
 /**
- * The revision of one's own published list (CONTRACT, List revision) that
- * each board here last sent or was told, beside the board and never on it,
- * as the phone keeps it on its own row (AD07): the account's copy of a board
- * does not carry it. Update sends it as `baseRevision`, so an Update from
- * this browser never puts an older board over one sent since from another
- * device; the backend writes nothing then and answers 409 LIST_CHANGED with
- * the revision it has (audit WB08, W06, 03.12).
+ * Where this browser kept, until 14.12.2026, the revision of one's own
+ * published list each board here last sent or was told, beside the board
+ * (audit WB08, W06, 03.12). Since then the board itself keeps it with its
+ * content, in the account too (Board.publishedRevision). What is left here
+ * never said which list it was for, so it is not sent (review 14.12, 5): it
+ * goes at the board's next answer.
  */
 export const PUBLISHED_REVISION_KEY = "tyl:publishedRevision";
 
 /**
- * The revision a refused Update met, kept until the next Update: told that
- * the list changed elsewhere, the person who presses Update again puts the
- * board over it, at that revision and no later one.
+ * Where the revision a refused Update met was kept on the disk until
+ * 14.12.2026. A choice to send over another device's version is made in the
+ * window that says so and lasts only while it is open (Danylo 14.12: closing
+ * the warning is no permission to overwrite), so what an older visit left
+ * here is thrown away.
  */
 export const OVER_REVISION_KEY = "tyl:publishedOver";
 
@@ -33,38 +34,49 @@ function revisionsIn(store: KeyValueStore, key: string): Record<string, number> 
   }
 }
 
-function mark(store: KeyValueStore, key: string, uid: string, revision: number | null): void {
-  const { [uid]: _before, ...rest } = revisionsIn(store, key);
-  store.write(key, JSON.stringify(revision === null ? rest : { ...rest, [uid]: revision }));
-}
+/** The revision a refused Update met, by board: this tab's, while the window saying so is open. */
+const over = new Map<string, number>();
 
-/** The list revision a board here stands on; null when this browser never learned it. */
+/** What this browser kept for a board before 14.12.2026; null when nothing. For tests and clean-up only. */
 export const publishedRevisionOf = (
   uid: string,
   store: KeyValueStore = localStorageStore,
 ): number | null => revisionsIn(store, PUBLISHED_REVISION_KEY)[uid] ?? null;
 
-/** The board now stands on this revision of its list; null forgets it, as when the list comes down. */
-export function markPublishedRevision(
-  uid: string,
-  revision: number | null,
-  store: KeyValueStore = localStorageStore,
-): void {
-  mark(store, PUBLISHED_REVISION_KEY, uid, revision);
-  mark(store, OVER_REVISION_KEY, uid, null);
+/** What this browser kept for board `uid` before 14.12.2026 goes: the board keeps its own now. */
+export function forgetLegacyRevision(uid: string, store: KeyValueStore = localStorageStore): void {
+  const { [uid]: before, ...rest } = revisionsIn(store, PUBLISHED_REVISION_KEY);
+  over.delete(uid);
+  if (before === undefined) return;
+  if (Object.keys(rest).length === 0) store.remove(PUBLISHED_REVISION_KEY);
+  else store.write(PUBLISHED_REVISION_KEY, JSON.stringify(rest));
 }
 
-/** The revision a refused Update met, which the next Update may go over; null when none. */
-export const revisionToGoOver = (
-  uid: string,
-  store: KeyValueStore = localStorageStore,
-): number | null => revisionsIn(store, OVER_REVISION_KEY)[uid] ?? null;
+/**
+ * The revision an older server's bare 409 met (before 14.12.2026), which the
+ * Publish window's Update may go over while it is open; null when none.
+ */
+export const revisionToGoOver = (uid: string): number | null => over.get(uid) ?? null;
 
-/** An Update was refused: the list is at `revision` now. */
-export function markRevisionToGoOver(
+/** An Update was refused: the list is at `revision` now, said in the window that opens on it. */
+export function markRevisionToGoOver(uid: string, revision: number): void {
+  over.set(uid, revision);
+}
+
+/**
+ * The window that said so closed, or the board was opened again: nothing was
+ * chosen, and the next Update checks the list again. What an older visit kept
+ * on the disk goes too.
+ */
+export function forgetRevisionToGoOver(
   uid: string,
-  revision: number,
   store: KeyValueStore = localStorageStore,
 ): void {
-  mark(store, OVER_REVISION_KEY, uid, revision);
+  over.delete(uid);
+  if (store.read(OVER_REVISION_KEY) !== null) store.remove(OVER_REVISION_KEY);
+}
+
+/** Every refusal this tab met forgotten, for tests. */
+export function forgetEveryRevisionToGoOver(): void {
+  over.clear();
 }

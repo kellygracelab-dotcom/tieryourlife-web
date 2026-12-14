@@ -2243,6 +2243,46 @@ const de: Translation = {
     declined:
       "Nichts wurde veröffentlicht. Es geht raus, sobald du die Regeln für öffentliche Inhalte akzeptierst.",
   },
+  // Update of a published list (Danylo 14.12: Update conflicts), Marketing's texts of 14.12.
+  updateFlow: {
+    update: "Aktualisieren",
+    updating: "Wird aktualisiert…",
+    updated: "Aktualisiert",
+    upToDate: "Aktuell",
+    conflictTitle: "Diese Liste wurde woanders geändert",
+    conflictBody: "Vergleiche die veröffentlichte Liste mit deiner. Deine Änderungen sind sicher.",
+    published: "Veröffentlicht",
+    yours: "Deine",
+    underReview: "In Prüfung",
+    added: "{n} hinzugefügt",
+    removed: "{n} entfernt",
+    moved: "{n} verschoben",
+    titleChanged: "Titel geändert",
+    coverChanged: "Titelbild geändert",
+    topicChanged: "Thema geändert",
+    tiersChanged: "Stufen geändert",
+    differences: "Unterschiede",
+    wholeList: "Ganze Liste",
+    tierSame: "{cards}, keine Unterschiede",
+    from: "aus {tier}",
+    more: "und {n} weitere",
+    showAll: "Alle anzeigen",
+    a11yAdded: "hinzugefügt",
+    a11yRemoved: "entfernt",
+    a11yMovedFrom: "verschoben aus {tier}",
+    a11yMovedTo: "verschoben nach {tier}",
+    a11yMovedWithin: "innerhalb der Stufe verschoben",
+    keepEditing: "Weiter bearbeiten",
+    replace: "Veröffentlichte Version ersetzen",
+    replaceNote:
+      "Alle sehen dann deine Liste statt der veröffentlichten. Das lässt sich nicht rückgängig machen.",
+    changedAgain: "Sie wurde gerade noch einmal geändert. Sieh sie dir noch einmal an.",
+    unknownTitle: "Erst vergleichen, dann aktualisieren",
+    unknownBody:
+      "Wir wissen nicht, ob sich die veröffentlichte Liste geändert hat. Vergleiche sie zuerst mit deiner.",
+    checkFailed: "Die Liste konnte nicht geprüft werden. Deine Änderungen sind sicher.",
+    tryAgain: "Erneut versuchen",
+  },
 };
 
 export default de;

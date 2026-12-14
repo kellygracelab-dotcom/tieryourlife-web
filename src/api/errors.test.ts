@@ -341,6 +341,33 @@ describe("parseApiError", () => {
     [409, json({ code: "LIST_CHANGED", revision: -1 }), { kind: "sourceChanged" }],
     [409, json({ code: "LIST_CHANGED", revision: 1.5 }), { kind: "sourceChanged" }],
     [409, json({ code: "LIST_CHANGED", version: 12 }), { kind: "sourceChanged" }],
+    // An Update's outcome (since 14.12.2026): why, and the list as it is now, to compare.
+    [
+      409,
+      json({ code: "LIST_CHANGED", outcome: "conflict", revision: 5, published: { title: "T" } }),
+      { kind: "sourceChanged", revision: 5, outcome: "conflict", published: { title: "T" } },
+    ],
+    [
+      409,
+      json({
+        code: "LIST_CHANGED",
+        outcome: "baseUnknown",
+        revision: 5,
+        published: { title: "T" },
+      }),
+      { kind: "sourceChanged", revision: 5, outcome: "baseUnknown", published: { title: "T" } },
+    ],
+    // An outcome without the list to compare is an older server's word.
+    [
+      409,
+      json({ code: "LIST_CHANGED", outcome: "conflict", revision: 5 }),
+      { kind: "sourceChanged", revision: 5 },
+    ],
+    [
+      409,
+      json({ code: "LIST_CHANGED", outcome: "other", revision: 5, published: {} }),
+      { kind: "sourceChanged", revision: 5 },
+    ],
     [405, json({ error: "Use GET" }), { kind: "unknown", status: 405 }],
     [500, "[]", { kind: "unknown", status: 500 }],
   ])("maps %i %s", (status, body, expected) => {

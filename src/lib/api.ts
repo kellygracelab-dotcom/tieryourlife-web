@@ -290,6 +290,18 @@ export const republish = (
     action,
   );
 
+/**
+ * An Update sent only to learn which version of the list the board says (the
+ * quiet probe, CONTRACT, An Update's outcome): nothing is written, so no word
+ * of a change goes out, no picture is warmed, and the rules are never asked
+ * about; any refusal stays with the caller.
+ */
+export const probeRepublish = (
+  id: string,
+  request: PublishRequest,
+  action?: AccountAction,
+): Promise<Published> => lists.republish(api, id, request, action);
+
 export const unpublish = (id: string, action?: AccountAction): Promise<void> =>
   changing(id, lists.unpublish(api, id, action));
 

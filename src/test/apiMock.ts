@@ -40,6 +40,7 @@ export function apiStubs() {
     loadLinkQuota: pending(),
     publish: pending(),
     republish: pending(),
+    probeRepublish: pending(),
     unpublish: pending(),
     refreshPublishedAuthor: pending(),
     report: pending(),

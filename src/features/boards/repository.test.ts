@@ -9,6 +9,26 @@ const uids = () => {
 };
 
 describe("parseBoard", () => {
+  // CONTRACT, Boards (since 14.12.2026): kept with the content, only for its list.
+  it("reads what a board knows of its list, as kept here or as the account sends it", () => {
+    const raw = JSON.parse(JSON.stringify(addToPool(newBoard("b", "B", 1, uids()), [], 1, uids())));
+    expect(
+      parseBoard({ ...raw, publishedId: "L1", publishedRevision: 3, topicId: "t1" }),
+    ).toMatchObject({ publishedRevision: 3, publishedTopicId: "t1" });
+    expect(
+      parseBoard({ ...raw, publishedId: "L1", publishedRevision: 3, publishedTopicId: null }),
+    ).toMatchObject({ publishedRevision: 3, publishedTopicId: null });
+    const odd = parseBoard({ ...raw, publishedId: "L1", publishedRevision: -1, topicId: 5 })!;
+    expect(odd.publishedRevision).toBeUndefined();
+    expect(odd.publishedTopicId).toBeUndefined();
+    const none = parseBoard({ ...raw, publishedRevision: null, topicId: null })!;
+    expect(none).not.toHaveProperty("publishedRevision");
+    expect(none).not.toHaveProperty("publishedTopicId");
+    expect(parseBoard({ ...raw, publishedRevision: 3, topicId: "t1" })).not.toHaveProperty(
+      "publishedRevision",
+    );
+  });
+
   // Audit WB09 (AVW 3, 03.12): read from the account with no owner yet, a card
   // named by its photo's id alone keeps its focus; a card with no picture has none.
   it("keeps a card's focus when its own photo comes by id alone, and none without a picture", () => {

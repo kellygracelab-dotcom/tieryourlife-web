@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 import type { AddedCard } from "../../api/community";
 import type { ApiError } from "../../api/errors";
 import { errorOf } from "../../api/errors";
+import type { PublishRequest } from "../../api/lists";
+import type { PublishedList } from "../../api/types";
 
 /**
  * Publish and Update run in the background (Designer's decision, Danylo's yes
@@ -22,6 +24,29 @@ export interface PublishFailure {
   ranking?: readonly AddedCard[];
 }
 
+/**
+ * Why an Update wrote nothing and the person is shown the list to compare
+ * (CONTRACT, An Update's outcome): it was edited from an older version
+ * (`conflict`), or the board could not say which (`baseUnknown`).
+ */
+export type CompareKind = "conflict" | "baseUnknown";
+
+/** The comparison window's matter: the list as it is now, and why it is shown. */
+export interface Compare {
+  kind: CompareKind;
+  /** The list as its author reads it now, a version waiting for staff included. */
+  published: PublishedList;
+  /** Replace met the list changed once more: the window says so. */
+  again: boolean;
+}
+
+/**
+ * What the button says for a moment after an Update (Designer, 14.12):
+ * Updated, then Up to date; Up to date at once when the list already showed
+ * the board and nothing was written.
+ */
+export type RunDone = "updated" | "upToDate";
+
 export interface Run {
   busy: PublishBusy;
   /** Tried three times without a connection: waiting for one to try again. */
@@ -31,11 +56,54 @@ export interface Run {
   failure: PublishFailure | null;
   /** The backend said the copy goes out only as one's ranking of this list (409 RANK_INSTEAD). */
   rankInstead: string | null;
+  /** Said on the button for a moment after an Update; null otherwise. */
+  done: RunDone | null;
+  /**
+   * An Update met a published list that says something else, and the person
+   * has not sent over it yet: the button's dot says so, in the comparison
+   * window's title, until an Update goes through. This tab's only, never on the disk.
+   */
+  changedElsewhere: CompareKind | null;
+  /** The comparison window, open on what the last Update met; null when closed. */
+  compare: Compare | null;
 }
 
-const IDLE: Run = { busy: "idle", waiting: false, since: 0, failure: null, rankInstead: null };
+const IDLE: Run = {
+  busy: "idle",
+  waiting: false,
+  since: 0,
+  failure: null,
+  rankInstead: null,
+  done: null,
+  changedElsewhere: null,
+  compare: null,
+};
+
+/** How long Updated, and then Up to date, stay on the button (Designer, 14.12: about 2 s). */
+export const DONE_MS = 2000;
 
 const runs = new Map<string, Run>();
+
+/**
+ * The last press of Update of each run, kept until it is answered for good,
+ * so Try again with nothing edited since sends the same body and key
+ * (CONTRACT, An Update's outcome): a list that took it says so again.
+ */
+export const presses = new Map<
+  string,
+  { listId: string; editedAt: number; over: number | undefined; body: PublishRequest }
+>();
+
+/** The boards asked about their list's version on this visit: once each (the quiet probe). */
+export const probed = new Set<string>();
+/**
+ * The quiet probe on this visit: `off` once a server answered one without an
+ * outcome, an older Proxy that takes no base and may have written it, so no
+ * other board is asked again.
+ */
+export const probing = { off: false };
+/** How many sends each board started on this visit: a probe answered after one keeps nothing. */
+export const sendsStarted = new Map<string, number>();
 const controllers = new Map<string, AbortController>();
 /** The request of each run that is with the server right now. */
 const sent = new Map<string, Promise<unknown>>();
@@ -51,8 +119,16 @@ export const runOf = (key: string): Run => runs.get(key) ?? IDLE;
 export function changeRun(key: string, part: Partial<Run>): void {
   const next = { ...runOf(key), ...part };
   if (next.busy === "idle") next.waiting = false;
-  if (next.busy === "idle" && next.failure === null && next.rankInstead === null) runs.delete(key);
-  else runs.set(key, next);
+  if (
+    next.busy === "idle" &&
+    next.failure === null &&
+    next.rankInstead === null &&
+    next.done === null &&
+    next.changedElsewhere === null &&
+    next.compare === null
+  ) {
+    runs.delete(key);
+  } else runs.set(key, next);
   told();
 }
 
@@ -61,9 +137,36 @@ export function beginRun(key: string, busy: PublishBusy, now = Date.now()): Abor
   controllers.get(key)?.abort();
   const controller = new AbortController();
   controllers.set(key, controller);
-  changeRun(key, { busy, waiting: false, since: now, failure: null, rankInstead: null });
+  changeRun(key, {
+    busy,
+    waiting: false,
+    since: now,
+    failure: null,
+    rankInstead: null,
+    done: null,
+  });
   return controller.signal;
 }
+
+/**
+ * The button says how an Update ended, for a moment each (Designer, 14.12):
+ * Updated, then Up to date, then what the board is; Up to date alone when
+ * nothing needed sending. A newer press or word in between is left alone.
+ */
+export function sayDone(key: string, done: RunDone): void {
+  changeRun(key, { done, changedElsewhere: null });
+  const then = (from: RunDone, next: RunDone | null) => () => {
+    const run = runOf(key);
+    if (run.done !== from || run.busy !== "idle") return;
+    changeRun(key, { done: next });
+    if (next !== null) setTimeout(then(next, null), DONE_MS);
+  };
+  setTimeout(done === "updated" ? then("updated", "upToDate") : then("upToDate", null), DONE_MS);
+}
+
+/** Every run of a board, whatever account it is kept for: its key's start. */
+export const runsOfBoard = (board: string): string[] =>
+  [...runs.keys()].filter((key) => key.startsWith(`${board}:`));
 
 /** The send of `key` is over, however it ended. */
 export function endRun(key: string, signal: AbortSignal | null): void {
@@ -173,6 +276,10 @@ export function resetRunsForTests(): void {
   controllers.clear();
   sent.clear();
   runs.clear();
+  presses.clear();
+  probed.clear();
+  probing.off = false;
+  sendsStarted.clear();
   told();
 }
 

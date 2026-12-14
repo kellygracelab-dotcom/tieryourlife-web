@@ -1,7 +1,8 @@
 import type { AccountAction } from "../../api/client";
 import type { AddedCard } from "../../api/community";
-import { ApiFailure, errorOf } from "../../api/errors";
+import { errorOf } from "../../api/errors";
 import type { Published, PublishRequest } from "../../api/lists";
+import { publishedListOf } from "../../api/lists";
 import { isOwnList, type PublishedList } from "../../api/types";
 import type { Session } from "../../app/session";
 import { captureAccountAction } from "../../lib/accountAction";
@@ -15,6 +16,8 @@ import {
   setUpdateReview,
   setHeld,
   setPublished,
+  setPublishedBase,
+  sentAsItIs,
   setRanking,
   setTopic,
   settleTopic,
@@ -23,22 +26,27 @@ import {
   type BoardTopic,
 } from "./model";
 import { publishRequestOf } from "./publish";
-import {
-  markPublishedRevision,
-  markRevisionToGoOver,
-  publishedRevisionOf,
-  revisionToGoOver,
-} from "./publishedRevision";
+import { sameAsPublished } from "./publishedChanges";
+import { forgetLegacyRevision, markRevisionToGoOver, revisionToGoOver } from "./publishedRevision";
 import {
   beginRun,
   cancelRun,
   changeRun,
   endRun,
   onItsWay,
+  presses,
+  probed,
+  probing,
   retrying,
+  runOf,
+  sayDone,
+  sendsStarted,
   useRun,
+  type Compare,
+  type CompareKind,
   type PublishBusy,
   type PublishFailure,
+  type RunDone,
 } from "./publicationRuns";
 
 export type { PublishBusy, PublishFailure } from "./publicationRuns";
@@ -61,37 +69,101 @@ export interface PublishingDeps {
   withdraw?: (listId: string, action?: AccountAction) => Promise<unknown>;
   /** Puts one's ranking of a list among its Rankings (K3); the site's own unless told otherwise. */
   rank?: typeof keepListRanking;
-  /** One's own list's revision as it stands; the site's own read unless told otherwise. */
-  readRevision?: (id: string) => Promise<number | undefined>;
+  /**
+   * One's own list as it stands, the author's view: what an older server's
+   * bare 409 LIST_CHANGED is compared with. The site's own read unless told otherwise.
+   */
+  readList?: (id: string) => Promise<PublishedList>;
+  /**
+   * Sends the board's Update with no base to learn which version of its list
+   * it says (CONTRACT, An Update's outcome, the quiet probe); the site's own
+   * republish on the site, none elsewhere unless given.
+   */
+  probe?: RepublishBoard;
 }
 
-const readListRevision = (id: string): Promise<number | undefined> =>
-  loadListAsWritten(id).then((list) => list.revision);
+/**
+ * The list revision an Update of `board` was edited from, sent as its
+ * `baseRevision` (CONTRACT, An Update's outcome): the one an older server's
+ * refusal named, which the open window's Update goes over; or the one the
+ * board keeps with its content, in the account too. Null when not known: the
+ * server then answers unchanged or shows the list, never writing blind. What
+ * this browser kept by board before 14.12.2026 is not read: it never said
+ * which list it was for, and a board published again elsewhere as another
+ * list would send a number of the old one (review 14.12, 5).
+ */
+export function baseRevisionOf(board: Board): number | null {
+  const over = revisionToGoOver(board.uid);
+  if (over !== null) return over;
+  return board.publishedRevision ?? null;
+}
+
+/** A key of its own for each press of Update (CONTRACT, An Update's outcome). */
+export function newUpdateKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** The list as the author reads it, to compare a board with. */
+const readOwnList = (id: string): Promise<PublishedList> => loadListAsWritten(id);
 
 /**
- * The list revision an Update of board `uid` stands on, sent as its
- * `baseRevision` (audit WB08, W06, 03.12): the one this browser last sent or
- * was told, or the one a refused Update met when the person, told so,
- * pressed Update again. A board this browser never learned one for (kept
- * before revisions were, or come from another device) stands on the list as
- * it went out, revision 1; a list updated since may hold another device's
- * changes, so it is refused as changed elsewhere and the person decides.
- * A server that says no revision is not checked, as before.
+ * The quiet probe (CONTRACT, An Update's outcome; Coordinator, 14.12): a
+ * public board that does not know which version of its list it says, come
+ * from another device or kept before the account knew, sends its Update once
+ * on this visit with no base. The server writes nothing either way: a list
+ * that says the same answers its revision, which the board keeps with its
+ * content and the account with it; anything else, and any failure, is kept
+ * quiet until the person presses Update.
  */
-async function baseRevisionOf(
-  uid: string,
-  listId: string,
-  read: (id: string) => Promise<number | undefined>,
-): Promise<number | undefined> {
-  const over = revisionToGoOver(uid);
-  if (over !== null) return over;
-  const known = publishedRevisionOf(uid);
-  if (known !== null) return known;
-  // Unread (offline, or a list gone, which the Update itself is told): it
-  // goes on no revision, as every Update did before this one was kept.
-  const now = await read(listId).catch(() => undefined);
-  if (now === undefined || now <= 1) return now;
-  throw new ApiFailure({ kind: "sourceChanged", revision: now });
+export async function probeBase(
+  latest: () => Board,
+  keep: (board: Board) => void,
+  probe: RepublishBoard,
+  action: AccountAction,
+): Promise<void> {
+  const board = latest();
+  const listId = board.publishedId;
+  if (probing.off || listId === null || baseRevisionOf(board) !== null) return;
+  if (probed.has(board.uid)) return;
+  const request = publishRequestOf(board);
+  if (request === null) return;
+  probed.add(board.uid);
+  const sends = sendsStarted.get(board.uid) ?? 0;
+  try {
+    const answer = await probe(
+      listId,
+      { ...request, boardUid: board.uid, baseRevision: null, updateKey: newUpdateKey() },
+      action,
+    );
+    // An older Proxy answers without an outcome: it takes no base, so nothing
+    // it says is kept and no board is asked again on this visit.
+    if (answer.outcome === undefined) {
+      probing.off = true;
+      return;
+    }
+    const after = latest();
+    if (
+      answer.outcome !== "unchanged" ||
+      answer.revision === undefined ||
+      !action.isCurrent() ||
+      after.publishedId !== listId ||
+      // Learnt meanwhile, or an Update went out since: its answer is the newer word.
+      baseRevisionOf(after) !== null ||
+      (sendsStarted.get(board.uid) ?? 0) !== sends
+    ) {
+      return;
+    }
+    // The board's content, as it was asked about, says what the list says.
+    const based = setPublishedBase(after, answer.revision, answer.topicId);
+    keep(after.editedAt === board.editedAt ? sentAsItIs(based) : based);
+  } catch {
+    // Not the same, or not answered: said only when the person presses Update.
+  }
 }
 
 /**
@@ -130,6 +202,12 @@ export interface PublicationState {
   failure: PublishFailure | null;
   /** The backend said the copy goes out only as one's ranking of this list (409 RANK_INSTEAD). */
   rankInstead: string | null;
+  /** Said on the button for a moment after an Update (Designer, 14.12). */
+  done: RunDone | null;
+  /** An Update met the list saying something else; nothing sent over it yet. */
+  changedElsewhere: CompareKind | null;
+  /** The comparison window's matter while it is open (CONTRACT, An Update's outcome). */
+  compare: Compare | null;
   setBusy: (busy: PublishBusy) => void;
   setFailure: (failure: PublishFailure | null) => void;
   setRankInstead: (listId: string | null) => void;
@@ -149,6 +227,9 @@ export function usePublicationState(key: string): PublicationState {
     since: run.since,
     failure: run.failure,
     rankInstead: run.rankInstead,
+    done: run.done,
+    changedElsewhere: run.changedElsewhere,
+    compare: run.compare,
     setBusy: (busy) => changeRun(key, { busy }),
     setFailure: (failure) => changeRun(key, { failure }),
     setRankInstead: (rankInstead) => changeRun(key, { rankInstead }),
@@ -177,7 +258,17 @@ export interface PublicationActions {
     what: "published" | "updated",
     given?: AccountAction | null,
     ownSource?: PublishedList,
+    /** Replace published version: the revision of the list the person was shown. */
+    over?: number,
   ) => Promise<boolean>;
+  /**
+   * Replace published version (CONTRACT, An Update's outcome): the board as
+   * it is over the version of the list shown in the comparison, a press of
+   * its own. True once it is out.
+   */
+  replace: (revision: number) => Promise<boolean>;
+  /** Keep editing: the comparison closes, nothing is sent or allowed, the dot stays. */
+  keepEditing: () => void;
   /** The board as one's ranking of a list (K3, K4); true once it is in. */
   rankCopy: (listId: string, given?: AccountAction | null) => Promise<boolean>;
   /** Down from Community or the Rankings; true once it is down, or was already. */
@@ -236,10 +327,11 @@ export function publicationActions(
     );
   };
 
-  const send: PublicationActions["send"] = async (what, given, ownSource) => {
+  const send: PublicationActions["send"] = async (what, given, ownSource, over) => {
     const action = given ?? (me === null ? null : captureAccountAction(me.uid));
     if (me === null || !action?.isCurrent() || action.uid !== me.uid) return false;
     const current = latest();
+    sendsStarted.set(current.uid, (sendsStarted.get(current.uid) ?? 0) + 1);
     // Out as one's ranking of a list: sent again as that ranking, with the
     // cards of one's own, never as a publish, which would take them away.
     if (current.rankingOf !== null && current.publishedId === null) {
@@ -257,6 +349,23 @@ export function publicationActions(
     const waiting = (now: boolean) => {
       if (!signal.aborted) changeRun(key, { waiting: now });
     };
+    // The list says what the board said at the press already (CONTRACT, An
+    // Update's outcome: unchanged): nothing was written, the board's content
+    // stands on the list's revision, and the button says Up to date. A change
+    // made since the press is still there to send, on that revision.
+    const upToDate = (revision: number | undefined, topicId?: string | null) => {
+      const after = setPublishedBase(latest(), revision, topicId);
+      forgetLegacyRevision(current.uid);
+      const sent = sentAsItIs(after);
+      keep(
+        after.editedAt === current.editedAt
+          ? sent
+          : { ...sent, publishedEditedAt: current.editedAt },
+      );
+      changeRun(key, { compare: null });
+      sayDone(key, "upToDate");
+      return true;
+    };
     try {
       // The board's uid goes with every send, as the phone's does: a first
       // publish lost to a reload gets its list back, and a replace keeps it.
@@ -266,47 +375,66 @@ export function publicationActions(
           : boundToSource({ ...request, boardUid: current.uid }, ownSource);
       const publishedId = current.publishedId;
       const replacing = what === "updated" && publishedId !== null;
-      const base = replacing
-        ? await baseRevisionOf(
-            current.uid,
-            publishedId,
-            publishing.readRevision ?? readListRevision,
-          )
-        : undefined;
-      if (!action.isCurrent() || signal.aborted) return false;
+      // One body and one key for the press, sent again as they are after a
+      // lost answer, so the list never takes it twice; the version it was
+      // edited from, or none, always said (CONTRACT, An Update's outcome).
+      // Replace published version stands on the version the person was shown.
+      // Try again after a failure, nothing edited since, is the same press.
+      const pressed = presses.get(key);
+      const same =
+        pressed !== undefined &&
+        pressed.listId === publishedId &&
+        pressed.editedAt === current.editedAt &&
+        pressed.over === over
+          ? pressed.body
+          : null;
+      const body = replacing
+        ? (same ?? {
+            ...outgoing,
+            baseRevision: over ?? baseRevisionOf(current),
+            updateKey: newUpdateKey(),
+          })
+        : outgoing;
+      if (replacing) {
+        presses.set(key, { listId: publishedId, editedAt: current.editedAt, over, body });
+      }
       let answer = await retrying(
         () =>
           onItsWay(
             key,
             replacing
-              ? publishing.republish(
-                  publishedId,
-                  base === undefined ? outgoing : { ...outgoing, baseRevision: base },
-                  action,
-                )
+              ? publishing.republish(publishedId, body, action)
               : publishing.publish(outgoing, action),
           ),
         signal,
         waiting,
       );
       if (!action.isCurrent() || signal.aborted) return false;
+      presses.delete(key);
       // Out already: an earlier publish made the list and its answer was lost
       // on the way. Nothing of this one was written, so the board goes again
       // over that list's link, or the edits since would never reach it.
       if (answer.existing === true && answer.ranking !== true) {
         const id = answer.id;
         // Over that list as it is: the revision the answer named.
-        const over =
-          answer.revision === undefined ? outgoing : { ...outgoing, baseRevision: answer.revision };
+        const again = {
+          ...outgoing,
+          baseRevision: answer.revision ?? null,
+          updateKey: newUpdateKey(),
+        };
         answer = await retrying(
-          () => onItsWay(key, publishing.republish(id, over, action)),
+          () => onItsWay(key, publishing.republish(id, again, action)),
           signal,
           waiting,
         );
         if (!action.isCurrent() || signal.aborted) return false;
       }
-      // What the next Update stands on: the revision this one wrote; none known, none kept.
-      if (answer.ranking !== true) markPublishedRevision(current.uid, answer.revision ?? null);
+      if (replacing && answer.outcome === "unchanged") {
+        return upToDate(answer.revision, answer.topicId);
+      }
+      // What the next Update stands on: the revision this one wrote, kept with
+      // the board's content; what this browser kept before is read no more.
+      if (answer.ranking !== true) forgetLegacyRevision(current.uid);
       const after = latest();
       // The cards as they came from the list they were saved from: the
       // backend kept them as one's ranking of it, which has no id of its own.
@@ -320,16 +448,20 @@ export function publicationActions(
       const reviewed = !ranking && !waits && !awaits && answer.updateUnderReview === true;
       const out = ranking
         ? setRanking(after, answer.id, now())
-        : setUpdateReview(
-            setAwaiting(
-              setHeld(
-                setPublished(after, answer.id, me.displayName ?? after.authorName, now()),
-                waits,
+        : setPublishedBase(
+            setUpdateReview(
+              setAwaiting(
+                setHeld(
+                  setPublished(after, answer.id, me.displayName ?? after.authorName, now()),
+                  waits,
+                ),
+                awaits,
               ),
-              awaits,
+              reviewed,
+              null,
             ),
-            reviewed,
-            null,
+            answer.revision,
+            answer.topicId,
           );
       // A name proposed with it is a topic now, waiting for a moderator,
       // unless another was chosen while the request was on its way.
@@ -347,6 +479,7 @@ export function publicationActions(
           ? sent
           : { ...sent, publishedEditedAt: sent.editedAt - 1 },
       );
+      changeRun(key, { compare: null });
       onPublished(
         ranking
           ? "ranking"
@@ -364,6 +497,8 @@ export function publicationActions(
       );
       // A list out, held for a moderator too; an update or a ranking is no new one.
       if (what === "published" && !ranking) published();
+      // Updated, then Up to date, on the button; nothing else is said (Designer, 14.12).
+      if (what === "updated" && !ranking) sayDone(key, "updated");
       // The backend may have filed it under an approved topic of that name.
       if (sent.topic !== current.topic) settle(sent.topic, action);
       // Said nothing of a topic, the list kept its own, a moderator's move
@@ -378,16 +513,57 @@ export function publicationActions(
       // Taken down while on its way: what was asked for is done, nothing to say.
       if (!action.isCurrent() || signal.aborted) return false;
       const error = errorOf(reason);
+      // Answered for good: the next press is a new one.
+      if (error.kind === "sourceChanged" || error.kind === "notFound") presses.delete(key);
       // Taken down elsewhere (its page, /me, the phone): the board is no longer
       // public, and its row says so; Publish sends it out anew.
       if (what === "updated" && error.kind === "notFound") {
         keep(setPublished(latest(), null, null, now()));
-        markPublishedRevision(current.uid, null);
+        forgetLegacyRevision(current.uid);
+        changeRun(key, { compare: null, changedElsewhere: null });
       }
-      // Updated elsewhere since: nothing was written, the board keeps its
-      // changes, and the next Update, pressed after being told, goes over it.
-      if (what === "updated" && error.kind === "sourceChanged" && error.revision !== undefined) {
+      // The list says something else than the board, and the board was edited
+      // from an older version of it, or cannot say which (CONTRACT, An
+      // Update's outcome): nothing was written. The person compares the two in
+      // the window the page opens on it; the button's dot says so meanwhile.
+      // Replace met the list changed again: the window says that too.
+      if (what === "updated" && error.kind === "sourceChanged" && error.outcome !== undefined) {
+        const shown = error.published as PublishedList;
+        changeRun(key, {
+          compare: {
+            kind: error.outcome,
+            published: publishedListOf(shown),
+            again: over !== undefined,
+          },
+          changedElsewhere: error.outcome,
+        });
+        setFailure({
+          error: { kind: "sourceChanged", revision: error.revision, outcome: error.outcome },
+          on: "update",
+        });
+        return false;
+      }
+      // Replace met no answer or a refusal: the comparison closes, so what
+      // is said is seen; the next press compares again.
+      if (over !== undefined) changeRun(key, { compare: null });
+      // An older server's bare refusal (before 14.12.2026): a list that shows
+      // the board as it was pressed is no change, Up to date. Otherwise the
+      // Publish window says so, and its Update alone goes over that revision.
+      if (
+        what === "updated" &&
+        error.kind === "sourceChanged" &&
+        error.revision !== undefined &&
+        current.publishedId !== null
+      ) {
+        const list = await (publishing.readList ?? readOwnList)(current.publishedId).catch(
+          () => null,
+        );
+        if (!action.isCurrent() || signal.aborted) return false;
+        if (list !== null && (await sameAsPublished(current, list).catch(() => false))) {
+          return upToDate(list.revision ?? error.revision);
+        }
         markRevisionToGoOver(current.uid, error.revision);
+        changeRun(key, { changedElsewhere: "conflict" });
       }
       // A topic of one's own that a moderator turned down meanwhile is not
       // open any more: the board forgets it, and the next try goes without.
@@ -401,6 +577,18 @@ export function publicationActions(
     } finally {
       endRun(key, signal);
     }
+  };
+
+  // Replace published version (CONTRACT, An Update's outcome): the board as
+  // it is, over the version the person was shown, with a press of its own.
+  const replace: PublicationActions["replace"] = (revision) =>
+    send("updated", null, undefined, revision);
+
+  // Keep editing: nothing sent and nothing allowed; the dot stays on Update.
+  const keepEditing: PublicationActions["keepEditing"] = () => {
+    changeRun(key, { compare: null });
+    const said = runOf(key).failure;
+    if (said?.error.kind === "sourceChanged") setFailure(null);
   };
 
   /**
@@ -469,7 +657,9 @@ export function publicationActions(
     const was = latest();
     keep(was.rankingOf !== null ? setRanking(was, null, at) : setPublished(was, null, null, at));
     // Out again later, it is a new list: no revision of this one stands under it.
-    markPublishedRevision(was.uid, null);
+    forgetLegacyRevision(was.uid);
+    presses.delete(key);
+    changeRun(key, { changedElsewhere: null, compare: null, done: null });
     onPublished("unpublished", null);
     return true;
   };
@@ -505,7 +695,7 @@ export function publicationActions(
     }
   };
 
-  return { send, rankCopy, takeDown };
+  return { send, replace, keepEditing, rankCopy, takeDown };
 }
 
 /** The page others see of what went out: the list in Community, or the Rankings of the list it ranks. */

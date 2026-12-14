@@ -53,7 +53,7 @@ import {
   type PublishingDeps,
 } from "./usePublication";
 import { runOf } from "./publicationRuns";
-import { revisionToGoOver } from "./publishedRevision";
+import { forgetRevisionToGoOver } from "./publishedRevision";
 import "./boards.css";
 import "./publishing.css";
 import { cardLabel } from "../../lib/cardText";
@@ -105,6 +105,9 @@ function failureOf(failure: PublishFailure, board: Board): string {
   if (failure.on === "takeDown") return strings.list.deleteFailed;
   if (failure.on === "update" && failure.error.kind === "notFound") return strings.new.listGone;
   if (failure.on === "update" && failure.error.kind === "sourceChanged") {
+    // Shown in the comparison window that opens on it (since 14.12.2026).
+    if (failure.error.outcome === "baseUnknown") return strings.updateFlow.unknownTitle;
+    if (failure.error.outcome === "conflict") return strings.updateFlow.conflictTitle;
     return strings.new.updateChangedElsewhere;
   }
   if (failure.ranking !== undefined) return rankingFailureText(failure.error, failure.ranking);
@@ -223,7 +226,6 @@ export function PublishWindow({
   const leaveCover = () => setCoverStep(false);
   // An untitled list opens on its name, the cursor in it (artboard 19); read once, so the focus stays put as it is named.
   const [openedUntitled] = useState(() => isUntitled(board));
-  useModal(box, coverStep ? leaveCover : onClose, openedUntitled ? NAME_INPUT : undefined);
   const wasCover = useRef(coverStep);
   useEffect(() => {
     if (wasCover.current === coverStep) return;
@@ -246,6 +248,20 @@ export function PublishWindow({
     now,
     findTopic,
   });
+
+  // Closed by the person (its cross, Escape, Done, outside it): nothing is
+  // chosen. Told by an older server that the list changed elsewhere, the
+  // choice to send over it lasts only while the window that said so is open
+  // (Danylo 14.12), and the next Update asks again.
+  const dismiss = () => {
+    forgetRevisionToGoOver(board.uid);
+    const said = runOf(state.key).failure;
+    if (said !== null && said.error.kind === "sourceChanged") {
+      setFailure(null);
+    }
+    onClose();
+  };
+  useModal(box, coverStep ? leaveCover : dismiss, openedUntitled ? NAME_INPUT : undefined);
 
   // Closed while a press is on its way, the window is not there to close
   // again once it lands: the page may show something else by then.
@@ -471,15 +487,10 @@ export function PublishWindow({
   }, [namingOpen]);
 
   // Refused because the list was updated on another device, the window says
-  // so for as long as its next Update would go over that version, after a
-  // reload too: that Update, pressed here, is the choice (QA З1, audit WB08).
-  const goesOver = board.publishedId !== null && revisionToGoOver(board.uid) !== null;
-  const said =
-    failure !== null
-      ? failureOf(failure, board)
-      : goesOver
-        ? strings.new.updateChangedElsewhere
-        : null;
+  // so while it is open, and its Update, pressed here, is the choice (QA З1,
+  // audit WB08). Closed, nothing was chosen: opened again, it says nothing of
+  // it, and the next Update checks the list again (Danylo 14.12).
+  const said = failure !== null ? failureOf(failure, board) : null;
   const notes = (
     <>
       {signInNote !== null && me === null && <Alert>{signInNote}</Alert>}
@@ -506,7 +517,7 @@ export function PublishWindow({
         type="button"
         className="publish-window__close"
         aria-label={strings.publishWindow.close}
-        onClick={onClose}
+        onClick={dismiss}
       >
         <Icon name="close" />
       </button>
@@ -762,7 +773,7 @@ export function PublishWindow({
               {strings.boards.update}
             </GoButton>
           ) : (
-            <Button variant="tonal" onClick={onClose}>
+            <Button variant="tonal" onClick={dismiss}>
               {strings.boards.done}
             </Button>
           )}
@@ -979,7 +990,7 @@ export function PublishWindow({
   }
 
   return createPortal(
-    <div className="scrim" onClick={onClose}>
+    <div className="scrim" onClick={dismiss}>
       <div
         ref={box}
         className="dialog publish-window"

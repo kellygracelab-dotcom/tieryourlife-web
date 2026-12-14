@@ -45,7 +45,7 @@ import {
   markHouseRevision,
 } from "../features/boards/houseList";
 import { publishRequestOf } from "../features/boards/publish";
-import { markPublishedRevision } from "../features/boards/publishedRevision";
+
 import {
   noteReports,
   resetModeratorForTests,
@@ -85,7 +85,7 @@ const noPublishing: PublishingDeps = {
   unpublish: () => Promise.reject(new Error("no publishing here")),
   loadOriginal: () => Promise.reject(new Error("no lists here")),
   // A server that says no revision: an Update is not checked, as before (audit WB08).
-  readRevision: () => Promise.resolve(undefined),
+  readList: () => Promise.resolve({} as PublishedList),
 };
 const member: Session["account"] = {
   kind: "signedIn",
@@ -1638,8 +1638,9 @@ describe("BoardPage: Publish beside Play", () => {
     await userEvent.click(headerPublish()!);
     const words =
       "Your update is waiting for a moderator. Until then, others see the list as it was.";
-    await waitFor(() => expect(said()).toHaveTextContent(words));
-    expect(within(said()!).getByRole("button", { name: "Open" })).toBeInTheDocument();
+    // The button says it went, as any Update; the line under the name says it waits (Designer, 14.12).
+    await waitFor(() => expect(headerPublish()).toHaveTextContent("Updated"));
+    expect(said()).toBeNull();
     expect(repository.get("films")).toMatchObject({ updateUnderReview: true });
     const head = document.querySelector<HTMLElement>(".list-head")!;
     expect(within(head).getByText(words)).toBeInTheDocument();
@@ -1853,9 +1854,14 @@ describe("BoardPage: Publish beside Play", () => {
       expect.objectContaining({ title: "Films" }),
       expect.objectContaining({ uid: "me" }),
     );
-    await waitFor(() => expect(headerPublish()).toBeNull());
+    // Updated, then Up to date, on the button alone (Designer, 14.12), then Share's place.
+    await waitFor(() => expect(headerPublish()).toHaveTextContent("Updated"));
+    expect(said()).toBeNull();
     expect(shareButton()).toHaveClass("btn--filled");
-    expect(said()).toHaveTextContent(/^Updated/);
+    await waitFor(() => expect(headerPublish()).toHaveTextContent("Up to date"), {
+      timeout: 3000,
+    });
+    await waitFor(() => expect(headerPublish()).toBeNull(), { timeout: 3000 });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -1885,16 +1891,15 @@ describe("BoardPage: Publish beside Play", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(headerPublish()).toHaveAccessibleName("Update");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Updated in Community")).toBeInTheDocument();
+    await waitFor(() => expect(headerPublish()).toHaveTextContent("Updated"));
     expect(republish).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("button", { name: "Open" })).toBeInTheDocument();
   });
 
-  // An Update from the header refused because the list was updated on another
-  // device says what the Publish window says, and the board goes over that
-  // version only from the window's Update, never from Try again or a second
-  // press of the header's button (QA З1, audit WB08).
-  it("says a list updated somewhere else as the Publish window does, and goes over it only from the window", async () => {
+  // An older server's refusal (before 14.12.2026): the Publish window says what
+  // it said, and the board goes over that version only from that window's
+  // Update (QA З1, audit WB08). Closed, the window chose nothing: the button's
+  // dot says so, and the next press asks again (Danylo 14.12, finding 5).
+  it("says an older server's list updated somewhere else as the Publish window does, and goes over it only from the window", async () => {
     const repository = boardsRepository(memoryStore());
     repository.save({
       ...filmBoard(),
@@ -1902,10 +1907,11 @@ describe("BoardPage: Publish beside Play", () => {
       publishedId: "L1",
       publishedEditedAt: 50,
       authorName: "Danylo",
+      publishedRevision: 1,
     });
-    markPublishedRevision(filmBoard().uid, 1);
     const republish = vi
       .fn<PublishingDeps["republish"]>()
+      .mockRejectedValueOnce(new ApiFailure({ kind: "sourceChanged", revision: 2 }))
       .mockRejectedValueOnce(new ApiFailure({ kind: "sourceChanged", revision: 2 }))
       .mockResolvedValueOnce({ id: "L1", revision: 3 });
     open(repository, "/b/films", {
@@ -1920,19 +1926,363 @@ describe("BoardPage: Publish beside Play", () => {
     expect(screen.queryByText("Couldn’t update. Your changes are safe here.")).toBeNull();
     expect(republish).toHaveBeenCalledTimes(1);
 
-    // Closed and pressed again in the header: the window says it again, nothing is sent.
     await userEvent.click(within(window).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(headerPublish()).toHaveAttribute("title", "This list was changed somewhere else");
+    expect(headerPublish()!.querySelector(".publish-button__dot--elsewhere")).not.toBeNull();
     await userEvent.click(headerPublish()!);
     const again = await screen.findByRole("dialog");
     expect(within(again).getByRole("alert")).toHaveTextContent(elsewhere);
-    expect(republish).toHaveBeenCalledTimes(1);
+    expect(republish).toHaveBeenCalledTimes(2);
+    expect(republish.mock.calls[1]?.[1]).toMatchObject({ baseRevision: 1 });
 
-    // The window's Update is the choice to put this board in that version's place.
     await userEvent.click(within(again).getByRole("button", { name: "Update" }));
-    await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
-    expect(republish.mock.calls[1]?.[1]).toMatchObject({ baseRevision: 2 });
-    expect(await screen.findByText("Updated in Community")).toBeInTheDocument();
+    await waitFor(() => expect(republish).toHaveBeenCalledTimes(3));
+    expect(republish.mock.calls[2]?.[1]).toMatchObject({ baseRevision: 2 });
+    await waitFor(() => expect(headerPublish()).toHaveTextContent("Updated"));
+    expect(headerPublish()).not.toHaveAttribute("title");
+  });
+
+  // Danylo 14.12: nothing to send is said on the button, and nothing is written.
+  it("says Up to date when the server finds the list the same, and keeps its version with the board", async () => {
+    const repository = boardsRepository(memoryStore());
+    repository.save({
+      ...filmBoard(),
+      category: "film_tv",
+      publishedId: "L1",
+      publishedEditedAt: 50,
+      authorName: "Danylo",
+    });
+    const republish = vi.fn<PublishingDeps["republish"]>(async () => ({
+      id: "L1",
+      revision: 4,
+      outcome: "unchanged" as const,
+    }));
+    open(repository, "/b/films", {
+      publishing: { ...noPublishing, republish },
+      account: member,
+    });
+    await userEvent.click(headerPublish()!);
+    await waitFor(() => expect(headerPublish()).toHaveTextContent("Up to date"));
+    expect(republish.mock.calls[0]?.[1]).toMatchObject({ baseRevision: null });
+    expect(said()).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const kept = repository.get("films")!;
+    expect(kept.publishedEditedAt).toBe(kept.editedAt);
+    expect(kept.publishedRevision).toBe(4);
+  });
+
+  describe("the comparison (CONTRACT, An Update's outcome)", () => {
+    const outBoard = (more: Partial<Board> = {}): Board => ({
+      ...filmBoard(),
+      category: "film_tv",
+      publishedId: "L1",
+      publishedEditedAt: 50,
+      authorName: "Danylo",
+      publishedRevision: 3,
+      ...more,
+    });
+    /** The list as another device left it: renamed, Climax gone, Ex Machina down to A, Solaris new. */
+    const theirs = (board: Board, revision: number, more: Partial<PublishedList> = {}) => {
+      const request = publishRequestOf(board)!;
+      return {
+        id: "L1",
+        title: "Films, theirs",
+        category: request.category,
+        coverImageUrl: null,
+        tiers: request.tiers,
+        items: [
+          ...request.items
+            .filter((item) => item.title !== "Climax")
+            .map((item) => ({
+              title: item.title,
+              imageUrl: item.imageUrl,
+              tierIndex: item.title === "Ex Machina" ? 1 : item.tierIndex,
+            })),
+          { title: "Solaris", imageUrl: null, tierIndex: 2 },
+        ],
+        revision,
+        ...more,
+      } as unknown as PublishedList;
+    };
+    const refused = (outcome: "conflict" | "baseUnknown", list: PublishedList) =>
+      new ApiFailure({ kind: "sourceChanged", revision: list.revision, outcome, published: list });
+    const compare = () => screen.queryByRole("dialog");
+
+    it("shows Published beside Yours, and Keep editing closes it with nothing sent, the dot saying why", async () => {
+      const board = outBoard();
+      const repository = boardsRepository(memoryStore());
+      repository.save(board);
+      const republish = vi.fn<PublishingDeps["republish"]>(() =>
+        Promise.reject(refused("conflict", theirs(board, 5))),
+      );
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      await userEvent.click(headerPublish()!);
+      const window = await screen.findByRole("dialog", {
+        name: "This list was changed somewhere else",
+      });
+      expect(window).toHaveAccessibleDescription(
+        "Compare the published list with yours. Your changes are safe.",
+      );
+      // Counted from Yours: Climax added back, Solaris removed, Ex Machina moved.
+      expect(within(window).getByText("1 added")).toBeInTheDocument();
+      expect(within(window).getByText("1 removed")).toBeInTheDocument();
+      expect(within(window).getByText("1 moved")).toBeInTheDocument();
+      expect(within(window).getByText("Title changed")).toBeInTheDocument();
+      expect(within(window).getByRole("region", { name: "Published" })).toBeInTheDocument();
+      const yours = within(window).getByRole("region", { name: "Yours" });
+      expect(within(yours).getByText("Climax").closest("li")).toHaveTextContent("added");
+      expect(within(yours).getByText("Ex Machina").closest("li")).toHaveTextContent("moved from A");
+      expect(
+        within(within(window).getByRole("region", { name: "Published" }))
+          .getByText("Solaris")
+          .closest("li"),
+      ).toHaveTextContent("removed");
+      expect(
+        within(window).getByText("Everyone will see your list instead. This can’t be undone."),
+      ).toBeInTheDocument();
+      // Nothing of the board changed.
+      expect(repository.get("films")!.items).toEqual(board.items);
+      expect(repository.get("films")!.publishedRevision).toBe(3);
+
+      await userEvent.click(within(window).getByRole("button", { name: "Keep editing" }));
+      expect(compare()).toBeNull();
+      expect(republish).toHaveBeenCalledTimes(1);
+      expect(headerPublish()).toHaveAttribute("title", "This list was changed somewhere else");
+      expect(headerPublish()!.querySelector(".publish-button__dot--elsewhere")).not.toBeNull();
+
+      // Opened again, the board does not pop it up; the dot stays.
+      cleanup();
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      expect(compare()).toBeNull();
+      expect(headerPublish()).toHaveAttribute("title", "This list was changed somewhere else");
+
+      // The next Update asks again, on the version the board stands on: the window again.
+      await userEvent.click(headerPublish()!);
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+      expect(republish).toHaveBeenCalledTimes(2);
+      expect(republish.mock.calls[1]?.[1]).toMatchObject({ baseRevision: 3 });
+    });
+
+    it("replaces the published version with the same body over the version shown, a key of its own, and closes on Updated", async () => {
+      const board = outBoard();
+      const repository = boardsRepository(memoryStore());
+      repository.save(board);
+      const republish = vi
+        .fn<PublishingDeps["republish"]>()
+        .mockRejectedValueOnce(refused("conflict", theirs(board, 5)))
+        .mockResolvedValueOnce({ id: "L1", revision: 6, outcome: "updated" });
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      await userEvent.click(headerPublish()!);
+      const window = await screen.findByRole("dialog");
+      await userEvent.click(
+        within(window).getByRole("button", { name: "Replace published version" }),
+      );
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(2));
+      const [first, second] = republish.mock.calls.map((call) => call[1]);
+      const { baseRevision: _a, updateKey: firstKey, ...firstBody } = first!;
+      const { baseRevision, updateKey: secondKey, ...secondBody } = second!;
+      expect(baseRevision).toBe(5);
+      expect(secondBody).toEqual(firstBody);
+      expect(secondKey).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
+      expect(secondKey).not.toBe(firstKey);
+      await waitFor(() => expect(compare()).toBeNull());
+      await waitFor(() => expect(headerPublish()).toHaveTextContent("Updated"));
+      expect(headerPublish()).not.toHaveAttribute("title");
+      expect(said()).toBeNull();
+      expect(repository.get("films")!.publishedRevision).toBe(6);
+    });
+
+    it("stays open with the newer list when Replace meets it changed again", async () => {
+      const board = outBoard();
+      const repository = boardsRepository(memoryStore());
+      repository.save(board);
+      const newer = theirs(board, 7, { title: "Films, theirs again" });
+      const republish = vi
+        .fn<PublishingDeps["republish"]>()
+        .mockRejectedValueOnce(refused("conflict", theirs(board, 5)))
+        .mockRejectedValueOnce(refused("conflict", newer))
+        .mockResolvedValueOnce({ id: "L1", revision: 8, outcome: "updated" });
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      await userEvent.click(headerPublish()!);
+      const window = await screen.findByRole("dialog");
+      expect(
+        within(window).queryByText("It changed again just now. Have another look."),
+      ).toBeNull();
+      await userEvent.click(
+        within(window).getByRole("button", { name: "Replace published version" }),
+      );
+      expect(
+        await within(screen.getByRole("dialog")).findByText(
+          "It changed again just now. Have another look.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("dialog")).getByText("Films, theirs again"),
+      ).toBeInTheDocument();
+      // Nothing was written; the next Replace goes over the newer one.
+      await userEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Replace published version",
+        }),
+      );
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(3));
+      expect(republish.mock.calls[2]?.[1]).toMatchObject({ baseRevision: 7 });
+      await waitFor(() => expect(compare()).toBeNull());
+    });
+
+    it("asks to compare first when the board cannot say its version, and names a version under review so", async () => {
+      const board = outBoard({ publishedRevision: undefined });
+      const repository = boardsRepository(memoryStore());
+      repository.save(board);
+      const republish = vi.fn<PublishingDeps["republish"]>(() =>
+        Promise.reject(refused("baseUnknown", theirs(board, 5, { updateUnderReview: true }))),
+      );
+      open(repository, "/b/films", { publishing: { ...noPublishing, republish }, account: member });
+      await userEvent.click(headerPublish()!);
+      const window = await screen.findByRole("dialog", { name: "Compare before you update" });
+      expect(window).toHaveAccessibleDescription(
+        "We can’t tell if the published list has changed. Compare it with yours first.",
+      );
+      expect(republish.mock.calls[0]?.[1]).toMatchObject({ baseRevision: null });
+      expect(within(window).getByRole("region", { name: "Under review" })).toBeInTheDocument();
+      await userEvent.click(within(window).getByRole("button", { name: "Keep editing" }));
+      expect(headerPublish()).toHaveAttribute("title", "Compare before you update");
+    });
+  });
+
+  describe("the quiet probe (CONTRACT, An Update's outcome)", () => {
+    const unknownBoard = (): Board => ({
+      ...filmBoard(),
+      category: "film_tv",
+      publishedId: "L1",
+      publishedEditedAt: 50,
+      authorName: "Danylo",
+    });
+
+    it("asks once on open what a board with no version says, and keeps the version of a list that says the same", async () => {
+      const repository = boardsRepository(memoryStore());
+      repository.save(unknownBoard());
+      const probe = vi.fn<PublishingDeps["republish"]>(async () => ({
+        id: "L1",
+        revision: 7,
+        topicId: null,
+        outcome: "unchanged" as const,
+      }));
+      open(repository, "/b/films", { publishing: { ...noPublishing, probe }, account: member });
+      await waitFor(() => expect(repository.get("films")!.publishedRevision).toBe(7));
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(probe.mock.calls[0]?.[0]).toBe("L1");
+      expect(probe.mock.calls[0]?.[1]).toMatchObject({ baseRevision: null, boardUid: "films" });
+      expect(probe.mock.calls[0]?.[1].updateKey).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
+      // Sent as it is: Published, not Update; nothing said.
+      await waitFor(() => expect(headerPublish()).toBeNull());
+      expect(said()).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("keeps a list that says something else, or no answer, to itself, and asks once per visit", async () => {
+      const board = unknownBoard();
+      const repository = boardsRepository(memoryStore());
+      repository.save(board);
+      const probe = vi
+        .fn<PublishingDeps["republish"]>()
+        .mockRejectedValueOnce(
+          new ApiFailure({
+            kind: "sourceChanged",
+            revision: 5,
+            outcome: "baseUnknown",
+            published: {},
+          }),
+        )
+        .mockRejectedValue(new ApiFailure({ kind: "offline" }));
+      open(repository, "/b/films", { publishing: { ...noPublishing, probe }, account: member });
+      await waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+      await act(() => Promise.resolve());
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(said()).toBeNull();
+      expect(headerPublish()).toHaveAccessibleName("Update");
+      expect(headerPublish()).not.toHaveAttribute("title");
+      expect(repository.get("films")!.publishedRevision).toBeUndefined();
+      cleanup();
+      open(repository, "/b/films", { publishing: { ...noPublishing, probe }, account: member });
+      await act(() => Promise.resolve());
+      expect(probe).toHaveBeenCalledTimes(1);
+    });
+
+    // Review 14.12, 2: only "unchanged" says the board is what the list says.
+    it("keeps nothing from an answer that is not unchanged", async () => {
+      const repository = boardsRepository(memoryStore());
+      repository.save(unknownBoard());
+      const probe = vi.fn<PublishingDeps["republish"]>(async () => ({
+        id: "L1",
+        revision: 7,
+        outcome: "updated" as const,
+      }));
+      open(repository, "/b/films", { publishing: { ...noPublishing, probe }, account: member });
+      await waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+      await act(() => Promise.resolve());
+      expect(repository.get("films")!.publishedRevision).toBeUndefined();
+      expect(headerPublish()).toHaveAccessibleName("Update");
+      expect(said()).toBeNull();
+    });
+
+    it("stops asking on this visit once a server answers with no outcome, and keeps nothing", async () => {
+      const repository = boardsRepository(memoryStore());
+      repository.save(unknownBoard());
+      repository.save({ ...unknownBoard(), uid: "other", title: "Other", publishedId: "L2" });
+      // An older Proxy: it takes no base and says nothing of one.
+      const probe = vi.fn<PublishingDeps["republish"]>(async () => ({ id: "L1", revision: 7 }));
+      open(repository, "/b/films", { publishing: { ...noPublishing, probe }, account: member });
+      await waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+      await act(() => Promise.resolve());
+      expect(repository.get("films")!.publishedRevision).toBeUndefined();
+      expect(headerPublish()).toHaveAccessibleName("Update");
+      cleanup();
+      open(repository, "/b/other", { publishing: { ...noPublishing, probe }, account: member });
+      await act(() => Promise.resolve());
+      expect(probe).toHaveBeenCalledTimes(1);
+    });
+
+    // Review 14.12, 3: an Update pressed while it asked has the newer word.
+    it("keeps nothing when an Update went out while it asked", async () => {
+      const repository = boardsRepository(memoryStore());
+      repository.save(unknownBoard());
+      let answer: (value: Awaited<ReturnType<PublishingDeps["republish"]>>) => void = () => {};
+      const probe = vi.fn<PublishingDeps["republish"]>(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const republish = vi.fn<PublishingDeps["republish"]>(async () => {
+        throw new ApiFailure({ kind: "unknown", status: 500 });
+      });
+      open(repository, "/b/films", {
+        publishing: { ...noPublishing, probe, republish },
+        account: member,
+      });
+      await waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+      await userEvent.click(headerPublish()!);
+      await waitFor(() => expect(republish).toHaveBeenCalledTimes(1));
+      expect(republish.mock.calls[0]?.[1]).toHaveProperty("baseRevision", null);
+      await act(async () => answer({ id: "L1", revision: 7, outcome: "unchanged" }));
+      expect(repository.get("films")!.publishedRevision).toBeUndefined();
+    });
+
+    it("never asks for a board that knows its version, or is not out", async () => {
+      const probe = vi.fn<PublishingDeps["republish"]>();
+      const repository = boardsRepository(memoryStore());
+      repository.save({ ...unknownBoard(), publishedRevision: 2 });
+      open(repository, "/b/films", { publishing: { ...noPublishing, probe }, account: member });
+      await act(() => Promise.resolve());
+      cleanup();
+      const own = boardsRepository(memoryStore());
+      own.save({ ...filmBoard(), category: "film_tv" });
+      open(own, "/b/films", { publishing: { ...noPublishing, probe }, account: member });
+      await act(() => Promise.resolve());
+      expect(probe).not.toHaveBeenCalled();
+    });
   });
 
   // Without a connection it tries three times, then waits for one, saying so
@@ -1967,7 +2317,8 @@ describe("BoardPage: Publish beside Play", () => {
       window.dispatchEvent(new Event("online"));
       await vi.advanceTimersByTimeAsync(10);
     });
-    expect(await screen.findByText("Updated in Community")).toBeInTheDocument();
+    // Updated, or Up to date already on a slow machine whose fake clock runs on.
+    await waitFor(() => expect(headerPublish()).toHaveTextContent(/Updated|Up to date/));
     expect(republish).toHaveBeenCalledTimes(5);
   });
 
@@ -3240,7 +3591,7 @@ describe("BoardPage: usage statistics", () => {
     await waitFor(() => expect(headerPublish()).toHaveAccessibleName("Update"));
     await userEvent.click(headerPublish()!);
     await waitFor(() => expect(publishing.republish).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(said()).toHaveTextContent(/^Updated/));
+    await waitFor(() => expect(headerPublish()).toHaveTextContent("Updated"));
     expect(step.mock.calls).toEqual([["published"]]);
   });
 

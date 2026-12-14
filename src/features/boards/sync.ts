@@ -156,6 +156,14 @@ const request = (
   coverFocus: coverFocusOf(board),
   authorName: board.authorName,
   publishedId: board.publishedId,
+  // What the board knows of its list goes with the content it was learnt for
+  // (CONTRACT, Boards, since 14.12.2026). Not known here, it is said as not
+  // known: content of this device's never takes over a version the account
+  // learnt for other content, newer than the one it was edited from.
+  ...(board.publishedId !== null ? { publishedRevision: board.publishedRevision ?? null } : {}),
+  ...(board.publishedId !== null && board.publishedTopicId !== undefined
+    ? { topicId: board.publishedTopicId }
+    : {}),
   deletedAt: board.deletedAt,
   // The account keeps it only when true, as the app writes it.
   ...(board.anonymous ? { anonymous: true } : {}),
@@ -237,6 +245,26 @@ function starAheadOf(board: Board | null, source: KeptBoard): boolean {
   if (here === null) return false;
   const theirs = starOf(source);
   return theirs === null || here > theirs.favouriteChangedAt;
+}
+
+/**
+ * The version of its published list a board stands on, as one value for the
+ * plan to compare (publishedRevision and topicId go up with the content);
+ * absent while none is known, as nothing would go up for it.
+ */
+export function publishedBaseOf(board: Board): string | undefined {
+  if (board.publishedId === null || board.publishedRevision === undefined) return undefined;
+  return JSON.stringify([
+    board.publishedId,
+    board.publishedRevision,
+    board.publishedTopicId ?? null,
+  ]);
+}
+
+/** What an agreement remembers besides the content: the star and the published version. */
+function agreedOf(board: Board): Pick<SyncedBoard, "favouriteChangedAt" | "publishedBase"> {
+  const base = publishedBaseOf(board);
+  return { ...starAgreed(board), ...(base === undefined ? {} : { publishedBase: base }) };
 }
 
 /** What an agreement remembers of the star: when the one both sides now have last changed. */
@@ -346,6 +374,7 @@ export async function syncBoards(deps: SyncDeps): Promise<SyncReport> {
         inTrash: board.deletedAt !== null,
         // As it is once the stars came down, which moved nothing else.
         favouriteChangedAt: favouriteChangedAtOf(repository.get(board.uid) ?? board),
+        publishedBase: publishedBaseOf(repository.get(board.uid) ?? board),
       })),
       [...remote.values()],
       records.all(),
@@ -529,7 +558,7 @@ async function carry(
       // computed once more only if it was not. No wait between the check and the write.
       const fingerprint = planned.get(step.uid) ?? (await fingerprintOf(board));
       check(deps);
-      agree(deps, { uid: step.uid, revision: step.revision, fingerprint, ...starAgreed(board) });
+      agree(deps, { uid: step.uid, revision: step.revision, fingerprint, ...agreedOf(board) });
       return "carried";
     }
   }
@@ -571,12 +600,12 @@ async function send(
     // account refuses a write behind it even then, and it goes up again.
     if (theirs.fingerprint !== null && theirs.fingerprint === fingerprint) {
       if (!starAheadOf(starred, theirs)) {
-        agree(deps, { uid, revision: theirs.revision, fingerprint, ...starAgreed(starred) });
+        agree(deps, { uid, revision: theirs.revision, fingerprint, ...agreedOf(starred) });
         return;
       }
       const again = await api.keep(uid, request(starred, fingerprint, theirs.revision, deviceName));
       check(deps);
-      agree(deps, { uid, revision: again.revision, fingerprint, ...starAgreed(starred) });
+      agree(deps, { uid, revision: again.revision, fingerprint, ...agreedOf(starred) });
       await takeCopies(uid, again, deps, fingerprintOf);
       return;
     }
@@ -600,12 +629,12 @@ async function send(
     check(deps);
     const second = await api.keep(uid, request(starred, fingerprint, theirs.revision, deviceName));
     check(deps);
-    agree(deps, { uid, revision: second.revision, fingerprint, ...starAgreed(starred) });
+    agree(deps, { uid, revision: second.revision, fingerprint, ...agreedOf(starred) });
     await takeCopies(uid, second, deps, fingerprintOf);
     return;
   }
   check(deps);
-  agree(deps, { uid, revision: answer.revision, fingerprint, ...starAgreed(board) });
+  agree(deps, { uid, revision: answer.revision, fingerprint, ...agreedOf(board) });
   await takeCopies(uid, answer, deps, fingerprintOf);
 }
 
@@ -656,7 +685,7 @@ async function takeCopies(
   const latest = deps.repository.get(uid);
   if (latest === null) return;
   keep(deps, sameBoard(latest, current) ? moved : withCopies(latest, copies));
-  agree(deps, { uid, revision: again.revision, fingerprint, ...starAgreed(moved) });
+  agree(deps, { uid, revision: again.revision, fingerprint, ...agreedOf(moved) });
 }
 
 /**
@@ -676,10 +705,30 @@ function oneGameKept(deps: SyncDeps, uid: string, theirs: KeptBoard): boolean {
   const { otherPlay: _mine, ...rest } = here;
   keep(deps, {
     ...rest,
+    ...olderBase(here, there),
     play: there.play,
     ...(there.otherPlay === undefined ? {} : { otherPlay: there.otherPlay }),
   });
   return true;
+}
+
+/**
+ * One content from two copies: what it knows of its list is the older version
+ * either knew it at (Coordinator, 14.12), so it never stands on a version
+ * newer than what it was edited from. Only for the same list.
+ */
+export function olderBase(
+  here: Board,
+  there: Board,
+): Pick<Board, "publishedRevision" | "publishedTopicId"> {
+  if (here.publishedId !== there.publishedId) return {};
+  const mine = here.publishedRevision;
+  const theirs = there.publishedRevision;
+  if (mine === undefined || theirs === undefined || mine <= theirs) return {};
+  return {
+    publishedRevision: theirs,
+    ...(there.publishedTopicId === undefined ? {} : { publishedTopicId: there.publishedTopicId }),
+  };
 }
 
 /**
@@ -720,7 +769,7 @@ async function trashHere(
   const latest = deps.repository.get(uid);
   if (latest === null || !sameBoard(latest, board) || now !== plannedFingerprint) return "deferred";
   if (trashed !== board) keep(deps, trashed);
-  agree(deps, { uid, revision, fingerprint, ...starAgreed(board) });
+  agree(deps, { uid, revision, fingerprint, ...agreedOf(board) });
   return "carried";
 }
 
@@ -866,7 +915,7 @@ async function takeOver(
     revision: incoming.revision,
     fingerprint,
     ...serverFingerprint(incoming),
-    ...starAgreed(board),
+    ...agreedOf(board),
   });
   return "carried";
 }
@@ -929,7 +978,7 @@ async function adopt(
     revision: incoming.revision,
     fingerprint,
     ...serverFingerprint(incoming),
-    ...starAgreed(board),
+    ...agreedOf(board),
   });
 }
 
@@ -955,6 +1004,8 @@ function renamed(board: Board, from: string | null, nextUid: NextUid): Board {
           },
     arrivedFrom: from,
     publishedId: null,
+    publishedRevision: undefined,
+    publishedTopicId: undefined,
     rankingOf: null,
     // The star stays with the board kept under the uid it was given for.
     favouritedAt: null,

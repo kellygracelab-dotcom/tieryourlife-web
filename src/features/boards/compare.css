@@ -1,0 +1,443 @@
+/*
+ * The comparison window (Danylo 14.12: Update conflicts; Designer's mockups
+ * 2, 3 and 5): Published and Yours side by side, a switch between them on a
+ * phone, the differences framed green (+), red (−) and yellow (moved).
+ */
+.dialog.compare {
+  --compare-added: var(--ok);
+  --compare-added-soft: color-mix(in srgb, var(--ok) 16%, var(--surface));
+  --compare-removed: var(--error);
+  --compare-removed-soft: var(--error-container);
+  --compare-moved: #b88a00;
+  --compare-moved-soft: color-mix(in srgb, #e0a800 26%, var(--surface));
+  --compare-moved-ink: #5c4300;
+  width: min(1200px, 100%);
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+:root[data-theme="dark"] .dialog.compare {
+  --compare-moved: #d8c05a;
+  --compare-moved-ink: #f3dc8a;
+  --compare-added-soft: color-mix(in srgb, var(--ok) 34%, var(--surface));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .dialog.compare {
+    --compare-moved: #d8c05a;
+    --compare-moved-ink: #f3dc8a;
+    --compare-added-soft: color-mix(in srgb, var(--ok) 34%, var(--surface));
+  }
+}
+
+.compare__head {
+  position: relative;
+  padding: 24px 56px 8px 24px;
+}
+
+.compare__close {
+  position: absolute;
+  top: 16px;
+  inset-inline-end: 16px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.compare__close:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.compare__title {
+  margin: 0;
+  font: 400 24px/32px var(--font);
+  color: var(--ink);
+}
+
+.compare__body {
+  margin: 4px 0 0;
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+}
+
+.compare__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 24px 16px;
+}
+
+.compare__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.compare__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font: 500 14px/20px var(--font);
+  background: var(--chip);
+  color: var(--ink);
+}
+
+.compare__chip--added {
+  background: var(--compare-added-soft);
+  color: var(--ink);
+}
+
+.compare__chip--removed {
+  background: var(--compare-removed-soft);
+  color: var(--on-error-container);
+}
+
+.compare__chip--moved {
+  background: var(--compare-moved-soft);
+  color: var(--compare-moved-ink);
+}
+
+.compare__switch {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.compare > .compare__scroll > .compare__switch {
+  display: flex;
+  margin-bottom: 16px;
+}
+
+.compare__switch-option {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 20px;
+  border: 0;
+  background: transparent;
+  font: 500 14px/20px var(--font);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.compare__switch-option[aria-pressed="true"] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.compare__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.compare__column-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.compare__column-name {
+  margin: 0;
+  font: 500 14px/20px var(--font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.compare__count {
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+}
+
+.compare__list-title {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font: 500 18px/26px var(--font);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.compare__list-title--changed {
+  background: var(--compare-moved-soft);
+}
+
+.compare__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--surface-container-low);
+}
+
+.compare__row--same {
+  align-items: center;
+}
+
+.compare__row--none {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+}
+
+.compare__tier {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 64px;
+  min-height: 72px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--band);
+  color: var(--band-words);
+  font: 600 18px/24px var(--font);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.compare__tier--small {
+  min-width: 36px;
+  min-height: 36px;
+  font-size: 15px;
+}
+
+.compare__tier--pool {
+  background: var(--pool);
+  color: var(--ink);
+  font: 500 13px/18px var(--font);
+}
+
+.compare__same {
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+}
+
+.compare__cards-place {
+  flex: 1;
+  min-width: 0;
+}
+
+.compare__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare__card {
+  position: relative;
+  width: 64px;
+  height: 72px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  overflow: visible;
+}
+
+.compare__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--tile-placeholder);
+}
+
+.compare__card-title {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+  color: #fff;
+  font: 600 10px/12px var(--font);
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.compare__card--added {
+  border-color: var(--compare-added);
+}
+
+.compare__card--removed {
+  border-color: var(--compare-removed);
+}
+
+.compare__card--moved,
+.compare__card--movedWithin {
+  border-color: var(--compare-moved);
+}
+
+.compare__badge {
+  position: absolute;
+  top: -9px;
+  inset-inline-end: -6px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font: 700 11px/18px var(--font);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.compare__card--added .compare__badge {
+  background: var(--compare-added);
+  color: #fff;
+}
+
+.compare__card--removed .compare__badge {
+  background: var(--compare-removed);
+  color: var(--on-error);
+}
+
+.compare__card--moved .compare__badge,
+.compare__card--movedWithin .compare__badge {
+  background: var(--compare-moved);
+  color: #1a1a1a;
+}
+
+.compare__more {
+  margin: 6px 0 0;
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+}
+
+.compare__show-all {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 500 14px/20px var(--font);
+  color: var(--link);
+  cursor: pointer;
+}
+
+.compare__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 16px;
+  padding: 16px 24px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.compare__again {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--compare-moved-soft);
+  color: var(--compare-moved-ink);
+  font: 500 14px/20px var(--font);
+}
+
+.compare__note {
+  flex: 1 1 240px;
+  margin: 0;
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+}
+
+.compare__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.compare__spinner {
+  margin-inline-end: 8px;
+}
+
+/* On a phone the window is the whole screen, its buttons stacked full width (mockup 2, phone). */
+@media (max-width: 599px) {
+  .scrim:has(> .dialog.compare) {
+    padding: 0;
+  }
+
+  .dialog.compare {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .compare__head {
+    padding: 16px 56px 8px 16px;
+  }
+
+  .compare__title {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .compare__scroll {
+    padding: 8px 16px 16px;
+  }
+
+  .compare__foot {
+    padding: 12px 16px 16px;
+  }
+
+  .compare__note {
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .compare__actions {
+    flex: 1 0 100%;
+    flex-direction: column-reverse;
+  }
+
+  .compare__actions > * {
+    width: 100%;
+  }
+
+  .compare__tier {
+    min-width: 56px;
+    min-height: 64px;
+  }
+
+  .compare__card {
+    width: 56px;
+    height: 64px;
+  }
+}
