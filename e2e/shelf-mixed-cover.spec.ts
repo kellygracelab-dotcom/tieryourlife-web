@@ -22,9 +22,10 @@ const cachedKeys = (page: Page) =>
   });
 
 for (const privateResult of ["slow", "missing"] as const) {
-  test(`a mixed shelf cover fills its tile with ${privateResult} private photos`, async ({
+  test(`a mixed shelf cover keeps its grid with ${privateResult} private photos`, async ({
     page,
   }, info) => {
+    test.setTimeout(60_000);
     await signIn(page);
     const held = gate();
     let nextVisit: ReturnType<typeof gate> | null = null;
@@ -125,7 +126,10 @@ for (const privateResult of ["slow", "missing"] as const) {
     await page.goto("/b");
     const tile = page.locator(`[data-board="${uid}"] .art`).first();
     const seen = tile.locator(".art__cell.art__shown");
-    await expect(seen).toHaveCount(3);
+    // The tile waits 8 s for all six (Designer, 15.12), then shows the three
+    // come in the six places, the others empty until they come.
+    await expect(seen).toHaveCount(3, { timeout: 15_000 });
+    await expect(tile).toHaveAttribute("data-slots", "6");
     const sample = () =>
       tile.evaluate((el) => {
         const box = el.getBoundingClientRect();
@@ -150,11 +154,11 @@ for (const privateResult of ["slow", "missing"] as const) {
       await expect.poll(() => requests.filter((id) => [0, 1, 5].includes(id)).length).toBe(3);
       await expect(seen).toHaveCount(3);
       await expect(tile).not.toHaveClass(/art--waiting/);
-      await expect(tile).toHaveAttribute("data-count", "3");
+      await expect(tile).toHaveAttribute("data-count", "6");
       await page.locator(`[data-board="${uid}"] a.board-tile__main`).click();
       await expect(page.getByRole("button", { name: "Edit list name" })).toBeVisible();
       await page.getByRole("main").getByRole("link", { name: "Your lists" }).click();
-      await expect(tile).toHaveAttribute("data-count", "3");
+      await expect(tile).toHaveAttribute("data-count", "6");
       await expect.poll(() => cachedKeys(page)).toEqual([expect.stringMatching(/~partial$/)]);
       // All sources are held again. The stored subset fills the tile while
       // every preferred photo is retried, including the three restored objects.
@@ -208,7 +212,10 @@ for (const privateResult of ["slow", "missing"] as const) {
       contentType: "application/json",
     });
     expect(requests).toEqual([]);
-    expect(partial.ratio).toBeGreaterThan(0.94);
+    // Three of six places, the grid as it will stay.
+    expect(partial.ratio).toBeGreaterThan(0.4);
+    expect(partial.ratio).toBeLessThan(0.6);
+    expect(partial.count).toBe("6");
     expect(partial.waiting).toBe(false);
     expect(full.ratio).toBeGreaterThan(0.94);
   });

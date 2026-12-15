@@ -53,7 +53,7 @@ async function waitsThenShows(art: Locator, release: () => void, visibleCount = 
 
 // A cover whose pictures are on their way is one quiet surface with one soft
 // shimmer, no grey frames that read as broken pictures (the Designer, 23.11).
-test("a Community card's collage waits as one surface and shows its pictures as they come", async ({
+test("a Community card's collage waits as one surface and shows its pictures together", async ({
   page,
 }) => {
   await mockBackend(page);
@@ -94,7 +94,7 @@ test("a board's collage in Your lists does the same", async ({ page }) => {
     { key: "tyl:board:" + uid, value: board },
   );
   await page.goto("/b");
-  await waitsThenShows(page.locator(".board-tile .art--mosaic").first(), held.resolve, 5);
+  await waitsThenShows(page.locator(".board-tile .art--mosaic").first(), held.resolve);
 });
 
 test("no shimmer for someone who asked for less motion", async ({ page }) => {

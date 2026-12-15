@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COLLAGE_RETRY_MS, FADED_IN_MS, SHELF_WAIT_MS, ListArt } from "./ListArt";
+import { COLLAGE_RETRY_MS, FADED_IN_MS, ListArt } from "./ListArt";
+import { resetSighting } from "./onceOnScreen";
+import { PICTURE_WAIT_MS } from "../lib/pictureWait";
 import {
   gluedKey,
   gluedSettled,
@@ -11,6 +13,7 @@ import {
 
 afterEach(() => {
   resetGluedForTests();
+  resetSighting();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -164,7 +167,7 @@ describe("ListArt", () => {
     expect(container.querySelector(".art--stripes")).not.toBeNull();
   });
 
-  it("shows each picture once it has come, and shimmers as one tile until all have", () => {
+  it("shimmers as one tile until every picture has come or failed, then shows them together", () => {
     const { container } = render(
       <ListArt
         cover={null}
@@ -177,7 +180,7 @@ describe("ListArt", () => {
     expect(mosaic).toHaveClass("art--waiting");
     expect(container.querySelectorAll(".art__shown")).toHaveLength(0);
     fireEvent.load(a!);
-    expect(a!.parentElement).toHaveClass("art__shown");
+    expect(a!.parentElement).not.toHaveClass("art__shown");
     expect(b!.parentElement).not.toHaveClass("art__shown");
     expect(mosaic).toHaveClass("art--waiting");
     fireEvent.load(b!);
@@ -335,7 +338,12 @@ describe("ListArt", () => {
   // Danylo, 15.12: a first open of Your lists showed rainbow tier stripes over
   // boards whose pictures were only slow, then the pictures one by one, the
   // mosaic changing its layout with each.
-  describe("a board's own tile on a cold open", () => {
+  // Danylo, 15.12: a first open of Your lists showed rainbow tier stripes over
+  // boards whose pictures were only slow, then the pictures one by one, the
+  // mosaic changing its layout with each. The Designer, 15.12: wait for all up
+  // to 8 s in the final layout, show them together, an empty place for one
+  // that has not come, stripes only when there are no pictures or all failed.
+  describe("a tile while its pictures come", () => {
     const glue = { owner: "me", board: "cold" };
     const six = Array.from({ length: 6 }, (_, i) => `https://img/cold-${i}.jpg`);
     const ownMosaic = (pictures: string[] = six) =>
@@ -343,6 +351,16 @@ describe("ListArt", () => {
     const mosaicOf = (container: HTMLElement) => container.querySelector(".art--mosaic")!;
     const shownIn = (container: HTMLElement) =>
       container.querySelectorAll(".art--mosaic > .art__cell.art__shown").length;
+    const layoutOf = (container: HTMLElement) => [
+      mosaicOf(container).getAttribute("data-slots"),
+      mosaicOf(container).getAttribute("data-count"),
+      mosaicOf(container).querySelectorAll(":scope > .art__cell").length,
+    ];
+    /** Each picture of a board's own is asked for readable first, then once more plainly. */
+    const failAt = (container: HTMLElement, at: number) => {
+      fireEvent.error(container.querySelectorAll(".art--mosaic img")[at]!);
+      fireEvent.error(container.querySelectorAll(".art--mosaic img")[at]!);
+    };
 
     /** An observer the test moves onto the screen; none is on it until then. */
     class Screen {
@@ -356,7 +374,9 @@ describe("ListArt", () => {
       observe(target: Element) {
         this.targets.push(target);
       }
-      unobserve() {}
+      unobserve(target: Element) {
+        this.targets.splice(this.targets.indexOf(target), 1);
+      }
       disconnect() {
         this.targets.length = 0;
       }
@@ -369,23 +389,23 @@ describe("ListArt", () => {
       }
     }
 
-    it("shows its pictures together, in their final layout, never one by one", () => {
+    it("lays a board's tile out for all its pictures at once and shows them together, never one by one", () => {
       vi.useFakeTimers();
       try {
         const { container } = ownMosaic();
         const images = Array.from(container.querySelectorAll("img"));
         expect(images).toHaveLength(6);
         expect(mosaicOf(container)).toHaveClass("art--waiting");
-        expect(mosaicOf(container)).toHaveAttribute("data-count", "6");
+        expect(layoutOf(container)).toEqual(["6", "6", 6]);
         for (const image of images.slice(0, 5)) {
           fireEvent.load(image);
           expect(shownIn(container)).toBe(0);
-          expect(mosaicOf(container)).toHaveAttribute("data-count", "6");
+          expect(layoutOf(container)).toEqual(["6", "6", 6]);
           expect(mosaicOf(container)).toHaveClass("art--waiting");
         }
         fireEvent.load(images[5]!);
         expect(shownIn(container)).toBe(6);
-        expect(mosaicOf(container)).toHaveAttribute("data-count", "6");
+        expect(layoutOf(container)).toEqual(["6", "6", 6]);
         expect(mosaicOf(container)).not.toHaveClass("art--waiting");
         expect(container.querySelector(".art--stripes")).toBeNull();
       } finally {
@@ -393,87 +413,79 @@ describe("ListArt", () => {
       }
     });
 
-    it("keeps shimmering past its wait while no picture has come, never stripes, and shows a late one", () => {
+    it("after 8 s shows those come in the same grid, the missing one an empty place it fades into later", () => {
       vi.useFakeTimers();
       try {
-        const { container } = ownMosaic(["https://img/slow.jpg"]);
-        const img = container.querySelector("img")!;
-        act(() => vi.advanceTimersByTime(SHELF_WAIT_MS * 3));
-        expect(container.querySelector(".art--stripes")).toBeNull();
-        expect(mosaicOf(container)).toHaveClass("art--waiting");
-        fireEvent.load(img);
-        expect(container.querySelector(".art__cell.art__shown img")).toBe(img);
-        expect(mosaicOf(container)).not.toHaveClass("art--waiting");
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("after its wait shows those come so far together, and the rest only once all have", () => {
-      vi.useFakeTimers();
-      try {
-        const { container } = ownMosaic(six.slice(0, 4));
-        const [a, b, c, d] = Array.from(container.querySelectorAll("img"));
-        fireEvent.load(a!);
-        fireEvent.load(b!);
+        const { container } = ownMosaic();
+        const images = Array.from(container.querySelectorAll("img"));
+        for (const image of images.slice(0, 5)) fireEvent.load(image);
+        act(() => vi.advanceTimersByTime(PICTURE_WAIT_MS - 1));
         expect(shownIn(container)).toBe(0);
-        act(() => vi.advanceTimersByTime(SHELF_WAIT_MS));
-        expect(shownIn(container)).toBe(2);
-        expect(mosaicOf(container)).toHaveAttribute("data-count", "2");
+        expect(mosaicOf(container)).toHaveClass("art--waiting");
+        act(() => vi.advanceTimersByTime(1));
+        expect(shownIn(container)).toBe(5);
+        expect(images[4]!.parentElement).toHaveClass("art__shown");
+        expect(images[5]!.parentElement).not.toHaveClass("art__shown");
+        expect(layoutOf(container)).toEqual(["6", "6", 6]);
         expect(mosaicOf(container)).not.toHaveClass("art--waiting");
-        // A third comes: it waits for the fourth, the layout stays.
-        fireEvent.load(c!);
-        expect(shownIn(container)).toBe(2);
-        expect(mosaicOf(container)).toHaveAttribute("data-count", "2");
-        fireEvent.load(d!);
-        expect(shownIn(container)).toBe(4);
-        expect(mosaicOf(container)).toHaveAttribute("data-count", "4");
+        // The late one comes into its own place; the grid stays.
+        fireEvent.load(images[5]!);
+        expect(images[5]!.parentElement).toHaveClass("art__shown");
+        expect(layoutOf(container)).toEqual(["6", "6", 6]);
       } finally {
         vi.useRealTimers();
       }
     });
 
-    it("with none come by its wait, waits once more and then shows what came, together", () => {
+    it("with nothing come in 8 s and nothing failed, stops shimmering on a quiet surface and still shows them as they come", () => {
       vi.useFakeTimers();
       try {
         const { container } = ownMosaic(six.slice(0, 3));
         const [a, b] = Array.from(container.querySelectorAll("img"));
-        act(() => vi.advanceTimersByTime(SHELF_WAIT_MS));
-        fireEvent.load(a!);
-        // Not one alone: the second wait gathers what comes in it.
+        act(() => vi.advanceTimersByTime(PICTURE_WAIT_MS * 3));
+        expect(container.querySelector(".art--stripes")).toBeNull();
+        expect(mosaicOf(container)).not.toHaveClass("art--waiting");
         expect(shownIn(container)).toBe(0);
-        expect(mosaicOf(container)).toHaveClass("art--waiting");
+        expect(layoutOf(container)).toEqual(["3", "3", 3]);
+        fireEvent.load(a!);
+        expect(a!.parentElement).toHaveClass("art__shown");
         fireEvent.load(b!);
-        act(() => vi.advanceTimersByTime(SHELF_WAIT_MS));
         expect(shownIn(container)).toBe(2);
-        expect(mosaicOf(container)).toHaveAttribute("data-count", "2");
+        expect(layoutOf(container)).toEqual(["3", "3", 3]);
       } finally {
         vi.useRealTimers();
       }
     });
 
-    it("shows the tier colours only once every picture has failed", () => {
+    it("keeps a failed picture's place empty and shows the rest together once the others have come", () => {
+      const { container } = ownMosaic(six.slice(0, 3));
+      const images = Array.from(container.querySelectorAll("img"));
+      failAt(container, 1);
+      fireEvent.load(images[0]!);
+      expect(shownIn(container)).toBe(0);
+      fireEvent.load(container.querySelectorAll(".art--mosaic img")[2]!);
+      expect(shownIn(container)).toBe(2);
+      expect(container.querySelectorAll(".art__cell")[1]).not.toHaveClass("art__shown");
+      expect(layoutOf(container)).toEqual(["3", "3", 3]);
+      expect(mosaicOf(container)).not.toHaveClass("art--waiting");
+    });
+
+    it("shows the tier colours only once every picture has failed, not for a slow line", () => {
       vi.useFakeTimers();
       try {
         const { container } = ownMosaic(six.slice(0, 3));
-        // Each asked for readable first, then once more plainly.
-        const failAt = (at: number) => {
-          fireEvent.error(container.querySelectorAll(".art--mosaic img")[at]!);
-          fireEvent.error(container.querySelectorAll(".art--mosaic img")[at]!);
-        };
-        act(() => vi.advanceTimersByTime(SHELF_WAIT_MS * 2));
-        failAt(0);
-        failAt(1);
+        act(() => vi.advanceTimersByTime(PICTURE_WAIT_MS * 2));
+        failAt(container, 0);
+        failAt(container, 1);
         expect(container.querySelector(".art--stripes")).toBeNull();
-        expect(mosaicOf(container)).toHaveClass("art--waiting");
-        failAt(2);
+        failAt(container, 2);
         expect(container.querySelector(".art--stripes")).not.toBeNull();
       } finally {
         vi.useRealTimers();
       }
     });
 
-    it("counts its wait from when it is first on the screen, not from when it was drawn", () => {
+    it("counts its 8 s from when it is first on the screen, not from when it was drawn", () => {
       vi.useFakeTimers();
       Screen.made = [];
       vi.stubGlobal("IntersectionObserver", Screen);
@@ -489,31 +501,72 @@ describe("ListArt", () => {
         const mosaic = ownMosaic(six.slice(0, 2));
         fireEvent.load(mosaic.container.querySelector("img")!);
         // Below the screen for a while: the cover is not given up, nothing shown half.
-        act(() => vi.advanceTimersByTime(SHELF_WAIT_MS * 3));
+        act(() => vi.advanceTimersByTime(PICTURE_WAIT_MS * 2));
         expect(cover.container.querySelector(".art__fallback")).toBeNull();
         expect(cover.container.querySelector(".art--cover")).toHaveClass("art--waiting");
         expect(shownIn(mosaic.container)).toBe(0);
         act(() => Screen.showAll());
-        act(() => vi.advanceTimersByTime(SHELF_WAIT_MS - 100));
+        act(() => vi.advanceTimersByTime(PICTURE_WAIT_MS - 1));
         expect(cover.container.querySelector(".art__fallback")).toBeNull();
         expect(shownIn(mosaic.container)).toBe(0);
-        act(() => vi.advanceTimersByTime(100));
-        // On the screen a whole wait: the cards stand in for the cover, the one come shows.
+        act(() => vi.advanceTimersByTime(1));
+        // On the screen 8 s: the cards stand in for the cover, the one come shows.
         expect(cover.container.querySelector(".art__fallback")).not.toBeNull();
         expect(shownIn(mosaic.container)).toBe(1);
-        expect(mosaicOf(mosaic.container)).toHaveAttribute("data-count", "1");
+        expect(layoutOf(mosaic.container)).toEqual(["2", "2", 2]);
       } finally {
         vi.useRealTimers();
       }
     });
 
-    it("leaves a feed tile's mosaic as it was: each picture fades in as it comes, in its place", () => {
+    it("keeps a published board's collage waiting until it fails or 8 s have gone, not 2.5 s", () => {
+      vi.useFakeTimers();
+      try {
+        const { container } = render(
+          <ListArt
+            cover={null}
+            previews={["https://img/x.jpg", "https://img/y.jpg"]}
+            collage="/img/collage/slow.webp?v=1"
+            tierColors={[]}
+            glue={{ owner: "me", board: "published" }}
+          />,
+        );
+        act(() => vi.advanceTimersByTime(PICTURE_WAIT_MS - 1));
+        expect(container.querySelector(".art__fallback")).toBeNull();
+        expect(container.querySelector(".art--collage")).toHaveClass("art--waiting");
+        act(() => vi.advanceTimersByTime(1));
+        expect(container.querySelector(".art__fallback .art--mosaic")).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("lets a feed cover that has not come in 8 s rest on a quiet surface, and still fades it in", () => {
+      vi.useFakeTimers();
+      try {
+        const { container } = render(
+          <ListArt cover="https://img/slow-cover.jpg" previews={[]} tierColors={["#aa22cc"]} />,
+        );
+        expect(container.querySelector(".art--cover")).toHaveClass("art--waiting");
+        act(() => vi.advanceTimersByTime(PICTURE_WAIT_MS));
+        expect(container.querySelector(".art--cover")).not.toHaveClass("art--waiting");
+        expect(container.querySelector(".art--stripes")).toBeNull();
+        fireEvent.load(container.querySelector("img")!);
+        expect(container.querySelector(".art--cover > .art__shown")).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("draws a feed tile's mosaic the same way: its pictures together, in their final layout", () => {
       const { container } = render(<ListArt cover={null} previews={six} tierColors={[]} />);
-      const [a] = Array.from(container.querySelectorAll("img"));
-      fireEvent.load(a!);
-      expect(shownIn(container)).toBe(1);
-      expect(mosaicOf(container)).toHaveAttribute("data-count", "6");
+      const images = Array.from(container.querySelectorAll("img"));
+      fireEvent.load(images[0]!);
+      expect(shownIn(container)).toBe(0);
+      expect(layoutOf(container)).toEqual(["6", "6", 6]);
       expect(mosaicOf(container)).toHaveClass("art--waiting");
+      for (const image of images.slice(1)) fireEvent.load(image);
+      expect(shownIn(container)).toBe(6);
     });
   });
 
