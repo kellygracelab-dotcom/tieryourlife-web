@@ -14,9 +14,10 @@
   z-index: 1;
 }
 
+/* A tile's pictures come together, in one short fade (Designer, 15.12). */
 .art > .focused-picture > img {
   opacity: 0;
-  transition: opacity 180ms ease-out;
+  transition: opacity 200ms ease-out;
 }
 
 .art > .art__shown > img {
@@ -55,6 +56,10 @@
   .art--waiting::after {
     display: none;
   }
+
+  .art > .focused-picture > img {
+    transition: none;
+  }
 }
 
 .art img {
@@ -78,28 +83,28 @@
   min-height: 0;
 }
 
-.art--mosaic[data-count="1"] {
+.art--mosaic[data-slots="1"] {
   grid-template-columns: 1fr;
 }
 
-.art--mosaic[data-count="2"] {
+.art--mosaic[data-slots="2"] {
   grid-template-columns: repeat(2, 1fr);
 }
 
-.art--mosaic[data-count="4"] {
+.art--mosaic[data-slots="4"] {
   grid-template-columns: repeat(2, 1fr);
 }
 
 /* Five as the app lays them: three over two, the two as wide as they can be. */
-.art--mosaic[data-count="5"] {
+.art--mosaic[data-slots="5"] {
   grid-template-columns: repeat(6, 1fr);
 }
 
-.art--mosaic[data-count="5"] > .art__cell {
+.art--mosaic[data-slots="5"] > .art__cell {
   grid-column: span 2;
 }
 
-.art--mosaic[data-count="5"] > :nth-child(n + 4 of .art__cell:not(.art__pending)) {
+.art--mosaic[data-slots="5"] > .art__cell:nth-child(n + 4) {
   grid-column: span 3;
 }
 
@@ -143,28 +148,6 @@
   flex: 1;
 }
 
-/* Pending cells stay inside the visible tile so native lazy loading and
-   private-photo observers can start them. Only decoded cells occupy tracks. */
-.art--mosaic > .art__pending {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-}
-
-/* Measure pending images at their eventual cell size for responsive sources. */
-.art:is([data-slots="2"], [data-slots="4"]) > .art__pending {
-  width: 50%;
-}
-
-.art:is([data-slots="3"], [data-slots="5"], [data-slots="6"]) > .art__pending {
-  width: 33.333%;
-}
-
-.art:is([data-slots="4"], [data-slots="5"], [data-slots="6"]) > .art__pending {
-  height: 50%;
-}
-
 .art__fallback {
   position: absolute;
   inset: 0;
@@ -176,7 +159,7 @@
   aspect-ratio: auto;
 }
 
-/* Once a loaded photo takes a track it must fill that track on this paint. */
-.art[data-shelf] > .focused-picture > img {
+/* A board's glued collage, kept on this device, is there at once: no fade. */
+.art[data-glued] > .focused-picture > img {
   transition: none;
 }

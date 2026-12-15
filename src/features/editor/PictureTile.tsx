@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FoundPicture } from "../../api/pictures";
 import { sizedFor } from "../../lib/pictureSize";
+import { PICTURE_WAIT_MS } from "../../lib/pictureWait";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
@@ -12,7 +13,7 @@ import { shortCredit } from "./shortCredit";
  * How long a picture in sight may take before its tile goes: a site that
  * never answers leaves no grey square behind (search-quality BRIEF, 25.11).
  */
-export const TILE_WAIT_MS = 8_000;
+export const TILE_WAIT_MS = PICTURE_WAIT_MS;
 
 /**
  * A result that is a card of the list: picked just now from these answers, or

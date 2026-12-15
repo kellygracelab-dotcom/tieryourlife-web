@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CoverFocus } from "../lib/coverFocus";
 import { FocusedPicture } from "./FocusedPicture";
 import { hasCome } from "../lib/picturesCome";
@@ -6,6 +6,8 @@ import { strings } from "../strings";
 import "./ListArt.css";
 import { shownLight } from "../lib/tierColour";
 import { mosaicImage, sizedFor } from "../lib/pictureSize";
+import { PICTURE_WAIT_MS } from "../lib/pictureWait";
+import { onceOnScreen } from "./onceOnScreen";
 import {
   askReadable,
   cameUnreadable,
@@ -66,9 +68,19 @@ interface ListArtProps {
 }
 
 const MOSAIC_MAX = 6;
-// A slow source may still come later. Stop animating and show the available
-// artwork after this time, even when the browser never sends an error.
-export const SHELF_WAIT_MS = 2_500;
+/*
+ * A tile waits for all its pictures (Designer, 15.12; Danylo, 15.12: a first
+ * open of Your lists showed rainbow stripes, then the pictures one by one,
+ * the mosaic changing its layout with each). Its layout is the final one from
+ * the start, by how many pictures the list has. It shimmers until every one
+ * has come or failed, then shows them together in one fade; at most
+ * PICTURE_WAIT_MS after it was first on the screen (a tile below it has not
+ * even asked for its lazy pictures before), it stops shimmering and shows
+ * those come, each late one fading into its own place, a missing or failed
+ * one an empty place. Tier colours only for a list with no pictures or whose
+ * pictures all failed: a slow line is no reason for them. A board's cover or
+ * collage not come by then gives way to its cards' pictures, as when it fails.
+ */
 /**
  * A collage that would not load is asked for once more after this long, before
  * the tile falls back to its pictures one by one: the site's function, woken by
@@ -99,7 +111,7 @@ const collageOffers = (src: string) => ({
   srcSet: `${src} 480w, ${collageTwice(src)} 960w`,
   sizes: ART_SIZES,
 });
-/** A little longer than a picture's fade-in (ListArt.css, 180 ms). */
+/** A little longer than a picture's fade-in (ListArt.css, 200 ms). */
 export const FADED_IN_MS = 250;
 
 /**
@@ -234,7 +246,23 @@ export function ListArt({
   }));
   // A board's own: its tile's shape once laid out, then the picture kept for
   // its pictures, looked for before any of them is asked for.
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const [tile, setTile] = useState<HTMLDivElement | null>(null);
+  const place = useCallback((node: HTMLDivElement | null) => {
+    box.current = node;
+    setTile(node);
+  }, []);
+  const own = glue !== undefined;
+  // The tile has been on the screen: its wait counts from then.
+  const [onScreen, setOnScreen] = useState(false);
+  useEffect(() => {
+    if (onScreen || tile === null) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setOnScreen(true);
+      return;
+    }
+    return onceOnScreen(tile, () => setOnScreen(true));
+  }, [onScreen, tile]);
   const [shape, setShape] = useState<Shape | null>(null);
   const gluing =
     glue !== undefined && cover === null && collage === null && cells.length >= GLUED_MIN;
@@ -251,13 +279,15 @@ export function ListArt({
     glue === undefined
       ? null
       : JSON.stringify([glue.owner, glue.board, cover, collage, cells.map((cell) => cell.key)]);
-  const [expired, setExpired] = useState<string | null>(null);
+  // The artwork waited for PICTURE_WAIT_MS since the tile was first on the screen.
+  const waitKey = JSON.stringify([artKey, cover, collage, cells.map((cell) => cell.key)]);
+  const [waitedFor, setWaitedFor] = useState<string | null>(null);
+  const overdue = waitedFor === waitKey;
   useEffect(() => {
-    if (artKey === null) return;
-    const timer = setTimeout(() => setExpired(artKey), SHELF_WAIT_MS);
+    if (!onScreen || overdue) return;
+    const timer = setTimeout(() => setWaitedFor(waitKey), PICTURE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [artKey]);
-  const overdue = artKey !== null && expired === artKey;
+  }, [onScreen, overdue, waitKey]);
   const [found, setFound] = useState<{
     key: string;
     url: string | null;
@@ -306,6 +336,12 @@ export function ListArt({
   const readyCells = cells.filter(({ key }) => loaded.has(key) && !broken.has(key));
   const coming = waiting(cells.map(({ key }) => key));
   const allIn = readyCells.length === cells.length;
+  const mosaicDrawn =
+    cover === null &&
+    (collage === null || collage === collageFailed) &&
+    glued === null &&
+    cells.length > 0 &&
+    !cells.every(({ key }) => broken.has(key));
   // A stable subset can bridge a later cold open. Its separate cache entry
   // never suppresses requests for any of the preferred pictures.
   const drawAs =
@@ -387,9 +423,10 @@ export function ListArt({
     const fallback = glue !== undefined && !loaded.has(key) && (broken.has(key) || overdue);
     return (
       <div
-        data-shelf={glue !== undefined || undefined}
+        ref={place}
+        data-shelf={own || undefined}
         className={
-          !fallback && waiting([key]) && !hasCome(coverOffers.src) && !stood
+          !fallback && !overdue && waiting([key]) && !hasCome(coverOffers.src) && !stood
             ? "art art--cover art--waiting"
             : "art art--cover"
         }
@@ -454,9 +491,10 @@ export function ListArt({
     ];
     return (
       <div
-        data-shelf={glue !== undefined || undefined}
+        ref={place}
+        data-shelf={own || undefined}
         className={
-          !fallback && waiting([key]) && !hasCome(src) && stood === null
+          !fallback && !overdue && waiting([key]) && !hasCome(src) && stood === null
             ? "art art--collage art--waiting"
             : "art art--collage"
         }
@@ -471,10 +509,11 @@ export function ListArt({
     const stood = standIn(shownKey);
     return (
       <div
-        ref={box}
+        ref={place}
         data-shelf
+        data-glued
         className={
-          waiting([shownKey]) && !hasCome(glued) && stood === null
+          !overdue && waiting([shownKey]) && !hasCome(glued) && stood === null
             ? "art art--collage art--waiting"
             : "art art--collage"
         }
@@ -504,38 +543,45 @@ export function ListArt({
     // moment, so no picture is asked for in vain.
     const stood = standIn(gluedAs === null ? null : `glued-${gluedAs}`);
     return stood === null ? (
-      <div ref={box} className="art art--waiting" aria-hidden="true" />
+      <div ref={place} className="art art--waiting" aria-hidden="true" />
     ) : (
-      <div ref={box} className="art art--collage">
+      <div ref={place} className="art art--collage">
         {[standing(stood)]}
       </div>
     );
   }
-  if (cells.length > 0 && !cells.every(({ key }) => broken.has(key))) {
+  if (mosaicDrawn) {
     // A board's last look stays whole until the new mosaic has come whole:
     // its pictures show together, not one by one over the old.
     const stood = glue === undefined ? null : standIn(gluedAs === null ? null : `glued-${gluedAs}`);
-    const ready = readyCells.length;
     const cachedPartial =
       gluedAs === null
         ? null
         : found?.key === gluedAs
           ? found.partial
           : gluedNow(partialKey(gluedAs));
-    const showPartial = cachedPartial !== null && coming && (!overdue || ready === 0);
-    const own = glue !== undefined;
-    const hold = showPartial || (stood !== null && coming && !overdue);
-    const shimmer = coming && !showPartial && stood === null && (!own || (!overdue && ready === 0));
+    // Its pictures show together, once every one has come or failed, or
+    // when the wait is over; from then on each late one fades into its place.
+    // One come on this visit already shows at once, drawn again (picturesCome.ts).
+    const came = ({ key, url }: (typeof cells)[number]) =>
+      !broken.has(key) && (loaded.has(key) || hasCome(mosaicImage(url).src));
+    const shown = overdue || cells.every((cell) => came(cell) || broken.has(cell.key));
+    // A glued partial or the board's last look stands in until then, never
+    // under a grid with empty places in it.
+    const showPartial = cachedPartial !== null && !shown;
+    const under = shown && !allIn && overdue ? null : stood;
+    const shimmer = !shown && !showPartial && under === null;
     return (
       <div
-        ref={box}
+        ref={place}
         data-shelf={own || undefined}
-        data-slots={own ? cells.length : undefined}
         className={shimmer ? "art art--mosaic art--waiting" : "art art--mosaic"}
-        data-count={own ? ready : cells.length}
+        data-slots={cells.length}
+        data-count={cells.length}
       >
         {[
-          ...cells.map(({ url, key, focus: cell }) => {
+          ...cells.map((each) => {
+            const { url, key, focus: cell } = each;
             // A board's own is asked for readable where its site allows, and
             // its collage glued from this very image: never asked for twice,
             // once to show and once more to glue (QA, 04.12). One its site
@@ -545,13 +591,7 @@ export function ListArt({
             return (
               <FocusedPicture
                 key={plain.has(key) ? `${key}-plain` : key}
-                className={
-                  own && (!loaded.has(key) || broken.has(key))
-                    ? "art__cell art__pending"
-                    : hold
-                      ? "art__cell"
-                      : cellClass(key, "art__cell")
-                }
+                className={shown && came(each) ? "art__cell art__shown" : "art__cell"}
                 // A cell is a sixth of a tile: its card's copy that covers it on this screen, not the original.
                 {...mosaicImage(url)}
                 focus={cell}
@@ -572,13 +612,6 @@ export function ListArt({
               />
             );
           }),
-          ...(own && !showPartial && overdue && ready === 0 && stood === null
-            ? [
-                <div key="palette" className="art__fallback">
-                  {palette()}
-                </div>,
-              ]
-            : []),
           // Last, so the mosaic's places count its pictures only.
           ...(showPartial && gluedAs !== null
             ? [
@@ -593,9 +626,9 @@ export function ListArt({
                   }}
                 />,
               ]
-            : stood === null
+            : under === null
               ? []
-              : [standing(stood)]),
+              : [standing(under)]),
         ]}
       </div>
     );

@@ -13,6 +13,7 @@ import { cardNamesOn } from "../../lib/cardNames";
 import { shownScheme } from "../../lib/theme";
 import { shownLight } from "../../lib/tierColour";
 import { shared } from "../../lib/usageEvents";
+import { PICTURE_WAIT_MS } from "../../lib/pictureWait";
 
 /**
  * The picture a finished ranking is shared as. 4:5, the tallest ratio feeds
@@ -676,7 +677,7 @@ export async function drawShare(
 }
 
 /** How long one picture may take: one that never answers is left out, not waited on forever. */
-export const IMAGE_WAIT_MS = 8000;
+export const IMAGE_WAIT_MS = PICTURE_WAIT_MS;
 
 const fetchImage = (url: string) =>
   new Promise<HTMLImageElement | null>((resolve) => {

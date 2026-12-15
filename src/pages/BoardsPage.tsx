@@ -154,9 +154,17 @@ const STARTS: { text: string; category: Category }[] = [
   { text: strings.boards.suggestBooks, category: "books" },
 ];
 
+/**
+ * The lists the page opens on, about its first row on a computer (four to a
+ * row at most, BoardsPage.css) and two on a phone: their pictures are asked
+ * for at once, the rest's as they come near, as the feed's first cards are.
+ */
+const FIRST_TILES = 4;
+
 function Group({
   heading,
   boards,
+  firstAt = 0,
   view,
   selecting,
   selected,
@@ -168,6 +176,8 @@ function Group({
 }: {
   heading: string | null;
   boards: Board[];
+  /** Where on the page its first list stands, after the groups above it. */
+  firstAt?: number;
   view: BoardsView;
   selecting: boolean;
   selected: ReadonlySet<string>;
@@ -183,11 +193,13 @@ function Group({
     <section className="boards__group" aria-label={heading ?? strings.boards.title}>
       {heading !== null && <h2 className="boards__heading">{heading}</h2>}
       <ul className={view === "grid" ? "boards__grid" : "boards__list"}>
-        {boards.map((board) =>
+        {boards.map((board, at) =>
           view === "grid" ? (
             <BoardTile
               key={board.uid}
               board={board}
+              first={firstAt + at < FIRST_TILES}
+              lead={firstAt + at === 0}
               selecting={selecting}
               selected={selected.has(board.uid)}
               onSelect={onSelect}
@@ -199,6 +211,8 @@ function Group({
             <BoardRow
               key={board.uid}
               board={board}
+              first={firstAt + at < FIRST_TILES}
+              lead={firstAt + at === 0}
               selecting={selecting}
               selected={selected.has(board.uid)}
               onSelect={onSelect}
@@ -876,6 +890,7 @@ export function BoardsPage({
               <Group
                 heading={strings.boards.allBoards}
                 boards={arranged.rest}
+                firstAt={arranged.favourites.length}
                 view={view}
                 selecting={selecting}
                 selected={selected}
