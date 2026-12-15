@@ -19,6 +19,10 @@ interface BoardTileProps {
   /** Its name is a field (Rename in its menu). */
   renaming?: boolean;
   onRename?: (board: Board, title: string | null) => void;
+  /** One of the lists the page opens on: its pictures are asked for at once (ListArt's first). */
+  first?: boolean;
+  /** The page's first list, its picture the largest as it opens: asked for before any other. */
+  lead?: boolean;
 }
 
 /** ⋮ on a list: its menu (artboard 39), on a computer when the list is pointed at or focused. */
@@ -84,6 +88,8 @@ export const BoardTile = memo(function BoardTile({
   onStar,
   renaming = false,
   onRename,
+  first = false,
+  lead = false,
 }: BoardTileProps) {
   const starred = board.favouritedAt !== null;
   // A conflict's copy says where it came from, here as in rows and on the phone.
@@ -103,6 +109,8 @@ export const BoardTile = memo(function BoardTile({
       tierColors={rankedTiers(board).map((tier) => tier.colorLight)}
       collage={publishedCollageOf(board)}
       glue={{ owner: shownOwner(), board: board.uid }}
+      first={first}
+      lead={lead}
     />
   );
   const words = (
