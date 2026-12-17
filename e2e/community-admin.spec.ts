@@ -102,15 +102,20 @@ async function drawnWidth(page: Page, isMobile: boolean) {
   await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
 }
 
-async function shot(page: Page, name: string, isMobile: boolean) {
+/** A screen for the Designer; a window that covers the screen is kept as the screen shows it. */
+async function shot(page: Page, name: string, isMobile: boolean, fullPage = true) {
   if (SHOTS === undefined) return;
   // Pictures come and fade in; the screen is kept once they are still.
   await page.waitForTimeout(600);
   await page.screenshot({
     path: `${SHOTS}/${name}-${isMobile ? "phone" : "desktop"}.png`,
-    fullPage: true,
+    fullPage,
   });
 }
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 const sushi = summary("sushi", "Sushi in Kyiv", { authorName: "Ostap" });
 const pizza = summary("pizza", "Best pizza in Lviv", { updatedAt: NOW - 3 * DAY });
@@ -226,9 +231,23 @@ test.describe("Community: Top of feed", () => {
     const fresh = page.getByRole("region", { name: /^New/ });
     await expect(fresh.getByText(/Ira · 1 day ago/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Put Old burgers back/ })).toBeVisible();
-    await shot(page, "1-top-of-feed", isMobile);
+    // A phone's floating button is drawn where the screen puts it, so the first screen as it shows.
+    await shot(page, "1-top-of-feed", isMobile, !isMobile);
 
     if (isMobile) {
+      // At the end of the page the floating button rests below Popular, clear of the last row's menu.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const peekButton = page.getByRole("button", { name: "As people see it" });
+      const lastMenu = page
+        .getByRole("region", { name: /Popular starts with/ })
+        .getByLabel("What to do with Soups");
+      await expect(peekButton).toBeInViewport();
+      await expect(lastMenu).toBeInViewport();
+      const [peekBox, menuBox] = [await peekButton.boundingBox(), await lastMenu.boundingBox()];
+      expect(overlaps(peekBox!, menuBox!)).toBe(false);
+      expect(peekBox!.y - (menuBox!.y + menuBox!.height)).toBeGreaterThanOrEqual(40);
+      await shot(page, "1c-top-of-feed-end", isMobile, false);
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.getByRole("button", { name: "As people see it" }).click();
       const peek = page.getByRole("dialog", { name: "As people see it" });
       await expect(peek.getByTestId("feed-preview")).toContainText("Ramen spots");
@@ -425,8 +444,24 @@ test.describe("Community: List stats", () => {
     expect(asked[0]?.get("period")).toBe("30");
     expect(asked[0]?.get("sort")).toBe("opened");
     expect(asked[0]?.get("order")).toBe("desc");
+    // Whole percents everywhere (Designer 17.12).
+    await expect(page.getByText("71% · 29%")).toBeVisible();
+    await expect(page.getByText(/\d\.\d+%/)).toHaveCount(0);
 
     if (isMobile) {
+      // Pick dates has its word beside the icon, on the row of the other periods.
+      const dates = page.getByRole("button", { name: "Pick dates" });
+      await expect(dates).toContainText("Dates");
+      // Whole across the screen; Safari places it on fractions of a pixel, so
+      // the edges are compared rather than asking for a viewport ratio of 1.
+      const [datesBox, weekBox] = [
+        await dates.boundingBox(),
+        await page.getByRole("button", { name: "7 days" }).boundingBox(),
+      ];
+      const screenWidth = page.viewportSize()!.width;
+      expect(datesBox!.x).toBeGreaterThanOrEqual(0);
+      expect(datesBox!.x + datesBox!.width).toBeLessThanOrEqual(screenWidth + 0.5);
+      expect(Math.abs(datesBox!.y - weekBox!.y)).toBeLessThan(2);
       const rows = page.locator(".community-rows__row");
       await expect(rows.first()).toContainText("Best pizza in Lviv");
       await shot(page, "3-list-stats", isMobile);
@@ -441,6 +476,36 @@ test.describe("Community: List stats", () => {
       // Fewer than 20 openings: no share, a dash; a grey 0 for none.
       await expect(rows.nth(3)).toContainText("—");
       await expect(rows.nth(2)).toContainText("House · shelf 2");
+      await expect(rows.first()).toContainText("23%");
+      // Five equal tiles across the whole width, each number on one line.
+      const tiles = page.locator(".community-summary .stats-tile");
+      await expect(tiles).toHaveCount(5);
+      const boxes = await tiles.evaluateAll((all) =>
+        all.map((tile) => {
+          const value = tile.querySelector(".stats-tile__value")!;
+          const line = parseFloat(getComputedStyle(value).lineHeight);
+          return {
+            ...tile.getBoundingClientRect().toJSON(),
+            lines: Math.round(value.getBoundingClientRect().height / line),
+            fits: value.scrollWidth <= value.clientWidth,
+          };
+        }),
+      );
+      const strip = (await page.locator(".community-summary").boundingBox())!;
+      for (const box of boxes) {
+        expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThan(1);
+        expect(box.lines).toBe(1);
+        expect(box.fits).toBe(true);
+      }
+      expect(Math.abs(boxes.at(-1)!.right - (strip.x + strip.width))).toBeLessThan(1);
+      // The numbers stand in the middle of the row, not on the title's line.
+      const middle = await rows.first().evaluate((row) => {
+        const box = row.getBoundingClientRect();
+        const count = row.querySelector("td.stats-table__num .community-num")!;
+        const text = count.getBoundingClientRect();
+        return { row: box.top + box.height / 2, count: text.top + text.height / 2 };
+      });
+      expect(Math.abs(middle.row - middle.count)).toBeLessThan(2);
       await shot(page, "3-list-stats", isMobile);
       await page.getByRole("button", { name: "Sort by Took it" }).click();
       await expect.poll(() => asked.at(-1)?.get("sort")).toBe("took");
@@ -459,6 +524,7 @@ test.describe("Community: List stats", () => {
     await expect(page).toHaveURL(/tab=stats&list=pizza/);
     await expect(page.getByRole("heading", { level: 2, name: "Best pizza in Lviv" })).toBeVisible();
     await expect(page.getByText("Opened · 7 days")).toBeVisible();
+    await expect(page.getByText("23%")).toBeVisible();
     await expect(page.getByRole("img", { name: /Best pizza in Lviv: .* opened/ })).toBeVisible();
     await shot(page, "4-list-page", isMobile);
     await page.getByRole("button", { name: "List stats" }).click();
@@ -520,7 +586,33 @@ test.describe("Community: Pictures", () => {
     await dialog.getByRole("slider", { name: "What stays in view" }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
-    await shot(page, "2b-picture-window", isMobile);
+
+    // One place framed solid, the Community tile on a phone first; a preview pressed takes the frame.
+    const solid = dialog.locator(".community-picture__cut:not(.community-picture__cut--other)");
+    await expect(solid).toHaveCount(1);
+    await expect(solid).toHaveAttribute("data-place", "Community tile · phone");
+    await expect(dialog.locator(".community-picture__cut--other")).toHaveCount(3);
+    await dialog.getByRole("button", { name: /Section page · phone/ }).click();
+    await expect(solid).toHaveCount(1);
+    await expect(solid).toHaveAttribute("data-place", "Section page · phone");
+
+    if (isMobile) {
+      // The whole screen; Cancel and Save stay at the bottom, the previews scroll above them.
+      const box = (await dialog.boundingBox())!;
+      expect(box).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+      const actions = dialog.locator(".community-picture__actions");
+      const save = dialog.getByRole("button", { name: "Save" });
+      const cancel = dialog.getByRole("button", { name: "Cancel" });
+      await expect(save).toBeInViewport();
+      await expect(cancel).toBeInViewport();
+      const last = dialog.locator(".community-picture__place").last();
+      await last.scrollIntoViewIfNeeded();
+      const [lastBox, actionsBox] = [await last.boundingBox(), await actions.boundingBox()];
+      expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(actionsBox!.y + 0.5);
+      expect(actionsBox!.y + actionsBox!.height).toBeLessThanOrEqual(844.5);
+      await dialog.locator(".community-picture__body").evaluate((body) => body.scrollTo(0, 0));
+    }
+    await shot(page, "2b-picture-window", isMobile, !isMobile);
   });
 });
 
@@ -557,12 +649,15 @@ test.describe("the list menu in Lists", () => {
     });
     await page.goto("/admin/lists");
     await page.getByRole("button", { name: /^Food/ }).click();
-    const pizzaRow = page.locator("li", { hasText: "Best pizza in Lviv" }).last();
+    // The rows of No topic: "Lists in other topics" comes a moment later with the same stubbed
+    // lists, and a row picked by .last() could move to it between the press and the menu.
+    const noTopic = page.getByRole("region", { name: /^No topic/ });
+    const pizzaRow = noTopic.locator("li", { hasText: "Best pizza in Lviv" }).first();
     await pizzaRow.getByLabel("More for Best pizza in Lviv").click();
     await pizzaRow.getByRole("button", { name: "Remove from New" }).click();
     await expect(page.locator(".snackbar")).toContainText("“Best pizza in Lviv” is out of New");
     expect(sent).toEqual([{ offNew: true }]);
-    const homeRow = page.locator("li", { hasText: "Home cooking" }).last();
+    const homeRow = noTopic.locator("li", { hasText: "Home cooking" }).first();
     await homeRow.getByLabel("More for Home cooking").click();
     await expect(homeRow.getByRole("button", { name: "Keep off the home page" })).toBeVisible();
     await expect(homeRow.getByRole("button", { name: /Staff pick/ })).toHaveCount(0);

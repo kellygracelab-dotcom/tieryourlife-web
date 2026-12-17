@@ -1637,6 +1637,7 @@ const ar: Translation = {
       days90: "90 يومًا",
       allTime: "كل الفترات",
       pickDates: "اختيار التواريخ",
+      dates: "التواريخ",
       from: "من",
       to: "إلى",
       versus: "مقارنة بالأيام الـ{n} السابقة",

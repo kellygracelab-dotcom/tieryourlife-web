@@ -28,7 +28,6 @@ import { shortDate } from "./feedTop";
 import type { ListActions } from "./listActions";
 import { ListMenu } from "./ListMenu";
 import { PaneLoading } from "./PaneLoading";
-import { percentOf } from "./statistics";
 
 const words = () => strings.admin.community;
 
@@ -94,7 +93,16 @@ export function Count({ value }: { value: number | null }) {
 
 /** Took / opened: a dash under 20 openings, the server's null. */
 export const shareText = (share: number | null): string =>
-  share === null ? "—" : percentOf(share);
+  share === null ? "—" : wholePercent(share);
+
+/** A share in whole percents, as the Designer asked for List stats (17.12): 23%, not 23.3%. */
+export const wholePercent = (share: number): string => `${Math.round(share * 100)}%`;
+
+/** People's and the House's shares of the openings, in whole percents that add up to 100. */
+export const splitText = (share: number): string => {
+  const people = Math.round(share * 100);
+  return `${people}% · ${100 - people}%`;
+};
 
 /** ▲ 4 in green, ▼ 2 in red, «new», or a dash. */
 export function PlaceChange({ change }: { change: number | "new" | null }) {
@@ -259,7 +267,7 @@ function Summary({ stats }: { stats: ListStats }) {
       />
       <Tile
         label={words().openedSplit}
-        value={share === null ? "—" : `${percentOf(share)} · ${percentOf(1 - share)}`}
+        value={share === null ? "—" : splitText(share)}
         under={points === null ? null : fill(words().pointsForPeople, { n: Math.abs(points) })}
         direction={points === null ? null : directionOf(points)}
       />
@@ -328,7 +336,10 @@ export function PeriodPicker({
             onClick={() => onChange({ ...choice, period })}
           >
             {period === "custom" && compact ? (
-              <span className="visually-hidden">{periodLabel(period)}</span>
+              <>
+                <span aria-hidden="true">{words().dates}</span>
+                <span className="visually-hidden">{periodLabel(period)}</span>
+              </>
             ) : (
               periodLabel(period)
             )}

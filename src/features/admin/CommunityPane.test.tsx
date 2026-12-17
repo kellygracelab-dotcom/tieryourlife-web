@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,7 @@ import { ApiFailure } from "../../api/errors";
 import type { SectionStats, Topic } from "../../api/sections";
 import type { ListSummary } from "../../api/types";
 import { CommunityPane, type CommunityDeps } from "./CommunityPane";
+import { splitText, wholePercent } from "./ListStatsTab";
 import type { ListActionsDeps } from "./listActions";
 import type { ListStatsDeps } from "./ListStatsTab";
 import type { PicturesDeps } from "./PicturesTab";
@@ -432,6 +433,25 @@ describe("Community, List stats (BRIEF v2, section 4)", () => {
     expect(within(homeRow!).getByText(/House · shelf 2/)).toBeInTheDocument();
   });
 
+  it("writes every share in whole percents (Designer 17.12)", async () => {
+    expect(wholePercent(0.233)).toBe("23%");
+    expect(splitText(0.713)).toBe("71% · 29%");
+    // The two halves add up to 100 even where both would round up.
+    expect(splitText(0.705)).toBe("71% · 29%");
+    open("owner", { stats: statsDeps(), actions: actionDeps() }, "/admin/community?tab=stats");
+    await screen.findByRole("table", { name: "List stats" });
+    // 340 people's openings of 460.
+    expect(screen.getByText("74% · 26%")).toBeInTheDocument();
+    expect(screen.queryByText(/\d\.\d%/)).toBeNull();
+  });
+
+  it("names Pick dates with a word beside its icon on a phone", async () => {
+    window.innerWidth = 390;
+    open("owner", { stats: statsDeps(), actions: actionDeps() }, "/admin/community?tab=stats");
+    const chip = await screen.findByRole("button", { name: "Pick dates" });
+    expect(chip).toHaveTextContent("Dates");
+  });
+
   it("sorts by any column, the second press the other way", async () => {
     const stats = statsDeps();
     open("owner", { stats, actions: actionDeps() }, "/admin/community?tab=stats");
@@ -487,6 +507,7 @@ describe("Community, List stats (BRIEF v2, section 4)", () => {
     expect(stats.one).toHaveBeenCalledWith("pizza", { period: "30" });
     expect(screen.getByText("Opened · 30 days")).toBeInTheDocument();
     expect(screen.getByText("84 · #2")).toBeInTheDocument();
+    expect(screen.getByText("30%")).toBeInTheDocument();
     expect(screen.getByText(/from #5/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Best pizza: .* opened/ })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Open the list" })[0]).toHaveAttribute(
@@ -547,6 +568,57 @@ describe("Community, Pictures (BRIEF v2, section 3)", () => {
       }),
     );
     expect(await screen.findByText("Picture saved")).toBeInTheDocument();
+  });
+});
+
+describe("The picture window's frames (Designer 17.12)", () => {
+  const loaded = async () => {
+    open(
+      "owner",
+      { pictures: picturesDeps(), actions: actionDeps() },
+      "/admin/community?tab=pictures",
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Change Food" }));
+    const dialog = await screen.findByRole("dialog", { name: "Food · picture" });
+    const picture = dialog.querySelector<HTMLImageElement>(".community-picture__image")!;
+    Object.defineProperty(picture, "naturalWidth", { configurable: true, value: 1600 });
+    Object.defineProperty(picture, "naturalHeight", { configurable: true, value: 1000 });
+    fireEvent.load(picture);
+    return dialog;
+  };
+  const solid = (dialog: HTMLElement) =>
+    [...dialog.querySelectorAll<HTMLElement>(".community-picture__cut")].filter(
+      (cut) => !cut.classList.contains("community-picture__cut--other"),
+    );
+
+  it("frames one place solid, at first the Community tile on a phone, and the others dashed", async () => {
+    const dialog = await loaded();
+    expect(dialog.querySelectorAll(".community-picture__cut")).toHaveLength(4);
+    expect(dialog.querySelectorAll(".community-picture__cut--other")).toHaveLength(3);
+    expect(solid(dialog).map((cut) => cut.dataset.place)).toEqual(["Community tile · phone"]);
+    expect(within(dialog).getByRole("button", { name: /Community tile · phone/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("frames the place pressed on the right, with the same point", async () => {
+    const dialog = await loaded();
+    const point = within(dialog).getByRole("slider", { name: "What stays in view" });
+    point.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const before = point.getAttribute("aria-valuetext");
+    const wide = within(dialog).getByRole("button", { name: /Section page · wide screen/ });
+    await userEvent.click(wide);
+    expect(wide).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByRole("button", { name: /Community tile · phone/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(solid(dialog).map((cut) => cut.dataset.place)).toEqual(["Section page · wide screen"]);
+    // The wide frame is a strip: the full width, a fifth as tall.
+    expect(solid(dialog)[0]!.style.width).toBe("100%");
+    expect(point).toHaveAttribute("aria-valuetext", before!);
   });
 });
 

@@ -1380,6 +1380,7 @@ const ja: Translation = {
       days90: "90日間",
       allTime: "全期間",
       pickDates: "日付を選ぶ",
+      dates: "日付",
       from: "開始",
       to: "終了",
       versus: "直前の{n}日間と比較",

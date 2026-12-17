@@ -1436,6 +1436,7 @@ const ptBR: Translation = {
       days90: "90 dias",
       allTime: "Todo o período",
       pickDates: "Escolher datas",
+      dates: "Datas",
       from: "De",
       to: "Até",
       versus: "contra os {n} dias anteriores",

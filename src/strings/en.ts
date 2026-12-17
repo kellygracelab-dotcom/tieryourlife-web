@@ -1387,6 +1387,8 @@ export const en = {
       days90: "90 days",
       allTime: "All time",
       pickDates: "Pick dates",
+      // The Pick dates chip on a phone: a short word beside its icon.
+      dates: "Dates",
       from: "From",
       to: "To",
       versus: "vs the {n} days before",

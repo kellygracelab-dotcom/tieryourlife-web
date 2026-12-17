@@ -1544,6 +1544,7 @@ const ru: Translation = {
       days90: "90 дней",
       allTime: "За всё время",
       pickDates: "Выбрать даты",
+      dates: "Даты",
       from: "С",
       to: "По",
       versus: "к предыдущим {n} дням",

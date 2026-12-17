@@ -1466,6 +1466,7 @@ const fr: Translation = {
       days90: "90 jours",
       allTime: "Depuis le début",
       pickDates: "Choisir des dates",
+      dates: "Dates",
       from: "Du",
       to: "Au",
       versus: "par rapport aux {n} jours précédents",

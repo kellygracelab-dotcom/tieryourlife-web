@@ -1391,6 +1391,7 @@ const tr: Translation = {
       days90: "90 gün",
       allTime: "Tüm zamanlar",
       pickDates: "Tarih seç",
+      dates: "Tarihler",
       from: "Başlangıç",
       to: "Bitiş",
       versus: "önceki {n} güne göre",

@@ -108,8 +108,9 @@ async function readied(
 
 /**
  * The picture window (BRIEF v2, section 3; after-2b): the picture with the
- * frame of its widest place and the point that stays in view, dragged or
- * moved by the arrows; Upload, Find a picture and Use the old one under it;
+ * solid frame of the place chosen on the right (at first a section's
+ * Community tile on a phone), the other places dashed, and the one point that
+ * stays in view in all of them, dragged or moved by the arrows; Upload, Find a picture and Use the old one under it;
  * every place it shows beside it. One picture and its focus are kept, and
  * every place is cut from them.
  */
@@ -139,6 +140,8 @@ export function PictureDialog({
   const [size, setSize] = useState<Size | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // The place whose frame is drawn solid: the first, a section's Community tile on a phone.
+  const [chosen, setChosen] = useState(0);
   const [finding, setFinding] = useState<{
     q: string;
     found: FoundPicture[] | null;
@@ -160,9 +163,9 @@ export function PictureDialog({
   }, [shown]);
 
   const changed = shown.kind === "new" || !sameFocus(focus, startFocus);
-  const widest = places.reduce((most, place) => (place.aspect > most ? place.aspect : most), 0);
   const point = focus ?? CENTRE;
-  const cut = size === null ? null : frameOf(size, widest, point);
+  // Every place's part of the picture: the chosen one framed, the others dashed (Designer 17.12).
+  const cuts = size === null ? [] : places.map((place) => frameOf(size, place.aspect, point));
 
   const take = async (src: string, remote: boolean, link: string | null) => {
     setTrouble(null);
@@ -253,7 +256,7 @@ export function PictureDialog({
     >
       <div
         ref={box}
-        className={`section-editor section-editor--${compact ? "full" : "dialog"} community-picture`}
+        className={`section-editor section-editor--${compact ? "full" : "dialog"} community-picture${compact ? " community-picture--full" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
@@ -313,17 +316,24 @@ export function PictureDialog({
                     })
                   }
                 />
-                {cut !== null && size !== null && (
-                  <span
-                    className="community-picture__cut"
-                    style={{
-                      left: `${(cut.left / size.width) * 100}%`,
-                      top: `${(cut.top / size.height) * 100}%`,
-                      width: `${(cut.width / size.width) * 100}%`,
-                      height: `${(cut.height / size.height) * 100}%`,
-                    }}
-                  />
-                )}
+                {size !== null &&
+                  cuts
+                    .map((cut, at) => ({ cut, at }))
+                    // The chosen frame last, so it is drawn over the dashed ones.
+                    .sort((a, b) => Number(a.at === chosen) - Number(b.at === chosen))
+                    .map(({ cut, at }) => (
+                      <span
+                        key={places[at]?.label()}
+                        className={`community-picture__cut${at === chosen ? "" : " community-picture__cut--other"}`}
+                        data-place={places[at]?.label()}
+                        style={{
+                          left: `${(cut.left / size.width) * 100}%`,
+                          top: `${(cut.top / size.height) * 100}%`,
+                          width: `${(cut.width / size.width) * 100}%`,
+                          height: `${(cut.height / size.height) * 100}%`,
+                        }}
+                      />
+                    ))}
                 <span
                   className="community-picture__point"
                   style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
@@ -423,9 +433,15 @@ export function PictureDialog({
             )}
           </div>
           <div className="community-picture__places">
-            {places.map((place) => (
-              <figure key={place.label()} className="community-picture__place">
-                <figcaption>{place.label()}</figcaption>
+            {places.map((place, at) => (
+              <button
+                key={place.label()}
+                type="button"
+                className={`community-picture__place${at === chosen ? " community-picture__place--chosen" : ""}`}
+                aria-pressed={at === chosen}
+                onClick={() => setChosen(at)}
+              >
+                <span className="community-picture__caption">{place.label()}</span>
                 <span
                   className="community-tile community-picture__preview"
                   style={{ width: `${place.width}px`, aspectRatio: String(place.aspect) }}
@@ -435,7 +451,7 @@ export function PictureDialog({
                   )}
                   <span className="community-tile__name">{name}</span>
                 </span>
-              </figure>
+              </button>
             ))}
           </div>
         </div>

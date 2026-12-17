@@ -699,6 +699,13 @@
   pointer-events: none;
 }
 
+/* The places not chosen: a thin dashed outline, nothing dimmed. */
+.community-picture__cut--other {
+  border: 1px dashed rgb(255 255 255 / 0.85);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
 .community-picture__point {
   position: absolute;
   width: 28px;
@@ -770,13 +777,41 @@
 .community-picture__place {
   display: flex;
   flex-direction: column;
+  align-self: flex-start;
+  align-items: flex-start;
+  max-width: 100%;
   gap: 6px;
   margin: 0;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.community-picture__place figcaption {
+.community-picture__place:hover {
+  background: var(--hover);
+}
+
+.community-picture__place:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.community-picture__place--chosen {
+  border-color: var(--accent);
+}
+
+.community-picture__caption {
   font: 400 13px/18px var(--font);
   color: var(--ink-dim);
+}
+
+.community-picture__place--chosen .community-picture__caption {
+  color: var(--accent);
+  font-weight: 500;
 }
 
 .community-picture__preview {
@@ -806,8 +841,14 @@
   color: var(--ink-dim);
 }
 
-.community-summary {
+/* Two classes: statistics.css's .stats-tiles must not win by coming later (Designer 17.12: five equal columns). */
+.stats-tiles.community-summary {
   grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.community-summary .stats-tile__value,
+.community-list__tiles .stats-tile__value {
+  white-space: nowrap;
 }
 
 .community-filters {
@@ -856,7 +897,8 @@
   min-width: 760px;
 }
 
-.community-table td {
+/* The numbers stand in the middle of the row; the second line is the list's own (Designer 17.12). */
+.stats-table.community-table td {
   vertical-align: middle;
 }
 
@@ -1058,7 +1100,7 @@
   display: none;
 }
 
-.community-list__tiles {
+.stats-tiles.community-list__tiles {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
@@ -1203,8 +1245,10 @@
   .community-cards--six {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
 
-  .community-summary {
+@media (max-width: 839px) {
+  .stats-tiles.community-summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -1265,6 +1309,15 @@
     min-height: 0;
   }
 
+  /*
+   * Room under the last row for the floating "As people see it" button
+   * (Designer 17.12): at the end of the page the button rests below Popular,
+   * never over a row's menu.
+   */
+  .community-top__blocks {
+    padding-bottom: 80px;
+  }
+
   /* A phone has Add in the block's head, as the mockup draws it: no empty places. */
   .community-cards .community-card--free {
     display: none;
@@ -1275,16 +1328,22 @@
     border-radius: 10px;
   }
 
-  .community-period {
+  /* The period chips in one row that scrolls sideways; the two dates under it. */
+  .community-period .admin-pane__chips {
     flex-wrap: nowrap;
+    max-width: 100%;
     overflow-x: auto;
+    gap: 6px;
+    scrollbar-width: none;
   }
 
+  /* Narrower chips, so all five periods, Dates too, fit a 390 px phone. */
   .community-period .chip {
     flex: none;
+    padding-inline: 9px;
   }
 
-  .community-summary {
+  .stats-tiles.community-summary {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
@@ -1303,8 +1362,35 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .community-picture {
-    padding: 16px;
+  /* A phone: the whole screen, the title on top, the rest scrolls, Cancel and Save stay at the bottom. */
+  .community-picture.section-editor--full {
+    height: 100dvh;
+    gap: 0;
+    padding: 0;
+  }
+
+  .community-picture--full .community-picture__head {
+    flex: none;
+    padding: 8px 4px 0 16px;
+  }
+
+  .community-picture--full .community-picture__help {
+    flex: none;
+    padding: 0 16px 12px;
+  }
+
+  .community-picture--full .community-picture__body {
+    flex: 1;
+    min-height: 0;
+    padding: 4px 16px 16px;
+    overscroll-behavior: contain;
+  }
+
+  .community-picture--full .community-picture__actions {
+    flex: none;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
   }
 
   .community-list__head .community-row__cover {
@@ -1316,7 +1402,7 @@
     line-height: 30px;
   }
 
-  .community-list__tiles {
+  .stats-tiles.community-list__tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

@@ -1539,6 +1539,7 @@ const uk: Translation = {
       days90: "90 днів",
       allTime: "За весь час",
       pickDates: "Обрати дати",
+      dates: "Дати",
       from: "Від",
       to: "До",
       versus: "до попередніх {n} днів",
