@@ -233,6 +233,7 @@ export function ListStatsPage({
 
   const stats = state.stats;
   const marks = actions.marksOf(stats.id, stats);
+  const placeNow = actions.placeOf(stats.id, stats.popularPlace);
   const today = stats.days[stats.days.length - 1];
   const before = stats.previous;
   const diff = (now: number, then: number | undefined) =>
@@ -310,13 +311,13 @@ export function ListStatsPage({
           value={
             stats.popularScore === null
               ? "—"
-              : `${formatCount(stats.popularScore)}${stats.popularPlace === null ? "" : ` · #${stats.popularPlace}`}`
+              : `${formatCount(stats.popularScore)}${placeNow === null ? "" : ` · #${placeNow}`}`
           }
           under={placeBefore === null ? null : fill(words().fromPlace, { n: placeBefore })}
           direction={
-            placeBefore === null || stats.popularPlace === null
+            placeBefore === null || placeNow === null
               ? null
-              : placeBefore >= stats.popularPlace
+              : placeBefore >= placeNow
                 ? "up"
                 : "down"
           }
