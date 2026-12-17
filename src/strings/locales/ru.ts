@@ -797,6 +797,7 @@ const ru: Translation = {
   },
   card: {
     fresh: "Новое",
+    staffPick: "Наш выбор",
     by: "от {name}",
     items: {
       one: "{n} карточка",

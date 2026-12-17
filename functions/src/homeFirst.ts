@@ -13,13 +13,17 @@ import { activeFeedTop, readFeedTop, type FeedTopEntry } from "./feedTop";
  * visitor is shown: no follows, nothing of anybody's own. The site asks for
  * the live answers as before, and they take this one's place.
  *
- * Read the way TierYourLifeProxy reads them at 9e86c84 (community.ts
- * readFeed, readFreshRow, readSections and readOneSection; feedApproval.ts
- * inFeeds; freshRow.ts; anonymous.ts fillVisible, shownAuthor; publicMedia.ts
- * publicMediaJson), and the owner's feed top as e786a18 gives it (feedTop.ts,
- * community.ts feedTopFor). A change to those is a change here: the live
- * answer then replaces this one on screen, and a list in a different place
- * would jump.
+ * Read the way TierYourLifeProxy reads them at c863890 (community.ts
+ * readFeed with popularOrderReady and isHomeFeed, freshRowDocs, toSummary
+ * with staffPickShown, readSections and readOneSection; feedApproval.ts
+ * inFeeds; freshRow.ts; feedMarks.ts popularKey; anonymous.ts fillVisible,
+ * shownAuthor; publicMedia.ts publicMediaJson), and the owner's feed top as
+ * e786a18 gives it with c863890's offHome rule (feedTop.ts, community.ts
+ * feedTopFor). A change to those is a change here: the live answer then
+ * replaces this one on screen, and a list in a different place would jump.
+ * Popular's order matters past that: the site asks the proxy for the next
+ * page after this one's last id, so both must read one order (CONTRACT, The
+ * Community tab, Popular).
  */
 
 const PUBLISHED = "publishedLists";
@@ -31,8 +35,8 @@ const EDITORIAL_UID = "tyl-editorial";
 export const FEED_PAGE_SIZE = 20;
 const MAX_FILL_ROUNDS = 5;
 
-/** freshRow.ts, word for word. */
-export const FRESH_DAYS = 14;
+/** freshRow.ts, word for word: New looks 30 days back since 17.12.2026 (14 before). */
+export const FRESH_DAYS = 30;
 const FRESH_READ = 60;
 const FRESH_PAGES = 5;
 const FRESH_MAX = 12;
@@ -87,6 +91,12 @@ interface StoredList {
   translations?: unknown;
   underReview?: unknown;
   awaitingApproval?: unknown;
+  /** Staff's marks (feedMarks.ts, 17.12.2026): «Remove from New», «Keep off the home page», «Staff pick». */
+  offNew?: unknown;
+  offHome?: unknown;
+  staffPick?: unknown;
+  /** Popular's order once the daily score has run: sorted descending. */
+  popularKey?: unknown;
 }
 
 /** feedApproval.ts: not hidden after reports, and not waiting for approval. */
@@ -101,7 +111,10 @@ const isWebPicture = (value: unknown): boolean =>
 const webPicture = (value: unknown): string | null =>
   isWebPicture(value) ? (value as string) : null;
 
-/** freshRow.ts freshEligible: a person's list, named, in the feed, and looking like something. */
+/**
+ * freshRow.ts freshEligible: a person's list, named, in the feed, not taken
+ * out of New or off the home page by staff, and looking like something.
+ */
 export function freshEligible(list: StoredList): boolean {
   if (
     list.authorUid === EDITORIAL_UID ||
@@ -110,6 +123,7 @@ export function freshEligible(list: StoredList): boolean {
     list.awaitingApproval === true
   )
     return false;
+  if (list.offNew === true || list.offHome === true) return false;
   const items = Array.isArray(list.items) ? list.items : [];
   if (items.length < FRESH_MIN_CARDS) return false;
   const pictured = items.filter((item) =>
@@ -200,6 +214,10 @@ function shownCredit(stored: unknown) {
   };
 }
 
+/** community.ts staffPickShown: a person's list, not kept off the home page. */
+const staffPickShown = (data: StoredList): boolean =>
+  data.staffPick === true && data.authorUid !== EDITORIAL_UID && data.offHome !== true;
+
 /** community.ts toSummary for a guest: nothing is theirs, they follow nobody. */
 export function guestSummary(id: string, data: StoredList) {
   const anonymous = data.anonymous === true;
@@ -245,6 +263,8 @@ export function guestSummary(id: string, data: StoredList) {
     takeCount: data.takeCount ?? 0,
     rankingCount: data.rankingCount ?? 0,
     basedOn: shownCredit(data.basedOn),
+    // Since 17.12.2026: the chip everybody sees, said only when true.
+    ...(staffPickShown(data) ? { staffPick: true as const } : {}),
   };
 }
 
@@ -311,9 +331,10 @@ export function publicMediaJson(value: unknown, field = ""): unknown {
 /**
  * community.ts feedTopFor: the owner's top lists a feed gives first, in the
  * owner's order: those in force, still in the feed (not under review, not
- * waiting for approval, not gone), and in a section's feed only that
- * section's. The proxy gives none to an author's, a topic's or a search's
- * feed, nor to the fresh row; this screen asks for none of those.
+ * waiting for approval, not gone), never one kept off the home page (in any
+ * section, since 17.12.2026), and in a section's feed only that section's.
+ * The proxy gives none to an author's, a topic's or a search's feed, nor to
+ * the fresh row; this screen asks for none of those.
  */
 export async function feedTopFor(
   db: Firestore,
@@ -327,27 +348,78 @@ export async function feedTopFor(
   return docs.filter((doc) => {
     if (!doc.exists) return false;
     const data = doc.data() as StoredList;
-    return inFeeds(data) && (category === null || data.category === category);
+    return (
+      inFeeds(data) && data.offHome !== true && (category === null || data.category === category)
+    );
   });
 }
 
+/** listStats.ts POPULAR_RUN: the daily score's last run, `{ready: true}` once every list has its key. */
+export const POPULAR_RUN = { collection: "config", doc: "popularScore" } as const;
+/** community.ts popularOrderReady reads the flag at most this often. */
+export const POPULAR_READY_MS = 60_000;
+
+let popularReady: { atMs: number; ready: boolean } | null = null;
+
 /**
- * Popular's first page, as GET /lists?sort=popular answers a guest: the
- * owner's top first, marked `featured`, and none of them again further down.
+ * community.ts popularOrderReady: whether Popular reads the score's order,
+ * read at most once a minute, as the proxy does, so the next page it gives
+ * after this one's last id goes on in the same order.
+ */
+export async function popularOrderReady(db: Firestore, nowMs: number): Promise<boolean> {
+  if (popularReady !== null && nowMs - popularReady.atMs < POPULAR_READY_MS)
+    return popularReady.ready;
+  const doc = await db.collection(POPULAR_RUN.collection).doc(POPULAR_RUN.doc).get();
+  const ready = doc.get("ready") === true;
+  popularReady = { atMs: nowMs, ready };
+  return ready;
+}
+
+/**
+ * community.ts readFeed's order for sort=popular: since 17.12.2026 the daily
+ * score's key, once it has run; before that the takes, newest first. With
+ * the key Firestore leaves out a list without one, as the proxy's query does.
+ */
+export function popularOrder(db: Firestore, byKey: boolean): FirebaseFirestore.Query {
+  const lists = db.collection(PUBLISHED);
+  return byKey
+    ? lists.orderBy("popularKey", "desc")
+    : lists.orderBy("takeCount", "desc").orderBy("updatedAt", "desc");
+}
+
+/** Firestore's FAILED_PRECONDITION, which a query answers while its index is still building. */
+const INDEX_NOT_READY = 9;
+
+/**
+ * Popular's first page, as GET /lists?sort=popular answers a guest on the
+ * home page (no section, topic, author or search): the owner's top first,
+ * marked `featured`, and none of them again further down; no list kept off
+ * the home page.
  */
 async function readPopular(db: Firestore, nowMs: number) {
   const top = await feedTopFor(db, await readFeedTop(db), null, nowMs);
   const topIds = new Set(top.map((doc) => doc.id));
-  const ordered = db
-    .collection(PUBLISHED)
-    .orderBy("takeCount", "desc")
-    .orderBy("updatedAt", "desc");
-  const page = await fillVisible<QueryDocumentSnapshot>(
-    async (last) =>
-      (await (last ? ordered.startAfter(last) : ordered).limit(FEED_PAGE_SIZE).get()).docs,
-    (doc) => !topIds.has(doc.id) && inFeeds(doc.data() as StoredList),
-    FEED_PAGE_SIZE,
-  );
+  const shown = (doc: QueryDocumentSnapshot) => {
+    const data = doc.data() as StoredList;
+    return !topIds.has(doc.id) && inFeeds(data) && data.offHome !== true;
+  };
+  const fill = (ordered: FirebaseFirestore.Query) =>
+    fillVisible<QueryDocumentSnapshot>(
+      async (last) =>
+        (await (last ? ordered.startAfter(last) : ordered).limit(FEED_PAGE_SIZE).get()).docs,
+      shown,
+      FEED_PAGE_SIZE,
+    );
+  const byKey = await popularOrderReady(db, nowMs);
+  let page: Awaited<ReturnType<typeof fill>>;
+  try {
+    page = await fill(popularOrder(db, byKey));
+  } catch (error) {
+    if (!byKey || (error as { code?: unknown }).code !== INDEX_NOT_READY) throw error;
+    // An index still building: the order before the score, this once, as the proxy reads it then.
+    console.warn("Popular read by takes: the score's index is not ready");
+    page = await fill(popularOrder(db, false));
+  }
   return {
     lists: [
       ...top.map((doc) => ({
@@ -508,6 +580,7 @@ export function homeFirst(
 export function forgetHomeFirstForTests(): void {
   kept = null;
   counts = null;
+  popularReady = null;
 }
 
 /** GET /api/home: no token, no account, the same for everybody, kept at the edge half a minute. */

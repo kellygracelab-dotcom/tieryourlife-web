@@ -11,6 +11,7 @@ import {
 import type {
   FeedPage,
   FeedQuery,
+  ListOpenedFrom,
   ListSource,
   ListSummary,
   PublishedItem,
@@ -19,9 +20,18 @@ import type {
   UpdateRefusal,
 } from "./types";
 
-export async function loadList(client: ApiClient, id: string): Promise<PublishedList> {
+/**
+ * One list. `from` says it was opened from New or Featured, on the page's
+ * first read only (CONTRACT, The Community tab, 17.12.2026: the list's figures).
+ */
+export async function loadList(
+  client: ApiClient,
+  id: string,
+  from: ListOpenedFrom | null = null,
+): Promise<PublishedList> {
   return publishedListOf(
     await client.request<PublishedList>("GET", `/lists/${encodeURIComponent(id)}`, {
+      ...(from === null ? {} : { query: { from } }),
       auth: "reader",
       // A list not in the page waits for the browser's check no longer than
       // the feed does: past it the server says why at once, and the page

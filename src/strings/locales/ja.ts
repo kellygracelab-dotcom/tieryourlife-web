@@ -741,6 +741,7 @@ const ja: Translation = {
   },
   card: {
     fresh: "新着",
+    staffPick: "イチオシ",
     by: "{name} さん",
     items: { other: "カード {n} 枚" },
     moreTiers: { other: "ほか{n}個のティア" },

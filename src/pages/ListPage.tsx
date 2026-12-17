@@ -86,6 +86,7 @@ import {
   unpublish as unpublishList,
 } from "../lib/api";
 import { isEditorial, isEditorialAuthor } from "../lib/editorial";
+import { openedFromOf } from "../lib/openedFrom";
 import { spendPreload } from "../lib/preload";
 import { type KeyValueStore, localStorageStore, memoryStore } from "../lib/storage";
 import { useResource } from "../lib/useResource";
@@ -95,6 +96,8 @@ import { sectionsStore } from "../features/sections/useSections";
 import { fillNodes } from "../strings/fillNodes";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { ListChip } from "../ui/ListChip";
+import { listChipOf } from "../ui/listChipOf";
 import { Snackbar, useBoardNotice } from "../ui/Snackbar";
 import { useBackCloses } from "../ui/useBackCloses";
 import { PlayButton } from "../features/play/PlayButton";
@@ -285,7 +288,16 @@ export function ListPage(props: ListPageProps) {
   // any other keeps its key, and so its board, when the account arrives.
   const reader = account?.kind === "signedIn" ? account.uid : "";
   const asAccount = reader !== "" && preloadNeedsAccount(id, reader);
-  const load = useCallback(() => loadList(id, asAccount), [id, asAccount]);
+  const location = useLocation();
+  // Opened from a card in New or Featured: said to the server on the first
+  // read only, never again on a retry, a reread or the account's arrival
+  // (CONTRACT, The Community tab: the list's figures).
+  const openedFrom = useRef(openedFromOf(location.state));
+  const load = useCallback(() => {
+    const from = openedFrom.current;
+    openedFrom.current = null;
+    return loadList(id, asAccount, from);
+  }, [id, asAccount]);
   const visit = useVisit();
   // The list in the page's own HTML is drawn in the first frame, and stays
   // drawn while the account arrives and the list is asked again for it: a
@@ -311,7 +323,6 @@ export function ListPage(props: ListPageProps) {
   // The boards here are the remembered account's own, so it does not wait to
   // be told who is here; somebody else arriving takes the board away again.
   // Not when the board's settings asked to see it as the community does.
-  const location = useLocation();
   const board = seenAsCommunity(location.state) ? null : boardOfList(props.repository ?? site, id);
   if (board !== null && (account === null || account.kind === "signedIn")) {
     return (
@@ -642,6 +653,14 @@ function OpenList({
     else quit();
   }, [sheet, quit]);
   useBackCloses(sheet || playing, closeTop);
+
+  // The mark its card wore where it was opened, Featured over Staff pick over
+  // New; by its link, Staff pick, the one mark a list itself carries.
+  const openedFrom = openedFromOf(location.state);
+  const chip = listChipOf(
+    { featured: list.featured === true || openedFrom === "featured", staffPick: list.staffPick },
+    openedFrom === "new",
+  );
 
   // A name the author never gave is no name: "The author’s ranking" (audit BU12).
   const authorName =
@@ -1017,9 +1036,16 @@ function OpenList({
               <p className="byline">{strings.boards.awaitingApproval}</p>
             </div>
           )}
-          {/* A list that stands without an author has no line naming one. */}
+          {/* The card's mark, under the title beside the author (Designer's BRIEF v2, 17.12.2026);
+              a list that stands without an author has no line naming one. */}
+          {editorial && chip !== null && (
+            <div className="list-head__lines">
+              <ListChip kind={chip} className="list-head__chip" />
+            </div>
+          )}
           {!editorial && (
             <div className="list-head__lines">
+              {chip !== null && <ListChip kind={chip} className="list-head__chip" />}
               <AuthorLine
                 uid={list.authorUid}
                 name={givenAuthorName(list)}

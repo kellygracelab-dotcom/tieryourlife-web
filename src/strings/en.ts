@@ -2024,6 +2024,11 @@ export const en = {
   card: {
     /** On a card of people's newest lists, first in Popular (Marketing, 23.11). */
     fresh: "New",
+    /**
+     * Staff's pick of a person's list (CONTRACT, The Community tab, 17.12.2026), on its card
+     * and under its title; at most 12 characters in every language (Designer's BRIEF v2, section 7).
+     */
+    staffPick: "Staff pick",
     by: "by {name}",
     items: { one: "{n} card", other: "{n} cards" },
     moreTiers: { one: "and {n} more tier", other: "and {n} more tiers" },

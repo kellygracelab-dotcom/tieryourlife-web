@@ -837,6 +837,7 @@ const ar: Translation = {
   },
   card: {
     fresh: "جديد",
+    staffPick: "اختيارنا",
     by: "من {name}",
     items: {
       zero: "لا بطاقات",

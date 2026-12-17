@@ -159,13 +159,67 @@ beforeEach(() => {
   sayOnTheSite(null);
 });
 
+// The mark a card wore, under the title beside the author, and where the list
+// was opened from, said on its first read (CONTRACT, The Community tab, 17.12.2026).
+describe("ListPage and the list's mark", () => {
+  const chips = () =>
+    [...document.querySelectorAll(".list-head .list-chip")].map((chip) => chip.textContent);
+  const from = (openedFrom: string) => ({ pathname: "/l/abc", state: { openedFrom } });
+
+  it("says Staff pick under the title, beside the author, by its link too", async () => {
+    mocks.loadList.mockResolvedValue({ ...list, staffPick: true });
+    openAs(null);
+    await screen.findByRole("heading", { level: 1 });
+    expect(chips()).toEqual(["Staff pick"]);
+    const line = document.querySelector(".list-head .list-head__chip")!.parentElement!;
+    expect(line.querySelector(".byline")).toHaveTextContent("danylo");
+    expect(mocks.loadList).toHaveBeenCalledWith("abc", false, null);
+  });
+
+  it("wears no mark when its card wore none", async () => {
+    mocks.loadList.mockResolvedValue(list);
+    openAs(null);
+    await screen.findByRole("heading", { level: 1 });
+    expect(chips()).toEqual([]);
+  });
+
+  it("wears the mark of the card it was opened from, Featured over Staff pick over New", async () => {
+    mocks.loadList.mockResolvedValue({ ...list, staffPick: true });
+    openAs(null, undefined, from("featured"));
+    await screen.findByRole("heading", { level: 1 });
+    expect(chips()).toEqual(["starFeatured"]);
+    expect(mocks.loadList).toHaveBeenCalledWith("abc", false, "featured");
+  });
+
+  it("says New when opened from New, and tells the server so on the first read only", async () => {
+    refuse({ kind: "offline" });
+    mocks.loadList.mockResolvedValueOnce(list);
+    openAs(null, undefined, from("new"));
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Every A24 film");
+    expect(chips()).toEqual(["New"]);
+    expect(mocks.loadList.mock.calls).toEqual([
+      ["abc", false, "new"],
+      ["abc", false, null],
+    ]);
+  });
+
+  it("gives a house list opened from Featured its mark on a line of its own", async () => {
+    mocks.loadList.mockResolvedValue({ ...list, authorUid: "tyl-editorial" });
+    openAs(null, undefined, from("featured"));
+    await screen.findByRole("heading", { level: 1 });
+    expect(chips()).toEqual(["starFeatured"]);
+    expect(document.querySelector(".list-head .byline")).toBeNull();
+  });
+});
+
 describe("ListPage and a list without its author's name", () => {
   it("asks the network as the account, when the page's copy names nobody", async () => {
     mocks.preloadNeedsAccount.mockReturnValue(true);
     mocks.loadList.mockResolvedValue({ ...list, authorUid: "", authorName: "", anonymous: true });
     openAs(member);
     await screen.findByRole("heading", { level: 1 });
-    expect(mocks.loadList).toHaveBeenCalledWith("abc", true);
+    expect(mocks.loadList).toHaveBeenCalledWith("abc", true, null);
     mocks.preloadNeedsAccount.mockReturnValue(false);
   });
 
@@ -174,7 +228,7 @@ describe("ListPage and a list without its author's name", () => {
     mocks.loadList.mockResolvedValue({ ...list, authorUid: "", authorName: "", anonymous: true });
     openAs(null);
     await screen.findByRole("heading", { level: 1 });
-    expect(mocks.loadList).toHaveBeenCalledWith("abc", false);
+    expect(mocks.loadList).toHaveBeenCalledWith("abc", false, null);
     mocks.preloadNeedsAccount.mockReturnValue(false);
   });
 });
@@ -618,7 +672,7 @@ describe("ListPage", () => {
     expect(start.closest(".list-head")).not.toBeNull();
     expect(theirs).not.toHaveTextContent("Move a card to start your version.");
     expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
-    expect(mocks.loadList).toHaveBeenCalledWith("abc", false);
+    expect(mocks.loadList).toHaveBeenCalledWith("abc", false, null);
   });
 
   it("keeps people's text in its own direction, so an Arabic page does not flip a Latin title's '?'", async () => {

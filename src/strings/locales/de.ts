@@ -759,6 +759,7 @@ const de: Translation = {
   },
   card: {
     fresh: "Neu",
+    staffPick: "Unsere Wahl",
     by: "von {name}",
     items: { one: "{n} Karte", other: "{n} Karten" },
     moreTiers: { one: "und {n} weitere Stufe", other: "und {n} weitere Stufen" },
