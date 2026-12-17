@@ -14,7 +14,6 @@ import {
   keepProposal,
   myWaiting,
   readKeptProposal,
-  shortOf,
   tidySectionName,
   translationsOf,
   troubleOf,
@@ -78,13 +77,6 @@ describe("what a proposer sees", () => {
     ]);
     expect(ids(choices)).toEqual(["pinned", "anime", "games", "food", "late", "other"]);
   });
-
-  it("names a picture too small by its width, or by its 16:10 width when it is too low", () => {
-    expect(shortOf({ width: 720, height: 1000 })).toBe(720);
-    expect(shortOf({ width: 4000, height: 400 })).toBe(640);
-    expect(shortOf({ width: 960, height: 600 })).toBeNull();
-    expect(shortOf({ width: 3000, height: 2000 })).toBeNull();
-  });
 });
 
 describe("a refusal, placed", () => {
@@ -105,7 +97,8 @@ describe("a refusal, placed", () => {
     ],
     [invalid("TOO_MANY_PENDING"), { kind: "tooMany" }],
     [invalid("BAD_PICTURE", { why: "too_small" }), { kind: "tooSmall" }],
-    [invalid("BAD_PICTURE", { why: "not_16_10" }), { kind: "notCropped" }],
+    // Any shape goes since Proxy #268: an old not_16_10 is no answer of its own any more.
+    [invalid("BAD_PICTURE", { why: "not_16_10" }), { kind: "failed" }],
     [invalid("BAD_PICTURE", { why: "not_image" }), { kind: "notImage" }],
     // A picture that went missing on the way goes again with the next try.
     [invalid("BAD_PICTURE", { why: "missing" }), { kind: "failed" }],

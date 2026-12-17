@@ -88,23 +88,41 @@ export const cutFaceOnCanvas: CutFace = (picture, square) => {
 };
 
 /**
- * A section's picture as it goes up (docs/design-spec-admin.md, 2.3): 16:10,
- * 1600 × 1000 at most, as the app sends, and never below 960 × 600, the
- * backend's floor. A crop with fewer pixels than the most goes up at its own
- * width rather than blown up; one below the floor is drawn up to it.
+ * A section's or a topic's picture as it goes up: any shape since Proxy #268
+ * (17.12.2026), each place cut from it by its focus. 1600 px on its long
+ * side at most, as the app sends, and never below 960 × 600, the backend's
+ * floor: a panorama too low at 1600 across goes up at 600 high instead, and
+ * a crop smaller than the floor (a section proposal zoomed in) is drawn up to it.
  */
-export const SECTION_PICTURE_MAX: Size = { width: 1600, height: 1000 };
+export const SECTION_PICTURE_LONG = 1600;
 export const SECTION_PICTURE_MIN: Size = { width: 960, height: 600 };
 export const WEBP_QUALITY = 0.85;
 
-/** The size a crop of this many pixels across goes up at: a multiple of 8, so 16:10 is exact. */
-export function sectionPictureSize(cropWidth: number): Size {
-  const width = Math.min(
-    SECTION_PICTURE_MAX.width,
-    Math.max(SECTION_PICTURE_MIN.width, Math.floor(cropWidth / 8) * 8),
+/** The size a picture, or a part of one, goes up at: its own shape, scaled as above. */
+export function sectionPictureSize(part: Size): Size {
+  const down = Math.min(1, SECTION_PICTURE_LONG / Math.max(part.width, part.height));
+  const scale = Math.max(
+    down,
+    SECTION_PICTURE_MIN.width / part.width,
+    SECTION_PICTURE_MIN.height / part.height,
   );
-  return { width, height: (width / 16) * 10 };
+  return {
+    width: Math.max(SECTION_PICTURE_MIN.width, Math.round(part.width * scale)),
+    height: Math.max(SECTION_PICTURE_MIN.height, Math.round(part.height * scale)),
+  };
 }
+
+/** Too small to be a section's or a topic's picture: under 960 wide or 600 high. */
+export const tooSmallForSection = (size: Size): boolean =>
+  size.width < SECTION_PICTURE_MIN.width || size.height < SECTION_PICTURE_MIN.height;
+
+/** The whole of a picture, as a rectangle of its own pixels. */
+export const wholeOf = (size: Size): PixelRect => ({
+  left: 0,
+  top: 0,
+  width: size.width,
+  height: size.height,
+});
 
 /** The part of a picture inside a frame, drawn at the size it goes up at, as its bytes. */
 export type CropPicture = (picture: CanvasImageSource, crop: PixelRect) => Promise<Blob>;
@@ -119,12 +137,12 @@ const blobOf = (canvas: HTMLCanvasElement, type: string, quality: number): Promi
   });
 
 /**
- * A section's crop as a WebP. A browser that cannot write WebP hands back a
+ * A section's or a topic's picture, or the part of one a proposal framed, as a WebP. A browser that cannot write WebP hands back a
  * PNG instead, several times the size; a JPEG of the same quality goes up
  * then. The bytes carry their own type, and the upload names it.
  */
 export const cropSectionOnCanvas: CropPicture = async (picture, crop) => {
-  const size = sectionPictureSize(crop.width);
+  const size = sectionPictureSize(crop);
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;

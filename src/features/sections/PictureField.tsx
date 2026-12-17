@@ -27,12 +27,13 @@ import {
   type Point,
   type Size,
 } from "../../lib/framing";
-import { SECTION_PICTURE_MIN } from "../../lib/pictures";
+import { focusOfFraming, keptFocus, type CoverFocus } from "../../lib/coverFocus";
+import { SECTION_PICTURE_MIN, tooSmallForSection } from "../../lib/pictures";
 import { fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
-import { SECTION_ASPECT, shortOf } from "./proposal";
+import { SECTION_ASPECT } from "./proposal";
 
 /**
  * A section's picture in the form: the one it has, left as it is, or one
@@ -50,6 +51,24 @@ export type PictureValue =
       /** Somebody else's host: asked for so the page may draw it, and it may say no. */
       remote: boolean;
     };
+
+/** What a picture too small for a section or a topic is told with: its size and the floor's. */
+export const tooSmallText = (size: Size): string =>
+  fill(strings.propose.tooSmall, {
+    width: size.width,
+    height: size.height,
+    minWidth: SECTION_PICTURE_MIN.width,
+    minHeight: SECTION_PICTURE_MIN.height,
+  });
+
+/**
+ * Where a new picture placed in the tile's frame is looked at: the point at
+ * the frame's middle and its zoom, kept as the section's or the topic's
+ * pictureFocus while the picture goes up whole (Proxy #268, any shape).
+ * Null when it is the picture's own default.
+ */
+export const placedFocusOf = (framing: Framing, size: Size): CoverFocus | null =>
+  keptFocus(focusOfFraming(framing, size, SECTION_ASPECT), size);
 
 const ARROWS: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
@@ -70,10 +89,26 @@ function placed(framing: Framing, size: Size): CSSProperties {
   };
 }
 
+/**
+ * Where a kept picture of any shape is looked at, as the contract has clients
+ * draw it (object-position); the middle without a focus.
+ */
+const keptPosition = (focus: CoverFocus | null | undefined): CSSProperties | undefined =>
+  focus === null || focus === undefined
+    ? undefined
+    : { objectPosition: `${focus.x * 100}% ${focus.y * 100}%` };
+
 /** The picture as a tile shows it: framed where it was placed, or the section's own, covering. */
-function Drawn({ value }: { value: PictureValue }) {
+function Drawn({ value, focus }: { value: PictureValue; focus?: CoverFocus | null }) {
   if (value.kind === "kept") {
-    return <MediaImage className="crop__picture crop__picture--cover" src={value.url} alt="" />;
+    return (
+      <MediaImage
+        className="crop__picture crop__picture--cover"
+        src={value.url}
+        alt=""
+        style={keptPosition(focus)}
+      />
+    );
   }
   if (value.size === null) return null;
   return (
@@ -117,15 +152,18 @@ interface PictureFieldProps {
   editing?: boolean;
   /** The home page's two tile sizes under the crop: a section's, and no topic's. */
   thumbs?: boolean;
+  /** Where the kept picture is looked at, for it to be shown there. */
+  focus?: CoverFocus | null;
 }
 
 /**
  * The picture of a section in the making (docs/design-spec-admin.md, 2.3):
- * a drop zone until there is one, then the crop step in its place, a fixed
- * 16:10 frame the picture is dragged, pinched, scrolled or keyed into, with
- * the tile's own label over it and the tile at the home page's two sizes
- * under it. A picture too small for the tile is refused here, before it
- * goes anywhere.
+ * a drop zone until there is one, then the tile's 16:10 frame in its place,
+ * the picture dragged, pinched, scrolled or keyed into it, with the tile's
+ * own label over it and the tile at the home page's two sizes under it. The
+ * picture may be any shape (Proxy #268): where it sits in the frame becomes
+ * its focus, and it goes up whole (a proposal, which takes no focus, sends
+ * the part framed). One under 960 × 600 is refused here, before it goes anywhere.
  */
 export function PictureField({
   value,
@@ -137,6 +175,7 @@ export function PictureField({
   image,
   editing = false,
   thumbs = true,
+  focus,
 }: PictureFieldProps) {
   const id = useId();
   const frame = useRef<HTMLDivElement>(null);
@@ -229,10 +268,9 @@ export function PictureField({
       onError();
       return;
     }
-    const short = shortOf(loaded);
-    if (short !== null) {
+    if (tooSmallForSection(loaded)) {
       onChange(framed.remote ? { kind: "kept", url: framed.url } : null);
-      onTrouble(fill(strings.propose.tooSmall, { width: short, min: SECTION_PICTURE_MIN.width }));
+      onTrouble(tooSmallText(loaded));
       return;
     }
     onChange({ ...framed, size: loaded });
@@ -328,7 +366,10 @@ export function PictureField({
           <Icon name="add_photo_alternate" className="drop-zone__icon" />
           <span className="drop-zone__title">{strings.propose.addPicture}</span>
           <span className="drop-zone__hint">
-            {fill(strings.propose.pictureHint, { min: SECTION_PICTURE_MIN.width })}
+            {fill(strings.propose.pictureHint, {
+              width: SECTION_PICTURE_MIN.width,
+              height: SECTION_PICTURE_MIN.height,
+            })}
           </span>
         </button>
       )}
@@ -356,6 +397,7 @@ export function PictureField({
               className="crop__picture crop__picture--cover"
               src={value.url}
               alt=""
+              style={keptPosition(focus)}
             />
           ) : (
             // A new element for each picture: a changed crossorigin would not fetch again.
@@ -437,7 +479,7 @@ export function PictureField({
                     aria-label={at === "phone" ? strings.propose.phone : strings.propose.desktop}
                   >
                     <span className="crop-thumb__frame">
-                      <Drawn value={value} />
+                      <Drawn value={value} focus={focus} />
                     </span>
                     <span className="crop__scrim" />
                     <TileLabel name={shownName} icon={icon} />

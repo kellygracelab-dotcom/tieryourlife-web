@@ -47,6 +47,8 @@ export interface SectionDraft {
   icon: string;
   /** A picture already uploaded to the person's own folder. */
   pictureId?: string | null;
+  /** Which part of the picture shows (CONTRACT, Cover focus); kept only with a picture. */
+  pictureFocus?: CoverFocus | null;
   /** A colour picked from the picture, expanded by the backend into all five. */
   tint?: string;
   /** A pinned place in the order; left out, the backend's order places it. */
@@ -260,10 +262,12 @@ export interface TopicDraft {
   section: string;
   /** The name in the other languages, by locale; an empty one is left out. */
   names?: Record<string, string>;
-  /** A 16:10 picture already uploaded to the person's own folder. */
+  /** A picture of any shape, at least 960 × 600, already uploaded to the person's own folder. */
   pictureId?: string;
   /** Whom the picture is by, its licence and its page (CONTRACT, A topic picture's credit). */
   pictureAttribution?: EditorCredit;
+  /** Which part of the picture shows (CONTRACT, Cover focus); left out, the middle. */
+  pictureFocus?: CoverFocus | null;
 }
 
 /**

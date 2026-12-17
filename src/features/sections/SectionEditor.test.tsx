@@ -147,7 +147,7 @@ describe("Propose a section", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Add a picture/ })).toHaveTextContent(
-      "At least 960 px wide. You’ll crop it to 16:10.",
+      "At least 960 × 600 px, any shape.",
     );
     expect(proposeButton()).toBeDisabled();
     await userEvent.type(nameField(), "Street food");
@@ -181,15 +181,20 @@ describe("Propose a section", () => {
     const { deps } = propose();
     pick(720, 450);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "This picture is 720 px wide. Use one at least 960 px wide.",
+      "This picture is 720 × 450 px. Use one at least 960 × 600 px.",
     );
     // The picture is cleared: the drop zone is back.
     expect(screen.getByRole("button", { name: /Add a picture/ })).toBeInTheDocument();
     expect(screen.queryByRole("application")).toBeNull();
 
-    // A long, low panorama is named by the width its 16:10 crop would have.
+    // A long, low panorama is too low, whatever its width.
     pick(3000, 500);
-    expect(screen.getByRole("alert")).toHaveTextContent("This picture is 800 px wide.");
+    expect(screen.getByRole("alert")).toHaveTextContent("This picture is 3,000 × 500 px.");
+    // 900 × 700: too narrow, though tall enough.
+    pick(900, 700);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This picture is 900 × 700 px. Use one at least 960 × 600 px.",
+    );
 
     fireEvent.change(picker(), {
       target: { files: [new File(["x"], "notes.txt", { type: "text/plain" })] },
@@ -596,21 +601,12 @@ describe("Propose a section", () => {
       await sendWith(invalid("BAD_PICTURE", { why: "too_small" }), 1000, 700);
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent(
-        "This picture is 1,000 px wide. Use one at least 960 px wide.",
+        "This picture is 1,000 × 700 px. Use one at least 960 × 600 px.",
       );
       expect(alert.closest(".picture-field")).toContainElement(
         screen.getByRole("button", { name: /Add a picture/ }),
       );
       expect(screen.queryByRole("application")).toBeNull();
-    });
-
-    it("BAD_PICTURE not_16_10: the crop step stays open, saying why", async () => {
-      await sendWith(invalid("BAD_PICTURE", { why: "not_16_10" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "The picture has to be cropped to 16:10. Adjust it and try again.",
-      );
-      expect(frame()).toBeInTheDocument();
-      expect(proposeButton()).toBeEnabled();
     });
 
     it("BAD_PICTURE not_image: the picture cleared", async () => {
@@ -892,6 +888,36 @@ describe("the owner's New section", () => {
       names: { uk: "Вулична їжа" },
     });
   });
+
+  it.each([
+    ["4:3", 1600, 1200],
+    ["3:1", 3000, 1000],
+  ])(
+    "sends a %s picture whole, looked at where it was placed in the tile (Proxy #268)",
+    async (_, w, h) => {
+      const { send, deps } = create();
+      pick(w, h);
+      expect(screen.queryByRole("alert")).toBeNull();
+      await userEvent.type(nameField(), "Street food");
+      frame().focus();
+      // A 4:3 picture moves up and down in the 16:10 tile, a 3:1 one sideways.
+      await userEvent.keyboard("{ArrowLeft}{ArrowUp}");
+      await userEvent.click(screen.getByRole("button", { name: "Create" }));
+      await waitFor(() => expect(send).toHaveBeenCalled());
+      expect(deps.crop).toHaveBeenCalledWith(expect.anything(), {
+        left: 0,
+        top: 0,
+        width: w,
+        height: h,
+      });
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pictureId: "pic-1",
+          pictureFocus: expect.objectContaining({ zoom: 1 }),
+        }),
+      );
+    },
+  );
 
   it("sends the picture when there is one, and asks before discarding changes", async () => {
     const { send } = create();

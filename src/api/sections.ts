@@ -92,7 +92,8 @@ export function unfollowSection(client: ApiClient, id: string): Promise<{ follow
 }
 
 /**
- * A section somebody asks for. The picture is a 16:10 crop at least 960 wide,
+ * A section somebody asks for. The picture, of any shape at least 960 × 600
+ * (Proxy #268; the site sends the part the proposer framed, as no focus goes with it), is
  * uploaded first to the proposer's own folder; their lists wait in
  * `fileUnder` until a moderator decides.
  */
@@ -172,7 +173,7 @@ export interface Topic {
   mergedInto: string | null;
   /** Translations by locale; a language left out shows the name as typed. */
   names?: Partial<Record<string, string>>;
-  /** Its 16:10 picture, public; null or absent when it has none and wears its section's colours. */
+  /** Its picture, any shape, public; null or absent when it has none and wears its section's colours. */
   pictureUrl?: string | null;
   /** Which part of the picture shows; absent for the middle (CONTRACT, Cover focus). */
   pictureFocus?: unknown;

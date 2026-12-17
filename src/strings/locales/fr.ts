@@ -1457,7 +1457,7 @@ const fr: Translation = {
       pictureSaved: "Image enregistrée",
       pictureFailed: "L’image n’a pas été enregistrée. Réessayez.",
       pictureTooSmall:
-        "Cette image fait {width} px de large. Choisissez-en une d’au moins {min} px.",
+        "Cette image fait {width} × {height} px. Choisissez-en une d’au moins {minWidth} × {minHeight} px.",
       pictureNotImage: "Cette page ne peut pas lire ce fichier comme une image.",
       sectionsOwnerOnly: "Seul le propriétaire change les images des rubriques.",
       // List stats (BRIEF v2, section 4).
@@ -1683,7 +1683,7 @@ const fr: Translation = {
     intro:
       "Un modérateur examine chaque proposition. D’ici là, vos listes restent dans la rubrique que vous choisissez ci-dessous.",
     addPicture: "Ajouter une image",
-    pictureHint: "Au moins {min} px de large. Vous la recadrerez en 16:10.",
+    pictureHint: "Au moins {width} × {height} px, de n’importe quelle forme.",
     choosePicture: "Choisir une image",
     frame: "L’image, à déplacer et zoomer dans la vignette",
     frameHelp:
@@ -1705,9 +1705,9 @@ const fr: Translation = {
     propose: "Proposer",
     sending: "Envoi de la proposition…",
     failed: "Impossible d’envoyer la proposition. Rien n’est perdu — réessayez.",
-    tooSmall: "Cette image fait {width} px de large. Utilisez-en une d’au moins {min} px.",
+    tooSmall:
+      "Cette image fait {width} × {height} px. Utilisez-en une d’au moins {minWidth} × {minHeight} px.",
     notImage: "Cette image ne peut pas être utilisée. Choisissez-en une autre.",
-    notCropped: "L’image doit être recadrée en 16:10. Ajustez-la et réessayez.",
     banned: "Vous ne pouvez pas proposer de rubriques pour le moment.",
     bannedUntil: "Vous ne pouvez pas proposer de rubriques jusqu’au {date}.",
     badFileUnder:
@@ -2148,7 +2148,7 @@ const fr: Translation = {
     topicNote:
       "Un modérateur l’examine. D’ici là, la liste reste dans {section} avec cette étiquette.",
     sectionNote:
-      "Une rubrique demande une icône et une image 16:10 d’au moins 960 px de large. Vous les ajoutez ensuite. Tant qu’un modérateur n’a pas décidé, la liste reste dans {section}.",
+      "Une rubrique demande une icône et une image d’au moins 960 × 600 px. Vous les ajoutez ensuite. Tant qu’un modérateur n’a pas décidé, la liste reste dans {section}.",
     how: "Elle apparaît dans Communauté sous votre nom. Toute personne ayant le lien peut la classer. Vous pouvez toujours la modifier.",
     cancel: "Annuler",
     continue: "Continuer",

@@ -41,6 +41,7 @@ import {
   PictureRefused,
   publishedPictureOf,
   sectionPictureSize,
+  tooSmallForSection,
   uploadPicture,
   WEBP_QUALITY,
 } from "./pictures";
@@ -321,14 +322,38 @@ describe("cutFaceOnCanvas", () => {
 });
 
 describe("a section's picture", () => {
-  it("goes up at 1600 × 1000 at most, at a smaller crop's own width, and never below 960 × 600", () => {
-    expect(sectionPictureSize(3000)).toEqual({ width: 1600, height: 1000 });
-    expect(sectionPictureSize(1600)).toEqual({ width: 1600, height: 1000 });
-    // A multiple of 8 across, so 16:10 comes out to the pixel.
-    expect(sectionPictureSize(1203)).toEqual({ width: 1200, height: 750 });
-    expect(sectionPictureSize(960)).toEqual({ width: 960, height: 600 });
-    // Zoomed in on a small picture, the crop is drawn up to the floor.
-    expect(sectionPictureSize(400)).toEqual({ width: 960, height: 600 });
+  it("goes up in its own shape, 1600 on its long side at most, never under 960 × 600", () => {
+    expect(sectionPictureSize({ width: 3000, height: 1875 })).toEqual({
+      width: 1600,
+      height: 1000,
+    });
+    expect(sectionPictureSize({ width: 1600, height: 1000 })).toEqual({
+      width: 1600,
+      height: 1000,
+    });
+    // Any shape since Proxy #268: a 4:3, a portrait, at their own size or down to 1600.
+    expect(sectionPictureSize({ width: 1200, height: 900 })).toEqual({ width: 1200, height: 900 });
+    expect(sectionPictureSize({ width: 2400, height: 1800 })).toEqual({
+      width: 1600,
+      height: 1200,
+    });
+    // A tall portrait comes down toward 1600 only as far as 960 across.
+    expect(sectionPictureSize({ width: 1000, height: 2000 })).toEqual({
+      width: 960,
+      height: 1920,
+    });
+    // A 3:1 panorama too low at 1600 across goes up 600 high.
+    expect(sectionPictureSize({ width: 4800, height: 1600 })).toEqual({ width: 1800, height: 600 });
+    expect(sectionPictureSize({ width: 960, height: 600 })).toEqual({ width: 960, height: 600 });
+    // Zoomed in on a small picture, a proposal's crop is drawn up to the floor.
+    expect(sectionPictureSize({ width: 400, height: 250 })).toEqual({ width: 960, height: 600 });
+  });
+
+  it("knows a picture too small for a section by either side", () => {
+    expect(tooSmallForSection({ width: 900, height: 700 })).toBe(true);
+    expect(tooSmallForSection({ width: 3000, height: 500 })).toBe(true);
+    expect(tooSmallForSection({ width: 960, height: 600 })).toBe(false);
+    expect(tooSmallForSection({ width: 1600, height: 1200 })).toBe(false);
   });
 
   function fakeCanvas(blobs: (Blob | null)[], context: object | null = {}) {
@@ -356,6 +381,15 @@ describe("a section's picture", () => {
     expect(context.imageSmoothingQuality).toBe("high");
     expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), "image/webp", 0.85);
     expect(WEBP_QUALITY).toBe(0.85);
+  });
+
+  it("draws a whole 3:1 picture in its own shape, 600 high (any shape, Proxy #268)", async () => {
+    const webp = new Blob(["webp"], { type: "image/webp" });
+    const { canvas, drawImage } = fakeCanvas([webp]);
+    const picture = {} as CanvasImageSource;
+    await cropSectionOnCanvas(picture, { left: 0, top: 0, width: 3000, height: 1000 });
+    expect([canvas.width, canvas.height]).toEqual([1800, 600]);
+    expect(drawImage).toHaveBeenCalledWith(picture, 0, 0, 3000, 1000, 0, 0, 1800, 600);
   });
 
   it("falls back to a JPEG where the browser writes a PNG for WebP, and fails without a canvas", async () => {

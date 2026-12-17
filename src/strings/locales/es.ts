@@ -1435,7 +1435,8 @@ const es: Translation = {
       topicHeader: "Página del tema",
       pictureSaved: "Imagen guardada",
       pictureFailed: "No se guardó la imagen. Inténtalo de nuevo.",
-      pictureTooSmall: "Esta imagen mide {width} px de ancho. Elige una de al menos {min} px.",
+      pictureTooSmall:
+        "Esta imagen mide {width} × {height} px. Elige una de al menos {minWidth} × {minHeight} px.",
       pictureNotImage: "Esta página no puede leer eso como imagen.",
       sectionsOwnerOnly: "Solo el propietario cambia las imágenes de las secciones.",
       // List stats (BRIEF v2, section 4).
@@ -1658,7 +1659,7 @@ const es: Translation = {
     intro:
       "Un moderador revisa cada propuesta. Hasta entonces, tus listas se quedan en la sección que elijas abajo.",
     addPicture: "Añadir una imagen",
-    pictureHint: "Al menos {min} px de ancho. La recortarás a 16:10.",
+    pictureHint: "Al menos {width} × {height} px, de cualquier forma.",
     choosePicture: "Elegir una imagen",
     frame: "La imagen, para mover y ampliar dentro del mosaico",
     frameHelp:
@@ -1680,9 +1681,9 @@ const es: Translation = {
     propose: "Proponer",
     sending: "Enviando la propuesta…",
     failed: "No se pudo enviar la propuesta. No se perdió nada; inténtalo de nuevo.",
-    tooSmall: "Esta imagen mide {width} px de ancho. Usa una de al menos {min} px.",
+    tooSmall:
+      "Esta imagen mide {width} × {height} px. Usa una de al menos {minWidth} × {minHeight} px.",
     notImage: "Esa imagen no se puede usar. Elige otra.",
-    notCropped: "La imagen tiene que estar recortada a 16:10. Ajústala e inténtalo de nuevo.",
     banned: "Ahora mismo no puedes proponer secciones.",
     bannedUntil: "No puedes proponer secciones hasta el {date}.",
     badFileUnder: "Las listas no pueden esperar en esa sección. Elige otra.",
@@ -2128,7 +2129,7 @@ const es: Translation = {
     topicNote:
       "Lo revisa un moderador. Hasta entonces la lista queda en {section} con esta etiqueta.",
     sectionNote:
-      "Una sección necesita un icono y una imagen 16:10 de al menos 960 px de ancho. Los añades a continuación. Hasta que un moderador decida, la lista queda en {section}.",
+      "Una sección necesita un icono y una imagen de al menos 960 × 600 px. Los añades a continuación. Hasta que un moderador decida, la lista queda en {section}.",
     how: "Aparece en Comunidad con tu nombre. Cualquiera con el enlace puede ordenarla. Puedes seguir editándola.",
     cancel: "Cancelar",
     continue: "Continuar",

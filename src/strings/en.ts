@@ -1378,7 +1378,8 @@ export const en = {
       topicHeader: "Topic page",
       pictureSaved: "Picture saved",
       pictureFailed: "The picture wasn’t saved. Try again.",
-      pictureTooSmall: "This picture is {width} px wide. Choose one at least {min} px wide.",
+      pictureTooSmall:
+        "This picture is {width} × {height} px. Choose one at least {minWidth} × {minHeight} px.",
       pictureNotImage: "That isn’t a picture this page can read.",
       sectionsOwnerOnly: "Only the owner changes section pictures.",
       // List stats (BRIEF v2, section 4).
@@ -1595,7 +1596,7 @@ export const en = {
     intro:
       "A moderator looks at every proposal. Until then your lists stay in the section you pick below.",
     addPicture: "Add a picture",
-    pictureHint: "At least {min} px wide. You’ll crop it to 16:10.",
+    pictureHint: "At least {width} × {height} px, any shape.",
     choosePicture: "Choose a picture",
     frame: "The picture, to move and zoom inside the tile",
     frameHelp: "Drag to move, pinch or scroll to zoom. The arrow keys move it, + and − zoom.",
@@ -1616,9 +1617,9 @@ export const en = {
     propose: "Propose",
     sending: "Sending the proposal…",
     failed: "Couldn’t send the proposal. Nothing was lost — try again.",
-    tooSmall: "This picture is {width} px wide. Use one at least {min} px wide.",
+    tooSmall:
+      "This picture is {width} × {height} px. Use one at least {minWidth} × {minHeight} px.",
     notImage: "That picture can’t be used. Pick another one.",
-    notCropped: "The picture has to be cropped to 16:10. Adjust it and try again.",
     banned: "You can’t propose sections at the moment.",
     bannedUntil: "You can’t propose sections until {date}.",
     badFileUnder: "Lists can’t wait in that section. Pick another one.",
@@ -2021,7 +2022,7 @@ export const en = {
     asSection: "Propose as a separate section, not a topic",
     topicNote: "A moderator looks at it. Until then the list stays in {section} with this label.",
     sectionNote:
-      "A section needs an icon and a picture, 16:10, at least 960 px wide. You add them next. Until a moderator decides, the list stays in {section}.",
+      "A section needs an icon and a picture at least 960 × 600 px. You add them next. Until a moderator decides, the list stays in {section}.",
     how: "It shows in Community under your name. Anyone with the link can rank it. This list stays yours to edit.",
     cancel: "Cancel",
     continue: "Continue",
