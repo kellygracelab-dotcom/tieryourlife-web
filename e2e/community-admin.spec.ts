@@ -399,7 +399,8 @@ async function listStats(page: Page) {
       ...figures(210, 31, { placeChange: "new" }),
     },
     {
-      ...row("tacos", "Street tacos", { offHome: true, popularScore: 12, popularPlace: 31 }),
+      // Kept off the home page: the Proxy gives no place while it is (Proxy #271).
+      ...row("tacos", "Street tacos", { offHome: true, popularScore: 12, popularPlace: null }),
       ...figures(14, 0, { previous: null, placeChange: 0 }),
     },
   ];
@@ -494,7 +495,15 @@ test.describe("Community: List stats", () => {
     await page.route("**/lists/admin/marks/*", (route) => {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       sent.push(body);
-      return json(route, row("tacos", "Street tacos", { offHome: true, ...body }));
+      return json(
+        route,
+        row("tacos", "Street tacos", {
+          offHome: true,
+          popularPlace: null,
+          ...body,
+          ...(body.offHome === false ? { popularPlace: 31 } : {}),
+        }),
+      );
     });
     await page.goto("/admin/community?tab=stats");
     await page.reload();
@@ -504,6 +513,8 @@ test.describe("Community: List stats", () => {
       "“Street tacos” is on the home page again",
     );
     expect(sent).toEqual([{ offHome: false }]);
+    // Its place in Popular comes back with the answer, not after the night (QA 17.12, B1).
+    await expect(page.getByRole("row", { name: /Street tacos/ })).toContainText("#31");
   });
 
   test("sorts, filters, changes the period and opens a list's page", async ({ page, isMobile }) => {

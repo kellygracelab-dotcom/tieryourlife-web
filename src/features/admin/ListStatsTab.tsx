@@ -600,7 +600,8 @@ export function ListStatsTab({
           {state.stats.lists.map((row) => {
             const marks = actions.marksOf(row.id, row);
             const whose = row.house ? words().house : (row.list?.authorName ?? "");
-            const place = row.popularPlace === null ? words().notRanked : `#${row.popularPlace}`;
+            const placeNow = actions.placeOf(row.id, row.popularPlace);
+            const place = placeNow === null ? words().notRanked : `#${placeNow}`;
             return (
               <li key={row.id} className="community-rows__row">
                 <RowCover row={row} />
@@ -711,8 +712,11 @@ export function ListStatsTab({
                       ) : (
                         <span className="community-num">
                           {formatCount(row.popularScore)}
-                          {row.popularPlace !== null && (
-                            <span className="community-num__place"> #{row.popularPlace}</span>
+                          {actions.placeOf(row.id, row.popularPlace) !== null && (
+                            <span className="community-num__place">
+                              {" "}
+                              #{actions.placeOf(row.id, row.popularPlace)}
+                            </span>
                           )}
                         </span>
                       )}

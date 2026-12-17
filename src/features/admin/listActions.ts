@@ -116,6 +116,12 @@ export const listActionsDeps: ListActionsDeps = {
 export interface ListActions {
   /** The marks known for a list: those it came with, or those an action left. */
   marksOf: (id: string, fallback?: Partial<Marks> | null) => Marks;
+  /**
+   * A list's place in Popular: the one the last mark's answer gave, else the one
+   * read with the list. Keep off the home page hides it, Undo or Show on the
+   * home page gives it back at once (Proxy #271, QA 17.12 B1).
+   */
+  placeOf: (id: string, read: number | null) => number | null;
   /** Marks read with a list (feed-top rows, admin lists, kept-out chips), kept for its menu. */
   remember: (rows: readonly { id: string; marks: Partial<Marks> }[]) => void;
   /**
@@ -148,6 +154,11 @@ export function useListActions({
 }): ListActions {
   const [known, setKnown] = useState<Readonly<Record<string, Marks>>>({});
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [places, setPlaces] = useState<Readonly<Record<string, number | null>>>({});
+  const placeOf = useCallback(
+    (id: string, read: number | null): number | null => (id in places ? places[id]! : read),
+    [places],
+  );
   // An Undo sends the change it was made with, so nothing here waits on a newer record.
   const marksOf = useCallback(
     (id: string, fallback?: Partial<Marks> | null): Marks =>
@@ -178,6 +189,7 @@ export function useListActions({
       (row) => {
         hold(id, false);
         setKnown((before) => ({ ...before, [id]: row }));
+        setPlaces((before) => ({ ...before, [id]: row.popularPlace }));
         onMarks?.(row);
         return row;
       },
@@ -254,5 +266,5 @@ export function useListActions({
     })();
   };
 
-  return { marksOf, remember, flip, pin, busy };
+  return { marksOf, placeOf, remember, flip, pin, busy };
 }
