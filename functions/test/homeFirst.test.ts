@@ -665,6 +665,17 @@ describe("Community's first screen", () => {
     assert.equal(JSON.stringify(summary).includes("Secret staff words"), false);
   });
 
+  it("names a person's list in English too, as the proxy does since 97e3279", () => {
+    const data = {
+      title: "Кошки",
+      category: "film_tv",
+      authorUid: "u1",
+      translations: { en: { Кошки: "Cats" }, de: { Кошки: "Katzen" } },
+    };
+    const summary = guestSummary("L9", data as never) as { names: Record<string, string> };
+    assert.deepEqual(summary.names, { en: "Cats", de: "Katzen" });
+  });
+
   it("tells a guest each list as the proxy does, pictures at the site's address", () => {
     const [, data] = list("L1", {
       anonymous: true,

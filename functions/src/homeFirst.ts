@@ -49,8 +49,12 @@ const FRESH_MIN_PREVIEWS = 4;
 const ACTIVITY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 /** The proxy keeps its section counts this long (SECTION_STATS_TTL_MS). */
 const SECTION_COUNTS_MS = 10 * 60 * 1000;
-/** The languages a house list's title is translated into (search.ts SEARCH_LANGUAGES without en). */
-const TRANSLATION_LOCALES = ["ru", "uk", "de", "es", "fr", "ja", "pl", "pt-BR", "tr", "ar"];
+/**
+ * editorial.ts PERSONAL_TRANSLATION_LOCALES (search.ts SEARCH_LANGUAGES), since
+ * Proxy 97e3279: a person's list may be translated into English too; a house
+ * list, written in English, never has an English entry.
+ */
+const TRANSLATION_LOCALES = ["en", "ru", "uk", "de", "es", "fr", "ja", "pl", "pt-BR", "tr", "ar"];
 
 /**
  * One answer for every visitor for this long, so the CDN's misses, and any
