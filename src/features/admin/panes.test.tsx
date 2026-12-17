@@ -94,6 +94,36 @@ describe("ProposalsPane", () => {
     expect(screen.getByText("Looks like: Speedrunning")).toBeInTheDocument();
   });
 
+  it("draws a proposal's picture where its proposer placed it (Proxy #269)", async () => {
+    deps.sections = vi.fn(async () => ({
+      sections: [
+        {
+          ...proposed,
+          pictureUrl: "https://pictures.test/street.webp",
+          pictureFocus: { x: 0.3, y: 0.5, zoom: 1.2 },
+        },
+        { ...proposed, id: "centred", name: "Centred", pictureUrl: "https://pictures.test/c.webp" },
+      ],
+    }));
+    wrap(<ProposalsPane adminRole="owner" deps={deps} />);
+    const placed = (await screen.findByRole("heading", { name: "Street food" })).closest("li")!;
+    // The big tile and the light and dark small ones, each cut by the frame.
+    const tiles = placed.querySelectorAll(".proposal__tile");
+    expect(tiles).toHaveLength(3);
+    for (const tile of tiles) {
+      expect(tile.querySelector(".section-backdrop img")).toHaveAttribute(
+        "src",
+        expect.stringContaining("street.webp"),
+      );
+      expect((tile as HTMLElement).style.getPropertyValue("--section-picture")).toBe("");
+    }
+    // One in the middle stays a plain background.
+    const centred = screen.getByRole("heading", { name: "Centred" }).closest("li")!;
+    const tile = centred.querySelector<HTMLElement>(".proposal__tile")!;
+    expect(tile.querySelector(".section-backdrop")).toBeNull();
+    expect(tile.style.getPropertyValue("--section-picture")).toContain("c.webp");
+  });
+
   it("says Anonymous for a topic first named by an anonymous list", async () => {
     deps.topics = vi.fn(async () => ({ topics: [{ ...pendingTopic, proposerName: "" }] }));
     wrap(<ProposalsPane adminRole="moderator" deps={deps} />);

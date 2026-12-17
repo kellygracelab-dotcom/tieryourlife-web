@@ -172,6 +172,7 @@ describe("Propose a section", () => {
       icon: "pets",
       fileUnder: "food",
       picture: null,
+      framing: { zoom: 1, x: 0, y: 0 },
     });
     propose({ deps });
     expect(nameField()).toHaveValue("");
@@ -252,22 +253,61 @@ describe("Propose a section", () => {
     expect(click).toHaveBeenCalled();
   });
 
-  it("moves and zooms with the keys, a drag and the wheel, and sends the crop it shows", async () => {
+  it("moves with the keys, and sends the picture whole, looked at where it was placed (Proxy #269)", async () => {
     const { deps, send } = propose();
     pick(2000, 1000);
     await userEvent.type(nameField(), "Street food");
     frame().focus();
-    // 8 px of a 512 px frame: the crop's left edge moves 25 of the picture's pixels.
+    // 8 px of a 512 px frame: what the tile shows starts 25 of the picture's pixels further left,
+    // at 175 of 2000, so its middle is at 975.
     await userEvent.keyboard("{ArrowRight}");
     await userEvent.click(proposeButton());
     await waitFor(() => expect(send).toHaveBeenCalled());
     expect(deps.crop).toHaveBeenLastCalledWith(frameImage(), {
-      left: 175,
+      left: 0,
       top: 0,
-      width: 1600,
+      width: 2000,
       height: 1000,
     });
     expect(deps.upload).toHaveBeenCalledWith(expect.any(Blob));
+    expect(send).toHaveBeenCalledWith({
+      name: "Street food",
+      icon: "category",
+      pictureId: "pic-1",
+      fileUnder: "other",
+      pictureFocus: { x: expect.closeTo(0.4875, 3), y: 0.5, zoom: 1 },
+    });
+  });
+
+  it.each([
+    ["4:3", 1600, 1200],
+    ["3:1", 3000, 1000],
+  ])("proposes a %s picture whole, with where it was placed", async (_, w, h) => {
+    const { deps, send } = propose();
+    pick(w, h);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(nameField(), "Street food");
+    frame().focus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowUp}");
+    await userEvent.click(proposeButton());
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(deps.crop).toHaveBeenCalledWith(expect.anything(), {
+      left: 0,
+      top: 0,
+      width: w,
+      height: h,
+    });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ pictureFocus: expect.objectContaining({ zoom: 1 }) }),
+    );
+  });
+
+  it("sends no focus for a picture left in the middle", async () => {
+    const { send } = propose();
+    pick(2000, 1000);
+    await userEvent.type(nameField(), "Street food");
+    await userEvent.click(proposeButton());
+    await waitFor(() => expect(send).toHaveBeenCalled());
     expect(send).toHaveBeenCalledWith({
       name: "Street food",
       icon: "category",
@@ -450,6 +490,7 @@ describe("Propose a section", () => {
       icon: "pets",
       fileUnder: "food",
       picture: null,
+      framing: { zoom: 1, x: 0, y: 0 },
     });
     pick();
     await userEvent.type(nameField(), "Street food");
@@ -734,6 +775,24 @@ describe("Propose a section", () => {
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     });
 
+    it("INVALID pictureFocus: what to do in the bar, the picture kept to be moved", async () => {
+      const { send, onDone } = await sendWith(invalid("INVALID", { field: "pictureFocus" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "That place in the picture can’t be kept. Move the picture a little and try again.",
+      );
+      expect(alert.closest(".section-editor__foot")).not.toBeNull();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+      // The picture is still in its frame, and moving it and sending again goes.
+      expect(frameImage()).toHaveAttribute("src", "blob:street");
+      frame().focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      await userEvent.click(proposeButton());
+      await waitFor(() => expect(onDone).toHaveBeenCalledWith(PROPOSED));
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(/That place in the picture/)).toBeNull();
+    });
+
     it("anything else: the failure bar above the actions, everything kept, and Try again", async () => {
       const { send, onDone, deps } = await sendWith(refuse({ kind: "offline" }));
       const alert = await screen.findByRole("alert");
@@ -804,7 +863,7 @@ describe("Propose a section", () => {
     });
   });
 
-  it("opens again with what a failed try kept, the crop included", () => {
+  it("opens again with what a failed try kept, the picture placed where it was", async () => {
     const deps = makeDeps();
     keepProposal(deps.keep, {
       owner: null,
@@ -812,17 +871,25 @@ describe("Propose a section", () => {
       icon: "restaurant",
       fileUnder: "food",
       picture: "data:image/webp;base64,AAAA",
+      // The picture's left edge 0.125 of the frame left of the middle: what shows starts at 0.
+      framing: { zoom: 1, x: 0.125, y: 0 },
     });
-    propose({ deps });
+    const { send } = propose({ deps });
     expect(nameField()).toHaveValue("Street food");
     expect(screen.getByRole("radio", { checked: true })).toHaveAccessibleName("Restaurant");
     expect(screen.getByRole("combobox", { name: "File my lists under" })).toHaveValue("food");
     expect(frameImage()).toHaveAttribute("src", "data:image/webp;base64,AAAA");
     const image = frameImage();
-    Object.defineProperty(image, "naturalWidth", { configurable: true, value: 1440 });
-    Object.defineProperty(image, "naturalHeight", { configurable: true, value: 900 });
+    Object.defineProperty(image, "naturalWidth", { configurable: true, value: 2000 });
+    Object.defineProperty(image, "naturalHeight", { configurable: true, value: 1000 });
     fireEvent.load(image);
+    expect(frameImage().style.left).toBe("0%");
     expect(proposeButton()).toBeEnabled();
+    await userEvent.click(proposeButton());
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ pictureFocus: { x: 0.4, y: 0.5, zoom: 1 } }),
+    );
   });
 
   it("takes the whole screen on a phone, with close, the title and Propose in a top bar", async () => {

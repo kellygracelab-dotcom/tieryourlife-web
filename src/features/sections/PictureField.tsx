@@ -17,6 +17,7 @@ import {
   CENTRED,
   moved,
   NUDGE_LONG_PX,
+  held,
   NUDGE_PX,
   pinched,
   pointInFrame,
@@ -162,8 +163,8 @@ interface PictureFieldProps {
  * the picture dragged, pinched, scrolled or keyed into it, with the tile's
  * own label over it and the tile at the home page's two sizes under it. The
  * picture may be any shape (Proxy #268): where it sits in the frame becomes
- * its focus, and it goes up whole (a proposal, which takes no focus, sends
- * the part framed). One under 960 × 600 is refused here, before it goes anywhere.
+ * its focus, and it goes up whole, a proposal's too (Proxy #269). One under
+ * 960 × 600 is refused here, before it goes anywhere.
  */
 export function PictureField({
   value,
@@ -273,7 +274,9 @@ export function PictureField({
       onTrouble(tooSmallText(loaded));
       return;
     }
-    onChange({ ...framed, size: loaded });
+    // A framing kept from an earlier try is held to the picture as it loads.
+    const framing = held(framed.framing, { picture: loaded, aspect: SECTION_ASPECT });
+    onChange({ ...framed, size: loaded, framing });
   };
 
   const onError = () => {

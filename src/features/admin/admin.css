@@ -502,12 +502,21 @@
   padding: 0 10px 10px 12px;
   border-radius: 16px;
   overflow: hidden;
+  isolation: isolate;
   background-color: var(--tint);
-  background-image:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.62)), var(--section-picture, none);
+  background-image: var(--section-picture, none);
   background-size: cover;
   background-position: center;
   color: #ffffff;
+}
+
+/* The scrim over the picture, a background one or the framed one SectionBackdrop draws. */
+.proposal__tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.62));
 }
 
 .proposal__label {

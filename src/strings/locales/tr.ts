@@ -1627,6 +1627,7 @@ const tr: Translation = {
     banned: "Şu anda bölüm öneremezsiniz.",
     bannedUntil: "{date} tarihine kadar bölüm öneremezsiniz.",
     badFileUnder: "Listeler o bölümde bekleyemez. Başka birini seçin.",
+    badFocus: "Resmin bu konumu kaydedilemiyor. Resmi biraz kaydırıp tekrar deneyin.",
     badIcon: "Bu simge kullanılamaz. Başka birini seçin.",
     tooManyToday: "Bugün {max} bölüm önerdiniz. Yarın tekrar deneyin.",
     discardAsk: "Bu öneriden vazgeçilsin mi?",

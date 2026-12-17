@@ -142,6 +142,28 @@ describe("SectionsPane", () => {
     );
   });
 
+  it("draws a picture with a focus cut by the thumbnail's frame", async () => {
+    deps.load.mockResolvedValue({
+      ...answer,
+      sections: [
+        stats("ramen", {
+          name: "Ramen",
+          pictureUrl: "https://pictures.test/ramen.webp",
+          pictureFocus: { x: 0.2, y: 0.5, zoom: 1 },
+        }),
+        stats("other"),
+      ],
+    });
+    open();
+    const row = (await screen.findByText("Ramen")).closest("li")!;
+    const thumb = row.querySelector<HTMLElement>(".admin-order__thumb")!;
+    expect(thumb.style.getPropertyValue("--section-picture")).toBe("");
+    expect(thumb.querySelector(".section-backdrop img")).toHaveAttribute(
+      "src",
+      expect.stringContaining("ramen.webp"),
+    );
+  });
+
   it("moves a row with Alt and the arrows, and saves the whole order with its version", async () => {
     open();
     await screen.findByText("4 sections · 1 hidden");

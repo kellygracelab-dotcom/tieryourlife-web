@@ -1712,6 +1712,8 @@ const fr: Translation = {
     bannedUntil: "Vous ne pouvez pas proposer de rubriques jusqu’au {date}.",
     badFileUnder:
       "Les listes ne peuvent pas attendre dans cette rubrique. Choisissez-en une autre.",
+    badFocus:
+      "Impossible de garder cette position de l’image. Déplacez un peu l’image et réessayez.",
     badIcon: "Cette icône ne peut pas être utilisée. Choisissez-en une autre.",
     tooManyToday: "Vous avez déjà proposé {max} rubriques aujourd’hui. Réessayez demain.",
     discardAsk: "Abandonner cette proposition ?",

@@ -1623,6 +1623,7 @@ export const en = {
     banned: "You can’t propose sections at the moment.",
     bannedUntil: "You can’t propose sections until {date}.",
     badFileUnder: "Lists can’t wait in that section. Pick another one.",
+    badFocus: "That place in the picture can’t be kept. Move the picture a little and try again.",
     badIcon: "That icon can’t be used. Pick another one.",
     tooManyToday: "You’ve proposed {max} sections today. Try again tomorrow.",
     discardAsk: "Discard this proposal?",

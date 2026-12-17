@@ -1668,6 +1668,8 @@ const de: Translation = {
     banned: "Du kannst gerade keine Rubriken vorschlagen.",
     bannedUntil: "Du kannst bis {date} keine Rubriken vorschlagen.",
     badFileUnder: "In dieser Rubrik können Listen nicht warten. Wähl eine andere.",
+    badFocus:
+      "Diese Stelle im Bild lässt sich nicht speichern. Verschieb das Bild ein wenig und versuch es noch mal.",
     badIcon: "Dieses Symbol geht nicht. Wähl ein anderes.",
     tooManyToday: "Du hast heute schon {max} Rubriken vorgeschlagen. Versuch es morgen wieder.",
     discardAsk: "Diesen Vorschlag verwerfen?",

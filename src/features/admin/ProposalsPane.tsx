@@ -32,6 +32,7 @@ import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
 import { sectionOf, sectionStyle, topicPath, topicStyle, type Section } from "../sections/model";
 import type { EditorDeps } from "../sections/editorDeps";
 import { SECTION_NAME_MAX, tidySectionName } from "../sections/proposal";
+import { SectionBackdrop } from "../sections/SectionBackdrop";
 import { SectionEditor } from "../sections/SectionEditor";
 import { TopicArt } from "../sections/TopicArt";
 import { heldSection, sectionsStore, useSections } from "../sections/useSections";
@@ -284,14 +285,19 @@ function SectionProposal({
     <li className="proposal">
       <div className="proposal__looks" aria-hidden="true">
         <span className="proposal__tile" style={sectionStyle(look)}>
+          <SectionBackdrop section={look} />
           <span className="proposal__label">
             <Icon name={look.icon} />
             {look.name}
           </span>
         </span>
         <span className="proposal__small">
-          <span className="proposal__tile proposal__tile--light" style={sectionStyle(look)} />
-          <span className="proposal__tile proposal__tile--dark" style={sectionStyle(look)} />
+          <span className="proposal__tile proposal__tile--light" style={sectionStyle(look)}>
+            <SectionBackdrop section={look} />
+          </span>
+          <span className="proposal__tile proposal__tile--dark" style={sectionStyle(look)}>
+            <SectionBackdrop section={look} />
+          </span>
         </span>
       </div>
       <div className="proposal__text">
@@ -574,6 +580,7 @@ function UnfinishedDecision({
     <li className="proposal">
       <div className="proposal__looks" aria-hidden="true">
         <span className="proposal__tile" style={sectionStyle(look)}>
+          <SectionBackdrop section={look} />
           <span className="proposal__label">
             <Icon name={look.icon} />
             {look.name}

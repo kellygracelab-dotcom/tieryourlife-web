@@ -1771,6 +1771,7 @@ const pl: Translation = {
     banned: "W tej chwili nie możesz proponować działów.",
     bannedUntil: "Nie możesz proponować działów do {date}.",
     badFileUnder: "Listy nie mogą czekać w tym dziale. Wybierz inny.",
+    badFocus: "Nie da się zachować tego miejsca na obrazku. Przesuń go trochę i spróbuj ponownie.",
     badIcon: "Tej ikony nie można użyć. Wybierz inną.",
     tooManyToday: "Dziś masz już {max} propozycji działów. Spróbuj jutro.",
     discardAsk: "Odrzucić tę propozycję?",

@@ -22,6 +22,7 @@ import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
 import { useModal } from "../../ui/useModal";
 import { sectionOf, sectionStyle, type Section } from "../sections/model";
 import type { EditorDeps } from "../sections/editorDeps";
+import { SectionBackdrop } from "../sections/SectionBackdrop";
 import { SectionEditor } from "../sections/SectionEditor";
 import { sectionsStore } from "../sections/useSections";
 import {
@@ -431,6 +432,7 @@ export function SectionsPane({
                   style={sectionStyle(one)}
                   aria-hidden="true"
                 >
+                  <SectionBackdrop section={one} />
                   <Icon name={one.icon} />
                 </span>
               )}
