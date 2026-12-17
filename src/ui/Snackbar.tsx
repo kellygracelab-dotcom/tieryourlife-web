@@ -21,6 +21,8 @@ export interface SnackbarNotice {
    * back to something. A board's next action leaves it there.
    */
   long?: boolean;
+  /** Its own time in ms, where a design names one: the admin's Undo stays 5 s (BRIEF of 17.12.2026). */
+  ms?: number;
 }
 
 /** How long a notice stays; the design's six seconds, counted while nobody holds it. */
@@ -236,7 +238,8 @@ function Notice({
   useEffect(() => {
     if (held) return;
     const time =
-      notice.long === true ? SNACKBAR_LONG_MS : onBoard ? SNACKBAR_BOARD_MS : SNACKBAR_MS;
+      notice.ms ??
+      (notice.long === true ? SNACKBAR_LONG_MS : onBoard ? SNACKBAR_BOARD_MS : SNACKBAR_MS);
     const timer = setTimeout(onDone, time);
     return () => clearTimeout(timer);
   }, [notice, onDone, held, onBoard]);

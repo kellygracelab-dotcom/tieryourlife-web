@@ -1,5 +1,5 @@
 import { MediaImage } from "../../ui/MediaImage";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import type {
@@ -29,8 +29,14 @@ import { PaneLoading } from "./PaneLoading";
 import { notifyPersonPath } from "./pushLinks";
 import { isEditorialAuthor } from "../../lib/editorial";
 import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
-import { feedTopDeps, usePinToTop, type FeedTopDeps } from "./feedTop";
-import { PinToTopItem } from "./PinToTopItem";
+import {
+  houseOf,
+  listActionsDeps,
+  useListActions,
+  type ListActions,
+  type ListActionsDeps,
+} from "./listActions";
+import { ListMenuItems } from "./ListMenu";
 import { useModal } from "../../ui/useModal";
 import { sectionOf, sectionStyle, type Section } from "../sections/model";
 import { fileUnderChoices } from "../sections/proposal";
@@ -45,8 +51,8 @@ export interface ListsDeps {
   move: (id: string, to: ListMove) => Promise<void>;
   /** The waiting section proposals: which sections hold lists that wait for one. */
   proposals: () => Promise<{ sections: ProposedSection[] }>;
-  /** The feed's top, for the owner's "Pin to feed top" (src/features/admin/feedTop.ts). */
-  feedTop?: FeedTopDeps;
+  /** The list menu's marks and Pin to top (src/features/admin/listActions.ts). */
+  actions?: ListActionsDeps;
 }
 
 const listsDeps: ListsDeps = {
@@ -123,23 +129,8 @@ function Cover({ list }: { list: AdminList }) {
   );
 }
 
-/** The owner's "Pin to feed top" beside Open and Move on a wide screen. */
-function PinButton({
-  listId,
-  notify,
-  deps,
-}: {
-  listId: string;
-  notify: (notice: SnackbarNotice) => void;
-  deps: FeedTopDeps;
-}) {
-  const { pin, busy } = usePinToTop({ listId, notify, deps });
-  return (
-    <Button onClick={pin} disabled={busy}>
-      {strings.feedTop.pin}
-    </Button>
-  );
-}
+/** The list menu's actions, one for the whole pane (BRIEF v2, section 5). */
+const ActionsOf = createContext<ListActions | null>(null);
 
 function ListRow({
   list,
@@ -147,20 +138,36 @@ function ListRow({
   narrow,
   leaving,
   onMove,
-  notify,
-  feedTop,
 }: {
   list: AdminList;
   role: AdminRole;
   narrow: boolean;
   leaving: boolean;
   onMove: () => void;
-  notify: (notice: SnackbarNotice) => void;
-  feedTop: FeedTopDeps;
 }) {
   // Only a list in the feed can be pinned, and only by the owner (CONTRACT, Feed top); the
   // backend answers NOT_SHOWN for one still waiting for approval, which the pin then says.
   const pinnable = role === "owner" && !list.underReview;
+  const actions = useContext(ActionsOf);
+  const menuList = { id: list.id, title: list.title, house: list.marks?.house ?? houseOf(list) };
+  const marks =
+    actions?.marksOf(
+      list.id,
+      list.marks ?? {
+        house: menuList.house,
+        staffPick: list.staffPick === true,
+      },
+    ) ?? null;
+  const markItems =
+    actions === null || marks === null ? null : (
+      <ListMenuItems
+        list={menuList}
+        marks={marks}
+        actions={actions}
+        owner={pinnable}
+        open={false}
+      />
+    );
   const href = `/l/${encodeURIComponent(list.id)}`;
   // Who wrote an anonymous list is the owner's to know (docs/design-spec-walk-3.md, E2).
   const author =
@@ -223,7 +230,7 @@ function ListRow({
               {strings.admin.moveList}
             </button>
           </li>
-          <PinToTopItem listId={list.id} notify={notify} deps={feedTop} owner={pinnable} />
+          {markItems}
           {sendItem}
         </Menu>
       ) : (
@@ -232,12 +239,12 @@ function ListRow({
             {strings.admin.open}
           </Button>
           <Button onClick={onMove}>{strings.admin.moveList}</Button>
-          {pinnable && <PinButton listId={list.id} notify={notify} deps={feedTop} />}
-          {sendItem !== null && (
+          {(markItems !== null || sendItem !== null) && (
             <Menu
               label={fill(strings.admin.listActions, { title: list.title })}
               button={<Icon name="more_vert" />}
             >
+              {markItems}
               {sendItem}
             </Menu>
           )}
@@ -267,7 +274,7 @@ interface GroupProps {
   leaving: ReadonlySet<string>;
   /** The list to move, and the group it is moved out of. */
   onMove: (list: AdminList, group: string) => void;
-  /** The pane's snackbar, for what a pin to the feed's top came to. */
+  /** The pane's snackbar; the list menu's actions bring their own (ActionsOf). */
   notify: (notice: SnackbarNotice) => void;
 }
 
@@ -295,7 +302,6 @@ function ListGroup({
   gone,
   leaving,
   onMove,
-  notify,
   onSearched,
 }: GroupProps & { onSearched?: (key: string, missed: boolean) => void }) {
   const key = groupKey(section.id, other ? OTHER : (topic?.id ?? null));
@@ -387,8 +393,6 @@ function ListGroup({
               narrow={narrow}
               leaving={leaving.has(`${key}|${list.id}`)}
               onMove={() => onMove(list, key)}
-              notify={notify}
-              feedTop={deps.feedTop ?? feedTopDeps}
             />
           ))}
         </ul>
@@ -728,6 +732,7 @@ export function ListsPane({
   const [failed, setFailed] = useState<string | null>(null);
   const [notice, setNotice] = useState<SnackbarNotice | null>(null);
   const clearNotice = useCallback(() => setNotice(null), []);
+  const actions = useListActions({ notify: setNotice, deps: deps.actions ?? listActionsDeps });
   const timers = useRef<number[]>([]);
   useEffect(() => {
     const pending = timers.current;
@@ -818,70 +823,72 @@ export function ListsPane({
   };
 
   return (
-    <section className="admin-pane admin-lists" aria-labelledby="admin-lists">
-      <header className="admin-pane__head">
-        <h2 id="admin-lists" className="admin-pane__title">
-          {strings.admin.lists}
-        </h2>
-      </header>
-      <label className="admin-lists__search">
-        <Icon name="search" />
-        <input
-          type="search"
-          value={query}
-          placeholder={strings.admin.searchLists}
-          aria-label={strings.admin.searchLists}
-          aria-describedby="admin-lists-search-help"
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      <p id="admin-lists-search-help" className="admin-pane__note">
-        {strings.admin.searchHelp}
-      </p>
-      <div className="admin-lists__sections">
-        {sections.map((section) => (
-          <SectionGroup
-            key={section.id}
-            section={section}
-            open={open.has(section.id)}
-            onToggle={() =>
-              setOpen((before) => {
-                const next = new Set(before);
-                if (next.has(section.id)) next.delete(section.id);
-                else next.add(section.id);
-                return next;
-              })
-            }
-            rounds={rounds}
-            delta={delta}
-            role={role}
-            narrow={narrow}
-            query={query.trim()}
-            deps={deps}
-            gone={gone}
-            leaving={leaving}
-            onMove={(list, group) => {
-              setFailed(null);
-              setMoving({ list, group });
-            }}
-            notify={setNotice}
+    <ActionsOf.Provider value={actions}>
+      <section className="admin-pane admin-lists" aria-labelledby="admin-lists">
+        <header className="admin-pane__head">
+          <h2 id="admin-lists" className="admin-pane__title">
+            {strings.admin.lists}
+          </h2>
+        </header>
+        <label className="admin-lists__search">
+          <Icon name="search" />
+          <input
+            type="search"
+            value={query}
+            placeholder={strings.admin.searchLists}
+            aria-label={strings.admin.searchLists}
+            aria-describedby="admin-lists-search-help"
+            onChange={(event) => setQuery(event.target.value)}
           />
-        ))}
-      </div>
-      {moving !== null && (
-        <MoveDialog
-          list={moving.list}
-          sections={sections}
-          waits={waitsOf(moving.list, proposals)}
-          narrow={narrow}
-          busy={busy}
-          failed={failed}
-          deps={deps}
-          onMove={(to) => move(moving.list, to, moving.group)}
-          onClose={() => setMoving(null)}
-        />
-      )}
-      <Snackbar notice={notice} onDone={clearNotice} />
-    </section>
+        </label>
+        <p id="admin-lists-search-help" className="admin-pane__note">
+          {strings.admin.searchHelp}
+        </p>
+        <div className="admin-lists__sections">
+          {sections.map((section) => (
+            <SectionGroup
+              key={section.id}
+              section={section}
+              open={open.has(section.id)}
+              onToggle={() =>
+                setOpen((before) => {
+                  const next = new Set(before);
+                  if (next.has(section.id)) next.delete(section.id);
+                  else next.add(section.id);
+                  return next;
+                })
+              }
+              rounds={rounds}
+              delta={delta}
+              role={role}
+              narrow={narrow}
+              query={query.trim()}
+              deps={deps}
+              gone={gone}
+              leaving={leaving}
+              onMove={(list, group) => {
+                setFailed(null);
+                setMoving({ list, group });
+              }}
+              notify={setNotice}
+            />
+          ))}
+        </div>
+        {moving !== null && (
+          <MoveDialog
+            list={moving.list}
+            sections={sections}
+            waits={waitsOf(moving.list, proposals)}
+            narrow={narrow}
+            busy={busy}
+            failed={failed}
+            deps={deps}
+            onMove={(to) => move(moving.list, to, moving.group)}
+            onClose={() => setMoving(null)}
+          />
+        )}
+        <Snackbar notice={notice} onDone={clearNotice} />
+      </section>
+    </ActionsOf.Provider>
   );
 }

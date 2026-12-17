@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApprovalList } from "../../api/admin";
+import type { AdultTopic } from "../../api/communityAdmin";
 import { errorOf } from "../../api/errors";
 import type { BanLength } from "../../api/moderation";
 import { BAN_LENGTHS } from "../../api/moderation";
@@ -15,12 +16,13 @@ import { BAN_TEXT, BANNED_FOR, ForeverDialog } from "../moderation/bans";
 import { agoText } from "../moderation/queue";
 import { noteAdminDecision } from "./useAdminCounts";
 import "../../pages/ModerationPage.css";
+import "./community.css";
 
 export type LoadApprovals = () => Promise<{ lists: ApprovalList[] }>;
 export type Approve = (id: string) => Promise<void>;
 export type Remove = (id: string, ban: BanLength | null) => Promise<void>;
 
-type Decision = { kind: "approve" } | { kind: "remove"; ban: BanLength | null };
+type Decision = { kind: "approve"; offHome: boolean } | { kind: "remove"; ban: BanLength | null };
 
 type Deciding =
   | { status: "idle" }
@@ -38,16 +40,26 @@ function authorOf(item: ApprovalList): string {
     : strings.admin.anonymousAuthor;
 }
 
+/** The «Alcohol?» chip's words, by the topic the server found (CONTRACT, The Community tab). */
+const HINT_TEXT: Record<AdultTopic, () => string> = {
+  alcohol: () => strings.admin.community.hintAlcohol,
+  tobacco: () => strings.admin.community.hintTobacco,
+  drugs: () => strings.admin.community.hintDrugs,
+  gambling: () => strings.admin.community.hintGambling,
+};
+
 function ApprovalCard({
   item,
   now,
   approve,
+  approveOffHome,
   remove,
   onDone,
 }: {
   item: ApprovalList;
   now: number;
   approve: Approve;
+  approveOffHome: Approve;
   remove: Remove;
   onDone: (notice: string) => void;
 }) {
@@ -82,7 +94,12 @@ function ApprovalCard({
     );
   };
 
-  const doApprove = () => settle(approve(item.id), strings.admin.approvedList, { kind: "approve" });
+  const doApprove = (offHome: boolean) =>
+    settle(
+      offHome ? approveOffHome(item.id) : approve(item.id),
+      offHome ? strings.admin.community.approvedOffHome : strings.admin.approvedList,
+      { kind: "approve", offHome },
+    );
 
   const doRemove = (ban: BanLength | null) =>
     settle(
@@ -95,7 +112,7 @@ function ApprovalCard({
 
   const again = (decision: Decision) => {
     title.current?.focus();
-    if (decision.kind === "approve") doApprove();
+    if (decision.kind === "approve") doApprove(decision.offHome);
     else doRemove(decision.ban);
   };
 
@@ -129,9 +146,20 @@ function ApprovalCard({
           )}
         </span>
         <div className="queue__text">
-          <h3 ref={title} className="queue__title" tabIndex={-1}>
-            {item.title}
-          </h3>
+          <div className="queue__title-row">
+            <h3 ref={title} className="queue__title" tabIndex={-1}>
+              {item.title}
+            </h3>
+            {/* Only a hint: the moderator decides (BRIEF v2, section 6). */}
+            {item.hint != null && (
+              <span
+                className="community-chip community-chip--look queue__hint"
+                title={fill(strings.admin.community.hintNote, { word: item.hint.word })}
+              >
+                {HINT_TEXT[item.hint.topic]()}
+              </span>
+            )}
+          </div>
           <p className="queue__byline">{fill(strings.card.by, { name: author })}</p>
           <div className="queue__pills">
             <span className="queue__pill queue__pill--count">
@@ -181,19 +209,27 @@ function ApprovalCard({
             </div>
           ) : (
             <div className="queue__actions">
-              <Button variant="tonal" icon="check" onClick={doApprove} disabled={acting}>
-                {strings.admin.approve}
-              </Button>
+              {/* Remove as text, then Approve, not for the home page outlined, then ✓ Approve (BRIEF v2, section 6). */}
               <button
                 ref={removeButton}
                 type="button"
-                className="btn dialog__danger"
+                className="btn btn--text queue__remove"
                 onClick={() => setDeciding({ status: "choosingBan", ban: null })}
                 disabled={acting}
               >
-                <Icon name="visibility_off" className="btn__icon" />
                 <span>{acting ? strings.mod.acting : strings.admin.removeList}</span>
               </button>
+              <Button variant="outlined" onClick={() => doApprove(true)} disabled={acting}>
+                {strings.admin.community.approveOffHome}
+              </Button>
+              <Button
+                variant="tonal"
+                icon="check"
+                onClick={() => doApprove(false)}
+                disabled={acting}
+              >
+                {strings.admin.approve}
+              </Button>
               <a
                 className="btn btn--text queue__open"
                 href={`/l/${encodeURIComponent(item.id)}`}
@@ -221,11 +257,13 @@ function Queue({
   uid,
   load,
   approve,
+  approveOffHome,
   remove,
 }: {
   uid: string;
   load: LoadApprovals;
   approve: Approve;
+  approveOffHome: Approve;
   remove: Remove;
 }) {
   const loadFor = useCallback(() => load(), [load]);
@@ -296,6 +334,7 @@ function Queue({
               item={item}
               now={now}
               approve={approve}
+              approveOffHome={approveOffHome}
               remove={remove}
               onDone={(text) => onDone(item.id, text)}
             />
@@ -313,13 +352,18 @@ function Queue({
  * Approve lets one into the feed; Remove takes it down, with a ban if chosen,
  * as a report does. Their links already work for everybody.
  */
+const approveNotHome: Approve = (id) => approveList(id, { offHome: true });
+
 export function ApprovalsPane({
   load = loadApprovals,
-  approve = approveList,
+  approve = (id) => approveList(id),
+  approveOffHome = approveNotHome,
   remove = takeDownList,
 }: {
   load?: LoadApprovals;
   approve?: Approve;
+  /** «Approve, not for the home page»: approved and kept off it in one call. */
+  approveOffHome?: Approve;
   remove?: Remove;
 }) {
   const { account } = useSession();
@@ -327,7 +371,13 @@ export function ApprovalsPane({
     <section className="mod">
       <h2 className="mod__title">{strings.admin.approvals}</h2>
       {account?.kind === "signedIn" && (
-        <Queue uid={account.uid} load={load} approve={approve} remove={remove} />
+        <Queue
+          uid={account.uid}
+          load={load}
+          approve={approve}
+          approveOffHome={approveOffHome}
+          remove={remove}
+        />
       )}
     </section>
   );

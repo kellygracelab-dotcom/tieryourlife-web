@@ -201,7 +201,7 @@ test("staff approve a new list waiting before the feed from the first pane", asy
     "Frieren cast",
   ]);
   await expect(cards.first()).toContainText("Published 3 days ago");
-  await cards.first().getByRole("button", { name: "Approve" }).click();
+  await cards.first().getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.locator(".snackbar")).toContainText("Approved. It’s in the feed now.");
   await expect(cards).toHaveCount(1);
   expect(approved).toEqual(["/lists/L-old/approve"]);

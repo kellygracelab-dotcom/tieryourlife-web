@@ -88,7 +88,7 @@ beforeEach(() => {
 });
 
 describe("Pin to feed top in a list's ⋮ (Designer, 11.12.2026)", () => {
-  it("is the owner's, pins the list for a week and leads into the Feed top pane", async () => {
+  it("is the owner's, pins the list for a week and leads into Community", async () => {
     asStaff("owner");
     const router = openAs(person("u9"));
     await openMenu();
@@ -99,8 +99,8 @@ describe("Pin to feed top in a list's ⋮ (Designer, 11.12.2026)", () => {
       ]),
     );
     expect(await screen.findByText(/^Pinned to the feed top until /)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Open feed top" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/feed-top"));
+    await userEvent.click(screen.getByRole("button", { name: "Open Community" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/community"));
   });
 
   it("is in the owner's own list's menu too", async () => {

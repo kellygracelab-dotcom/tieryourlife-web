@@ -212,7 +212,7 @@ test.describe("the admin badge on the avatar", () => {
     await page.goto("/admin/approvals");
     await expect(badge(page)).toHaveText("8");
     const cards = page.getByRole("list", { name: "Awaiting approval" }).getByRole("listitem");
-    await cards.first().getByRole("button", { name: "Approve" }).click();
+    await cards.first().getByRole("button", { name: "Approve", exact: true }).click();
     await expect(page.locator(".snackbar")).toContainText("Approved. It’s in the feed now.");
     await expect(badge(page)).toHaveText("7");
     await expect(avatar(page)).toHaveAttribute("aria-label", "Your account, 7 waiting");
