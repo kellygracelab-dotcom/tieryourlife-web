@@ -4,7 +4,7 @@ import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { inDemoEmulator } from "./appCheck";
-import { isEditorialList } from "./editorial";
+import { EDITORIAL_UIDS, isEditorialList } from "./editorial";
 import {
   describeList,
   describeRanking,
@@ -313,6 +313,9 @@ interface StoredList {
   basedOn?: unknown;
   /** Where a house list's cards came from, `{label, url}`, as the proxy keeps it. */
   listSource?: unknown;
+  /** Staff's «Staff pick» and «Keep off the home page» (the proxy's feedMarks.ts, 17.12.2026). */
+  staffPick?: unknown;
+  offHome?: unknown;
 }
 
 /** A house list's source as the proxy gives it out: words and an https page, or none. */
@@ -377,6 +380,13 @@ export function listPayload(id: string, data: StoredList) {
     basedOn: creditOf(data.basedOn),
     // "Source: …" on a house list opened by its link, as the proxy answers it.
     ...sourceOf(data.listSource),
+    // The chip under the title, as the proxy's staffPickShown says it: a
+    // person's list not kept off the home page, and only when true.
+    ...(data.staffPick === true &&
+    !EDITORIAL_UIDS.includes(String(data.authorUid)) &&
+    data.offHome !== true
+      ? { staffPick: true as const }
+      : {}),
   };
 }
 

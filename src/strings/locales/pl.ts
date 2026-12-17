@@ -780,6 +780,7 @@ const pl: Translation = {
   },
   card: {
     fresh: "Nowe",
+    staffPick: "Nasz wybór",
     by: "od {name}",
     items: { one: "{n} karta", few: "{n} karty", many: "{n} kart", other: "{n} karty" },
     moreTiers: {

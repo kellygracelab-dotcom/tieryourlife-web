@@ -1,0 +1,42 @@
+/*
+ * A list's one mark (CONTRACT, The Community tab): Featured, Staff pick or
+ * New, a small pill of one size wherever it stands (Designer, 11.12.2026 and
+ * BRIEF v2 of 17.12.2026). Up to 12 characters in every language, so it fits
+ * the narrowest phone's card.
+ */
+.list-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  font: 500 11px/16px var(--font);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* People's newest lists, first in Popular (Marketing, 23.11). */
+.list-chip--new {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+/* The owner's top, in the secondary container, with its star (Designer, 11.12.2026). */
+.list-chip--featured {
+  padding-inline-start: 6px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.list-chip--featured .ms {
+  font-size: 14px;
+}
+
+/* Staff's pick of a person's list: the green tonal chip (BRIEF v2, section 7). */
+.list-chip--pick {
+  background: var(--pick-container);
+  color: var(--on-pick-container);
+}

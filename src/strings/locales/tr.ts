@@ -739,6 +739,7 @@ const tr: Translation = {
   },
   card: {
     fresh: "Yeni",
+    staffPick: "Seçimimiz",
     by: "{name} tarafından",
     items: { other: "{n} kart" },
     moreTiers: { one: "ve {n} seviye daha", other: "ve {n} seviye daha" },

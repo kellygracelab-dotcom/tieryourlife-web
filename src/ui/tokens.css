@@ -44,6 +44,9 @@
   /* The «Featured» chip on a card of the owner's top (Designer, 11.12.2026): M3 secondary container. */
   --secondary-container: #dfe1f9;
   --on-secondary-container: #424659;
+  /* «Staff pick» on a card and under a list's title (Designer's BRIEF v2, 17.12.2026): a green tonal chip. */
+  --pick-container: #7fd6a0;
+  --on-pick-container: #00391c;
   --on-band: #ffffff;
   --band-tint: 12%;
   --band-tint-hover: 24%;
@@ -142,6 +145,8 @@
     --chip: #2a2a31;
     --secondary-container: #424659;
     --on-secondary-container: #dfe1f9;
+    --pick-container: #005230;
+    --on-pick-container: #9cf5bd;
     --on-band: #ffffff;
     --band-tint: 20%;
     --band-tint-hover: 32%;
@@ -197,6 +202,8 @@
   --chip: #2a2a31;
   --secondary-container: #424659;
   --on-secondary-container: #dfe1f9;
+  --pick-container: #005230;
+  --on-pick-container: #9cf5bd;
   --on-band: #ffffff;
   --band-tint: 20%;
   --band-tint-hover: 32%;

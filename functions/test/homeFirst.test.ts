@@ -12,7 +12,11 @@ import {
   guestSummary,
   HOME_FIRST_CACHE,
   HOME_FIRST_MS,
+  fillVisible,
   homeFirst,
+  inFeeds,
+  POPULAR_READY_MS,
+  popularOrderReady,
   publicMediaJson,
   readHomeFirst,
   type HomeFirst,
@@ -47,16 +51,19 @@ function fakeDb(tables: Record<string, [string, Data][]>) {
     max: number;
   }
   const run = (name: string, query: Query): Snap[] => {
-    const rows = (tables[name] ?? []).filter(([, data]) =>
-      query.filters.every((keep) => keep(data)),
+    // As Firestore: a document without a field it is ordered by is not in the answer.
+    const rows = (tables[name] ?? []).filter(
+      ([, data]) =>
+        query.filters.every((keep) => keep(data)) &&
+        query.orders.every(([field]) => data[field] !== undefined),
     );
     const sorted = rows
       .map((row, index) => ({ row, index }))
       .sort((left, right) => {
         for (const [field, direction] of query.orders) {
-          const a = valueOf(left.row[1][field]) as number;
-          const b = valueOf(right.row[1][field]) as number;
-          if (a !== b) return direction === "desc" ? b - a : a - b;
+          const a = valueOf(left.row[1][field]) as number | string;
+          const b = valueOf(right.row[1][field]) as number | string;
+          if (a !== b) return (a < b ? -1 : 1) * (direction === "desc" ? -1 : 1);
         }
         return left.index - right.index;
       })
@@ -378,6 +385,270 @@ describe("Community's first screen", () => {
         ).map((entry) => entry.id),
         ["b", "c"],
       );
+    });
+  });
+
+  describe("the feed rules of Proxy c863890 (CONTRACT, The Community tab)", () => {
+    const pad = (value: number, width: number) => String(value).padStart(width, "0");
+    /** feedMarks.ts popularKeyOf's shape: score, group, shelf, first publication in seconds. */
+    const key = (score: number, group = 0, publishedSec = 1_000) =>
+      `${pad(score, 8)}.${group}.00000.${pad(publishedSec, 11)}`;
+    const ready = (value: unknown): [string, Data] => ["popularScore", { ready: value }];
+    const ids = (answer: HomeFirst) => answer.popular.lists.map((one) => one.id);
+    const fresh = (answer: HomeFirst) => answer.fresh.map((one) => one.id);
+
+    it("orders Popular by the takes until the score has run, then by its key alone", async () => {
+      forgetHomeFirstForTests();
+      const lists = [
+        list("taken", { takeCount: 9, popularKey: key(1) }),
+        list("scored", { takeCount: 1, popularKey: key(50) }),
+        list("pick", { takeCount: 0, popularKey: key(1, 3) }),
+        list("keyless", { takeCount: 5 }),
+      ];
+      for (const config of [[], [ready(false)], [ready("true")]] as [string, Data][][]) {
+        forgetHomeFirstForTests();
+        const answer = await readHomeFirst(fakeDb({ publishedLists: lists, config }), NOW);
+        assert.deepEqual(
+          ids(answer),
+          ["taken", "keyless", "scored", "pick"],
+          JSON.stringify(config),
+        );
+      }
+      forgetHomeFirstForTests();
+      const answer = await readHomeFirst(
+        fakeDb({ publishedLists: lists, config: [ready(true)] }),
+        NOW,
+      );
+      // A list the score never keyed is in no answer of the proxy's either.
+      assert.deepEqual(ids(answer), ["scored", "pick", "taken"]);
+      forgetHomeFirstForTests();
+    });
+
+    it("reads whether the score has run at most once a minute, as the proxy does", async () => {
+      forgetHomeFirstForTests();
+      let reads = 0;
+      let flag = false;
+      const db = {
+        collection: (name: string) => ({
+          doc: (id: string) => ({
+            get: async () => {
+              assert.equal(`${name}/${id}`, "config/popularScore");
+              reads += 1;
+              return { get: (field: string) => (field === "ready" ? flag : undefined) };
+            },
+          }),
+        }),
+      } as unknown as Firestore;
+      assert.equal(await popularOrderReady(db, NOW), false);
+      flag = true;
+      assert.equal(await popularOrderReady(db, NOW + POPULAR_READY_MS - 1), false);
+      assert.equal(reads, 1);
+      assert.equal(await popularOrderReady(db, NOW + POPULAR_READY_MS), true);
+      assert.equal(reads, 2);
+      assert.equal(POPULAR_READY_MS, 60_000);
+      forgetHomeFirstForTests();
+    });
+
+    it("reads the takes' order this once while the score's index is still building", async () => {
+      forgetHomeFirstForTests();
+      const db = fakeDb({
+        publishedLists: [
+          list("a", { takeCount: 1, popularKey: key(9) }),
+          list("b", { takeCount: 5, popularKey: key(1) }),
+        ],
+        config: [ready(true)],
+      });
+      const collection = db.collection.bind(db);
+      (db as unknown as { collection: (name: string) => unknown }).collection = (name) => {
+        const real = collection(name);
+        if (name !== "publishedLists") return real;
+        return new Proxy(real, {
+          get: (target, field) =>
+            field === "orderBy"
+              ? (by: string, direction: "asc" | "desc") =>
+                  by === "popularKey"
+                    ? {
+                        limit: () => ({
+                          get: async () => {
+                            throw Object.assign(new Error("index building"), { code: 9 });
+                          },
+                        }),
+                      }
+                    : target.orderBy(by, direction)
+              : (target as unknown as Record<string | symbol, unknown>)[field],
+        });
+      };
+      const warn = console.warn;
+      console.warn = () => undefined;
+      try {
+        assert.deepEqual(ids(await readHomeFirst(db, NOW)), ["b", "a"]);
+      } finally {
+        console.warn = warn;
+        forgetHomeFirstForTests();
+      }
+    });
+
+    it("leaves a list kept off the home page out of Popular, Featured and New, and nothing else", async () => {
+      forgetHomeFirstForTests();
+      const db = fakeDb({
+        publishedLists: [
+          list("off", { takeCount: 9, offHome: true, publishedAt: at(NOW - 10) }),
+          list("offTop", { takeCount: 1, offHome: true }),
+          list("outOfNew", { takeCount: 8, offNew: true, publishedAt: at(NOW - 20) }),
+          list("shown", { takeCount: 7, publishedAt: at(NOW - 30) }),
+          list("top", { takeCount: 0, authorUid: "u2" }),
+        ],
+        config: [
+          [
+            "feedTop",
+            {
+              lists: [
+                { id: "offTop", untilMs: null },
+                { id: "top", untilMs: null },
+              ],
+            },
+          ],
+        ],
+      });
+      const answer = await readHomeFirst(db, NOW);
+      // «Remove from New» leaves Popular as it was; «Keep off the home page» takes it out of both.
+      assert.deepEqual(ids(answer), ["top", "outOfNew", "shown"]);
+      assert.deepEqual(
+        answer.popular.lists.map((one) => one.featured === true),
+        [true, false, false],
+      );
+      assert.deepEqual(fresh(answer), ["shown", "top"]);
+      // A section's feed leaves a kept-off list off its top too, as the proxy's feedTopFor does.
+      const entries = [{ id: "offTop", untilMs: null }];
+      assert.deepEqual(await feedTopFor(db, entries, "film_tv", NOW), []);
+      forgetHomeFirstForTests();
+    });
+
+    it("looks thirty days back for New", async () => {
+      forgetHomeFirstForTests();
+      assert.equal(FRESH_DAYS, 30);
+      const db = fakeDb({
+        publishedLists: [
+          list("day20", { publishedAt: at(NOW - 20 * DAY) }),
+          list("day29", { publishedAt: at(NOW - 29 * DAY), authorUid: "u2" }),
+          list("day31", { publishedAt: at(NOW - 31 * DAY), authorUid: "u3" }),
+        ],
+      });
+      assert.deepEqual(fresh(await readHomeFirst(db, NOW)), ["day20", "day29"]);
+      forgetHomeFirstForTests();
+    });
+
+    it("says Staff pick on a person's list as the proxy does, never on the house's or one kept off", () => {
+      const summary = (over: Data) => guestSummary("L1", list("L1", over)[1]);
+      assert.equal(summary({ staffPick: true }).staffPick, true);
+      assert.equal(summary({ staffPick: true, anonymous: true }).staffPick, true);
+      for (const over of [
+        {},
+        { staffPick: false },
+        { staffPick: "true" },
+        { staffPick: true, offHome: true },
+        { staffPick: true, authorUid: "tyl-editorial" },
+      ]) {
+        assert.equal("staffPick" in summary(over), false, JSON.stringify(over));
+      }
+      // Staff's own marks and the score never go out to a reader.
+      const shown = summary({ staffPick: true, offNew: true, popularKey: key(1), popularScore: 4 });
+      for (const field of ["offNew", "offHome", "popularKey", "popularScore", "popularPlace"]) {
+        assert.equal(field in shown, false, field);
+      }
+    });
+
+    /**
+     * The proxy's readFeed for GET /lists?sort=popular&after= at c863890, as a
+     * guest on the home page asks it: the cursor's document read back and
+     * resumed from under the same order (the takes' for a cursor without a
+     * key), the owner's top left out of every page, a page filled past lists
+     * out of the feed or kept off the home page.
+     */
+    async function proxyPopularPage(db: Firestore, after: string, keyed: boolean) {
+      const collection = db.collection("publishedLists");
+      const previous = await collection.doc(after).get();
+      const byKey = keyed && previous.get("popularKey") !== undefined;
+      const ordered = (
+        byKey
+          ? collection.orderBy("popularKey", "desc")
+          : collection.orderBy("takeCount", "desc").orderBy("updatedAt", "desc")
+      ).startAfter(previous);
+      const top = await feedTopFor(
+        db,
+        storedFeedTop((await db.collection("config").doc("feedTop").get()).data()),
+        null,
+        NOW,
+      );
+      const topIds = new Set(top.map((doc) => doc.id));
+      const page = await fillVisible<FirebaseFirestore.QueryDocumentSnapshot>(
+        async (last) =>
+          (await (last ? ordered.startAfter(last) : ordered).limit(FEED_PAGE_SIZE).get()).docs,
+        (doc) => {
+          const data = doc.data() as Data;
+          return !topIds.has(doc.id) && inFeeds(data) && data.offHome !== true;
+        },
+        FEED_PAGE_SIZE,
+      );
+      return { ids: page.rows.map((doc) => doc.id), nextCursor: page.next?.id ?? null };
+    }
+
+    it("gives a first page the proxy's next pages go on from, under the score's order, none twice and none skipped", async () => {
+      // Put in an order unlike the key's, with lists the home page leaves out scattered through it.
+      const lists = Array.from({ length: 70 }, (_, n) => {
+        const score = (n * 37) % 71;
+        const over: Data = { takeCount: n % 7, popularKey: key(score, n % 4, 1_000 + n) };
+        if (n % 11 === 3) over.offHome = true;
+        if (n % 13 === 5) over.underReview = true;
+        if (n % 17 === 6) over.awaitingApproval = true;
+        if (n % 19 === 7) delete over.popularKey;
+        return list(`l${pad(n, 2)}`, over);
+      });
+      const chosen = ["l10", "l40"];
+      const config: [string, Data][] = [
+        ready(true),
+        ["feedTop", { lists: chosen.map((id) => ({ id, untilMs: null })) }],
+      ];
+      const expected = lists
+        .filter(([id, data]) => {
+          return (
+            typeof data.popularKey === "string" &&
+            !chosen.includes(id) &&
+            inFeeds(data) &&
+            data.offHome !== true
+          );
+        })
+        .sort(([, left], [, right]) =>
+          String(left.popularKey) < String(right.popularKey) ? 1 : -1,
+        )
+        .map(([id]) => id);
+      assert.ok(expected.length > 2 * FEED_PAGE_SIZE);
+
+      const shown = async (keyedHome: boolean) => {
+        forgetHomeFirstForTests();
+        const homeConfig: [string, Data][] = [ready(keyedHome), config[1]!];
+        const first = await readHomeFirst(
+          fakeDb({ publishedLists: lists, config: homeConfig }),
+          NOW,
+        );
+        const db = fakeDb({ publishedLists: lists, config });
+        const seen = first.popular.lists
+          .filter((one) => one.featured !== true)
+          .map((one) => one.id);
+        let cursor = first.popular.nextCursor;
+        while (cursor !== null) {
+          const page = await proxyPopularPage(db, cursor, true);
+          seen.push(...page.ids);
+          cursor = page.nextCursor;
+        }
+        forgetHomeFirstForTests();
+        return seen;
+      };
+      const seen = await shown(true);
+      assert.equal(new Set(seen).size, seen.length);
+      assert.deepEqual(seen, expected);
+      // The check is a real one: a first page in the takes' order is followed by repeats or gaps.
+      assert.notDeepEqual(await shown(false), expected);
     });
   });
 

@@ -763,6 +763,7 @@ const es: Translation = {
   },
   card: {
     fresh: "Nuevo",
+    staffPick: "Selección",
     by: "de {name}",
     items: { one: "{n} tarjeta", many: "{n} tarjetas", other: "{n} tarjetas" },
     moreTiers: { one: "y {n} nivel más", many: "y {n} niveles más", other: "y {n} niveles más" },

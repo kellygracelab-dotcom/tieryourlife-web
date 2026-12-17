@@ -279,6 +279,30 @@ describe("listPayload", () => {
     assert.equal(JSON.stringify(payload).includes("Secret staff words"), false);
   });
 
+  // The chip under the title (Proxy c863890 staffPickShown): a person's list, not kept off the home page.
+  it("says Staff pick as the proxy does, and never the marks staff alone see", () => {
+    const pick = listPayload("abc12345", {
+      authorUid: "u1",
+      staffPick: true,
+      offNew: true,
+    } as never);
+    assert.equal(pick.staffPick, true);
+    assert.equal("offNew" in pick || "offHome" in pick, false);
+    for (const over of [
+      { authorUid: "u1" },
+      { authorUid: "u1", staffPick: false },
+      { authorUid: "u1", staffPick: true, offHome: true },
+      { authorUid: "tyl-editorial", staffPick: true },
+    ]) {
+      assert.equal("staffPick" in listPayload("abc12345", over), false, JSON.stringify(over));
+    }
+    // An anonymous person's list keeps it, as the proxy's does.
+    assert.equal(
+      listPayload("abc12345", { authorUid: "u1", anonymous: true, staffPick: true }).staffPick,
+      true,
+    );
+  });
+
   it("survives a document without one", () => {
     assert.equal(listPayload("abc12345", {}).authorUid, "");
     assert.equal(listPayload("abc12345", { authorUid: 5 as never }).authorUid, "");

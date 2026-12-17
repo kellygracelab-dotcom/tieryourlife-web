@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { ListSummary } from "../api/types";
 import { ListCard, type Yours } from "./ListCard";
@@ -59,6 +59,62 @@ describe("ListCard", () => {
     expect(link).toHaveAccessibleName("Featured Every A24 film, ranked");
     expect(link.querySelector(".list-card__featured")).toHaveTextContent("Featured");
     expect(screen.queryByText("New")).toBeNull();
+  });
+
+  // One mark at most: Featured, then Staff pick, then New (Designer's BRIEF v2, 17.12.2026).
+  it("wears one mark, Featured over Staff pick over New", () => {
+    const marks = (over: Partial<ListSummary>, fresh: boolean) => {
+      const { container, unmount } = render(
+        <MemoryRouter>
+          <ListCard list={{ ...list, ...over }} fresh={fresh} />
+        </MemoryRouter>,
+      );
+      const shown = [...container.querySelectorAll(".list-chip")].map((chip) => [
+        chip.className,
+        chip.textContent,
+      ]);
+      unmount();
+      return shown;
+    };
+    const featured = ["list-chip list-chip--featured list-card__featured", "starFeatured"];
+    const pick = ["list-chip list-chip--pick list-card__pick", "Staff pick"];
+    const fresh = ["list-chip list-chip--new list-card__new", "New"];
+    expect(marks({ featured: true, staffPick: true }, true)).toEqual([featured]);
+    expect(marks({ featured: true }, false)).toEqual([featured]);
+    expect(marks({ staffPick: true }, true)).toEqual([pick]);
+    expect(marks({ staffPick: true }, false)).toEqual([pick]);
+    expect(marks({}, true)).toEqual([fresh]);
+    expect(marks({ staffPick: false, featured: false }, false)).toEqual([]);
+  });
+
+  it("says Staff pick in the link's name, before the title", () => {
+    renderCard({ staffPick: true });
+    const link = screen.getByRole("link", { name: /Every A24 film, ranked/ });
+    expect(link).toHaveAccessibleName("Staff pick Every A24 film, ranked");
+  });
+
+  // The list's page says it to the server on its first read (CONTRACT, GET /lists/{id}?from=).
+  it("tells the list's page it was opened from New or Featured, and nothing from anywhere else", async () => {
+    const opened = async (over: Partial<ListSummary>, fresh: boolean) => {
+      const router = createMemoryRouter(
+        [
+          { path: "/", element: <ListCard list={{ ...list, ...over }} fresh={fresh} /> },
+          { path: "/l/:id", element: <p>list</p> },
+        ],
+        { initialEntries: ["/"] },
+      );
+      const { unmount } = render(<RouterProvider router={router} />);
+      screen.getByRole("link", { name: /Every A24 film, ranked/ }).click();
+      await screen.findByText("list");
+      const state: unknown = router.state.location.state;
+      unmount();
+      return state;
+    };
+    expect(await opened({}, true)).toEqual({ openedFrom: "new" });
+    expect(await opened({ staffPick: true }, true)).toEqual({ openedFrom: "new" });
+    expect(await opened({ featured: true }, true)).toEqual({ openedFrom: "featured" });
+    expect(await opened({ staffPick: true }, false)).toBeNull();
+    expect(await opened({}, false)).toBeNull();
   });
 
   it("says nothing of the top on any other list, absent or false", () => {

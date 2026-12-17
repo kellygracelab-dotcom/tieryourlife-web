@@ -5,8 +5,11 @@ import type { ListSummary } from "../api/types";
 import { isEditorialAuthor } from "../lib/editorial";
 import { titleIn } from "../lib/translated";
 import { currentLocale, plural, strings } from "../strings";
+import { openedFromState } from "../lib/openedFrom";
 import { Icon } from "./Icon";
 import { ListArt } from "./ListArt";
+import { ListChip } from "./ListChip";
+import { listChipOf, type ListChipKind } from "./listChipOf";
 import { initialOf } from "../lib/initial";
 import { PictureTurn, useTurn } from "./pictureTurn";
 import "./ListCard.css";
@@ -17,7 +20,7 @@ interface ListCardProps {
   reason?: string | null;
   /** The one signed in, when the list is theirs, named or not. */
   yours?: Yours | null;
-  /** One of people's newest lists, first in Popular: "New" on its picture. */
+  /** One of people's newest lists, first in Popular: "New" on its picture, unless Featured or Staff pick outranks it. */
   fresh?: boolean;
   /** Left out on the author's own page, where every card would name the page it is on. */
   showAuthor?: boolean;
@@ -28,6 +31,13 @@ interface ListCardProps {
   /** The very first, the page's largest picture as it opens: asked for before any other (audit WB28). */
   lead?: boolean;
 }
+
+/** Where each mark stands on a card's picture (ListCard.css). */
+const CHIP_PLACE: Record<ListChipKind, string> = {
+  featured: "list-card__featured",
+  staffPick: "list-card__pick",
+  new: "list-card__new",
+};
 
 /** One's own face, the one this device knows, which a new face reaches first. */
 export interface Yours {
@@ -84,10 +94,17 @@ export function ListCard({
   // A card below the screen asks for its pictures after those on it (pictureTurn.ts).
   const card = useRef<HTMLElement>(null);
   const turn = useTurn(card);
+  const chip = listChipOf(list, fresh);
+  // Opened from Featured or New, the list's page tells the server so on its first read (CONTRACT, ?from=).
+  const opened = list.featured === true ? "featured" : fresh ? "new" : null;
   return (
     <PictureTurn value={turn}>
       <article ref={card} className={authorless ? "list-card list-card--authorless" : "list-card"}>
-        <Link className="list-card__main" to={`/l/${encodeURIComponent(list.id)}`}>
+        <Link
+          className="list-card__main"
+          to={`/l/${encodeURIComponent(list.id)}`}
+          state={opened === null ? undefined : openedFromState(opened)}
+        >
           <ListArt
             cover={list.coverImageUrl}
             focus={list.coverFocus}
@@ -99,17 +116,12 @@ export function ListCard({
             first={first}
             lead={lead}
           />
-          {/* One of the owner's top lists says so, rather than passing for popular (Designer, 11.12.2026); it outranks New. */}
-          {list.featured === true ? (
+          {/* One mark at most, Featured over Staff pick over New (Designer's BRIEF v2, 17.12.2026). */}
+          {chip !== null && (
             <>
-              <span className="list-card__featured">
-                <Icon name="star" />
-                {strings.feedTop.featured}
-              </span>
+              <ListChip kind={chip} className={CHIP_PLACE[chip]} />
               {/* A space, so the link is heard as "Featured" and then its title. */}{" "}
             </>
-          ) : (
-            fresh && <span className="list-card__new">{strings.card.fresh}</span>
           )}
           <span className="list-card__text">
             {reason !== null && <span className="list-card__reason">{reason}</span>}

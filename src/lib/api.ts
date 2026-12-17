@@ -68,7 +68,7 @@ import * as rank from "../api/rank";
 import * as sections from "../api/sections";
 import type { SectionProposal, SectionStats, Topic } from "../api/sections";
 import type { MyRankings, Ranking, TierWords } from "../api/rank";
-import type { FeedPage, FeedQuery, ListSummary, PublishedList } from "../api/types";
+import type { FeedPage, FeedQuery, ListOpenedFrom, ListSummary, PublishedList } from "../api/types";
 import { currentLocale } from "../strings";
 import { getFirebaseAuth, tokenProviders } from "./firebase";
 import * as rules from "../api/rules";
@@ -135,11 +135,16 @@ export const loadListAsWritten = (id: string): Promise<PublishedList> => lists.l
 /**
  * A list as its reader sees it: a house list comes in the reader's language.
  * One asked as the account always comes from the proxy; the page copy stays
- * drawn meanwhile when it names its author (listAtHand).
+ * drawn meanwhile when it names its author (listAtHand). `from`: opened from
+ * New or Featured, said to the proxy when it is asked.
  */
-export const loadList = async (id: string, asAccount = false): Promise<PublishedList> =>
+export const loadList = async (
+  id: string,
+  asAccount = false,
+  from: ListOpenedFrom | null = null,
+): Promise<PublishedList> =>
   (asAccount ? undefined : listAtHand(id)) ??
-  listIn(await lists.loadList(api, id), currentLocale());
+  listIn(await lists.loadList(api, id, from), currentLocale());
 
 export const loadFeed = (query: FeedQuery): Promise<FeedPage> => lists.loadFeed(api, query);
 

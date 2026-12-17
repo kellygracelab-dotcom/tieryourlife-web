@@ -118,7 +118,19 @@ export interface ListSummary {
    * Feed top, 11.12.2026): the card says «Featured». Absent on all others.
    */
   featured?: boolean;
+  /**
+   * Staff's pick of a person's list (CONTRACT, The Community tab, 17.12.2026):
+   * the card says «Staff pick» unless it is Featured, and so does its page.
+   * Absent on all others.
+   */
+  staffPick?: boolean;
 }
+
+/**
+ * Where a reader opened a list from, said once on its first read
+ * (`GET /lists/{id}?from=`, CONTRACT, The Community tab): New or Featured.
+ */
+export type ListOpenedFrom = "new" | "featured";
 
 /** A house list's source: the words after "Source:", and the https page they lead to. */
 export interface ListSource {

@@ -84,6 +84,11 @@ test("draws the first screen as the proxy answers a guest: Popular, New, the til
     ),
     list(`${run}held`, { takeCount: 5000, underReview: true }),
     list(`${run}waits`, { takeCount: 5000, awaitingApproval: true }),
+    // Staff's marks (Proxy c863890): kept off the home page is in neither Popular nor New;
+    // out of New stays in Popular; a Staff pick says so on its card in both.
+    list(`${run}offhome`, { takeCount: 5000, offHome: true }),
+    list(`${run}offnew`, { takeCount: 4000, offNew: true }),
+    list(`${run}pick`, { takeCount: 3000, staffPick: true }),
     // New: the house's, a nameless one, too few cards, a banned author's are left out.
     list(`${run}house`, { authorUid: "tyl-editorial" }),
     list(`${run}nameless`, { anonymous: true }),
@@ -125,10 +130,13 @@ test("draws the first screen as the proxy answers a guest: Popular, New, the til
   expect(home.popular.lists).toEqual(popular.lists);
   expect(ids(home.popular.lists as { id: string }[])).not.toContain(`${run}held`);
   expect(ids(home.popular.lists as { id: string }[])).not.toContain(`${run}waits`);
+  expect(ids(home.popular.lists as { id: string }[])).not.toContain(`${run}offhome`);
+  expect(ids(home.popular.lists as { id: string }[])).toContain(`${run}offnew`);
+  expect(home.popular.lists.find((one) => one.id === `${run}pick`)?.staffPick).toBe(true);
 
   expect(home.fresh).toEqual(fresh.lists);
   const freshIds = ids(home.fresh as { id: string }[]);
-  for (const out of ["house", "nameless", "few", "banned", "held", "waits"]) {
+  for (const out of ["house", "nameless", "few", "banned", "held", "waits", "offhome", "offnew"]) {
     expect(freshIds).not.toContain(`${run}${out}`);
   }
 

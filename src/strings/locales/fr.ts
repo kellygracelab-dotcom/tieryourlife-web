@@ -785,6 +785,7 @@ const fr: Translation = {
   },
   card: {
     fresh: "Nouveau",
+    staffPick: "Coup de cœur",
     by: "de {name}",
     items: { one: "{n} carte", many: "{n} cartes", other: "{n} cartes" },
     moreTiers: {

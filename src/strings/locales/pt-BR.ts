@@ -766,6 +766,7 @@ const ptBR: Translation = {
   },
   card: {
     fresh: "Novo",
+    staffPick: "Seleção",
     by: "de {name}",
     items: { one: "{n} cartão", many: "{n} cartões", other: "{n} cartões" },
     moreTiers: { one: "e mais {n} nível", many: "e mais {n} níveis", other: "e mais {n} níveis" },

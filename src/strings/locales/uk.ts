@@ -792,6 +792,7 @@ const uk: Translation = {
   },
   card: {
     fresh: "Нове",
+    staffPick: "Наш вибір",
     by: "від {name}",
     items: {
       one: "{n} картка",

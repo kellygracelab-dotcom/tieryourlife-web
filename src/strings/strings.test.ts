@@ -309,6 +309,34 @@ describe("the dictionaries", () => {
     }
   });
 
+  // Marketing's words for the chip, from the Designer's BRIEF v2 (17.12.2026),
+  // section 7: at most 12 characters, so it fits the narrowest phone tile.
+  it("say Staff pick in Marketing's words, none longer than 12 characters", () => {
+    const words: Record<string, string> = {
+      en: "Staff pick",
+      ru: "Наш выбор",
+      uk: "Наш вибір",
+      de: "Unsere Wahl",
+      es: "Selección",
+      fr: "Coup de cœur",
+      pl: "Nasz wybór",
+      "pt-BR": "Seleção",
+      tr: "Seçimimiz",
+      ja: "イチオシ",
+      ar: "اختيارنا",
+    };
+    expect(en.card.staffPick).toBe(words.en);
+    expect(Object.keys(files).map(tagOf).sort()).toEqual(
+      Object.keys(words)
+        .filter((tag) => tag !== "en")
+        .sort(),
+    );
+    for (const [file, module] of Object.entries(files)) {
+      expect(module.default.card?.staffPick, file).toBe(words[tagOf(file)]);
+    }
+    for (const word of Object.values(words)) expect([...word].length).toBeLessThanOrEqual(12);
+  });
+
   // QA W55: the app's words for a ranking and a report, everywhere: de
   // Rangliste, ja 通報, tr şikayet (the verb stays bildir, as in the app).
   it("call a ranking and a report what the app calls them", () => {
