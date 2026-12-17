@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { FoundPicture } from "../../api/pictures";
 import { CENTRE, frameOf, sameFocus, type CoverFocus } from "../../lib/coverFocus";
 import type { PixelRect, Size } from "../../lib/framing";
-import { SECTION_PICTURE_MIN } from "../../lib/pictures";
+import { SECTION_PICTURE_MIN, tooSmallForSection, wholeOf } from "../../lib/pictures";
 import { useWidthClass } from "../../lib/useWidthClass";
 import { fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
@@ -12,7 +12,6 @@ import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
 import { useModal } from "../../ui/useModal";
 import { servedPicture } from "../sections/model";
-import { SECTION_ASPECT } from "../sections/proposal";
 
 const words = () => strings.admin.community;
 
@@ -49,7 +48,7 @@ export interface PictureSave {
 }
 
 export interface PictureDialogDeps {
-  /** The largest 16:10 middle of a picture, as the backend keeps a section's (sections/proposal). */
+  /** A picture drawn as it goes up: whole, any shape, at most 1600 on its long side (lib/pictures). */
   crop: (picture: HTMLImageElement, crop: PixelRect) => Promise<Blob>;
   find: (q: string) => Promise<FoundPicture[]>;
 }
@@ -61,20 +60,10 @@ type Shown =
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
-/** The largest 16:10 part of a picture, from its middle. */
-export function middleCrop(size: Size): PixelRect {
-  const wide = size.width / size.height > SECTION_ASPECT;
-  const width = wide ? size.height * SECTION_ASPECT : size.width;
-  const height = wide ? size.height : size.width / SECTION_ASPECT;
-  return {
-    left: (size.width - width) / 2,
-    top: (size.height - height) / 2,
-    width,
-    height,
-  };
-}
-
-/** A picture's bytes made ready: its 16:10 middle, refused when too narrow for a tile. */
+/**
+ * A picture's bytes made ready: the whole of it, any shape since Proxy #268,
+ * refused under 960 × 600. Each place is cut from it by the focus.
+ */
 async function readied(
   src: string,
   crop: PictureDialogDeps["crop"],
@@ -88,18 +77,27 @@ async function readied(
   } catch {
     return { refused: words().pictureNotImage };
   }
+  return readiedFrom(image, crop);
+}
+
+/** A loaded picture's bytes: the whole of it, or why it is refused (under 960 × 600). */
+export async function readiedFrom(
+  image: HTMLImageElement,
+  crop: PictureDialogDeps["crop"],
+): Promise<{ bytes: Blob; url: string } | { refused: string }> {
   const size = { width: image.naturalWidth, height: image.naturalHeight };
-  const part = middleCrop(size);
-  if (part.width < SECTION_PICTURE_MIN.width) {
+  if (tooSmallForSection(size)) {
     return {
       refused: fill(words().pictureTooSmall, {
-        width: Math.round(part.width),
-        min: SECTION_PICTURE_MIN.width,
+        width: size.width,
+        height: size.height,
+        minWidth: SECTION_PICTURE_MIN.width,
+        minHeight: SECTION_PICTURE_MIN.height,
       }),
     };
   }
   try {
-    const bytes = await crop(image, part);
+    const bytes = await crop(image, wholeOf(size));
     return { bytes, url: URL.createObjectURL(bytes) };
   } catch {
     return { refused: words().pictureNotImage };

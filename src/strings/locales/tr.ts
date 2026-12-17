@@ -1382,7 +1382,7 @@ const tr: Translation = {
       pictureSaved: "Görsel kaydedildi",
       pictureFailed: "Görsel kaydedilmedi. Tekrar deneyin.",
       pictureTooSmall:
-        "Bu görsel {width} px genişliğinde. En az {min} px genişliğinde bir görsel seçin.",
+        "Bu görsel {width} × {height} px. En az {minWidth} × {minHeight} px bir görsel seçin.",
       pictureNotImage: "Bu sayfa bunu görsel olarak okuyamıyor.",
       sectionsOwnerOnly: "Bölüm görsellerini yalnızca sahibi değiştirir.",
       // List stats (BRIEF v2, section 4).
@@ -1599,7 +1599,7 @@ const tr: Translation = {
     intro:
       "Her öneriyi bir moderatör inceler. O zamana kadar listeleriniz aşağıda seçtiğiniz bölümde kalır.",
     addPicture: "Görsel ekle",
-    pictureHint: "En az {min} px genişliğinde. 16:10 olarak kırpacaksınız.",
+    pictureHint: "En az {width} × {height} px, her biçimde olabilir.",
     choosePicture: "Görsel seç",
     frame: "Kutucuk içinde taşınıp yakınlaştırılacak görsel",
     frameHelp:
@@ -1621,9 +1621,9 @@ const tr: Translation = {
     propose: "Öner",
     sending: "Öneri gönderiliyor…",
     failed: "Öneri gönderilemedi. Hiçbir şey kaybolmadı, tekrar deneyin.",
-    tooSmall: "Bu görselin genişliği {width} px. En az {min} px genişliğinde bir görsel kullanın.",
+    tooSmall:
+      "Bu görsel {width} × {height} px. En az {minWidth} × {minHeight} px bir görsel kullanın.",
     notImage: "Bu görsel kullanılamıyor. Başka bir tane seçin.",
-    notCropped: "Görsel 16:10 olarak kırpılmalı. Ayarlayıp tekrar deneyin.",
     banned: "Şu anda bölüm öneremezsiniz.",
     bannedUntil: "{date} tarihine kadar bölüm öneremezsiniz.",
     badFileUnder: "Listeler o bölümde bekleyemez. Başka birini seçin.",
@@ -2009,7 +2009,7 @@ const tr: Translation = {
     asSection: "Konu olarak değil, ayrı bir bölüm olarak öner",
     topicNote: "Bir moderatör inceler. O zamana kadar liste bu etiketle {section} içinde kalır.",
     sectionNote:
-      "Bir bölümün simgesi ve en az 960 px genişliğinde 16:10 bir resmi olmalı. Bunları sonraki adımda eklersin. Bir moderatör karar verene kadar liste {section} içinde kalır.",
+      "Bir bölümün simgesi ve en az 960 × 600 px bir resmi olmalı. Bunları sonraki adımda eklersin. Bir moderatör karar verene kadar liste {section} içinde kalır.",
     how: "Toplulukta senin adınla görünür. Bağlantıya sahip herkes sıralayabilir. Düzenlemeye devam edebilirsin.",
     cancel: "İptal",
     continue: "Devam",

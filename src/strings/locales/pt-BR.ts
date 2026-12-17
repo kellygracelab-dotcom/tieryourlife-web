@@ -1427,7 +1427,7 @@ const ptBR: Translation = {
       pictureSaved: "Imagem salva",
       pictureFailed: "A imagem não foi salva. Tente de novo.",
       pictureTooSmall:
-        "Esta imagem tem {width} px de largura. Escolha uma com pelo menos {min} px.",
+        "Esta imagem tem {width} × {height} px. Escolha uma com pelo menos {minWidth} × {minHeight} px.",
       pictureNotImage: "Esta página não consegue ler isso como imagem.",
       sectionsOwnerOnly: "Só o dono muda as imagens das seções.",
       // List stats (BRIEF v2, section 4).
@@ -1650,7 +1650,7 @@ const ptBR: Translation = {
     intro:
       "Um moderador analisa cada proposta. Até lá, suas listas ficam na seção que você escolher abaixo.",
     addPicture: "Adicionar uma imagem",
-    pictureHint: "Pelo menos {min} px de largura. Você vai recortá-la em 16:10.",
+    pictureHint: "Pelo menos {width} × {height} px, de qualquer formato.",
     choosePicture: "Escolher uma imagem",
     frame: "A imagem, para mover e ampliar dentro do bloco",
     frameHelp:
@@ -1672,9 +1672,9 @@ const ptBR: Translation = {
     propose: "Propor",
     sending: "Enviando a proposta…",
     failed: "Não foi possível enviar a proposta. Nada se perdeu — tente de novo.",
-    tooSmall: "Esta imagem tem {width} px de largura. Use uma com pelo menos {min} px.",
+    tooSmall:
+      "Esta imagem tem {width} × {height} px. Use uma com pelo menos {minWidth} × {minHeight} px.",
     notImage: "Essa imagem não pode ser usada. Escolha outra.",
-    notCropped: "A imagem precisa estar recortada em 16:10. Ajuste e tente de novo.",
     banned: "No momento você não pode propor seções.",
     bannedUntil: "Você não pode propor seções até {date}.",
     badFileUnder: "As listas não podem esperar nessa seção. Escolha outra.",
@@ -2119,7 +2119,7 @@ const ptBR: Translation = {
     asSection: "Propor como seção separada, não como tema",
     topicNote: "Um moderador vai analisar. Até lá, a lista fica em {section} com este rótulo.",
     sectionNote:
-      "Uma seção precisa de um ícone e de uma imagem 16:10 com pelo menos 960 px de largura. Você adiciona isso a seguir. Até um moderador decidir, a lista fica em {section}.",
+      "Uma seção precisa de um ícone e de uma imagem com pelo menos 960 × 600 px. Você adiciona isso a seguir. Até um moderador decidir, a lista fica em {section}.",
     how: "Ela aparece em Comunidade com o seu nome. Qualquer pessoa com o link pode organizá-la. Você continua podendo editá-la.",
     cancel: "Cancelar",
     continue: "Continuar",

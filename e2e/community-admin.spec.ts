@@ -1,3 +1,4 @@
+import { deflateSync } from "node:zlib";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { signIn } from "./signedIn";
 
@@ -532,6 +533,40 @@ test.describe("Community: List stats", () => {
   });
 });
 
+/** A PNG of one colour, any size: a real picture for the file chooser. */
+function png(width: number, height: number): Buffer {
+  const table = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (bytes: Buffer) => {
+    let c = 0xffffffff;
+    for (const byte of bytes) c = table[(c ^ byte) & 0xff]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x9a)]);
+  const raw = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", head),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 test.describe("Community: Pictures", () => {
   test("shows how each picture looks and opens the picture window", async ({ page, isMobile }) => {
     await refuseTheRest(page);
@@ -613,6 +648,78 @@ test.describe("Community: Pictures", () => {
       await dialog.locator(".community-picture__body").evaluate((body) => body.scrollTo(0, 0));
     }
     await shot(page, "2b-picture-window", isMobile, !isMobile);
+  });
+
+  // Proxy #268 (17.12.2026): any shape at least 960 × 600 goes up whole, looked at by its focus.
+  test("uploads a 4:3 picture whole and refuses one under 960 × 600", async ({
+    page,
+    isMobile,
+  }) => {
+    await refuseTheRest(page);
+    await signIn(page);
+    await staff(page, "owner");
+    await drawnWidth(page, isMobile);
+    await page.route("**/lists/topics?**", (route) =>
+      json(route, { topics: [], nextCursor: null }),
+    );
+    await page.route("**/lists/admin/picture-checks", (route) => json(route, { checks: [] }));
+    await page.route("**/lists/pictures/uploads*", (route) =>
+      json(route, { uploads: { left: 50, limit: 50 } }),
+    );
+    const uploads: number[] = [];
+    await page.route("**/firebasestorage.googleapis.com/**", (route) => {
+      if (route.request().method() === "POST")
+        uploads.push(route.request().postDataBuffer()?.length ?? 0);
+      return route.fallback();
+    });
+    const patched: Record<string, unknown>[] = [];
+    await page.route("**/lists/sections/food", (route) => {
+      patched.push(route.request().postDataJSON() as Record<string, unknown>);
+      return json(route, { ...SECTIONS[0], pictureUrl: "https://pictures.test/section-new.svg" });
+    });
+    await page.goto("/admin/community?tab=pictures");
+    await page.getByRole("button", { name: "Change Food" }).click();
+    const dialog = page.getByRole("dialog", { name: "Food · picture" });
+
+    // 900 × 700: wide enough for nothing, said by its size.
+    let chooser = page.waitForEvent("filechooser");
+    await dialog.getByRole("button", { name: "Upload" }).click();
+    await (
+      await chooser
+    ).setFiles({ name: "small.png", mimeType: "image/png", buffer: png(900, 700) });
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "This picture is 900 × 700 px. Choose one at least 960 × 600 px.",
+    );
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    // 1600 × 1200, 4:3: taken whole, not cut to 16:10.
+    chooser = page.waitForEvent("filechooser");
+    await dialog.getByRole("button", { name: "Upload" }).click();
+    await (
+      await chooser
+    ).setFiles({ name: "wide.png", mimeType: "image/png", buffer: png(1600, 1200) });
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    const image = dialog.locator(".community-picture__image");
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
+      .toEqual([1600, 1200]);
+    // Every place is cut from it: the phone tile's frame is the full width, 10/16 of it high.
+    const frameBox = (await dialog.locator(".community-picture__frame").boundingBox())!;
+    const solid = (await dialog
+      .locator(".community-picture__cut:not(.community-picture__cut--other)")
+      .boundingBox())!;
+    expect(Math.abs(solid.width - frameBox.width)).toBeLessThan(2);
+    // 1600 / 1.6 = 1000 of its 1200 px.
+    expect(Math.abs(solid.height / frameBox.height - 1000 / 1200)).toBeLessThan(0.02);
+    await dialog.getByRole("slider", { name: "What stays in view" }).focus();
+    await page.keyboard.press("ArrowUp");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".snackbar")).toContainText("Picture saved");
+    expect(uploads.length).toBeGreaterThan(0);
+    expect(patched).toHaveLength(1);
+    expect(patched[0]).toMatchObject({ pictureId: expect.any(String) });
+    expect(patched[0]!.pictureFocus).toMatchObject({ x: 0.5, zoom: 1 });
+    expect((patched[0]!.pictureFocus as { y: number }).y).toBeLessThan(0.5);
   });
 });
 

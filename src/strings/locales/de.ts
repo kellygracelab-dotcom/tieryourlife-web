@@ -1420,7 +1420,7 @@ const de: Translation = {
       pictureSaved: "Bild gespeichert",
       pictureFailed: "Das Bild wurde nicht gespeichert. Versuch es noch einmal.",
       pictureTooSmall:
-        "Dieses Bild ist {width} px breit. Nimm eines mit mindestens {min} px Breite.",
+        "Dieses Bild hat {width} × {height} px. Nimm eines mit mindestens {minWidth} × {minHeight} px.",
       pictureNotImage: "Das ist kein Bild, das diese Seite lesen kann.",
       sectionsOwnerOnly: "Nur der Inhaber ändert Bereichsbilder.",
       // List stats (BRIEF v2, section 4).
@@ -1640,7 +1640,7 @@ const de: Translation = {
     intro:
       "Ein Moderator sieht sich jeden Vorschlag an. Bis dahin bleiben deine Listen in der Rubrik, die du unten wählst.",
     addPicture: "Bild hinzufügen",
-    pictureHint: "Mindestens {min} px breit. Du schneidest es auf 16:10 zu.",
+    pictureHint: "Mindestens {width} × {height} px, in jedem Format.",
     choosePicture: "Bild auswählen",
     frame: "Das Bild, in der Kachel zu verschieben und zu zoomen",
     frameHelp:
@@ -1662,10 +1662,9 @@ const de: Translation = {
     propose: "Vorschlagen",
     sending: "Vorschlag wird gesendet…",
     failed: "Der Vorschlag ließ sich nicht senden. Nichts ging verloren – versuch es noch einmal.",
-    tooSmall: "Dieses Bild ist {width} px breit. Nimm eines mit mindestens {min} px.",
+    tooSmall:
+      "Dieses Bild hat {width} × {height} px. Nimm eines mit mindestens {minWidth} × {minHeight} px.",
     notImage: "Dieses Bild geht nicht. Wähl ein anderes.",
-    notCropped:
-      "Das Bild muss auf 16:10 zugeschnitten sein. Pass es an und versuch es noch einmal.",
     banned: "Du kannst gerade keine Rubriken vorschlagen.",
     bannedUntil: "Du kannst bis {date} keine Rubriken vorschlagen.",
     badFileUnder: "In dieser Rubrik können Listen nicht warten. Wähl eine andere.",
@@ -2070,7 +2069,7 @@ const de: Translation = {
     topicNote:
       "Ein Moderator sieht es sich an. Bis dahin bleibt die Liste mit dieser Markierung in {section}.",
     sectionNote:
-      "Eine Rubrik braucht ein Symbol und ein Bild im Format 16:10, mindestens 960 px breit. Beides fügst du als Nächstes hinzu. Bis ein Moderator entscheidet, bleibt die Liste in {section}.",
+      "Eine Rubrik braucht ein Symbol und ein Bild mit mindestens 960 × 600 px. Beides fügst du als Nächstes hinzu. Bis ein Moderator entscheidet, bleibt die Liste in {section}.",
     how: "Sie erscheint unter deinem Namen in der Community. Alle mit dem Link können sie einordnen. Bearbeiten kannst du sie weiterhin.",
     cancel: "Abbrechen",
     continue: "Weiter",

@@ -1513,7 +1513,7 @@ const pl: Translation = {
       pictureSaved: "Obraz zapisany",
       pictureFailed: "Obraz nie został zapisany. Spróbuj ponownie.",
       pictureTooSmall:
-        "Ten obraz ma {width} px szerokości. Wybierz taki, który ma co najmniej {min} px.",
+        "Ten obraz ma {width} × {height} px. Wybierz taki, który ma co najmniej {minWidth} × {minHeight} px.",
       pictureNotImage: "Ta strona nie może odczytać tego jako obrazu.",
       sectionsOwnerOnly: "Tylko właściciel zmienia obrazy działów.",
       // List stats (BRIEF v2, section 4).
@@ -1743,7 +1743,7 @@ const pl: Translation = {
     intro:
       "Moderator przegląda każdą propozycję. Do tego czasu twoje listy zostają w dziale, który wybierzesz poniżej.",
     addPicture: "Dodaj obraz",
-    pictureHint: "Co najmniej {min} px szerokości. Przytniesz go do 16:10.",
+    pictureHint: "Co najmniej {width} × {height} px, dowolny kształt.",
     choosePicture: "Wybierz obraz",
     frame: "Obraz do przesuwania i powiększania w kafelku",
     frameHelp:
@@ -1765,9 +1765,9 @@ const pl: Translation = {
     propose: "Zaproponuj",
     sending: "Wysyłanie propozycji…",
     failed: "Nie udało się wysłać propozycji. Nic nie przepadło — spróbuj ponownie.",
-    tooSmall: "Ten obraz ma {width} px szerokości. Użyj takiego, który ma co najmniej {min} px.",
+    tooSmall:
+      "Ten obraz ma {width} × {height} px. Użyj takiego, który ma co najmniej {minWidth} × {minHeight} px.",
     notImage: "Tego obrazu nie da się użyć. Wybierz inny.",
-    notCropped: "Obraz musi być przycięty do 16:10. Popraw go i spróbuj ponownie.",
     banned: "W tej chwili nie możesz proponować działów.",
     bannedUntil: "Nie możesz proponować działów do {date}.",
     badFileUnder: "Listy nie mogą czekać w tym dziale. Wybierz inny.",
@@ -2260,7 +2260,7 @@ const pl: Translation = {
     topicNote:
       "Sprawdzi go moderator. Do tego czasu lista zostaje w dziale {section} z tą etykietą.",
     sectionNote:
-      "Dział potrzebuje ikony i obrazu 16:10 o szerokości co najmniej 960 px. Dodasz je w następnym kroku. Dopóki moderator nie zdecyduje, lista zostaje w dziale {section}.",
+      "Dział potrzebuje ikony i obrazu o wymiarach co najmniej 960 × 600 px. Dodasz je w następnym kroku. Dopóki moderator nie zdecyduje, lista zostaje w dziale {section}.",
     how: "Pojawi się w Społeczności pod Twoim imieniem. Każdy, kto ma link, może ją ułożyć. Nadal możesz ją edytować.",
     cancel: "Anuluj",
     continue: "Dalej",

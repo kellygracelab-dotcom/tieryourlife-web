@@ -16,7 +16,7 @@ import type { SectionProposal, SectionStats } from "../../api/sections";
 import { sameFocus, type CoverFocus } from "../../lib/coverFocus";
 import { CENTRED, cropOf } from "../../lib/framing";
 import { directionOf, LOCALE_NAMES, LOCALES } from "../../lib/locale";
-import { dataUrlOf, SECTION_PICTURE_MIN } from "../../lib/pictures";
+import { dataUrlOf, wholeOf } from "../../lib/pictures";
 import type { KeyValueStore } from "../../lib/storage";
 import { useWidthClass } from "../../lib/useWidthClass";
 import { formatLocale, fill, strings } from "../../strings";
@@ -35,7 +35,7 @@ import {
   type Section,
   type SectionIcon,
 } from "./model";
-import { PictureField, type PictureValue } from "./PictureField";
+import { PictureField, placedFocusOf, tooSmallText, type PictureValue } from "./PictureField";
 import {
   changesOf,
   fileUnderChoices,
@@ -50,7 +50,6 @@ import {
   SECTION_ASPECT,
   SECTION_NAME_MAX,
   SEND_WITHIN_MS,
-  shortOf,
   tidySectionName,
   translationsOf,
   troubleOf,
@@ -391,17 +390,12 @@ export function SectionEditor(props: SectionEditorProps) {
   };
 
   const refusePicture = (trouble: Trouble) => {
-    if (trouble.kind === "notCropped") {
-      setPictureTrouble(strings.propose.notCropped);
-      return;
-    }
-    // The backend measured the crop; the person knows the picture they chose.
+    // The backend measured what went up; the person knows the picture they chose.
     const size = picture?.kind === "framed" ? picture.size : null;
-    const width = size === null ? 0 : (shortOf(size) ?? size.width);
     setPicture(null);
     setPictureTrouble(
       trouble.kind === "tooSmall"
-        ? fill(strings.propose.tooSmall, { width, min: SECTION_PICTURE_MIN.width })
+        ? tooSmallText(size ?? { width: 0, height: 0 })
         : strings.propose.notImage,
     );
   };
@@ -433,7 +427,6 @@ export function SectionEditor(props: SectionEditorProps) {
         return;
       case "tooSmall":
       case "notImage":
-      case "notCropped":
         refusePicture(trouble);
         return;
       case "tooMany":
@@ -452,7 +445,8 @@ export function SectionEditor(props: SectionEditorProps) {
     }
   };
 
-  const sendNow = (pictureId: string | null): Promise<SectionStats> => {
+  /** placed: where a new picture is looked at, as it was placed in the frame (Proxy #268). */
+  const sendNow = (pictureId: string | null, placed: CoverFocus | null): Promise<SectionStats> => {
     switch (props.mode) {
       case "propose":
         return props.send({ name: tidy, icon, pictureId: pictureId ?? "", fileUnder });
@@ -463,12 +457,14 @@ export function SectionEditor(props: SectionEditorProps) {
           icon,
           ...(Object.keys(translated).length > 0 ? { names: translated } : {}),
           ...(pictureId === null ? {} : { pictureId }),
+          ...(pictureId !== null && placed !== null ? { pictureFocus: placed } : {}),
         });
       }
       case "edit":
         return props.send({
           ...changes,
           ...(pictureId === null ? {} : { pictureId }),
+          ...(pictureId !== null && placed !== null ? { pictureFocus: placed } : {}),
           ...(refocused && pictureId === null ? { pictureFocus: focus } : {}),
         });
     }
@@ -507,12 +503,17 @@ export function SectionEditor(props: SectionEditorProps) {
 
     async function work(): Promise<void> {
       let pictureId: string | null = null;
+      let placed: CoverFocus | null = null;
       if (picture?.kind === "framed" && picture.size !== null) {
         try {
           const drawn = image.current;
           if (drawn === null) throw new Error("no picture");
+          // Any shape goes (Proxy #268): the whole picture, looked at where it was
+          // placed. A proposal takes no focus, so it sends the part it framed.
           const stage = { picture: picture.size, aspect: SECTION_ASPECT };
-          bytes = await deps.crop(drawn, cropOf(picture.framing, stage));
+          const part = mode === "propose" ? cropOf(picture.framing, stage) : wholeOf(picture.size);
+          placed = mode === "propose" ? null : placedFocusOf(picture.framing, picture.size);
+          bytes = await deps.crop(drawn, part);
         } catch {
           // A picture the page may not draw cannot be anybody's tile.
           if (!heard()) return;
@@ -546,7 +547,7 @@ export function SectionEditor(props: SectionEditorProps) {
         pictureId = (await deps.upload(bytes)).pictureId;
       }
       if (!heard()) return;
-      const saved = await sendNow(pictureId);
+      const saved = await sendNow(pictureId, placed);
       if (mode === "propose") forgetProposal(deps.keep);
       attempt.current++;
       onDone(saved);
@@ -596,6 +597,7 @@ export function SectionEditor(props: SectionEditorProps) {
       icon={icon}
       image={image}
       editing={mode === "edit"}
+      focus={focus}
     />
   );
 

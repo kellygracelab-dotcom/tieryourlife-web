@@ -1371,7 +1371,8 @@ const ja: Translation = {
       topicHeader: "トピックページ",
       pictureSaved: "画像を保存しました",
       pictureFailed: "画像を保存できませんでした。もう一度お試しください。",
-      pictureTooSmall: "この画像は幅{width}pxです。幅{min}px以上の画像を選んでください。",
+      pictureTooSmall:
+        "この画像は{width} × {height}pxです。{minWidth} × {minHeight}px以上の画像を選んでください。",
       pictureNotImage: "このページでは画像として読み込めません。",
       sectionsOwnerOnly: "セクションの画像を変更できるのはオーナーだけです。",
       // List stats (BRIEF v2, section 4).
@@ -1591,7 +1592,7 @@ const ja: Translation = {
     intro:
       "提案はすべてモデレーターが確認します。それまで、リストは下で選ぶセクションに置かれます。",
     addPicture: "画像を追加",
-    pictureHint: "幅{min}px以上。16:10に切り抜きます。",
+    pictureHint: "{width} × {height}px以上。形は自由です。",
     choosePicture: "画像を選ぶ",
     frame: "タイル内で動かしたり拡大したりできる画像",
     frameHelp:
@@ -1613,9 +1614,9 @@ const ja: Translation = {
     propose: "提案する",
     sending: "提案を送信しています…",
     failed: "提案を送信できませんでした。何も失われていません。もう一度お試しください。",
-    tooSmall: "この画像の幅は{width}pxです。幅{min}px以上の画像を使ってください。",
+    tooSmall:
+      "この画像は{width} × {height}pxです。{minWidth} × {minHeight}px以上の画像を使ってください。",
     notImage: "この画像は使えません。別の画像を選んでください。",
-    notCropped: "画像は16:10に切り抜く必要があります。調整してもう一度お試しください。",
     banned: "現在、セクションを提案できません。",
     bannedUntil: "{date}までセクションを提案できません。",
     badFileUnder: "そのセクションではリストを待機させられません。別のセクションを選んでください。",
@@ -1995,7 +1996,7 @@ const ja: Translation = {
     asSection: "トピックではなく別のセクションとして提案",
     topicNote: "モデレーターが確認します。それまでリストはこのラベル付きで{section}に置かれます。",
     sectionNote:
-      "セクションにはアイコンと、幅960px以上の16:10の画像が必要です。次の画面で追加します。モデレーターが決めるまで、リストは{section}に置かれます。",
+      "セクションにはアイコンと、960 × 600px以上の画像が必要です。次の画面で追加します。モデレーターが決めるまで、リストは{section}に置かれます。",
     how: "あなたの名前でコミュニティに表示されます。リンクを知っている人なら誰でも並べられます。このリストは引き続き編集できます。",
     cancel: "キャンセル",
     continue: "次へ",

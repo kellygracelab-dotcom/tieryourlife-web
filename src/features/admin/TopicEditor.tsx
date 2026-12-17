@@ -6,9 +6,8 @@ import { creditAsAttribution, type EditorCredit } from "../../api/pictureAttribu
 import { topicCreditOf, type Topic } from "../../api/sections";
 import { fieldsOf } from "../../lib/editorCredit";
 import { sameFocus, type CoverFocus } from "../../lib/coverFocus";
-import { cropOf } from "../../lib/framing";
 import { directionOf, LOCALE_NAMES } from "../../lib/locale";
-import { SECTION_PICTURE_MIN } from "../../lib/pictures";
+import { wholeOf } from "../../lib/pictures";
 import { useWidthClass } from "../../lib/useWidthClass";
 import { fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
@@ -23,14 +22,13 @@ import { changedNames, newNames, sameCredit, topicNamesOf, TOPIC_LOCALES } from 
 import { editorDeps, type EditorDeps } from "../sections/editorDeps";
 import { pictureFocusOf, servedPicture, topicPicture, type Section } from "../sections/model";
 import { TOPIC_NAME } from "../boards/model";
-import { PictureField, type PictureValue } from "../sections/PictureField";
 import {
-  SECTION_ASPECT,
-  shortOf,
-  tidySectionName,
-  troubleOf,
-  type Trouble,
-} from "../sections/proposal";
+  PictureField,
+  placedFocusOf,
+  tooSmallText,
+  type PictureValue,
+} from "../sections/PictureField";
+import { tidySectionName, troubleOf, type Trouble } from "../sections/proposal";
 import "../sections/proposal.css";
 
 /**
@@ -55,7 +53,8 @@ export type TopicEditorProps = Common &
 
 /**
  * New topic and Edit topic (docs/design-spec-walk-3.md, E1): a dialog 560
- * wide with the same drop zone and 16:10 crop as Propose a section, the
+ * wide with the same drop zone and tile frame as Propose a section (the
+ * picture goes up whole, any shape, looked at where it was placed), the
  * label previewed bottom-left, and Remove picture under it, after which the
  * topic wears its section's colours again. The whole screen below 600.
  */
@@ -125,21 +124,17 @@ export function TopicEditor(props: TopicEditorProps) {
   useModal(box, close);
 
   const refusePicture = (trouble: Trouble) => {
-    if (trouble.kind === "notCropped") {
-      setPictureTrouble(strings.propose.notCropped);
-      return;
-    }
     const size = picture?.kind === "framed" ? picture.size : null;
-    const width = size === null ? 0 : (shortOf(size) ?? size.width);
     setPicture(start.picture);
     setPictureTrouble(
       trouble.kind === "tooSmall"
-        ? fill(strings.propose.tooSmall, { width, min: SECTION_PICTURE_MIN.width })
+        ? tooSmallText(size ?? { width: 0, height: 0 })
         : strings.propose.notImage,
     );
   };
 
-  const sendNow = (pictureId: string | null): Promise<Topic> => {
+  /** placed: where a new picture is looked at, as it was placed in the frame (Proxy #268). */
+  const sendNow = (pictureId: string | null, placed: CoverFocus | null): Promise<Topic> => {
     if (props.mode === "create") {
       const all = newNames(names);
       return props.send({
@@ -148,6 +143,7 @@ export function TopicEditor(props: TopicEditorProps) {
         ...(all === null ? {} : { names: all }),
         ...(pictureId === null ? {} : { pictureId }),
         ...(pictureId !== null && credit !== null ? { pictureAttribution: credit } : {}),
+        ...(pictureId !== null && placed !== null ? { pictureFocus: placed } : {}),
       });
     }
     // The credit goes with a new picture, or alone when it was changed on the picture the topic keeps.
@@ -160,7 +156,11 @@ export function TopicEditor(props: TopicEditorProps) {
       ...(translated === null ? {} : { names: translated }),
       ...(pictureId !== null ? { pictureId } : removed ? { pictureId: null } : {}),
       ...withCredit,
-      ...(refocused ? { pictureFocus: focus } : {}),
+      ...(pictureId !== null && placed !== null
+        ? { pictureFocus: placed }
+        : refocused
+          ? { pictureFocus: focus }
+          : {}),
     });
   };
 
@@ -201,15 +201,15 @@ export function TopicEditor(props: TopicEditorProps) {
     setCreditTrouble(null);
     try {
       let pictureId: string | null = null;
+      let placed: CoverFocus | null = null;
       if (picture?.kind === "framed" && picture.size !== null) {
         let bytes: Blob;
         try {
           const drawn = image.current;
           if (drawn === null) throw new Error("no picture");
-          bytes = await deps.crop(
-            drawn,
-            cropOf(picture.framing, { picture: picture.size, aspect: SECTION_ASPECT }),
-          );
+          // Any shape goes (Proxy #268): the whole picture, looked at where it was placed.
+          bytes = await deps.crop(drawn, wholeOf(picture.size));
+          placed = placedFocusOf(picture.framing, picture.size);
         } catch {
           setSending(false);
           refusePicture({ kind: "notImage" });
@@ -217,7 +217,7 @@ export function TopicEditor(props: TopicEditorProps) {
         }
         pictureId = (await deps.upload(bytes)).pictureId;
       }
-      onDone(await sendNow(pictureId));
+      onDone(await sendNow(pictureId, placed));
     } catch (reason: unknown) {
       setSending(false);
       const error = errorOf(reason);
@@ -229,7 +229,6 @@ export function TopicEditor(props: TopicEditorProps) {
           return;
         case "tooSmall":
         case "notImage":
-        case "notCropped":
           refusePicture(trouble);
           return;
         default:
@@ -307,6 +306,7 @@ export function TopicEditor(props: TopicEditorProps) {
               icon={section.icon}
               image={image}
               editing={mode === "edit"}
+              focus={focus}
               thumbs={false}
             />
             {picture?.kind === "kept" && (

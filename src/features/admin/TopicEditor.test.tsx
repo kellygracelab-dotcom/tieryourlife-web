@@ -108,7 +108,7 @@ function edit(
 const nameField = () => screen.getByRole("textbox", { name: "Name" });
 
 describe("TopicEditor", () => {
-  it("makes a topic with a picture cropped to 16:10 and uploaded first", async () => {
+  it("makes a topic with its whole picture, uploaded first (any shape, Proxy #268)", async () => {
     const { deps, send, onDone } = create();
     expect(screen.getByRole("dialog", { name: "New topic" })).toHaveClass("section-editor--dialog");
     expect(screen.queryByText("How it looks on the home page")).toBeNull();
@@ -118,10 +118,39 @@ describe("TopicEditor", () => {
     await userEvent.type(nameField(), "Soulslikes");
     expect(document.querySelector(".crop__label")).toHaveTextContent("Soulslikes");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
-    expect(deps.crop).toHaveBeenCalled();
+    // The whole picture goes up, not a 16:10 part of it.
+    expect(deps.crop).toHaveBeenCalledWith(expect.anything(), {
+      left: 0,
+      top: 0,
+      width: 2000,
+      height: 1250,
+    });
     expect(deps.upload).toHaveBeenCalled();
     expect(send).toHaveBeenCalledWith({ name: "Soulslikes", section: "games", pictureId: "pic-1" });
     expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ name: "Soulslikes" }));
+  });
+
+  it.each([
+    ["4:3", 1600, 1200],
+    ["3:1", 3000, 1000],
+  ])("takes a %s picture whole, looked at where it was placed in the tile", async (_, w, h) => {
+    const { deps, send } = create();
+    pick(w, h);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(nameField(), "Soulslikes");
+    const frame = screen.getByRole("application", { name: /picture/i });
+    frame.focus();
+    // A 4:3 picture moves up and down in the 16:10 tile, a 3:1 one sideways.
+    await userEvent.keyboard("{ArrowLeft}{ArrowUp}");
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(deps.crop).toHaveBeenCalledWith(expect.anything(), {
+      left: 0,
+      top: 0,
+      width: w,
+      height: h,
+    });
+    const draft = send.mock.calls[0]![0];
+    expect(draft).toMatchObject({ pictureId: "pic-1", pictureFocus: { zoom: 1 } });
   });
 
   it("takes a name of up to forty characters, as the backend and the app do", async () => {
@@ -149,6 +178,18 @@ describe("TopicEditor", () => {
     expect(screen.queryByRole("button", { name: "Remove picture" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(send).toHaveBeenCalledWith({ pictureId: null });
+  });
+
+  it("shows a kept picture of any shape where its focus says (Proxy #268)", () => {
+    edit(
+      topic({
+        pictureUrl: "https://pictures.test/indies.webp",
+        pictureFocus: { x: 0.5, y: 0.2, zoom: 1 },
+      }),
+    );
+    expect(document.querySelector<HTMLImageElement>(".crop img")!.style.objectPosition).toBe(
+      "50% 20%",
+    );
   });
 
   // Cover focus (15.11.2026): which part of the kept picture a topic shows.
@@ -187,9 +228,6 @@ describe("TopicEditor", () => {
     const send = vi
       .fn<(draft: TopicDraft) => Promise<Topic>>()
       .mockRejectedValueOnce(
-        new ApiFailure({ kind: "invalid", detail: null, code: "BAD_PICTURE", why: "not_16_10" }),
-      )
-      .mockRejectedValueOnce(
         new ApiFailure({ kind: "invalid", detail: null, code: "BAD_PICTURE", why: "too_small" }),
       );
     create(send);
@@ -197,21 +235,18 @@ describe("TopicEditor", () => {
     await userEvent.type(nameField(), "Soulslikes");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The picture has to be cropped to 16:10. Adjust it and try again.",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This picture is 2,000 px wide. Use one at least 960 px wide.",
+      "This picture is 2,000 × 1,250 px. Use one at least 960 × 600 px.",
     );
     expect(screen.getByRole("button", { name: /Add a picture/ })).toBeInTheDocument();
   });
 
-  it("refuses a picture too small before it goes anywhere", () => {
-    create();
-    pick(720, 450);
+  it("refuses a picture under 960 × 600 before it goes anywhere, by its size", () => {
+    const { deps } = create();
+    pick(900, 700);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "This picture is 720 px wide. Use one at least 960 px wide.",
+      "This picture is 900 × 700 px. Use one at least 960 × 600 px.",
     );
+    expect(deps.upload).not.toHaveBeenCalled();
   });
 
   it("says a taken name under the name, in this section's words", async () => {

@@ -2,12 +2,13 @@ import type { SectionChanges } from "../../api/admin";
 import type { ApiError } from "../../api/errors";
 import type { SectionStats } from "../../api/sections";
 import { CATEGORIES, isCategory } from "../../api/types";
-import type { Size } from "../../lib/framing";
-import { SECTION_PICTURE_MIN } from "../../lib/pictures";
 import type { KeyValueStore } from "../../lib/storage";
 import { isSectionIcon, OTHER, type Section, type SectionIcon } from "./model";
 
-/** A section's picture is a 16:10 tile, on the phone and here. */
+/**
+ * A section's tile is 16:10, on the phone and here: the frame a picture is
+ * placed in. The picture itself may be any shape (Proxy #268).
+ */
 export const SECTION_ASPECT = 16 / 10;
 /** The backend's bounds for a name, counted in characters. */
 export const SECTION_NAME_MIN = 1;
@@ -71,20 +72,6 @@ export function fileUnderChoices(sections: readonly Section[]): Section[] {
     );
 }
 
-/**
- * The width a picture is named by when it is too small to be a section's, or
- * null when it will do: it must give a 16:10 crop of at least 960 × 600.
- * Usually the width is what falls short; a long, low panorama is named by the
- * width its 16:10 crop would have.
- */
-export function shortOf(size: Size): number | null {
-  if (size.width < SECTION_PICTURE_MIN.width) return size.width;
-  if (size.height < SECTION_PICTURE_MIN.height) {
-    return Math.floor(size.height * SECTION_ASPECT);
-  }
-  return null;
-}
-
 /** What a refusal means to the form, by where it is shown. */
 export type Trouble =
   | { kind: "nameTaken"; id: string | null }
@@ -92,7 +79,6 @@ export type Trouble =
   | { kind: "badName"; field?: string }
   | { kind: "tooSmall" }
   | { kind: "notImage" }
-  | { kind: "notCropped" }
   | { kind: "tooMany" }
   | { kind: "tooManyToday" }
   | { kind: "banned"; until: number | null }
@@ -127,7 +113,6 @@ export function troubleOf(error: ApiError): Trouble {
       return { kind: "badIcon" };
     case "BAD_PICTURE":
       if (error.why === "too_small") return { kind: "tooSmall" };
-      if (error.why === "not_16_10") return { kind: "notCropped" };
       if (error.why === "not_image") return { kind: "notImage" };
       return { kind: "failed" };
     default:
