@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import type { FoundPicture } from "../../api/pictures";
-import { CENTRE, frameOf, sameFocus, type CoverFocus } from "../../lib/coverFocus";
+import { CENTRE, defaultFocusOf, frameOf, sameFocus, type CoverFocus } from "../../lib/coverFocus";
+import { tooSmallText } from "../sections/PictureField";
 import type { PixelRect, Size } from "../../lib/framing";
-import { SECTION_PICTURE_MIN, tooSmallForSection, wholeOf } from "../../lib/pictures";
+import { tooSmallForSection, wholeOf } from "../../lib/pictures";
 import { useWidthClass } from "../../lib/useWidthClass";
 import { fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
@@ -87,14 +88,8 @@ export async function readiedFrom(
 ): Promise<{ bytes: Blob; url: string } | { refused: string }> {
   const size = { width: image.naturalWidth, height: image.naturalHeight };
   if (tooSmallForSection(size)) {
-    return {
-      refused: fill(words().pictureTooSmall, {
-        width: size.width,
-        height: size.height,
-        minWidth: SECTION_PICTURE_MIN.width,
-        minHeight: SECTION_PICTURE_MIN.height,
-      }),
-    };
+    // Told as the proposal form tells it (Coordinator 18.12).
+    return { refused: tooSmallText(size) };
   }
   try {
     const bytes = await crop(image, wholeOf(size));
@@ -161,7 +156,9 @@ export function PictureDialog({
   }, [shown]);
 
   const changed = shown.kind === "new" || !sameFocus(focus, startFocus);
-  const point = focus ?? CENTRE;
+  // A kept picture without a focus is drawn as its shape has it, so the point stands where
+  // the frame and the previews are; a new one starts in the middle and keeps it (Android #564).
+  const point = focus ?? (size === null ? CENTRE : defaultFocusOf(size));
   // Every place's part of the picture: the chosen one framed, the others dashed (Designer 17.12).
   const cuts = size === null ? [] : places.map((place) => frameOf(size, place.aspect, point));
 
@@ -174,7 +171,7 @@ export function PictureDialog({
     }
     setSize(null);
     setShown({ kind: "new", url: made.url, bytes: made.bytes, link });
-    setFocus(null);
+    setFocus(CENTRE);
     setFinding(null);
   };
 

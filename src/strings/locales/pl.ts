@@ -1512,8 +1512,6 @@ const pl: Translation = {
       topicHeader: "Strona tematu",
       pictureSaved: "Obraz zapisany",
       pictureFailed: "Obraz nie został zapisany. Spróbuj ponownie.",
-      pictureTooSmall:
-        "Ten obraz ma {width} × {height} px. Wybierz taki, który ma co najmniej {minWidth} × {minHeight} px.",
       pictureNotImage: "Ta strona nie może odczytać tego jako obrazu.",
       sectionsOwnerOnly: "Tylko właściciel zmienia obrazy działów.",
       // List stats (BRIEF v2, section 4).

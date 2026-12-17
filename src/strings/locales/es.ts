@@ -1435,8 +1435,6 @@ const es: Translation = {
       topicHeader: "Página del tema",
       pictureSaved: "Imagen guardada",
       pictureFailed: "No se guardó la imagen. Inténtalo de nuevo.",
-      pictureTooSmall:
-        "Esta imagen mide {width} × {height} px. Elige una de al menos {minWidth} × {minHeight} px.",
       pictureNotImage: "Esta página no puede leer eso como imagen.",
       sectionsOwnerOnly: "Solo el propietario cambia las imágenes de las secciones.",
       // List stats (BRIEF v2, section 4).

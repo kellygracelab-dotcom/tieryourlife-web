@@ -32,10 +32,10 @@ describe("the picture window's picture", () => {
   it("refuses one under 960 × 600 by its size, before anything is drawn", async () => {
     const crop = vi.fn(async () => new Blob());
     await expect(readiedFrom(loaded(900, 700), crop)).resolves.toEqual({
-      refused: "This picture is 900 × 700 px. Choose one at least 960 × 600 px.",
+      refused: "This picture is 900 × 700 px. Use one at least 960 × 600 px.",
     });
     await expect(readiedFrom(loaded(3000, 500), crop)).resolves.toEqual({
-      refused: "This picture is 3,000 × 500 px. Choose one at least 960 × 600 px.",
+      refused: "This picture is 3,000 × 500 px. Use one at least 960 × 600 px.",
     });
     expect(crop).not.toHaveBeenCalled();
   });

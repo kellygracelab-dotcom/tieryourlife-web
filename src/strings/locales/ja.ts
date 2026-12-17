@@ -1371,8 +1371,6 @@ const ja: Translation = {
       topicHeader: "トピックページ",
       pictureSaved: "画像を保存しました",
       pictureFailed: "画像を保存できませんでした。もう一度お試しください。",
-      pictureTooSmall:
-        "この画像は{width} × {height}pxです。{minWidth} × {minHeight}px以上の画像を選んでください。",
       pictureNotImage: "このページでは画像として読み込めません。",
       sectionsOwnerOnly: "セクションの画像を変更できるのはオーナーだけです。",
       // List stats (BRIEF v2, section 4).
