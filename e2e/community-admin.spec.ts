@@ -294,6 +294,53 @@ test.describe("Community: Top of feed", () => {
     expect(week).toBeGreaterThan(6.9 * DAY);
   });
 
+  test("after a reload a marked list's menu takes the mark off, Popular is the score's order, and a House list has no Staff pick", async ({
+    page,
+    isMobile,
+  }) => {
+    await refuseTheRest(page);
+    await signIn(page);
+    await staff(page, "owner");
+    const top = await topOfFeed(page);
+    // Ramen was made a Staff pick before the page was opened; Pizza styles is the house's,
+    // anonymous with no author, as the Proxy gives a house list (QA 17.12, D2 and D3).
+    const house = { ...summary("styles", "Pizza styles"), authorUid: undefined, anonymous: true };
+    const sorts: (string | null)[] = [];
+    await page.route(
+      (url) => url.pathname.endsWith("/lists"),
+      (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get("fresh") === "1") return route.fallback();
+        sorts.push(url.searchParams.get("sort"));
+        return json(route, {
+          lists: [{ ...ramen, staffPick: true }, house, ...POPULAR.slice(1)],
+          nextCursor: null,
+        });
+      },
+    );
+    await drawnWidth(page, isMobile);
+    await page.goto("/admin/community");
+    await page.reload();
+
+    const popular = page.getByRole("region", { name: /Popular starts with/ });
+    await popular.getByLabel("What to do with Ramen spots").click();
+    await page.getByRole("button", { name: "Remove Staff pick" }).click();
+    await expect(page.locator(".snackbar")).toContainText(
+      "“Ramen spots” is no longer a Staff pick",
+    );
+    expect(top.sent).toEqual([{ id: "ramen", body: { staffPick: false } }]);
+    await page.locator(".snackbar").getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => top.sent.at(-1)).toEqual({ id: "ramen", body: { staffPick: true } });
+
+    // Popular is asked as the home page asks it, by the daily score (QA 17.12, D1).
+    expect(sorts.length).toBeGreaterThan(0);
+    expect(new Set(sorts)).toEqual(new Set(["popular"]));
+
+    await popular.getByLabel("What to do with Pizza styles").click();
+    await expect(page.getByRole("button", { name: "Keep off the home page" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Staff pick/ })).toHaveCount(0);
+  });
+
   test("a moderator sees Community but not Featured, and is never refused for asking", async ({
     page,
   }) => {
@@ -352,7 +399,7 @@ async function listStats(page: Page) {
       ...figures(210, 31, { placeChange: "new" }),
     },
     {
-      ...row("tacos", "Street tacos", { popularScore: 12, popularPlace: 31 }),
+      ...row("tacos", "Street tacos", { offHome: true, popularScore: 12, popularPlace: 31 }),
       ...figures(14, 0, { previous: null, placeChange: 0 }),
     },
   ];
@@ -433,6 +480,32 @@ async function listStats(page: Page) {
 }
 
 test.describe("Community: List stats", () => {
+  test("after a reload a list kept off the home page is shown on it again from its menu", async ({
+    page,
+    isMobile,
+  }) => {
+    // A phone's rows carry no menu: it is on the list's page; Top of feed covers the phone.
+    test.skip(isMobile, "the table's menu is the computer's");
+    await refuseTheRest(page);
+    await signIn(page);
+    await staff(page, "owner");
+    await listStats(page);
+    const sent: unknown[] = [];
+    await page.route("**/lists/admin/marks/*", (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      sent.push(body);
+      return json(route, row("tacos", "Street tacos", { offHome: true, ...body }));
+    });
+    await page.goto("/admin/community?tab=stats");
+    await page.reload();
+    await page.getByLabel("What to do with Street tacos").locator("visible=true").first().click();
+    await page.getByRole("button", { name: "Show on the home page" }).click();
+    await expect(page.locator(".snackbar")).toContainText(
+      "“Street tacos” is on the home page again",
+    );
+    expect(sent).toEqual([{ offHome: false }]);
+  });
+
   test("sorts, filters, changes the period and opens a list's page", async ({ page, isMobile }) => {
     await refuseTheRest(page);
     await signIn(page);

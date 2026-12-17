@@ -46,15 +46,15 @@ export function ListMenuItems({
   return (
     <>
       {item(marks.offNew ? words().putBackInNew : words().removeFromNew, () =>
-        actions.flip(list, "new"),
+        actions.flip(list, "new", marks),
       )}
       {item(marks.offHome ? words().showOnHome : words().keepOffHome, () =>
-        actions.flip(list, "home"),
+        actions.flip(list, "home", marks),
       )}
       {!list.house &&
         item(
           marks.staffPick ? words().removeStaffPick : words().makeStaffPick,
-          () => actions.flip(list, "pick"),
+          () => actions.flip(list, "pick", marks),
           "star",
         )}
       {owner && (

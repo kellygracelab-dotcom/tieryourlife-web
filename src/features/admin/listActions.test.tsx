@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedTop, FeedTopChoice } from "../../api/admin";
-import { NO_MARKS, type MarkChange, type StaffListRow } from "../../api/communityAdmin";
+import { NO_MARKS, type MarkChange, type Marks, type StaffListRow } from "../../api/communityAdmin";
 import { ApiFailure } from "../../api/errors";
 import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
 import {
+  houseOf,
   refusalText,
   switchChange,
   UNDO_MS,
@@ -52,7 +53,18 @@ describe("refusalText", () => {
   });
 });
 
-function Harness({ list, deps, owner }: { list: MenuList; deps: ListActionsDeps; owner: boolean }) {
+function Harness({
+  list,
+  deps,
+  owner,
+  came,
+}: {
+  list: MenuList;
+  deps: ListActionsDeps;
+  owner: boolean;
+  /** The marks the list was read with, before anything on the page changed them. */
+  came?: Partial<Marks>;
+}) {
   const [notice, setNotice] = useState<SnackbarNotice | null>(null);
   const actions = useListActions({ notify: setNotice, deps });
   return (
@@ -60,7 +72,7 @@ function Harness({ list, deps, owner }: { list: MenuList; deps: ListActionsDeps;
       <ul>
         <ListMenuItems
           list={list}
-          marks={actions.marksOf(list.id, { house: list.house })}
+          marks={actions.marksOf(list.id, { house: list.house, ...came })}
           actions={actions}
           owner={owner}
         />
@@ -105,6 +117,42 @@ describe("the list menu (BRIEF v2, section 5)", () => {
     expect(
       await screen.findByRole("button", { name: "Show on the home page" }),
     ).toBeInTheDocument();
+  });
+
+  it("takes off a mark the list came with, as its item says (QA 17.12, D3)", async () => {
+    const deps = depsOf();
+    const { unmount } = render(
+      <Harness
+        list={{ id: "p", title: "Best pizza", house: false }}
+        deps={deps}
+        owner
+        came={{ staffPick: true }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Remove Staff pick" }));
+    expect(deps.saveMarks).toHaveBeenCalledWith("p", { staffPick: false });
+    expect(await screen.findByText("“Best pizza” is no longer a Staff pick")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(deps.saveMarks).toHaveBeenLastCalledWith("p", { staffPick: true });
+    unmount();
+    render(
+      <Harness
+        list={{ id: "p", title: "Best pizza", house: false }}
+        deps={deps}
+        owner
+        came={{ offNew: true, offHome: true }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Show on the home page" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Put back in New" }));
+    expect(deps.saveMarks).toHaveBeenLastCalledWith("p", { offNew: false });
+  });
+
+  it("knows a House list by its missing author, as the Proxy sends one (QA 17.12, D2)", () => {
+    expect(houseOf({ anonymous: true })).toBe(true);
+    expect(houseOf({ authorUid: "tyl-editorial" })).toBe(true);
+    expect(houseOf({ authorUid: "u-mia" })).toBe(false);
+    expect(houseOf(null)).toBe(false);
   });
 
   it("has no Staff pick item for a House list, and Pin to top for the owner only", () => {

@@ -66,7 +66,8 @@ export const topOfFeedDeps: TopOfFeedDeps = {
   feedTop: loadFeedTop,
   saveFeedTop,
   fresh: loadFresh,
-  feed: async () => (await loadFeed({})).lists,
+  // Popular as the home page reads it, by the daily score (QA 17.12, D1).
+  feed: async () => (await loadFeed({ sort: "popular" })).lists,
   keptOut: loadKeptOut,
   sections: loadAdminSections,
   search: async (q) => (await loadFeed({ q })).lists,
@@ -540,7 +541,7 @@ export function TopOfFeedTab({
                       <Chip
                         icon="undo"
                         className="community-kept__chip"
-                        onClick={() => actions.flip(list, marks.offHome ? "home" : "new")}
+                        onClick={() => actions.flip(list, marks.offHome ? "home" : "new", marks)}
                       >
                         <span className="visually-hidden">
                           {fill(words().putBackOf, { title: row.title })}:{" "}

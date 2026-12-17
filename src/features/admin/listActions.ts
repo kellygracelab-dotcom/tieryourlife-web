@@ -3,7 +3,7 @@ import type { FeedTop, FeedTopChoice } from "../../api/admin";
 import { NO_MARKS, type MarkChange, type Marks, type StaffListRow } from "../../api/communityAdmin";
 import { errorOf, type ApiError } from "../../api/errors";
 import { loadFeedTop, saveFeedTop, saveListMarks } from "../../lib/api";
-import { isEditorialAuthor } from "../../lib/editorial";
+import { isEditorial } from "../../lib/editorial";
 import { fill, strings } from "../../strings";
 import type { SnackbarNotice } from "../../ui/Snackbar";
 import { DAY_MS, keptChoices, shortDate } from "./feedTop";
@@ -91,9 +91,13 @@ export interface MenuList {
   house: boolean;
 }
 
-/** Whether a summary is the house's, when no marks say so. */
-export const houseOf = (list: { authorUid?: string } | null | undefined): boolean =>
-  list?.authorUid !== undefined && isEditorialAuthor(list.authorUid);
+/**
+ * Whether a summary is the house's, when no marks say so: a house list comes
+ * anonymous, with no author at all (QA 17.12, D2), or under the house's uid.
+ */
+export const houseOf = (
+  list: { authorUid?: string | null; anonymous?: boolean } | null | undefined,
+): boolean => list != null && isEditorial(list);
 
 export interface ListActionsDeps {
   saveMarks: (id: string, change: MarkChange) => Promise<StaffListRow>;
@@ -114,7 +118,12 @@ export interface ListActions {
   marksOf: (id: string, fallback?: Partial<Marks> | null) => Marks;
   /** Marks read with a list (feed-top rows, admin lists, kept-out chips), kept for its menu. */
   remember: (rows: readonly { id: string; marks: Partial<Marks> }[]) => void;
-  flip: (list: MenuList, which: MarkSwitch) => void;
+  /**
+   * Turn a switch from the marks the menu shows: the item's words and what it
+   * sends come from the same marks, so a list marked before the page loaded is
+   * switched back, not marked again (QA 17.12, D3).
+   */
+  flip: (list: MenuList, which: MarkSwitch, shown: Marks) => void;
   /** Pin to top: Featured for a week, at the end of the owner's choice. */
   pin: (list: MenuList) => void;
   busy: ReadonlySet<string>;
@@ -181,9 +190,9 @@ export function useListActions({
 
   const refused = (reason: unknown) => notify({ text: refusalText(errorOf(reason)) });
 
-  const flip = (list: MenuList, which: MarkSwitch) => {
+  const flip = (list: MenuList, which: MarkSwitch, shown: Marks) => {
     if (busy.has(list.id)) return;
-    const before = marksOf(list.id, { house: list.house });
+    const before = known[list.id] ?? shown;
     const { change, undo } = switchChange(before, which);
     send(list.id, change).then(
       () =>
