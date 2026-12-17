@@ -50,10 +50,11 @@ export const PANES = [
   // Updates held for staff beside them (Danylo, 29.11.2026).
   "updates",
   "reports",
+  // Community in place of Feed top: the top of the feed, pictures and list figures, for staff
+  // (Designer's BRIEF v2, 17.12.2026; Featured and section pictures stay the owner's inside it).
+  "community",
   "proposals",
   "sections",
-  // The owner's top of the feed (Designer's brief, 11.12.2026: sixth, the owner's alone).
-  "feed-top",
   "topics",
   "lists",
   "house",
@@ -66,7 +67,7 @@ export type Pane = (typeof PANES)[number];
 
 // Statistics is the owner's alone (Marketing's proposal, section 3); the
 // empty searches it took in went with it, out of moderators' reach.
-const OWNER_ONLY: readonly Pane[] = ["feed-top", "statistics", "moderators", "notifications"];
+const OWNER_ONLY: readonly Pane[] = ["statistics", "moderators", "notifications"];
 
 export const panesFor = (role: AdminRole): Pane[] =>
   PANES.filter((pane) => role === "owner" || !OWNER_ONLY.includes(pane));

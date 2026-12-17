@@ -40,6 +40,7 @@ const waiting = (id: string, extra: Partial<ApprovalList> = {}): ApprovalList =>
 
 const load = vi.fn<LoadApprovals>();
 const approve = vi.fn<Approve>();
+const approveOffHome = vi.fn<Approve>();
 const remove = vi.fn<Remove>();
 
 const open = () =>
@@ -52,7 +53,12 @@ const open = () =>
         refresh: () => undefined,
       }}
     >
-      <ApprovalsPane load={load} approve={approve} remove={remove} />
+      <ApprovalsPane
+        load={load}
+        approve={approve}
+        approveOffHome={approveOffHome}
+        remove={remove}
+      />
     </SessionContext.Provider>,
   );
 
@@ -62,6 +68,7 @@ const cards = () =>
 beforeEach(() => {
   load.mockReset();
   approve.mockReset();
+  approveOffHome.mockReset();
   remove.mockReset();
 });
 
@@ -149,5 +156,48 @@ describe("ApprovalsPane: new lists waiting before the feed (Danylo, 26.11)", () 
     expect(await screen.findByText("Couldn’t load the lists waiting.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("1 list waiting")).toBeInTheDocument();
+  });
+
+  describe("Approve, not for the home page, and the hint (Designer's BRIEF v2, section 6)", () => {
+    it("offers Remove, then Approve, not for the home page, then Approve, in that order", async () => {
+      load.mockResolvedValue({ lists: [waiting("a")] });
+      open();
+      await screen.findByText("1 list waiting");
+      const names = within(cards()[0]!)
+        .getAllByRole("button")
+        .map((button) => button.textContent?.replace("check", "").trim());
+      expect(names).toEqual(["Remove", "Approve, not for the home page", "Approve"]);
+    });
+
+    it("approves a list and keeps it off the home page in one press", async () => {
+      load.mockResolvedValue({ lists: [waiting("a"), waiting("b")] });
+      approveOffHome.mockResolvedValue();
+      open();
+      await screen.findByText("2 lists waiting");
+      await userEvent.click(
+        within(cards()[0]!).getByRole("button", { name: "Approve, not for the home page" }),
+      );
+      expect(approveOffHome).toHaveBeenCalledWith("a");
+      expect(approve).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText("Approved. It’s in its section, off the home page."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("1 list waiting")).toBeInTheDocument();
+    });
+
+    it("puts the hint beside the title, and nothing for a list without one", async () => {
+      load.mockResolvedValue({
+        lists: [waiting("a", { hint: { topic: "alcohol", word: "vodka" } }), waiting("b")],
+      });
+      open();
+      await screen.findByText("2 lists waiting");
+      const [first, second] = cards();
+      const chip = within(first!).getByText("Alcohol?");
+      expect(chip).toHaveAttribute(
+        "title",
+        "The word “vodka” is in this list. Only a hint: you decide.",
+      );
+      expect(within(second!).queryByText(/\?$/)).toBeNull();
+    });
   });
 });

@@ -28,6 +28,16 @@ import type {
   TopicDraft,
 } from "../api/admin";
 import * as boards from "../api/boards";
+import * as communityAdmin from "../api/communityAdmin";
+import type {
+  ListStats,
+  ListStatsQuery,
+  MarkChange,
+  OneListStats,
+  PictureLook,
+  StaffListRow,
+  StatsWindow,
+} from "../api/communityAdmin";
 import * as push from "../api/push";
 import type {
   PushAudience,
@@ -575,7 +585,8 @@ export const loadAdminCounts = (): Promise<AdminCounts> => admin.loadAdminCounts
 
 export const loadApprovals = (): Promise<{ lists: ApprovalList[] }> => admin.loadApprovals(api);
 
-export const approveList = (id: string): Promise<void> => changing(id, admin.approveList(api, id));
+export const approveList = (id: string, options: { offHome?: boolean } = {}): Promise<void> =>
+  changing(id, admin.approveList(api, id, options));
 
 export const loadHeldUpdates = (): Promise<{ updates: HeldUpdate[] }> => admin.loadHeldUpdates(api);
 
@@ -600,9 +611,25 @@ export const loadFeedTop = (): Promise<FeedTop> => admin.loadFeedTop(api);
 export const saveFeedTop = (lists: readonly FeedTopChoice[]): Promise<FeedTop> =>
   admin.saveFeedTop(api, lists);
 
+/** The admin's Community tab (CONTRACT, The Community tab, 17.12.2026): a list's marks. */
+export const saveListMarks = (id: string, change: MarkChange): Promise<StaffListRow> =>
+  communityAdmin.saveMarks(api, id, change);
+
+export const loadKeptOut = (): Promise<StaffListRow[]> => communityAdmin.loadKeptOut(api);
+
+export const loadListStats = (query: ListStatsQuery): Promise<ListStats> =>
+  communityAdmin.loadListStats(api, query);
+
+export const loadOneListStats = (id: string, window: StatsWindow): Promise<OneListStats> =>
+  communityAdmin.loadOneListStats(api, id, window);
+
+export const checkPictures = (urls: readonly string[]): Promise<Map<string, PictureLook | null>> =>
+  communityAdmin.checkPictures(api, urls);
+
 export const loadHouseLists = (
   after: string | null = null,
-): Promise<{ lists: ListSummary[]; nextCursor: string | null }> => admin.loadHouseLists(api, after);
+): Promise<{ lists: admin.HouseList[]; nextCursor: string | null }> =>
+  admin.loadHouseLists(api, after);
 
 export const publishAsHouse = (request: PublishRequest): Promise<HouseAnswer> =>
   admin.publishAsHouse(api, request);

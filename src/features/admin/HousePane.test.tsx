@@ -704,3 +704,15 @@ describe("HousePane: made and changed on a board", () => {
     );
   });
 });
+
+describe("HousePane: the shelf a house list stands on (Designer's BRIEF v2, section 7)", () => {
+  it("shows it, and nothing for a list on no shelf", async () => {
+    deps.load = vi.fn(async () => ({
+      lists: [{ ...house("l1", "Best ramen"), houseShelf: 2 }, house("l2", "Soups")],
+      nextCursor: null,
+    }));
+    open();
+    expect(within(await row("Best ramen")).getByText(/^shelf 2 · /)).toBeInTheDocument();
+    expect(within(await row("Soups")).queryByText(/shelf/)).toBeNull();
+  });
+});

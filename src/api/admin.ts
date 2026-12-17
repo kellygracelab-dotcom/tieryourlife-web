@@ -1,3 +1,4 @@
+import { hintOf, marksOf, type ApprovalHint, type Marks } from "./communityAdmin";
 import type { CoverFocus } from "./coverFocus";
 import { errorOf } from "./errors";
 import type { ApiClient } from "./client";
@@ -370,11 +371,21 @@ export interface ApprovalList extends ListSummary {
   underReview: boolean;
   /** Null on a list without its author's name, for anybody but the owner. */
   publishedBy: { uid: string; name: string } | null;
+  /**
+   * The words of an adult topic the server found in it (CONTRACT, The
+   * Community tab, Approval): the «Alcohol?» chip. A hint, never a decision.
+   */
+  hint?: ApprovalHint | null;
+  /** Kept off the home page already. */
+  offHome?: boolean;
 }
 
 /** The lists waiting for approval, the longest waiting first (up to 300). */
-export function loadApprovals(client: ApiClient): Promise<{ lists: ApprovalList[] }> {
-  return client.request<{ lists: ApprovalList[] }>("GET", "/lists/admin/approvals");
+export async function loadApprovals(client: ApiClient): Promise<{ lists: ApprovalList[] }> {
+  const answer = await client.request<{ lists?: ApprovalList[] }>("GET", "/lists/admin/approvals");
+  return {
+    lists: (answer.lists ?? []).map((list) => ({ ...list, hint: hintOf(list.hint) })),
+  };
 }
 
 /**
@@ -484,9 +495,20 @@ export function refuseUpdate(
   });
 }
 
-/** Lets a waiting list into the feed; a list that waits no more is fine too. */
-export function approveList(client: ApiClient, id: string): Promise<void> {
-  return client.request<void>("POST", `/lists/${encodeURIComponent(id)}/approve`);
+/**
+ * Lets a waiting list into the feed; a list that waits no more is fine too.
+ * With `offHome`, «Approve, not for the home page»: approved and kept off the
+ * home page in one call (CONTRACT, The Community tab, Approval).
+ */
+export function approveList(
+  client: ApiClient,
+  id: string,
+  options: { offHome?: boolean } = {},
+): Promise<void> {
+  const path = `/lists/${encodeURIComponent(id)}/approve`;
+  return options.offHome === true
+    ? client.request<void>("POST", path, { body: { offHome: true } })
+    : client.request<void>("POST", path);
 }
 
 /**
@@ -500,6 +522,8 @@ export interface AdminList extends ListSummary {
   publishedBy: { uid: string; name: string } | null;
   proposedSection?: string | null;
   proposedSectionName?: string | null;
+  /** What staff decided about it, for the list menu (CONTRACT, The Community tab, Marks). */
+  marks?: Marks;
 }
 
 /**
@@ -559,6 +583,8 @@ export interface FeedTopEntry extends FeedTopChoice {
   active: boolean;
   shown: boolean;
   list: ListSummary | null;
+  /** The list's marks, for its menu; absent from a server before 17.12.2026. */
+  marks?: Marks;
 }
 
 export interface FeedTop {
@@ -576,6 +602,7 @@ const entryOf = (raw: Partial<FeedTopEntry>): FeedTopEntry | null =>
         active: raw.active !== false,
         shown: raw.shown !== false,
         list: raw.list === null || raw.list === undefined ? null : summaryOf(raw.list),
+        ...(raw.marks === undefined ? {} : { marks: marksOf(raw.marks) }),
       }
     : null;
 
@@ -669,14 +696,27 @@ export function takeDownHouseList(client: ApiClient, id: string): Promise<void> 
 export async function loadHouseLists(
   client: ApiClient,
   after: string | null = null,
-): Promise<{ lists: ListSummary[]; nextCursor: string | null }> {
-  const page = await client.request<{ lists?: ListSummary[]; nextCursor?: string | null }>(
+): Promise<{ lists: HouseList[]; nextCursor: string | null }> {
+  const page = await client.request<{ lists?: HouseList[]; nextCursor?: string | null }>(
     "GET",
     "/lists/editorial",
     { query: { after: after ?? undefined } },
   );
-  return { lists: (page.lists ?? []).map(summaryOf), nextCursor: page.nextCursor ?? null };
+  return {
+    lists: (page.lists ?? []).map((list) => {
+      const shelf = list.houseShelf;
+      const summary: HouseList = summaryOf(list);
+      // Display only: which shelf of the home page it stands on (CONTRACT, The Community tab).
+      return typeof shelf === "number" && Number.isInteger(shelf) && shelf > 0
+        ? { ...summary, houseShelf: shelf }
+        : summary;
+    }),
+    nextCursor: page.nextCursor ?? null,
+  };
 }
+
+/** A house list as staff read it: the shelf of the home page it stands on, when it has one. */
+export type HouseList = ListSummary & { houseShelf?: number | null };
 
 /** A search that found nothing anywhere, as staff read it: the words, how often, and when last. */
 export interface SearchMiss {

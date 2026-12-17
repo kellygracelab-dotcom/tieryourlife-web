@@ -49,6 +49,7 @@ function open(path = "/admin", account: Session["account"] = member) {
       <RouterProvider router={router} />
     </SessionContext.Provider>,
   );
+  return router;
 }
 
 const panes = () =>
@@ -119,9 +120,9 @@ describe("AdminPage", () => {
       "/admin/approvals",
       "/admin/updates",
       "/admin/reports",
+      "/admin/community",
       "/admin/proposals",
       "/admin/sections",
-      "/admin/feed-top",
       "/admin/topics",
       "/admin/lists",
       "/admin/house",
@@ -194,6 +195,7 @@ describe("AdminPage", () => {
       "/admin/approvals",
       "/admin/updates",
       "/admin/reports",
+      "/admin/community",
       "/admin/proposals",
       "/admin/sections",
       "/admin/topics",
@@ -206,25 +208,28 @@ describe("AdminPage", () => {
     );
   });
 
-  it("opens Feed top to the owner (Designer, 11.12.2026)", async () => {
+  it("opens Community in place of Feed top, and an old Feed top link there (BRIEF v2)", async () => {
     mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "owner", version: 1 });
     mocks.loadFeedTop.mockResolvedValue({ max: 3, lists: [], updatedAtMs: null });
-    open("/admin/feed-top");
-    expect(await screen.findByRole("heading", { level: 2, name: "Feed top" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Feed top" })).toHaveAttribute("aria-current", "page");
+    const router = open("/admin/feed-top");
+    expect(await screen.findByRole("heading", { level: 2, name: "Community" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/community");
+    expect(screen.getByRole("link", { name: "Community" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "Feed top" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Top of feed" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Pictures" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "List stats" })).toBeInTheDocument();
   });
 
-  it("keeps Feed top from a moderator, in the list and at its address", async () => {
+  it("opens Community to a moderator, without asking for Featured", async () => {
     mocks.loadAdminSections.mockResolvedValue({ sections: [], role: "moderator", version: 1 });
-    open("/admin/feed-top");
-    await screen.findByRole("heading", { name: "Admin" });
-    expect(screen.queryByRole("link", { name: "Feed top" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Feed top" })).toBeNull();
+    open("/admin/community");
+    expect(await screen.findByRole("heading", { level: 2, name: "Community" })).toBeInTheDocument();
+    expect(await screen.findByText("Only the owner chooses Featured.")).toBeInTheDocument();
     expect(mocks.loadFeedTop).not.toHaveBeenCalled();
-    expect(screen.getByRole("link", { name: "Awaiting approval" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
   });
 
   it("opens Statistics to the owner, and an old Searches link there", async () => {
@@ -290,6 +295,7 @@ describe("AdminPage", () => {
       "/admin/approvals",
       "/admin/updates",
       "/admin/reports",
+      "/admin/community",
       "/admin/proposals",
       "/admin/sections",
       "/admin/topics",

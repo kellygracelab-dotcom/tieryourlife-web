@@ -57,6 +57,13 @@ export type ApiError =
   /** 409 NOT_SHOWN: that list is not an approved public list, so it cannot be pinned; `id` is the list's. */
   | { kind: "notShown"; id: string | null }
   /**
+   * 409 OFF_HOME: a list kept off the home page can be neither Featured nor a
+   * Staff pick (CONTRACT, The Community tab, 17.12.2026).
+   */
+  | { kind: "offHome" }
+  /** 409 HOUSE_LIST: a house list is never a Staff pick. */
+  | { kind: "houseList" }
+  /**
    * 409 RANK_INSTEAD (CONTRACT K4): the copy is of somebody else's published
    * list and differs from it, so it goes out only as one's ranking of `listId`.
    */
@@ -335,6 +342,8 @@ export function parseApiError(
       if (code === "CURSOR_GONE") return { kind: "cursorGone" };
       if (code === "FEED_TOP_FULL") return { kind: "feedTopFull" };
       if (code === "NOT_SHOWN") return { kind: "notShown", id: stringOrNull(body.detail) };
+      if (code === "OFF_HOME") return { kind: "offHome" };
+      if (code === "HOUSE_LIST") return { kind: "houseList" };
       if (code === "CANNOT_LIKE") return { kind: "cannotLike" };
       if (code === "RANK_INSTEAD") {
         const listId = stringOrNull(body.listId);

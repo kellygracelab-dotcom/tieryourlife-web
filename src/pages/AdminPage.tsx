@@ -2,7 +2,7 @@ import { Link, Navigate, useParams } from "react-router";
 import type { AdminCounts, AdminRole } from "../api/admin";
 import { useSession } from "../app/session";
 import { ApprovalsPane } from "../features/admin/ApprovalsPane";
-import { FeedTopPane } from "../features/admin/FeedTopPane";
+import { CommunityPane } from "../features/admin/CommunityPane";
 import { HousePane } from "../features/admin/HousePane";
 import { ListsPane } from "../features/admin/ListsPane";
 import { ModeratorsPane } from "../features/admin/ModeratorsPane";
@@ -32,7 +32,7 @@ const PANE_LOOK: Record<Pane, { icon: IconName; label: string }> = {
   reports: { icon: "flag", label: strings.admin.reports },
   proposals: { icon: "inbox", label: strings.admin.proposals },
   sections: { icon: "grid_view", label: strings.admin.sections },
-  "feed-top": { icon: "star", label: strings.feedTop.pane },
+  community: { icon: "star", label: strings.admin.community.pane },
   topics: { icon: "label", label: strings.admin.topics },
   lists: { icon: "view_list", label: strings.admin.lists },
   house: { icon: "public", label: strings.admin.house },
@@ -97,8 +97,8 @@ function PaneBody({ pane, adminRole: role }: { pane: Pane; adminRole: AdminRole 
       return <ProposalsPane adminRole={role} />;
     case "sections":
       return <SectionsPane adminRole={role} />;
-    case "feed-top":
-      return <FeedTopPane />;
+    case "community":
+      return <CommunityPane adminRole={role} />;
     case "topics":
       return <TopicsPane adminRole={role} />;
     case "lists":
@@ -147,6 +147,8 @@ export function AdminPage() {
 
   // Searches became a block of Statistics: an old link opens it there.
   if (asked === "searches") return <Navigate to={`${ADMIN_PATH}/statistics`} replace />;
+  // Feed top became Community's first tab (Designer's BRIEF v2, 17.12.2026).
+  if (asked === "feed-top") return <Navigate to={`${ADMIN_PATH}/community`} replace />;
   const panes = panesFor(role.role);
   const wide = width === "expanded";
   const current: Pane | null =

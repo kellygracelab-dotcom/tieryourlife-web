@@ -151,8 +151,8 @@ export interface PinProps {
   open?: () => void;
 }
 
-/** Where the Feed top pane opens (pages/AdminPage, useAdminRole PANES). */
-export const FEED_TOP_PANE_PATH = "/admin/feed-top";
+/** Where Featured is managed now: Community's Top of feed (pages/AdminPage, useAdminRole PANES). */
+export const FEED_TOP_PANE_PATH = "/admin/community";
 
 /**
  * Pins a list to the feed's top for a week and says how it went, with a way
@@ -169,7 +169,7 @@ export function usePinToTop({ listId, notify, deps = feedTopDeps, open }: PinPro
       notify({
         text: pinText(outcome),
         ...(open !== undefined && settled
-          ? { action: { text: strings.feedTop.open, onClick: open } }
+          ? { action: { text: strings.admin.community.openCommunity, onClick: open } }
           : {}),
       });
     });

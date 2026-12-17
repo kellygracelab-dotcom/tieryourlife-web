@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminList, AdminListsQuery, ProposedSection } from "../../api/admin";
 import { ApiFailure } from "../../api/errors";
+import type { FeedTopChoice } from "../../api/admin";
+import { NO_MARKS, type MarkChange, type StaffListRow } from "../../api/communityAdmin";
 import type { SectionStats, Topic } from "../../api/sections";
 import { ListsPane, type ListsDeps } from "./ListsPane";
 
@@ -397,97 +399,120 @@ describe("ListsPane", () => {
     expect(within(bravo).queryByRole("link", { name: "Send a notification" })).toBeNull();
   });
 
-  describe("Pin to feed top (Designer, 11.12.2026)", () => {
-    const NOW = Date.UTC(2026, 11, 11, 12);
-    const feedTop = (lists: { id: string; untilMs: number | null }[] = []) => ({
-      load: vi.fn(async () => ({
+  describe("The list menu (Designer's BRIEF v2, section 5)", () => {
+    const NOW = Date.UTC(2026, 11, 17, 12);
+    const row = (id: string, marks: Partial<StaffListRow> = {}): StaffListRow => ({
+      id,
+      title: "Alpha",
+      withdrawn: false,
+      list: null,
+      house: false,
+      offNew: false,
+      offHome: false,
+      staffPick: false,
+      houseShelf: null,
+      popularScore: null,
+      popularPlace: null,
+      publishedAt: null,
+      ...marks,
+    });
+    const actions = (lists: { id: string; untilMs: number | null }[] = []) => ({
+      saveMarks: vi.fn(async (id: string, change: MarkChange) => row(id, change)),
+      loadFeedTop: vi.fn(async () => ({
         max: 3,
         lists: lists.map((one) => ({ ...one, active: true, shown: true, list: null })),
         updatedAtMs: null,
       })),
-      save: vi.fn(async () => ({ max: 3, lists: [], updatedAtMs: NOW })),
+      saveFeedTop: vi.fn(async (_lists: readonly FeedTopChoice[]) => ({
+        max: 3,
+        lists: [],
+        updatedAtMs: NOW,
+      })),
       now: () => NOW,
     });
+    const menuOf = async (title: string) => {
+      const item = (await screen.findByText(title)).closest("li")!;
+      await userEvent.click(within(item).getByLabelText(`More for ${title}`));
+      return item;
+    };
 
-    it("pins a list for a week from its row, to the owner, and says until when", async () => {
-      const top = feedTop([{ id: "x", untilMs: null }]);
-      render(<ListsPane adminRole="owner" deps={{ ...deps, feedTop: top }} />, {
+    it("takes a list out of New at once, says so with Undo, and shows the opposite after", async () => {
+      const deps2 = actions();
+      render(<ListsPane adminRole="owner" deps={{ ...deps, actions: deps2 }} />, {
         wrapper: MemoryRouter,
       });
       await openGames();
-      const alpha = (await screen.findByText("Alpha")).closest("li")!;
-      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to feed top" }));
-      await waitFor(() =>
-        expect(top.save).toHaveBeenCalledWith([
-          { id: "x", untilMs: null },
-          { id: "a", untilMs: NOW + 7 * 24 * 60 * 60 * 1000 },
-        ]),
-      );
-      expect(await screen.findByText("Pinned to the feed top until Dec 18")).toBeInTheDocument();
-      // A list under review is not in the feed: there is nothing to pin.
-      const bravo = screen.getByText("Bravo").closest("li")!;
-      expect(within(bravo).queryByRole("button", { name: "Pin to feed top" })).toBeNull();
+      const alpha = await menuOf("Alpha");
+      await userEvent.click(within(alpha).getByRole("button", { name: "Remove from New" }));
+      await waitFor(() => expect(deps2.saveMarks).toHaveBeenCalledWith("a", { offNew: true }));
+      expect(await screen.findByText("“Alpha” is out of New")).toBeInTheDocument();
+      expect(within(alpha).getByRole("button", { name: "Put back in New" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await waitFor(() => expect(deps2.saveMarks).toHaveBeenLastCalledWith("a", { offNew: false }));
+      expect(await screen.findByText("Undone")).toBeInTheDocument();
     });
 
-    it("adds no fourth, and says to unpin one first", async () => {
-      const top = feedTop([
+    it("pins a list to the top for 7 days, to the owner, and says until when", async () => {
+      const deps2 = actions([{ id: "x", untilMs: null }]);
+      render(<ListsPane adminRole="owner" deps={{ ...deps, actions: deps2 }} />, {
+        wrapper: MemoryRouter,
+      });
+      await openGames();
+      const alpha = await menuOf("Alpha");
+      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to top" }));
+      expect(await screen.findByText("“Alpha” is Featured until Dec 24")).toBeInTheDocument();
+      expect(deps2.saveFeedTop).toHaveBeenCalledWith([
         { id: "x", untilMs: null },
-        { id: "y", untilMs: null },
-        { id: "z", untilMs: NOW + 1000 },
+        { id: "a", untilMs: NOW + 7 * 24 * 60 * 60 * 1000 },
       ]);
-      render(<ListsPane adminRole="owner" deps={{ ...deps, feedTop: top }} />, {
-        wrapper: MemoryRouter,
-      });
-      await openGames();
-      const alpha = (await screen.findByText("Alpha")).closest("li")!;
-      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to feed top" }));
-      expect(await screen.findByText("Three at most. Unpin one first.")).toBeInTheDocument();
-      expect(top.save).not.toHaveBeenCalled();
     });
 
-    it("says a list the backend will not show cannot be pinned", async () => {
-      const top = feedTop();
-      top.save.mockRejectedValueOnce(new ApiFailure({ kind: "notShown", id: "a" }));
-      render(<ListsPane adminRole="owner" deps={{ ...deps, feedTop: top }} />, {
+    it("says why a list kept off the home page can’t be pinned", async () => {
+      const deps2 = actions();
+      deps2.saveFeedTop.mockRejectedValueOnce(new ApiFailure({ kind: "offHome" }));
+      render(<ListsPane adminRole="owner" deps={{ ...deps, actions: deps2 }} />, {
         wrapper: MemoryRouter,
       });
       await openGames();
-      const alpha = (await screen.findByText("Alpha")).closest("li")!;
-      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to feed top" }));
+      const alpha = await menuOf("Alpha");
+      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to top" }));
       expect(
-        await screen.findByText("Only an approved public list can be pinned."),
+        await screen.findByText(/kept off the home page, so it can’t be Featured/),
       ).toBeInTheDocument();
     });
 
-    it("is in a row's menu below 840", async () => {
-      window.innerWidth = 600;
-      const top = feedTop();
-      render(<ListsPane adminRole="owner" deps={{ ...deps, feedTop: top }} />, {
+    it("offers no Pin to top to a moderator, and no Staff pick for a House list", async () => {
+      deps.lists = vi.fn(async (query: AdminListsQuery) =>
+        query.topic === "t1" && !query.after
+          ? {
+              lists: [
+                list("a", "Alpha", { topicId: "t1", topicName: "Pokémon" }),
+                list("h", "Home", {
+                  topicId: "t1",
+                  topicName: "Pokémon",
+                  marks: { ...NO_MARKS, house: true },
+                }),
+              ],
+              nextCursor: null,
+            }
+          : { lists: [], nextCursor: null },
+      );
+      const deps2 = actions();
+      render(<ListsPane adminRole="moderator" deps={{ ...deps, actions: deps2 }} />, {
         wrapper: MemoryRouter,
       });
       await openGames();
-      const alpha = (await screen.findByText("Alpha")).closest("li")!;
-      await userEvent.click(within(alpha).getByLabelText("More for Alpha"));
-      await userEvent.click(within(alpha).getByRole("button", { name: "Pin to feed top" }));
-      await waitFor(() => expect(top.save).toHaveBeenCalledTimes(1));
-    });
-
-    it("is not offered to a moderator, wide or narrow", async () => {
-      const top = feedTop();
-      const { unmount } = render(
-        <ListsPane adminRole="moderator" deps={{ ...deps, feedTop: top }} />,
-      );
-      await openGames();
-      await screen.findByText("Alpha");
-      expect(screen.queryByRole("button", { name: "Pin to feed top" })).toBeNull();
-      unmount();
-      window.innerWidth = 600;
-      render(<ListsPane adminRole="moderator" deps={{ ...deps, feedTop: top }} />);
-      await openGames();
-      const alpha = (await screen.findByText("Alpha")).closest("li")!;
-      await userEvent.click(within(alpha).getByLabelText("More for Alpha"));
-      expect(within(alpha).queryByRole("button", { name: "Pin to feed top" })).toBeNull();
-      expect(top.load).not.toHaveBeenCalled();
+      const alpha = await menuOf("Alpha");
+      expect(
+        within(alpha).getByRole("button", { name: "Make it a Staff pick" }),
+      ).toBeInTheDocument();
+      expect(within(alpha).queryByRole("button", { name: "Pin to top" })).toBeNull();
+      const home = await menuOf("Home");
+      expect(
+        within(home).getByRole("button", { name: "Keep off the home page" }),
+      ).toBeInTheDocument();
+      expect(within(home).queryByRole("button", { name: /Staff pick/ })).toBeNull();
+      expect(deps2.loadFeedTop).not.toHaveBeenCalled();
     });
   });
 

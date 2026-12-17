@@ -5,8 +5,8 @@ import { signIn } from "./signedIn";
 /*
  * The owner's top of the feed (Danylo, 11.12.2026; CONTRACT, Feed top): up to
  * three lists first in Community, each card marked Featured; the owner pins
- * one from a list's ⋮ and orders them in Admin → Feed top, which no moderator
- * sees. Every request is answered here; anything not named is refused.
+ * one from a list's ⋮ and finds them in Admin → Community, which no moderator
+ * changes. Every request is answered here; anything not named is refused.
  */
 
 const summary = (id: string, title: string, more: Record<string, unknown> = {}) => ({
@@ -98,7 +98,7 @@ test("Community gives the owner's top first, each card marked Featured", async (
   expect(colour).toBe("rgb(223, 225, 249)");
 });
 
-test("the owner pins a list from its ⋮ and finds it in Feed top, to move and unpin", async ({
+test("the owner pins a list from its ⋮ and finds it in Community's Featured, to remove", async ({
   page,
 }) => {
   await refuseTheRest(page);
@@ -138,68 +138,27 @@ test("the owner pins a list from its ⋮ and finds it in Feed top, to move and u
   expect(week).toBeGreaterThan(6.9 * 24 * 60 * 60 * 1000);
   expect(week).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000);
 
-  await page.getByRole("button", { name: "Open feed top" }).click();
-  await expect(page).toHaveURL(/\/admin\/feed-top$/);
-  await expect(page.getByRole("heading", { level: 2, name: "Feed top" })).toBeVisible();
-  const titlesShown = page.locator(".feed-top__title");
-  await expect(titlesShown).toHaveText(["Another list", list.title]);
-  await expect(page.getByText("2 of 3")).toBeVisible();
+  // Featured is chosen in Admin → Community now (Designer's BRIEF v2, 17.12.2026).
+  await page.route(
+    (url) => url.pathname.endsWith("/lists"),
+    (route) => json(route, { lists: [], nextCursor: null }),
+  );
+  await page.route("**/lists/admin/kept-out", (route) => json(route, { lists: [] }));
+  await page.getByRole("button", { name: "Open Community" }).click();
+  await expect(page).toHaveURL(/\/admin\/community$/, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 2, name: "Community" })).toBeAttached();
+  const featured = page.getByRole("region", { name: /Featured/ });
+  await expect(featured.getByRole("link", { name: "Another list" })).toBeVisible();
+  await expect(featured.getByRole("link", { name: list.title })).toBeVisible();
+  await expect(featured.getByText("2 of 3")).toBeVisible();
 
-  await page.getByRole("button", { name: `Move ${list.title} up` }).click();
-  await expect(titlesShown).toHaveText([list.title, "Another list"]);
-  expect(chosen.map((one) => one.id)).toEqual([LIST_ID, "other"]);
-
-  await page.getByRole("button", { name: "Unpin Another list" }).click();
-  await expect(titlesShown).toHaveText([list.title]);
+  await featured.getByLabel("What to do with Another list").click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(featured.getByRole("link", { name: "Another list" })).toHaveCount(0);
   expect(chosen.map((one) => one.id)).toEqual([LIST_ID]);
 });
 
-test.describe("dragging", () => {
-  test.skip(({ hasTouch }) => hasTouch, "a mouse drag; a finger drags by the handle");
-
-  test("the owner drags a row of Feed top to another place and it is saved", async ({ page }) => {
-    await refuseTheRest(page);
-    await signIn(page);
-    await staff(page, "owner");
-    let chosen = ["a1", "b2", "c3"].map((id) => ({ id, untilMs: null as number | null }));
-    await page.route("**/lists/admin/feed-top", async (route) => {
-      if (route.request().method() === "PUT") {
-        chosen = (route.request().postDataJSON() as { lists: typeof chosen }).lists;
-      }
-      return json(route, {
-        max: 3,
-        lists: chosen.map((one) => ({
-          ...one,
-          active: true,
-          shown: true,
-          list: summary(one.id, `List ${one.id}`),
-        })),
-        updatedAtMs: 1,
-      });
-    });
-    await page.goto("/admin/feed-top");
-    const titles = page.locator(".feed-top__title");
-    await expect(titles).toHaveText(["List a1", "List b2", "List c3"]);
-    const from = await page
-      .locator(".feed-top__row")
-      .nth(2)
-      .locator(".feed-top__handle")
-      .boundingBox();
-    const top = await page.locator(".feed-top__row").first().boundingBox();
-    if (from === null || top === null) throw new Error("no rows");
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    for (let step = 1; step <= 10; step++) {
-      const y = from.y + from.height / 2 + ((top.y + 4 - from.y - from.height / 2) * step) / 10;
-      await page.mouse.move(from.x + from.width / 2, y);
-    }
-    await page.mouse.up();
-    await expect(titles).toHaveText(["List c3", "List a1", "List b2"]);
-    expect(chosen.map((one) => one.id)).toEqual(["c3", "a1", "b2"]);
-  });
-});
-
-test("a moderator has no Feed top, in Admin or in a list's ⋮", async ({ page }) => {
+test("a moderator has no Featured, in Admin or in a list's ⋮", async ({ page }) => {
   await refuseTheRest(page);
   await signIn(page);
   await staff(page, "moderator");
@@ -210,9 +169,9 @@ test("a moderator has no Feed top, in Admin or in a list's ⋮", async ({ page }
   });
 
   await page.goto("/admin/feed-top");
-  await expect(page.getByRole("heading", { level: 1, name: "Admin" })).toBeAttached();
+  await expect(page).toHaveURL(/\/admin\/community$/, { timeout: 15_000 });
   await expect(page.getByRole("link", { name: "Feed top" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Feed top" })).toHaveCount(0);
+  await expect(page.getByText("Only the owner chooses Featured.")).toBeVisible();
 
   await page.goto(`/l/${LIST_ID}`);
   await page.getByLabel("More about this list").first().click();

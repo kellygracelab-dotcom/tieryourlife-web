@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import type { HouseAnswer } from "../../api/admin";
 import { errorOf } from "../../api/errors";
 import type { PublishRequest } from "../../api/lists";
+import type { HouseList } from "../../api/admin";
 import { isCategory, type ListSummary, type PublishedList } from "../../api/types";
 import {
   loadHouseLists,
@@ -139,7 +140,13 @@ function HouseRow({
       <span className="admin-list__text">
         <span className="admin-list__title">{list.title}</span>
         <span className="admin-list__meta">
-          {[...placeOf(list, sections), dayOf(list.updatedAt)].join(" · ")}
+          {[
+            ...(typeof (list as HouseList).houseShelf === "number"
+              ? [fill(strings.admin.community.shelf, { n: (list as HouseList).houseShelf ?? 0 })]
+              : []),
+            ...placeOf(list, sections),
+            dayOf(list.updatedAt),
+          ].join(" · ")}
         </span>
       </span>
       {narrow ? (
