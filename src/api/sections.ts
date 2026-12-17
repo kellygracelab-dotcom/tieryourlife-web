@@ -1,4 +1,5 @@
 import type { ApiClient } from "./client";
+import type { CoverFocus } from "./coverFocus";
 import {
   catalogueCreditOf,
   creditAsAttribution,
@@ -92,21 +93,25 @@ export function unfollowSection(client: ApiClient, id: string): Promise<{ follow
 }
 
 /**
- * A section somebody asks for. The picture, of any shape at least 960 × 600
- * (Proxy #268; the site sends the part the proposer framed, as no focus goes with it), is
- * uploaded first to the proposer's own folder; their lists wait in
- * `fileUnder` until a moderator decides.
+ * A section somebody asks for. The picture, whole and of any shape at least
+ * 960 × 600 (Proxy #268), is uploaded first to the proposer's own folder;
+ * their lists wait in `fileUnder` until a moderator decides.
  */
 export interface SectionProposal {
   name: string;
   icon: string;
   pictureId: string;
   fileUnder: string;
+  /**
+   * Which part of the picture shows (Proxy #269), kept through approval;
+   * left out for the middle. Out of range: 400 INVALID, detail pictureFocus.
+   */
+  pictureFocus?: CoverFocus;
 }
 
 /**
  * 201 with the waiting section. Refused with 400 BAD_NAME, NAME_TAKEN {id},
- * BAD_ICON, BAD_FILE_UNDER, BAD_PICTURE {why} or TOO_MANY_PENDING, and with
+ * BAD_ICON, BAD_FILE_UNDER, BAD_PICTURE {why}, INVALID pictureFocus or TOO_MANY_PENDING, and with
  * 403 for a guest or a banned account.
  */
 /** How much room the signed-in person has left to propose sections, asked before a picture goes up. */

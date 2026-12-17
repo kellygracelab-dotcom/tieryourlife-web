@@ -14,7 +14,7 @@ import { errorOf } from "../../api/errors";
 import { useSession } from "../../app/session";
 import type { SectionProposal, SectionStats } from "../../api/sections";
 import { sameFocus, type CoverFocus } from "../../lib/coverFocus";
-import { CENTRED, cropOf } from "../../lib/framing";
+import { CENTRED } from "../../lib/framing";
 import { directionOf, LOCALE_NAMES, LOCALES } from "../../lib/locale";
 import { dataUrlOf, wholeOf } from "../../lib/pictures";
 import type { KeyValueStore } from "../../lib/storage";
@@ -47,7 +47,6 @@ import {
   PENDING_MAX,
   PROPOSALS_PER_DAY,
   readKeptProposal,
-  SECTION_ASPECT,
   SECTION_NAME_MAX,
   SEND_WITHIN_MS,
   tidySectionName,
@@ -138,7 +137,7 @@ function startOf(props: SectionEditorProps, keep: KeyValueStore, owner: string |
             url: kept.picture,
             name: "",
             size: null,
-            framing: CENTRED,
+            framing: kept.framing,
             remote: false,
           },
   };
@@ -161,6 +160,8 @@ function barText(trouble: Trouble, mode: SectionEditorProps["mode"]): string {
       return strings.propose.badFileUnder;
     case "badIcon":
       return strings.propose.badIcon;
+    case "badFocus":
+      return strings.propose.badFocus;
     default:
       return mode === "propose" ? strings.propose.failed : strings.admin.saveFailed;
   }
@@ -225,7 +226,7 @@ export function SectionEditor(props: SectionEditorProps) {
   // The bar above the actions: a failure worth another try, or a refusal that is not.
   const [bar, setBar] = useState<Extract<
     Trouble,
-    { kind: "failed" | "banned" | "tooManyToday" | "badFileUnder" | "badIcon" }
+    { kind: "failed" | "banned" | "tooManyToday" | "badFileUnder" | "badIcon" | "badFocus" }
   > | null>(null);
   const [asking, setAsking] = useState(false);
   // A way out of the page held back until the question is answered.
@@ -380,7 +381,8 @@ export function SectionEditor(props: SectionEditorProps) {
   /** A proposal that did not go waits in the tab: its words now, its picture once it is text. */
   const keep = (bytes: Blob | null) => {
     if (mode !== "propose") return;
-    const kept = { owner, name: tidy, icon, fileUnder };
+    const framing = picture?.kind === "framed" ? picture.framing : CENTRED;
+    const kept = { owner, name: tidy, icon, fileUnder, framing };
     keepProposal(deps.keep, { ...kept, picture: null });
     if (bytes === null) return;
     dataUrlOf(bytes).then(
@@ -437,6 +439,7 @@ export function SectionEditor(props: SectionEditorProps) {
       case "tooManyToday":
       case "badFileUnder":
       case "badIcon":
+      case "badFocus":
         setBar(trouble);
         return;
       case "failed":
@@ -449,7 +452,13 @@ export function SectionEditor(props: SectionEditorProps) {
   const sendNow = (pictureId: string | null, placed: CoverFocus | null): Promise<SectionStats> => {
     switch (props.mode) {
       case "propose":
-        return props.send({ name: tidy, icon, pictureId: pictureId ?? "", fileUnder });
+        return props.send({
+          name: tidy,
+          icon,
+          pictureId: pictureId ?? "",
+          fileUnder,
+          ...(placed !== null ? { pictureFocus: placed } : {}),
+        });
       case "create": {
         const translated = translationsOf(names);
         return props.send({
@@ -508,12 +517,10 @@ export function SectionEditor(props: SectionEditorProps) {
         try {
           const drawn = image.current;
           if (drawn === null) throw new Error("no picture");
-          // Any shape goes (Proxy #268): the whole picture, looked at where it was
-          // placed. A proposal takes no focus, so it sends the part it framed.
-          const stage = { picture: picture.size, aspect: SECTION_ASPECT };
-          const part = mode === "propose" ? cropOf(picture.framing, stage) : wholeOf(picture.size);
-          placed = mode === "propose" ? null : placedFocusOf(picture.framing, picture.size);
-          bytes = await deps.crop(drawn, part);
+          // Any shape goes (Proxy #268, a proposal's too since #269): the whole
+          // picture, looked at where it was placed.
+          placed = placedFocusOf(picture.framing, picture.size);
+          bytes = await deps.crop(drawn, wholeOf(picture.size));
         } catch {
           // A picture the page may not draw cannot be anybody's tile.
           if (!heard()) return;

@@ -2,6 +2,7 @@ import type { SectionChanges } from "../../api/admin";
 import type { ApiError } from "../../api/errors";
 import type { SectionStats } from "../../api/sections";
 import { CATEGORIES, isCategory } from "../../api/types";
+import { CENTRED, type Framing } from "../../lib/framing";
 import type { KeyValueStore } from "../../lib/storage";
 import { isSectionIcon, OTHER, type Section, type SectionIcon } from "./model";
 
@@ -86,6 +87,9 @@ export type Trouble =
   // another try fails the same way until it is changed, as the app says.
   | { kind: "badFileUnder" }
   | { kind: "badIcon" }
+  // Where the picture was placed is out of the backend's range (Proxy #269):
+  // the picture stays, to be moved and sent again.
+  | { kind: "badFocus" }
   | { kind: "failed" };
 
 /**
@@ -111,6 +115,8 @@ export function troubleOf(error: ApiError): Trouble {
       return { kind: "badFileUnder" };
     case "BAD_ICON":
       return { kind: "badIcon" };
+    case "INVALID":
+      return error.field === "pictureFocus" ? { kind: "badFocus" } : { kind: "failed" };
     case "BAD_PICTURE":
       if (error.why === "too_small") return { kind: "tooSmall" };
       if (error.why === "not_image") return { kind: "notImage" };
@@ -127,8 +133,10 @@ export interface KeptProposal {
   name: string;
   icon: SectionIcon;
   fileUnder: string;
-  /** The crop as it was sent, as a data: address; null when it would not fit. */
+  /** The picture as it was sent, whole, as a data: address; null when it would not fit. */
   picture: string | null;
+  /** Where it was placed in the frame, to be placed there again. */
+  framing: Framing;
 }
 
 export const KEPT_KEY = "tyl:sectionProposal";
@@ -153,7 +161,7 @@ export function readKeptProposal(store: KeyValueStore, owner: string | null): Ke
     return null;
   }
   if (typeof words !== "object" || words === null) return null;
-  const { owner: keptBy, name, icon, fileUnder } = words as Record<string, unknown>;
+  const { owner: keptBy, name, icon, fileUnder, framing } = words as Record<string, unknown>;
   if (typeof name !== "string" || typeof fileUnder !== "string") return null;
   if ((typeof keptBy === "string" ? keptBy : null) !== owner) return null;
   const picture = store.read(KEPT_PICTURE_KEY);
@@ -163,7 +171,16 @@ export function readKeptProposal(store: KeyValueStore, owner: string | null): Ke
     icon: isSectionIcon(icon) ? icon : "category",
     fileUnder,
     picture: picture !== null && picture.startsWith("data:image/") ? picture : null,
+    framing: framingOf(framing),
   };
+}
+
+/** A kept framing, or the middle when it is missing (kept before 17.12.2026) or not one. */
+function framingOf(value: unknown): Framing {
+  if (typeof value !== "object" || value === null) return CENTRED;
+  const { zoom, x, y } = value as Record<string, unknown>;
+  const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+  return finite(zoom) && finite(x) && finite(y) ? { zoom, x, y } : CENTRED;
 }
 
 export function forgetProposal(store: KeyValueStore): void {

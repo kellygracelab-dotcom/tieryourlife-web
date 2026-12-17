@@ -104,6 +104,9 @@ describe("a refusal, placed", () => {
     [invalid("BAD_PICTURE", { why: "missing" }), { kind: "failed" }],
     [invalid("BAD_ICON"), { kind: "badIcon" }],
     [invalid("BAD_FILE_UNDER"), { kind: "badFileUnder" }],
+    // Where the picture was placed, out of range (Proxy #269): the bar's, the picture stays.
+    [{ ...invalid("INVALID"), field: "pictureFocus" }, { kind: "badFocus" }],
+    [{ ...invalid("INVALID"), field: "category" }, { kind: "failed" }],
     [{ kind: "tooManyRequests", code: "TOO_MANY_PROPOSALS" }, { kind: "tooManyToday" }],
     [
       { kind: "banned", until: null },
@@ -128,6 +131,7 @@ describe("a proposal kept for the next try", () => {
     icon: "restaurant",
     fileUnder: "food",
     picture: "data:image/webp;base64,AAAA",
+    framing: { zoom: 1.5, x: 0.1, y: -0.05 },
   } as const;
 
   it("comes back as it was kept, and goes when forgotten", () => {
@@ -177,7 +181,14 @@ describe("a proposal kept for the next try", () => {
       icon: "category",
       fileUnder: "food",
       picture: null,
+      framing: { zoom: 1, x: 0, y: 0 },
     });
+    // A framing that is not one is the middle.
+    store.write(
+      KEPT_KEY,
+      JSON.stringify({ owner: "u1", name: "X", fileUnder: "food", framing: { zoom: "2", x: 0 } }),
+    );
+    expect(readKeptProposal(store, "u1")?.framing).toEqual({ zoom: 1, x: 0, y: 0 });
   });
 });
 

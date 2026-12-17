@@ -1678,6 +1678,7 @@ const ptBR: Translation = {
     banned: "No momento você não pode propor seções.",
     bannedUntil: "Você não pode propor seções até {date}.",
     badFileUnder: "As listas não podem esperar nessa seção. Escolha outra.",
+    badFocus: "Não dá para guardar essa posição da imagem. Mova a imagem um pouco e tente de novo.",
     badIcon: "Esse ícone não pode ser usado. Escolha outro.",
     tooManyToday: "Você já propôs {max} seções hoje. Tente de novo amanhã.",
     discardAsk: "Descartar esta proposta?",

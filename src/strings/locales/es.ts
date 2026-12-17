@@ -1687,6 +1687,8 @@ const es: Translation = {
     banned: "Ahora mismo no puedes proponer secciones.",
     bannedUntil: "No puedes proponer secciones hasta el {date}.",
     badFileUnder: "Las listas no pueden esperar en esa sección. Elige otra.",
+    badFocus:
+      "No se puede guardar esa posición de la imagen. Mueve un poco la imagen y vuelve a intentarlo.",
     badIcon: "Ese icono no se puede usar. Elige otro.",
     tooManyToday: "Hoy ya has propuesto {max} secciones. Inténtalo mañana.",
     discardAsk: "¿Descartar esta propuesta?",
