@@ -1628,8 +1628,6 @@ const ar: Translation = {
       topicHeader: "صفحة الموضوع",
       pictureSaved: "تم حفظ الصورة",
       pictureFailed: "لم تُحفظ الصورة. حاول مرة أخرى.",
-      pictureTooSmall:
-        "أبعاد هذه الصورة {width} × {height} px. اختر صورة لا تقل عن {minWidth} × {minHeight} px.",
       pictureNotImage: "لا تستطيع هذه الصفحة قراءة هذا الملف كصورة.",
       sectionsOwnerOnly: "المالك وحده يغيّر صور الأقسام.",
       // List stats (BRIEF v2, section 4).

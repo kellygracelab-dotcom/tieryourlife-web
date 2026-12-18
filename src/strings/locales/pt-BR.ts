@@ -1426,8 +1426,6 @@ const ptBR: Translation = {
       topicHeader: "Página do tema",
       pictureSaved: "Imagem salva",
       pictureFailed: "A imagem não foi salva. Tente de novo.",
-      pictureTooSmall:
-        "Esta imagem tem {width} × {height} px. Escolha uma com pelo menos {minWidth} × {minHeight} px.",
       pictureNotImage: "Esta página não consegue ler isso como imagem.",
       sectionsOwnerOnly: "Só o dono muda as imagens das seções.",
       // List stats (BRIEF v2, section 4).

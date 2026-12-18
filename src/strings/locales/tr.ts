@@ -1381,8 +1381,6 @@ const tr: Translation = {
       topicHeader: "Konu sayfası",
       pictureSaved: "Görsel kaydedildi",
       pictureFailed: "Görsel kaydedilmedi. Tekrar deneyin.",
-      pictureTooSmall:
-        "Bu görsel {width} × {height} px. En az {minWidth} × {minHeight} px bir görsel seçin.",
       pictureNotImage: "Bu sayfa bunu görsel olarak okuyamıyor.",
       sectionsOwnerOnly: "Bölüm görsellerini yalnızca sahibi değiştirir.",
       // List stats (BRIEF v2, section 4).

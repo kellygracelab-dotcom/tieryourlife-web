@@ -1534,8 +1534,6 @@ const ru: Translation = {
       topicHeader: "Страница темы",
       pictureSaved: "Картинка сохранена",
       pictureFailed: "Картинка не сохранена. Попробуйте ещё раз.",
-      pictureTooSmall:
-        "Размер этой картинки {width} × {height} px. Выберите картинку не меньше {minWidth} × {minHeight} px.",
       pictureNotImage: "Эта страница не может прочитать это как картинку.",
       sectionsOwnerOnly: "Картинки разделов меняет только владелец.",
       // List stats (BRIEF v2, section 4).

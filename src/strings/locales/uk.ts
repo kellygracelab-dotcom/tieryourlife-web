@@ -1529,8 +1529,6 @@ const uk: Translation = {
       topicHeader: "Сторінка теми",
       pictureSaved: "Картинку збережено",
       pictureFailed: "Картинку не збережено. Спробуйте ще раз.",
-      pictureTooSmall:
-        "Розмір цієї картинки {width} × {height} px. Оберіть картинку щонайменше {minWidth} × {minHeight} px.",
       pictureNotImage: "Ця сторінка не може прочитати це як картинку.",
       sectionsOwnerOnly: "Картинки розділів змінює лише власник.",
       // List stats (BRIEF v2, section 4).

@@ -1456,8 +1456,6 @@ const fr: Translation = {
       topicHeader: "Page du sujet",
       pictureSaved: "Image enregistrée",
       pictureFailed: "L’image n’a pas été enregistrée. Réessayez.",
-      pictureTooSmall:
-        "Cette image fait {width} × {height} px. Choisissez-en une d’au moins {minWidth} × {minHeight} px.",
       pictureNotImage: "Cette page ne peut pas lire ce fichier comme une image.",
       sectionsOwnerOnly: "Seul le propriétaire change les images des rubriques.",
       // List stats (BRIEF v2, section 4).

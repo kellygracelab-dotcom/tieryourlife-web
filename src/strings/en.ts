@@ -1378,8 +1378,6 @@ export const en = {
       topicHeader: "Topic page",
       pictureSaved: "Picture saved",
       pictureFailed: "The picture wasn’t saved. Try again.",
-      pictureTooSmall:
-        "This picture is {width} × {height} px. Choose one at least {minWidth} × {minHeight} px.",
       pictureNotImage: "That isn’t a picture this page can read.",
       sectionsOwnerOnly: "Only the owner changes section pictures.",
       // List stats (BRIEF v2, section 4).

@@ -772,7 +772,7 @@ test.describe("Community: Pictures", () => {
       await chooser
     ).setFiles({ name: "small.png", mimeType: "image/png", buffer: png(900, 700) });
     await expect(dialog.getByRole("alert")).toHaveText(
-      "This picture is 900 × 700 px. Choose one at least 960 × 600 px.",
+      "This picture is 900 × 700 px. Use one at least 960 × 600 px.",
     );
     await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
 
@@ -804,6 +804,49 @@ test.describe("Community: Pictures", () => {
     expect(patched[0]).toMatchObject({ pictureId: expect.any(String) });
     expect(patched[0]!.pictureFocus).toMatchObject({ x: 0.5, zoom: 1 });
     expect((patched[0]!.pictureFocus as { y: number }).y).toBeLessThan(0.5);
+  });
+  // Coordinator 18.12 (Android #564): a new picture starts in the middle and keeps it; a kept
+  // one without a focus has its point where its frame and previews are, high on a tall one.
+  test("a tall picture: the kept one's point sits with its frame, a new one starts and saves in the middle", async ({
+    page,
+    isMobile,
+  }) => {
+    await refuseTheRest(page);
+    await signIn(page);
+    await staff(page, "owner");
+    await drawnWidth(page, isMobile);
+    await page.route("https://pictures.test/section-food.svg", (route) =>
+      route.fulfill({ contentType: "image/png", body: png(1000, 1600) }),
+    );
+    await page.route("**/lists/topics?**", (route) =>
+      json(route, { topics: [], nextCursor: null }),
+    );
+    await page.route("**/lists/admin/picture-checks", (route) => json(route, { checks: [] }));
+    await page.route("**/lists/pictures/uploads*", (route) =>
+      json(route, { uploads: { left: 50, limit: 50 } }),
+    );
+    const patched: Record<string, unknown>[] = [];
+    await page.route("**/lists/sections/food", (route) => {
+      patched.push(route.request().postDataJSON() as Record<string, unknown>);
+      return json(route, { ...SECTIONS[0], pictureUrl: "https://pictures.test/section-new.svg" });
+    });
+    await page.goto("/admin/community?tab=pictures");
+    await page.getByRole("button", { name: "Change Food" }).click();
+    const dialog = page.getByRole("dialog", { name: "Food · picture" });
+    const slider = dialog.getByRole("slider", { name: "What stays in view" });
+    // The kept picture has no focus: a tall one is looked at high, and the point says so.
+    await expect(slider).toHaveAttribute("aria-valuetext", "50%, 35%");
+
+    const chooser = page.waitForEvent("filechooser");
+    await dialog.getByRole("button", { name: "Upload" }).click();
+    await (
+      await chooser
+    ).setFiles({ name: "tall.png", mimeType: "image/png", buffer: png(1000, 1600) });
+    await expect(slider).toHaveAttribute("aria-valuetext", "50%, 50%");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".snackbar")).toContainText("Picture saved");
+    expect(patched).toHaveLength(1);
+    expect(patched[0]!.pictureFocus).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
   });
 });
 
