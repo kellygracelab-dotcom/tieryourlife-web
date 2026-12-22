@@ -24,8 +24,16 @@ const memoryOf = (store: KeyValueStore, account: string, lists: Record<string, o
 
 describe("whose begun lists are whose (audit WB03, W02)", () => {
   it("keeps each owner's under keys of its own, nobody's under the keys from before", () => {
-    expect(startedKeysOf("L", null)).toEqual(["tyl:draft:L", "play:list:L"]);
-    expect(startedKeysOf("L", "a1")).toEqual(["tyl:draft@a1:L", "play:list@a1:L"]);
+    expect(startedKeysOf("L", null)).toEqual([
+      "tyl:draft:L",
+      "play:list:L",
+      "tyl:started-changed:L",
+    ]);
+    expect(startedKeysOf("L", "a1")).toEqual([
+      "tyl:draft@a1:L",
+      "play:list@a1:L",
+      "tyl:started-changed@a1:L",
+    ]);
   });
 
   it("gives a begun list from before owners to the account whose sync has it, never to another", () => {

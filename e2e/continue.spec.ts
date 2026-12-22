@@ -258,3 +258,150 @@ for (const width of [1351, 375]) {
     expect(ga.y).toBe(gb.y);
   });
 }
+
+// Codex review 22.12, 1, and the Designer's ruling: a list begun here on an
+// older version of it is told over the board, View updated list the main
+// action; the draft stays as it was, and Continue becomes Review changes.
+test("a list changed since it was begun says so, keeps the draft, and Continue becomes Review changes", async ({
+  page,
+}) => {
+  const draftKey = "tyl:draft:abc";
+  // Every call this spec does not answer is refused here, as in CI.
+  await page.addInitScript(() => localStorage.setItem("tyl:usageOff", "1"));
+  await page.route(
+    (url) => /\/(lists|boards)(\/|$)/.test(url.pathname) || /^\/api\//.test(url.pathname),
+    (route) => {
+      const request = route.request();
+      if (["script", "stylesheet", "document", "font"].includes(request.resourceType()))
+        return route.fallback();
+      return route.fulfill({ status: 404, json: { error: "not in this spec", code: "NOT_FOUND" } });
+    },
+  );
+  await mockBackend(page);
+  await page.addInitScript((key) => {
+    if (sessionStorage.getItem("begun") !== null) return;
+    sessionStorage.setItem("begun", "1");
+    // Placed on the list when it had two cards; it has three now.
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        listId: "abc",
+        updatedAt: 1,
+        itemCount: 2,
+        title: "Every A24 film, ranked",
+        picture: null,
+        savedAt: Date.now(),
+        rows: [[1], []],
+      }),
+    );
+  }, draftKey);
+  await page.goto("/b");
+  const block = page.getByRole("region", { name: "Continue · 1" });
+  await expect(block.getByText("1 of 2 placed")).toBeVisible();
+  const draft = await page.evaluate((key) => localStorage.getItem(key), draftKey);
+  await block.getByRole("link", { name: "Continue “Every A24 film, ranked”" }).click();
+
+  const notice = page.getByRole("region", { name: "This list has changed" });
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText(
+    "You placed 1 of 2 cards. The author’s list now has 3, so we couldn’t apply your earlier placement.",
+  );
+  await expect(notice).toContainText("You’re viewing the author’s ranking.");
+  const board = page.getByRole("region", { name: "Their ranking" });
+  await expect(board).toBeVisible();
+  // Both actions in sight and inside the window, the main one filled.
+  const view = notice.getByRole("button", { name: "View updated list" });
+  const back = notice.getByRole("link", { name: "Back to my lists" });
+  await expect(view).toHaveClass(/btn--filled/);
+  const width = page.viewportSize()!.width;
+  for (const action of [view, back]) {
+    const box = (await action.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+  }
+  await view.click();
+  await expect(notice).toHaveCount(0);
+  await expect(board).toBeFocused();
+  expect(await page.evaluate((key) => localStorage.getItem(key), draftKey)).toBe(draft);
+
+  // Back in Your lists: no promise of the old arrangement, the draft still there.
+  await page.goto("/b");
+  const review = block.getByRole("link", { name: "Review changes to “Every A24 film, ranked”" });
+  await expect(review).toBeVisible();
+  await expect(block.getByRole("link", { name: /^Continue “/ })).toHaveCount(0);
+  await review.click();
+  await expect(notice).toBeVisible();
+  await notice.getByRole("link", { name: "Back to my lists" }).click();
+  await expect(page).toHaveURL(/\/b$/);
+  await expect(review).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), draftKey)).toBe(draft);
+});
+
+// The Designer, 22.12: View updated list and Review changes wear Play's
+// lavender in the dark theme; in the light one, the filled blue as before.
+for (const scheme of ["light", "dark"] as const) {
+  test(`the changed list's main buttons wear Play's colours, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.addInitScript(() => localStorage.setItem("tyl:usageOff", "1"));
+    await page.route(
+      (url) => /\/(lists|boards)(\/|$)/.test(url.pathname) || /^\/api\//.test(url.pathname),
+      (route) => {
+        const request = route.request();
+        if (["script", "stylesheet", "document", "font"].includes(request.resourceType()))
+          return route.fallback();
+        return route.fulfill({
+          status: 404,
+          json: { error: "not in this spec", code: "NOT_FOUND" },
+        });
+      },
+    );
+    await mockBackend(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "tyl:draft:abc",
+        JSON.stringify({
+          listId: "abc",
+          updatedAt: 1,
+          itemCount: 2,
+          title: "Every A24 film, ranked",
+          picture: null,
+          savedAt: Date.now(),
+          rows: [[1], []],
+        }),
+      );
+      localStorage.setItem(
+        "tyl:started-changed:abc",
+        JSON.stringify({ updatedAt: 1, itemCount: 2 }),
+      );
+    });
+    const colours = (target: import("@playwright/test").Locator) =>
+      target.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.backgroundColor, style.color];
+      });
+    await page.goto("/b");
+    const review = page.getByRole("link", { name: "Review changes to “Every A24 film, ranked”" });
+    await expect(review).toBeVisible();
+    const reviewed = await colours(review);
+    await review.click();
+    const view = page.getByRole("button", { name: "View updated list" });
+    await expect(view).toBeVisible();
+    const play = page.getByRole("button", { name: "Play", exact: true });
+    const played = await colours(play);
+    expect(await colours(view)).toEqual(played);
+    expect(reviewed).toEqual(played);
+    // Light: the filled button's own blue and white, as before.
+    if (scheme === "light") expect(played).toEqual(["rgb(74, 91, 170)", "rgb(255, 255, 255)"]);
+    else expect(played[0]).toBe("rgb(186, 195, 255)");
+    // Continue, and every other filled button, keep their own colours.
+    const filled = await page.evaluate(() => {
+      const probe = document.createElement("button");
+      probe.className = "btn btn--filled";
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return colour;
+    });
+    expect(filled).toBe(scheme === "light" ? "rgb(74, 91, 170)" : "rgb(228, 225, 233)");
+  });
+}

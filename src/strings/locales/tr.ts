@@ -1684,7 +1684,7 @@ const tr: Translation = {
     resetBody: "Tüm kademeler boşalacak.",
     resetConfirm: "Geri gönder",
     play: "Oyna",
-    needsCards: "Oynamak için en az 3 kart gerekir.",
+    needsCards: "Oynamak için en az {n} kart gerekir.",
     savedGame: "Kayıtlı bir oyun var.",
     couldNotOpen: "Oyun açılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
     cardsFrom: { other: "“{title}” içinden {n} kart" },
@@ -1711,8 +1711,8 @@ const tr: Translation = {
     lead: "İki karttan daha iyisini seçin. Seviyeler kendiliğinden dolar.",
     kept: "İlk seçiminizden sonra istediğiniz zaman çıkın, oyun kaydedilir.",
     savedLine: "{game} · {asked}/{total}",
-    startedToday: "Bugün başladı",
-    startedYesterday: "Dün başladı",
+    startedToday: "bugün başladı",
+    startedYesterday: "dün başladı",
     startedDaysAgo: { other: "{n} gün önce başladı" },
     resume: "Devam et",
     newGame: "Ya da yeni bir oyun başlat",
@@ -1988,6 +1988,21 @@ const tr: Translation = {
     resume: "Oyuna devam et",
     discard: "At",
     updatedElsewhere: "Başka bir cihazdan güncellendi",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "Değişiklikleri gör",
+    reviewOf: "“{title}” değişikliklerini gör",
+    changedTitle: "Bu liste değişti",
+    changedCount:
+      "{total} karttan {n} tanesini yerleştirmiştiniz. Yazarın listesinde artık {now} kart var, bu yüzden önceki yerleşiminizi uygulayamadık.",
+    changedSame:
+      "{total} karttan {n} tanesini yerleştirmiştiniz. Yazar o zamandan beri listeyi değiştirdi, bu yüzden önceki yerleşiminizi uygulayamadık.",
+    changedCountHouse:
+      "{total} karttan {n} tanesini yerleştirmiştiniz. Listede artık {now} kart var, bu yüzden önceki yerleşiminizi uygulayamadık.",
+    changedSameHouse:
+      "{total} karttan {n} tanesini yerleştirmiştiniz. Liste o zamandan beri değişti, bu yüzden önceki yerleşiminizi uygulayamadık.",
+    changedViewing: "Yazarın sıralamasını görüyorsunuz.",
+    backToLists: "Listelerime dön",
+    viewUpdated: "Güncellenen listeyi gör",
   },
   publishWindow: {
     title: "“{title}” listesini yayımla",

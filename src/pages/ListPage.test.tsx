@@ -25,6 +25,7 @@ import {
   saveDraft,
   scopeOf,
 } from "../features/tierboard/draft";
+import { CONTINUE_MINE } from "../features/started/started";
 import { localStorageStore, memoryStore } from "../lib/storage";
 import { usage } from "../lib/usage";
 import { sayOnTheSite } from "../ui/siteNotice";
@@ -1924,5 +1925,91 @@ describe("ListPage usage statistics", () => {
     await userEvent.click(within(yours).getByRole("button", { name: "Alien" }));
     await userEvent.keyboard("1");
     await waitFor(() => expect(step).toHaveBeenCalledWith("full_list"));
+  });
+});
+
+// Codex review 22.12, 1, and the Designer's ruling: a draft placed on an older
+// version of the list is told over the board, never put on it, never touched.
+describe("ListPage over a list changed since this device placed cards in it", () => {
+  const placedOn = (updatedAt: number, itemCount: number, rows: number[][]) =>
+    saveDraft(localStorageStore, { ...scopeOf(list), updatedAt, itemCount }, rows);
+  const notice = () => screen.queryByRole("region", { name: "This list has changed" });
+
+  it("says the list now has more cards, shows the author's ranking, and leaves the draft as it was", async () => {
+    placedOn(-5, 3, [[0]]);
+    const draft = localStorage.getItem(draftKey("abc"));
+    mocks.loadList.mockResolvedValue(list);
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    const told = within(notice()!);
+    expect(told.getByRole("heading", { name: "This list has changed" })).toBeInTheDocument();
+    expect(
+      told.getByText(
+        "You placed 1 of 3 cards. The author’s list now has 2, so we couldn’t apply your earlier placement.",
+      ),
+    ).toBeInTheDocument();
+    expect(told.getByText("You’re viewing the author’s ranking.")).toBeInTheDocument();
+    expect(told.getByRole("link", { name: "Back to my lists" })).toHaveAttribute("href", "/b");
+    const view = told.getByRole("button", { name: "View updated list" });
+    expect(view).toHaveClass("btn--filled");
+    expect(screen.getByRole("region", { name: "Their ranking" })).toBeInTheDocument();
+    await userEvent.click(view);
+    expect(notice()).toBeNull();
+    expect(screen.getByRole("region", { name: "Their ranking" })).toHaveFocus();
+    expect(localStorage.getItem(draftKey("abc"))).toBe(draft);
+  });
+
+  it("says plainly that the list changed when its count did not, with no count sentence", async () => {
+    placedOn(-5, 2, [[1]]);
+    mocks.loadList.mockResolvedValue(list);
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    expect(notice()).toHaveTextContent(
+      "You placed 1 of 2 cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    );
+    expect(notice()).not.toHaveTextContent("now has");
+  });
+
+  it("tells it once by a plain link, and again whenever one comes from Continue", async () => {
+    placedOn(-5, 3, [[0]]);
+    mocks.loadList.mockResolvedValue(list);
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    expect(notice()).not.toBeNull();
+    cleanup();
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    expect(notice()).toBeNull();
+    cleanup();
+    openAs(null, undefined, { pathname: "/l/abc", state: CONTINUE_MINE });
+    await screen.findByRole("heading", { level: 1 });
+    expect(notice()).not.toBeNull();
+  });
+
+  it("opens one's own version at once when the draft still fits, from Continue too", async () => {
+    saveDraft(localStorageStore, scopeOf(list), [[1]]);
+    mocks.loadList.mockResolvedValue(list);
+    openAs(null, undefined, { pathname: "/l/abc", state: CONTINUE_MINE });
+    await screen.findByRole("heading", { level: 1 });
+    expect(notice()).toBeNull();
+    expect(screen.getByRole("region", { name: "Your ranking" })).toBeInTheDocument();
+  });
+
+  it("says nothing on a first visit with no draft, nor while the list could not be read", async () => {
+    mocks.loadList.mockResolvedValue(list);
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    expect(notice()).toBeNull();
+    cleanup();
+    placedOn(-5, 3, [[0]]);
+    refuse({ kind: "offline" });
+    mocks.loadList.mockResolvedValueOnce(list);
+    open();
+    // No connection is no change of the list: the page offers to try again.
+    const again = await screen.findByRole("button", { name: "Try again" });
+    expect(notice()).toBeNull();
+    await userEvent.click(again);
+    await screen.findByRole("heading", { level: 1 });
+    expect(notice()).not.toBeNull();
   });
 });

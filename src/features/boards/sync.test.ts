@@ -185,6 +185,25 @@ describe("syncBoards", () => {
     expect(account.keeps.at(-1)?.request.play).toEqual(later);
   });
 
+  it("never sends this device's note of its last game write, nor takes one from the account (QA 22.12, Д1)", async () => {
+    const { repository, account, run } = setUp();
+    const { board, play } = legacyGame();
+    const note = { at: 300, play: "stamp" };
+    repository.save({ ...board, play, playSavedAt: note });
+    await run();
+    const sent = account.keeps.at(-1)?.request;
+    expect(sent?.play).toEqual(play);
+    expect(sent).not.toHaveProperty("playSavedAt");
+    expect(JSON.stringify(sent)).not.toContain("stamp");
+    expect(repository.get(board.uid)?.playSavedAt).toEqual(note);
+
+    const other = setUp();
+    other.account.holds({ ...board, play, playSavedAt: note });
+    await other.run();
+    expect(other.repository.get(board.uid)?.play).toEqual(play);
+    expect(other.repository.get(board.uid)).not.toHaveProperty("playSavedAt");
+  });
+
   it("recovers a preserved game once even at a known revision, keeps it on rename and clears it on finish", async () => {
     const { repository, records, account, run } = setUp();
     const { board, play } = legacyGame();

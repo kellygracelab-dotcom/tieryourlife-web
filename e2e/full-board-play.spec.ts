@@ -324,3 +324,13 @@ for (const scope of ["whole board", "two tiers", "one occupied tier"]) {
     for (const id of original.ids as string[]) expect(placed).toContain(titles.get(id));
   });
 }
+
+// QA 22.12, Д3: the words follow the rule. A list needs three cards for Play at
+// all; the count comes from the same rule the button follows.
+test("a list of two cards says Play needs three", async ({ page }) => {
+  await openBoard(page, { ...board, items: board.items.slice(0, 2) });
+  const button = play(page);
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(button).toHaveAttribute("title", "Play needs at least 3 cards.");
+  await expect(button).toHaveAccessibleDescription("Play needs at least 3 cards.");
+});

@@ -828,7 +828,8 @@ function serverFingerprint(incoming: KeptBoard): Pick<SyncedBoard, "remoteFinger
 function boardOf(incoming: KeptBoard, now: number): Board | null {
   const parsed = parseBoard({ ...incoming, editedAt: incoming.updatedAt || now });
   if (parsed === null) return null;
-  const { favouriteChangedAt: _read, ...rest } = parsed;
+  // The account never keeps this device's note of its game, whatever it sends.
+  const { favouriteChangedAt: _read, playSavedAt: _here, ...rest } = parsed;
   const star = starOf(incoming);
   return {
     ...rest,
@@ -909,6 +910,9 @@ async function takeOver(
       ? { rankingChoice: board.rankingChoice ?? latest.rankingChoice }
       : {}),
     rankingOf: latest.rankingOf,
+    // This device's note of its last write of the game: it names that game,
+    // so it says nothing of another game the account's copy brings.
+    ...(latest.playSavedAt === undefined ? {} : { playSavedAt: latest.playSavedAt }),
   });
   agree(deps, {
     uid: board.uid,
@@ -992,6 +996,7 @@ function renamed(board: Board, from: string | null, nextUid: NextUid): Board {
     uid,
     // A game this site cannot read cannot be moved to the copy's uids.
     otherPlay: undefined,
+    playSavedAt: undefined,
     play:
       board.play === null
         ? null

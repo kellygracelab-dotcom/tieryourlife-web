@@ -1974,7 +1974,7 @@ const ar: Translation = {
     resetBody: "ستُفرَّغ كل المستويات.",
     resetConfirm: "إعادتها",
     play: "العب",
-    needsCards: "يحتاج اللعب إلى 3 بطاقات على الأقل.",
+    needsCards: "اللعب يحتاج إلى بطاقات لا يقل عددها عن {n}.",
     savedGame: "توجد لعبة محفوظة.",
     couldNotOpen: "تعذّر فتح اللعب. تحقّق من الاتصال وحاول مرة أخرى.",
     cardsFrom: {
@@ -2462,6 +2462,21 @@ const ar: Translation = {
     resume: "استئناف اللعبة",
     discard: "تجاهل",
     updatedElsewhere: "تم التحديث من جهاز آخر",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "مراجعة التغييرات",
+    reviewOf: "مراجعة تغييرات «{title}»",
+    changedTitle: "تغيّرت هذه القائمة",
+    changedCount:
+      "البطاقات التي وضعتها: {n} من {total}. عدد بطاقات قائمة المؤلف الآن {now}، لذا تعذّر تطبيق ترتيبك السابق.",
+    changedSame:
+      "البطاقات التي وضعتها: {n} من {total}. غيّر المؤلف القائمة منذ ذلك الحين، لذا تعذّر تطبيق ترتيبك السابق.",
+    changedCountHouse:
+      "البطاقات التي وضعتها: {n} من {total}. عدد بطاقات القائمة الآن {now}، لذا تعذّر تطبيق ترتيبك السابق.",
+    changedSameHouse:
+      "البطاقات التي وضعتها: {n} من {total}. تغيّرت القائمة منذ ذلك الحين، لذا تعذّر تطبيق ترتيبك السابق.",
+    changedViewing: "أنت تشاهد ترتيب المؤلف.",
+    backToLists: "العودة إلى قوائمي",
+    viewUpdated: "عرض القائمة المحدَّثة",
   },
   publishWindow: {
     title: "نشر «{title}»",

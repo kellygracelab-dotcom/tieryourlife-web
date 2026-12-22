@@ -47,9 +47,9 @@ describe("the words of a game", () => {
 
   it("says when a game started by the calendar", () => {
     const now = new Date(2026, 9, 28, 9, 0).getTime();
-    expect(startedText(new Date(2026, 9, 28, 0, 30).getTime(), now)).toBe("Started today");
-    expect(startedText(new Date(2026, 9, 27, 23, 0).getTime(), now)).toBe("Started yesterday");
-    expect(startedText(new Date(2026, 9, 24, 12, 0).getTime(), now)).toBe("Started 4 days ago");
+    expect(startedText(new Date(2026, 9, 28, 0, 30).getTime(), now)).toBe("started today");
+    expect(startedText(new Date(2026, 9, 27, 23, 0).getTime(), now)).toBe("started yesterday");
+    expect(startedText(new Date(2026, 9, 24, 12, 0).getTime(), now)).toBe("started 4 days ago");
   });
 
   it("names a bracket's round by the cards in it, a bye rounding up", () => {

@@ -22,6 +22,7 @@ import {
   startedChanged,
   startedVersion,
   subscribeStarted,
+  CONTINUE_MINE,
   RESUME_GAME,
   SAVE_MINE,
   startedLists,
@@ -133,9 +134,10 @@ export function ContinueBlock({
               key: "open",
               icon: "chevron_right",
               text: strings.listMenu.open,
-              onSelect: () => void navigate(pathOf(chosen)),
+              onSelect: () => void navigate(pathOf(chosen), { state: CONTINUE_MINE }),
             },
-            ...(chosen.game
+            // A version placed for an older list goes into no game and onto no list of one's own.
+            ...(chosen.game && !chosen.changed
               ? [
                   {
                     key: "resume",
@@ -145,12 +147,16 @@ export function ContinueBlock({
                   },
                 ]
               : []),
-            {
-              key: "save",
-              icon: "save",
-              text: strings.list.saveMyList,
-              onSelect: () => void navigate(pathOf(chosen), { state: SAVE_MINE }),
-            },
+            ...(chosen.changed
+              ? []
+              : [
+                  {
+                    key: "save",
+                    icon: "save" as const,
+                    text: strings.list.saveMyList,
+                    onSelect: () => void navigate(pathOf(chosen), { state: SAVE_MINE }),
+                  },
+                ]),
             {
               key: "discard",
               icon: "delete",
@@ -238,14 +244,22 @@ function StartedCard({
           <span className="started__fill" style={{ inlineSize: `${share}%` }} />
         </span>
         <span className="started__actions">
+          {/* Its list changed since it was placed: Continue would promise what cannot be (Codex review 22.12, 1). */}
           <Link
-            className="btn btn--filled started__go"
+            className={
+              one.changed
+                ? "btn btn--filled started__go started__go--review"
+                : "btn btn--filled started__go"
+            }
             to={path}
-            aria-label={fill(strings.started.continueOf, { title: one.title })}
+            state={CONTINUE_MINE}
+            aria-label={fill(one.changed ? strings.started.reviewOf : strings.started.continueOf, {
+              title: one.title,
+            })}
           >
-            <span>{strings.started.continue}</span>
+            <span>{one.changed ? strings.started.review : strings.started.continue}</span>
           </Link>
-          {one.game && (
+          {one.game && !one.changed && (
             <Link className="btn btn--outlined started__go" to={path} state={RESUME_GAME}>
               <span>{strings.started.resume}</span>
             </Link>

@@ -236,6 +236,15 @@ export interface Board {
    */
   otherPlay?: Readonly<Record<string, unknown>>;
   /**
+   * This device's: when it last wrote the game in `play`, and which game that
+   * was (its stamp, from Play's syncedGames). Only a game this device wrote
+   * last, untouched for 30 days, ever ends here, as the account and the phone
+   * count; a game from the account or another device says nothing of its age
+   * here. Absent otherwise. Never kept in the account, never in the
+   * fingerprint.
+   */
+  playSavedAt?: { at: number; play: string };
+  /**
    * A house board's only: the editor's credit for its cover, null to take it
    * off, tied to the one cover picture it was given for, so another cover
    * does not carry it. Absent says nothing, and the list keeps its own.

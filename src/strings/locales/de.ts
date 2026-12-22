@@ -1729,7 +1729,7 @@ const de: Translation = {
     resetBody: "Alle Stufen werden geleert.",
     resetConfirm: "Zurücklegen",
     play: "Spielen",
-    needsCards: "Zum Spielen brauchst du mindestens 3 Karten.",
+    needsCards: "Zum Spielen brauchst du mindestens {n} Karten.",
     savedGame: "Ein Spiel ist gespeichert.",
     couldNotOpen:
       "Spielen ließ sich nicht öffnen. Prüfe die Verbindung und versuch es noch einmal.",
@@ -1758,9 +1758,9 @@ const de: Translation = {
     lead: "Wähle die bessere von zwei Karten. Die Stufen füllen sich von selbst.",
     kept: "Nach deiner ersten Wahl kannst du jederzeit aufhören – das Spiel bleibt gespeichert.",
     savedLine: "{game} · {asked} von {total}",
-    startedToday: "Heute begonnen",
-    startedYesterday: "Gestern begonnen",
-    startedDaysAgo: { one: "Vor {n} Tag begonnen", other: "Vor {n} Tagen begonnen" },
+    startedToday: "heute begonnen",
+    startedYesterday: "gestern begonnen",
+    startedDaysAgo: { one: "vor {n} Tag begonnen", other: "vor {n} Tagen begonnen" },
     resume: "Fortsetzen",
     newGame: "Oder ein neues Spiel starten",
     joining: {
@@ -2048,6 +2048,21 @@ const de: Translation = {
     resume: "Spiel fortsetzen",
     discard: "Verwerfen",
     updatedElsewhere: "Von einem anderen Gerät aktualisiert",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "Änderungen ansehen",
+    reviewOf: "Änderungen an „{title}“ ansehen",
+    changedTitle: "Diese Liste hat sich geändert",
+    changedCount:
+      "Du hast {n} von {total} Karten platziert. Die Liste des Autors hat jetzt {now}, deshalb konnten wir deine frühere Platzierung nicht übernehmen.",
+    changedSame:
+      "Du hast {n} von {total} Karten platziert. Der Autor hat die Liste seitdem geändert, deshalb konnten wir deine frühere Platzierung nicht übernehmen.",
+    changedCountHouse:
+      "Du hast {n} von {total} Karten platziert. Die Liste hat jetzt {now}, deshalb konnten wir deine frühere Platzierung nicht übernehmen.",
+    changedSameHouse:
+      "Du hast {n} von {total} Karten platziert. Die Liste wurde seitdem geändert, deshalb konnten wir deine frühere Platzierung nicht übernehmen.",
+    changedViewing: "Du siehst die Rangliste des Autors.",
+    backToLists: "Zurück zu meinen Listen",
+    viewUpdated: "Aktualisierte Liste ansehen",
   },
   publishWindow: {
     title: "„{title}“ veröffentlichen",

@@ -1750,7 +1750,7 @@ const es: Translation = {
     resetBody: "Todos los niveles quedarán vacíos.",
     resetConfirm: "Devolver al mazo",
     play: "Jugar",
-    needsCards: "Para jugar hacen falta al menos 3 tarjetas.",
+    needsCards: "Para jugar hacen falta al menos {n} tarjetas.",
     savedGame: "Hay una partida guardada.",
     couldNotOpen: "No se pudo abrir el juego. Comprueba la conexión y vuelve a intentarlo.",
     cardsFrom: {
@@ -1782,12 +1782,12 @@ const es: Translation = {
     lead: "Elige la mejor de dos tarjetas. Los niveles se llenan solos.",
     kept: "Tras tu primera elección, sal cuando quieras: la partida se guarda.",
     savedLine: "{game} · {asked} de {total}",
-    startedToday: "Empezada hoy",
-    startedYesterday: "Empezada ayer",
+    startedToday: "empezada hoy",
+    startedYesterday: "empezada ayer",
     startedDaysAgo: {
-      one: "Empezada hace {n} día",
-      many: "Empezada hace {n} días",
-      other: "Empezada hace {n} días",
+      one: "empezada hace {n} día",
+      many: "empezada hace {n} días",
+      other: "empezada hace {n} días",
     },
     resume: "Continuar",
     newGame: "O empieza una partida nueva",
@@ -2108,6 +2108,21 @@ const es: Translation = {
     resume: "Reanudar partida",
     discard: "Descartar",
     updatedElsewhere: "Actualizado desde otro dispositivo",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "Revisar cambios",
+    reviewOf: "Revisar los cambios de «{title}»",
+    changedTitle: "Esta lista ha cambiado",
+    changedCount:
+      "Has colocado {n} de {total} tarjetas. La lista del autor ahora tiene {now}, así que no hemos podido aplicar tu colocación anterior.",
+    changedSame:
+      "Has colocado {n} de {total} tarjetas. El autor ha cambiado la lista desde entonces, así que no hemos podido aplicar tu colocación anterior.",
+    changedCountHouse:
+      "Has colocado {n} de {total} tarjetas. La lista ahora tiene {now}, así que no hemos podido aplicar tu colocación anterior.",
+    changedSameHouse:
+      "Has colocado {n} de {total} tarjetas. La lista ha cambiado desde entonces, así que no hemos podido aplicar tu colocación anterior.",
+    changedViewing: "Estás viendo la clasificación del autor.",
+    backToLists: "Volver a mis listas",
+    viewUpdated: "Ver la lista actualizada",
   },
   publishWindow: {
     title: "Publicar «{title}»",

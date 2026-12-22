@@ -56,6 +56,7 @@ import {
   subscribeStarted,
   TRY_MINE,
 } from "../features/started/started";
+import { MIN_CARDS } from "../features/play/chosen";
 import { PHONE, useMedia } from "../features/play/media";
 import { titleIn } from "../lib/translated";
 import { localStorageStore, sessionStorageStore, type KeyValueStore } from "../lib/storage";
@@ -632,7 +633,7 @@ export function BoardsPage({
     void navigate(`/b/${encodeURIComponent(board.uid)}`, state === undefined ? {} : { state });
 
   const entriesFor = (board: Board): ListMenuEntry[] => {
-    const tooFew = rankedCount(board) + poolCount(board) < 3;
+    const tooFew = rankedCount(board) + poolCount(board) < MIN_CARDS;
     return [
       {
         key: "open",
@@ -646,7 +647,7 @@ export function BoardsPage({
         icon: "play_arrow",
         text: strings.play.play,
         disabled: tooFew,
-        ...(tooFew ? { note: strings.play.needsCards } : {}),
+        ...(tooFew ? { note: fill(strings.play.needsCards, { n: MIN_CARDS }) } : {}),
         onSelect: () => openBoard(board, { open: "play" }),
       },
       {

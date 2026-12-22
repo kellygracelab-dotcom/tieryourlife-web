@@ -1740,7 +1740,7 @@ const ptBR: Translation = {
     resetBody: "Todos os níveis ficarão vazios.",
     resetConfirm: "Devolver",
     play: "Jogar",
-    needsCards: "Para jogar, são necessários pelo menos 3 cartões.",
+    needsCards: "Para jogar, são necessários pelo menos {n} cartões.",
     savedGame: "Há um jogo salvo.",
     couldNotOpen: "Não foi possível abrir o jogo. Verifique a conexão e tente de novo.",
     cardsFrom: {
@@ -1775,12 +1775,12 @@ const ptBR: Translation = {
     lead: "Escolha o melhor de dois cartões. Os níveis se preenchem sozinhos.",
     kept: "Depois da primeira escolha, saia quando quiser: o jogo fica salvo.",
     savedLine: "{game} · {asked} de {total}",
-    startedToday: "Começou hoje",
-    startedYesterday: "Começou ontem",
+    startedToday: "começou hoje",
+    startedYesterday: "começou ontem",
     startedDaysAgo: {
-      one: "Começou há {n} dia",
-      many: "Começou há {n} dias",
-      other: "Começou há {n} dias",
+      one: "começou há {n} dia",
+      many: "começou há {n} dias",
+      other: "começou há {n} dias",
     },
     resume: "Retomar",
     newGame: "Ou comece um jogo novo",
@@ -2098,6 +2098,21 @@ const ptBR: Translation = {
     resume: "Retomar jogo",
     discard: "Descartar",
     updatedElsewhere: "Atualizado em outro dispositivo",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "Ver alterações",
+    reviewOf: "Ver as alterações de “{title}”",
+    changedTitle: "Esta lista mudou",
+    changedCount:
+      "Você posicionou {n} de {total} cartões. A lista do autor agora tem {now}, por isso não foi possível aplicar seu posicionamento anterior.",
+    changedSame:
+      "Você posicionou {n} de {total} cartões. Desde então o autor alterou a lista, por isso não foi possível aplicar seu posicionamento anterior.",
+    changedCountHouse:
+      "Você posicionou {n} de {total} cartões. A lista agora tem {now}, por isso não foi possível aplicar seu posicionamento anterior.",
+    changedSameHouse:
+      "Você posicionou {n} de {total} cartões. Desde então a lista mudou, por isso não foi possível aplicar seu posicionamento anterior.",
+    changedViewing: "Você está vendo a classificação do autor.",
+    backToLists: "Voltar para minhas listas",
+    viewUpdated: "Ver a lista atualizada",
   },
   publishWindow: {
     title: "Publicar “{title}”",

@@ -88,6 +88,31 @@ describe("parseBoard", () => {
     expect(parseBoard({ ...board, play: { kind: 7 } })).not.toHaveProperty("otherPlay");
   });
 
+  it("keeps this device's note of its last game write with the game, and nothing odd (QA 22.12, Д1)", () => {
+    const board = newBoard("b1", "Films", 1, uids());
+    const play = {
+      kind: "hill",
+      count: 2,
+      seed: 1,
+      refine: false,
+      ids: ["a", "b"],
+      history: [],
+      round: 0,
+      startedAt: 5,
+    };
+    const note = { at: 9, play: "stamp" };
+    const read = parseBoard({ ...board, play, playSavedAt: note });
+    expect(read?.playSavedAt).toEqual(note);
+    expect(parseBoard(JSON.parse(JSON.stringify(read)))?.playSavedAt).toEqual(note);
+    // No game, no note; a note that does not hold together is none.
+    expect(parseBoard({ ...board, play: null, playSavedAt: note })).not.toHaveProperty(
+      "playSavedAt",
+    );
+    for (const odd of [null, 5, { at: "9", play: "s" }, { at: 9, play: "" }, { at: 9 }]) {
+      expect(parseBoard({ ...board, play, playSavedAt: odd })).not.toHaveProperty("playSavedAt");
+    }
+  });
+
   it("reads when the star last changed, and none for anything but a time", () => {
     const board = newBoard("b1", "Films", 1, uids());
     expect(parseBoard({ ...board, favouritedAt: 5, favouriteChangedAt: 6 })).toMatchObject({

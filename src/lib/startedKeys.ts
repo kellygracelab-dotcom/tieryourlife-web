@@ -28,10 +28,19 @@ export const draftPrefixOf = (owner: string | null): string =>
 export const listGameBoardKey = (listId: string, owner: string | null): string =>
   owner === null ? `list:${listId}` : `list@${owner}:${listId}`;
 
-/** Every key of a list begun by `owner`: its draft and its game. */
-export const startedKeysOf = (listId: string, owner: string | null): [string, string] => [
+/**
+ * Where it is noted that a list's draft was found placed for an older
+ * version of it (Codex review 22.12, 1): Continue then offers Review changes.
+ * Not under `tyl:draft`, so noting it starts no Continue sync.
+ */
+export const startedChangedKey = (listId: string, owner: string | null): string =>
+  owner === null ? `tyl:started-changed:${listId}` : `tyl:started-changed@${owner}:${listId}`;
+
+/** Every key of a list begun by `owner`: its draft, its game, and the note that its list changed. */
+export const startedKeysOf = (listId: string, owner: string | null): [string, string, string] => [
   `${draftPrefixOf(owner)}${listId}`,
   `play:${listGameBoardKey(listId, owner)}`,
+  startedChangedKey(listId, owner),
 ];
 
 const keysWith = (store: KeyValueStore, prefix: string): string[] =>

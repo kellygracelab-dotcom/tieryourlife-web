@@ -9,7 +9,7 @@ import { newGame } from "../play/game";
 import { encodeGame, playKey } from "../play/savedGames";
 import { draftKey } from "../tierboard/draft";
 import { ContinueBlock } from "./ContinueBlock";
-import { wantsResume, wantsSave } from "./started";
+import { noteChanged, wantsContinue, wantsResume, wantsSave } from "./started";
 import type { SnackbarNotice } from "../../ui/Snackbar";
 
 function begin(
@@ -38,7 +38,13 @@ function ListStub() {
   const location = useLocation();
   return (
     <p>
-      {wantsResume(location.state) ? "resuming" : wantsSave(location.state) ? "saving" : "opened"}
+      {wantsResume(location.state)
+        ? "resuming"
+        : wantsSave(location.state)
+          ? "saving"
+          : wantsContinue(location.state)
+            ? "continuing"
+            : "opened"}
     </p>
   );
 }
@@ -109,6 +115,43 @@ describe("Continue", () => {
     );
     block.getByRole("link", { name: "Resume game" }).click();
     expect(await screen.findByText("resuming")).toBeInTheDocument();
+  });
+
+  // Codex review 22.12, 1: Continue would promise an arrangement the list can no longer take.
+  it("offers Review changes for a list found changed since it was placed, and no game or save over it", async () => {
+    const user = userEvent.setup();
+    const store = memoryStore();
+    begin(store, "films", "Movies I’ve watched", 1, { itemCount: 229, updatedAt: 7 });
+    store.write(
+      playKey("list:films"),
+      encodeGame(newGame("hill", ["0", "1", "2"], EVERYTHING, 1, Date.now()), Date.now()),
+    );
+    noteChanged(store, "films", { placed: 1, total: 229, updatedAt: 7 });
+    show(store);
+    const block = within(screen.getByRole("region", { name: "Continue · 1" }));
+    expect(block.getByText("1 of 229 placed")).toBeInTheDocument();
+    expect(block.queryByRole("link", { name: /^Continue/ })).toBeNull();
+    expect(block.queryByRole("link", { name: "Resume game" })).toBeNull();
+    fireEvent.contextMenu(screen.getByText("Movies I’ve watched"));
+    expect(
+      within(screen.getByRole("menu"))
+        .getAllByRole("menuitem")
+        .map((item) => item.lastChild?.textContent),
+    ).toEqual(["Open", "Discard your version"]);
+    await user.keyboard("{Escape}");
+    const review = block.getByRole("link", { name: "Review changes to “Movies I’ve watched”" });
+    expect(review).toHaveTextContent("Review changes");
+    expect(review).toHaveClass("btn--filled");
+    await user.click(review);
+    expect(await screen.findByText("continuing")).toBeInTheDocument();
+  });
+
+  it("goes on with a list that still fits by Continue, saying so to the list's page", async () => {
+    const store = memoryStore();
+    begin(store, "ramen", "Best ramen", 1);
+    show(store);
+    await userEvent.click(screen.getByRole("link", { name: "Continue “Best ramen”" }));
+    expect(await screen.findByText("continuing")).toBeInTheDocument();
   });
 
   it("offers no Resume game without a saved game", () => {

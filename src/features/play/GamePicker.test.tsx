@@ -119,11 +119,18 @@ describe("the game picker", () => {
 
   it("says a game needs more cards, and Start cannot start", () => {
     show({ count: 1 });
-    expect(screen.getByText("Play needs at least 3 cards.")).toBeInTheDocument();
+    // Two chosen cards are a game (MIN_CHOSEN): the words say so (QA 22.12, Д3).
+    expect(screen.getByText("Play needs at least 2 cards.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     expect(
       screen.queryByText("After your first pick, leave any time — the game is kept."),
     ).not.toBeInTheDocument();
+  });
+
+  it("starts a game over two chosen cards, with no word of needing more", () => {
+    show({ count: 2 });
+    expect(screen.queryByText(/Play needs at least/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Start/ })).toBeEnabled();
   });
 
   it("starts, cancels, and cannot start over too many cards or too few", async () => {
@@ -193,7 +200,7 @@ describe("the game picker", () => {
     const saved: Resume = { kind: "ready", game: savedGame("swiss") };
     const { onResume } = show({ saved });
     expect(screen.getByText(/^Losers stay · 1 of \d+$/)).toBeInTheDocument();
-    expect(screen.getByText("Your game · Started yesterday")).toBeInTheDocument();
+    expect(screen.getByText("Your game · started yesterday")).toBeInTheDocument();
     expect(document.querySelector(".play-saved__bar > span")).not.toBeNull();
     // The games under it are the other way to go.
     expect(screen.getByText("Or start a new game")).toBeInTheDocument();

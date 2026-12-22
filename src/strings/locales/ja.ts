@@ -1678,7 +1678,7 @@ const ja: Translation = {
     resetBody: "すべてのティアが空になります。",
     resetConfirm: "戻す",
     play: "プレイ",
-    needsCards: "プレイするにはカードが3枚以上必要です。",
+    needsCards: "プレイするにはカードが{n}枚以上必要です。",
     savedGame: "保存したゲームがあります。",
     couldNotOpen: "プレイを開けませんでした。接続を確認して、もう一度お試しください。",
     cardsFrom: { other: "「{title}」のカード {n} 枚" },
@@ -1975,6 +1975,21 @@ const ja: Translation = {
     resume: "ゲームを再開",
     discard: "破棄",
     updatedElsewhere: "別のデバイスで更新されました",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "変更を確認",
+    reviewOf: "「{title}」の変更を確認",
+    changedTitle: "このリストは変更されました",
+    changedCount:
+      "{total}枚中{n}枚を配置していました。作者のリストは現在{now}枚のため、以前の配置を適用できませんでした。",
+    changedSame:
+      "{total}枚中{n}枚を配置していました。その後作者がリストを変更したため、以前の配置を適用できませんでした。",
+    changedCountHouse:
+      "{total}枚中{n}枚を配置していました。リストは現在{now}枚のため、以前の配置を適用できませんでした。",
+    changedSameHouse:
+      "{total}枚中{n}枚を配置していました。その後リストが変更されたため、以前の配置を適用できませんでした。",
+    changedViewing: "作者のランキングを表示しています。",
+    backToLists: "自分のリストに戻る",
+    viewUpdated: "更新されたリストを見る",
   },
   publishWindow: {
     title: "「{title}」を公開",

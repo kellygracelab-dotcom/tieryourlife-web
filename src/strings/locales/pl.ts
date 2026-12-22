@@ -1834,7 +1834,7 @@ const pl: Translation = {
     resetBody: "Wszystkie poziomy zostaną opróżnione.",
     resetConfirm: "Zwróć",
     play: "Graj",
-    needsCards: "Do gry potrzeba co najmniej 3 kart.",
+    needsCards: "Do gry potrzeba co najmniej {n} kart.",
     savedGame: "Jest zapisana gra.",
     couldNotOpen: "Nie udało się otworzyć gry. Sprawdź połączenie i spróbuj ponownie.",
     cardsFrom: {
@@ -1876,13 +1876,13 @@ const pl: Translation = {
     lead: "Wybieraj lepszą z dwóch kart. Poziomy wypełnią się same.",
     kept: "Po pierwszym wyborze możesz wyjść w każdej chwili — gra zostanie zapisana.",
     savedLine: "{game} · {asked} z {total}",
-    startedToday: "Rozpoczęta dziś",
-    startedYesterday: "Rozpoczęta wczoraj",
+    startedToday: "rozpoczęta dziś",
+    startedYesterday: "rozpoczęta wczoraj",
     startedDaysAgo: {
-      one: "Rozpoczęta {n} dzień temu",
-      few: "Rozpoczęta {n} dni temu",
-      many: "Rozpoczęta {n} dni temu",
-      other: "Rozpoczęta {n} dnia temu",
+      one: "rozpoczęta {n} dzień temu",
+      few: "rozpoczęta {n} dni temu",
+      many: "rozpoczęta {n} dni temu",
+      other: "rozpoczęta {n} dnia temu",
     },
     resume: "Wznów",
     newGame: "Albo zacznij nową grę",
@@ -2238,6 +2238,21 @@ const pl: Translation = {
     resume: "Wznów grę",
     discard: "Odrzuć",
     updatedElsewhere: "Zaktualizowano na innym urządzeniu",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "Zobacz zmiany",
+    reviewOf: "Zobacz zmiany na liście „{title}”",
+    changedTitle: "Ta lista się zmieniła",
+    changedCount:
+      "Umieszczono kart: {n} z {total}. Lista autora ma ich teraz {now}, więc nie udało się zastosować Twojego wcześniejszego układu.",
+    changedSame:
+      "Umieszczono kart: {n} z {total}. Autor zmienił od tego czasu listę, więc nie udało się zastosować Twojego wcześniejszego układu.",
+    changedCountHouse:
+      "Umieszczono kart: {n} z {total}. Lista ma ich teraz {now}, więc nie udało się zastosować Twojego wcześniejszego układu.",
+    changedSameHouse:
+      "Umieszczono kart: {n} z {total}. Lista zmieniła się od tego czasu, więc nie udało się zastosować Twojego wcześniejszego układu.",
+    changedViewing: "Oglądasz ranking autora.",
+    backToLists: "Wróć do moich list",
+    viewUpdated: "Zobacz zaktualizowaną listę",
   },
   publishWindow: {
     title: "Opublikuj „{title}”",
