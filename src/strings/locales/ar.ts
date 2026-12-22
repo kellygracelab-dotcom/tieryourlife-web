@@ -742,7 +742,7 @@ const ar: Translation = {
     noCards: "لا بطاقات بعد",
     placeIn: "وضع {name} في {tier}",
     cardIn: "«{name}» في {tier}",
-    cardInPool: "«{name}» عاد إلى الرزمة",
+    cardInPool: "«{name}» عادت إلى الرزمة",
     oneByOne: "واحدة تلو الأخرى",
     oneByOneSkip: "تخطٍّ",
     oneByOneToPool: "إلى الرزمة",

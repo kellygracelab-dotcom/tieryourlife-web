@@ -1965,7 +1965,7 @@ const es: Translation = {
     moveTo: "Mover a un nivel",
     currentTier: "Actualmente aquí",
     releaseHere: "Suelta aquí",
-    backToPool: "Volver al mazo",
+    backToPool: "Devolver al mazo",
     removeFromList: "Quitar de la lista",
     photoBy: "Foto: {credit}",
     publication: "Publicación",

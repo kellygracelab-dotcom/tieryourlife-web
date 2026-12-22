@@ -678,7 +678,7 @@ const de: Translation = {
     oneByOneDone: "Alle Karten sind platziert",
     oneByOneLeave: "Alle Karten zeigen",
     oneByOneKeys: "{keys} für die Stufe, Leertaste zum Überspringen",
-    oneByOneKeysPlaced: "{keys} für eine andere Stufe, Rücktaste auf den Stapel",
+    oneByOneKeysPlaced: "{keys} für eine andere Stufe, Rücktaste: zurück auf den Stapel",
     undo: "Rückgängig",
     cancel: "Abbrechen",
     saveChanges: "Speichern",

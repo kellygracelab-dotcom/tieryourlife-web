@@ -2080,7 +2080,7 @@ const pl: Translation = {
     moveTo: "Przenieś do poziomu",
     currentTier: "Obecnie tutaj",
     releaseHere: "Upuść tutaj",
-    backToPool: "Wróć do talii",
+    backToPool: "Zwróć do talii",
     removeFromList: "Usuń z listy",
     photoBy: "Zdjęcie: {credit}",
     publication: "Publikacja",

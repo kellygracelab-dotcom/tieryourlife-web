@@ -1958,7 +1958,7 @@ const ptBR: Translation = {
     moveTo: "Mover para um nível",
     currentTier: "Está aqui agora",
     releaseHere: "Solte aqui",
-    backToPool: "Voltar para o monte",
+    backToPool: "Devolver ao monte",
     removeFromList: "Remover da lista",
     photoBy: "Foto: {credit}",
     publication: "Publicação",
