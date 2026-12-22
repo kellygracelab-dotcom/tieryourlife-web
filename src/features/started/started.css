@@ -251,3 +251,20 @@
 .list-changed__actions .btn--filled {
   flex: 0 1 auto;
 }
+
+/*
+ * View updated list and Review changes wear Play's colours, lavender in the
+ * dark theme (Designer, 22.12): the --link tokens Play is filled with on a
+ * list's head. In the light theme they are the filled button's own colours.
+ */
+.btn--filled.list-changed__view,
+.btn--filled.started__go--review {
+  background: var(--link);
+  color: var(--on-link);
+}
+
+.btn--filled.list-changed__view:hover:not(:disabled),
+.btn--filled.started__go--review:hover:not(:disabled) {
+  background: var(--link-hover);
+  color: var(--on-link);
+}

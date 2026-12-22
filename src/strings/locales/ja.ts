@@ -1975,20 +1975,20 @@ const ja: Translation = {
     resume: "ゲームを再開",
     discard: "破棄",
     updatedElsewhere: "別のデバイスで更新されました",
-    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
-    review: "Review changes",
-    reviewOf: "Review changes to “{title}”",
-    changedTitle: "This list has changed",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "変更を確認",
+    reviewOf: "「{title}」の変更を確認",
+    changedTitle: "このリストは変更されました",
     changedCount:
-      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+      "{total}枚中{n}枚を配置していました。作者のリストは現在{now}枚のため、以前の配置を適用できませんでした。",
     changedSame:
-      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+      "{total}枚中{n}枚を配置していました。その後作者がリストを変更したため、以前の配置を適用できませんでした。",
     changedCountHouse:
-      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+      "{total}枚中{n}枚を配置していました。リストは現在{now}枚のため、以前の配置を適用できませんでした。",
     changedSameHouse:
-      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
-    changedViewing: "You’re viewing the author’s ranking.",
-    backToLists: "Back to my lists",
+      "{total}枚中{n}枚を配置していました。その後リストが変更されたため、以前の配置を適用できませんでした。",
+    changedViewing: "作者のランキングを表示しています。",
+    backToLists: "自分のリストに戻る",
     viewUpdated: "更新されたリストを見る",
   },
   publishWindow: {

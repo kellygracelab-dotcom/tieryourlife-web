@@ -336,3 +336,72 @@ test("a list changed since it was begun says so, keeps the draft, and Continue b
   await expect(review).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), draftKey)).toBe(draft);
 });
+
+// The Designer, 22.12: View updated list and Review changes wear Play's
+// lavender in the dark theme; in the light one, the filled blue as before.
+for (const scheme of ["light", "dark"] as const) {
+  test(`the changed list's main buttons wear Play's colours, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.addInitScript(() => localStorage.setItem("tyl:usageOff", "1"));
+    await page.route(
+      (url) => /\/(lists|boards)(\/|$)/.test(url.pathname) || /^\/api\//.test(url.pathname),
+      (route) => {
+        const request = route.request();
+        if (["script", "stylesheet", "document", "font"].includes(request.resourceType()))
+          return route.fallback();
+        return route.fulfill({
+          status: 404,
+          json: { error: "not in this spec", code: "NOT_FOUND" },
+        });
+      },
+    );
+    await mockBackend(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "tyl:draft:abc",
+        JSON.stringify({
+          listId: "abc",
+          updatedAt: 1,
+          itemCount: 2,
+          title: "Every A24 film, ranked",
+          picture: null,
+          savedAt: Date.now(),
+          rows: [[1], []],
+        }),
+      );
+      localStorage.setItem(
+        "tyl:started-changed:abc",
+        JSON.stringify({ updatedAt: 1, itemCount: 2 }),
+      );
+    });
+    const colours = (target: import("@playwright/test").Locator) =>
+      target.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.backgroundColor, style.color];
+      });
+    await page.goto("/b");
+    const review = page.getByRole("link", { name: "Review changes to “Every A24 film, ranked”" });
+    await expect(review).toBeVisible();
+    const reviewed = await colours(review);
+    await review.click();
+    const view = page.getByRole("button", { name: "View updated list" });
+    await expect(view).toBeVisible();
+    const play = page.getByRole("button", { name: "Play", exact: true });
+    const played = await colours(play);
+    expect(await colours(view)).toEqual(played);
+    expect(reviewed).toEqual(played);
+    // Light: the filled button's own blue and white, as before.
+    if (scheme === "light") expect(played).toEqual(["rgb(74, 91, 170)", "rgb(255, 255, 255)"]);
+    else expect(played[0]).toBe("rgb(186, 195, 255)");
+    // Continue, and every other filled button, keep their own colours.
+    const filled = await page.evaluate(() => {
+      const probe = document.createElement("button");
+      probe.className = "btn btn--filled";
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return colour;
+    });
+    expect(filled).toBe(scheme === "light" ? "rgb(74, 91, 170)" : "rgb(228, 225, 233)");
+  });
+}

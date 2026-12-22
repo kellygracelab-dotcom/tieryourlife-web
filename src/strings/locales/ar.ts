@@ -1974,7 +1974,7 @@ const ar: Translation = {
     resetBody: "ستُفرَّغ كل المستويات.",
     resetConfirm: "إعادتها",
     play: "العب",
-    needsCards: "يحتاج اللعب إلى {n} بطاقات على الأقل.",
+    needsCards: "اللعب يحتاج إلى بطاقات لا يقل عددها عن {n}.",
     savedGame: "توجد لعبة محفوظة.",
     couldNotOpen: "تعذّر فتح اللعب. تحقّق من الاتصال وحاول مرة أخرى.",
     cardsFrom: {
@@ -2462,20 +2462,20 @@ const ar: Translation = {
     resume: "استئناف اللعبة",
     discard: "تجاهل",
     updatedElsewhere: "تم التحديث من جهاز آخر",
-    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
-    review: "Review changes",
-    reviewOf: "Review changes to “{title}”",
-    changedTitle: "This list has changed",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "مراجعة التغييرات",
+    reviewOf: "مراجعة تغييرات «{title}»",
+    changedTitle: "تغيّرت هذه القائمة",
     changedCount:
-      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+      "البطاقات التي وضعتها: {n} من {total}. عدد بطاقات قائمة المؤلف الآن {now}، لذا تعذّر تطبيق ترتيبك السابق.",
     changedSame:
-      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+      "البطاقات التي وضعتها: {n} من {total}. غيّر المؤلف القائمة منذ ذلك الحين، لذا تعذّر تطبيق ترتيبك السابق.",
     changedCountHouse:
-      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+      "البطاقات التي وضعتها: {n} من {total}. عدد بطاقات القائمة الآن {now}، لذا تعذّر تطبيق ترتيبك السابق.",
     changedSameHouse:
-      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
-    changedViewing: "You’re viewing the author’s ranking.",
-    backToLists: "Back to my lists",
+      "البطاقات التي وضعتها: {n} من {total}. تغيّرت القائمة منذ ذلك الحين، لذا تعذّر تطبيق ترتيبك السابق.",
+    changedViewing: "أنت تشاهد ترتيب المؤلف.",
+    backToLists: "العودة إلى قوائمي",
     viewUpdated: "عرض القائمة المحدَّثة",
   },
   publishWindow: {

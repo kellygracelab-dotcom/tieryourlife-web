@@ -2252,20 +2252,20 @@ const uk: Translation = {
     resume: "Продовжити гру",
     discard: "Скинути",
     updatedElsewhere: "Оновлено з іншого пристрою",
-    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
-    review: "Review changes",
-    reviewOf: "Review changes to “{title}”",
-    changedTitle: "This list has changed",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "Переглянути зміни",
+    reviewOf: "Переглянути зміни в списку «{title}»",
+    changedTitle: "Цей список змінився",
     changedCount:
-      "You placed {n} of {total} cards. The authorʼs list now has {now}, so we couldnʼt apply your earlier placement.",
+      "Ви розклали карток: {n} із {total}. У списку автора їх тепер {now}, тому застосувати вашу попередню розстановку не вдалося.",
     changedSame:
-      "You placed {n} of {total} cards. The author has changed the list since, so we couldnʼt apply your earlier placement.",
+      "Ви розклали карток: {n} із {total}. Відтоді автор змінив список, тому застосувати вашу попередню розстановку не вдалося.",
     changedCountHouse:
-      "You placed {n} of {total} cards. The list now has {now}, so we couldnʼt apply your earlier placement.",
+      "Ви розклали карток: {n} із {total}. У списку їх тепер {now}, тому застосувати вашу попередню розстановку не вдалося.",
     changedSameHouse:
-      "You placed {n} of {total} cards. The list has changed since, so we couldnʼt apply your earlier placement.",
-    changedViewing: "Youʼre viewing the authorʼs ranking.",
-    backToLists: "Back to my lists",
+      "Ви розклали карток: {n} із {total}. Відтоді список змінився, тому застосувати вашу попередню розстановку не вдалося.",
+    changedViewing: "Ви переглядаєте рейтинг автора.",
+    backToLists: "До моїх списків",
     viewUpdated: "Відкрити оновлений список",
   },
   publishWindow: {

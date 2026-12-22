@@ -246,7 +246,11 @@ function StartedCard({
         <span className="started__actions">
           {/* Its list changed since it was placed: Continue would promise what cannot be (Codex review 22.12, 1). */}
           <Link
-            className="btn btn--filled started__go"
+            className={
+              one.changed
+                ? "btn btn--filled started__go started__go--review"
+                : "btn btn--filled started__go"
+            }
             to={path}
             state={CONTINUE_MINE}
             aria-label={fill(one.changed ? strings.started.reviewOf : strings.started.continueOf, {

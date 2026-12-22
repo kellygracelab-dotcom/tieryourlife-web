@@ -2098,20 +2098,20 @@ const ptBR: Translation = {
     resume: "Retomar jogo",
     discard: "Descartar",
     updatedElsewhere: "Atualizado em outro dispositivo",
-    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
-    review: "Review changes",
-    reviewOf: "Review changes to “{title}”",
-    changedTitle: "This list has changed",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "Ver alterações",
+    reviewOf: "Ver as alterações de “{title}”",
+    changedTitle: "Esta lista mudou",
     changedCount:
-      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+      "Você posicionou {n} de {total} cartões. A lista do autor agora tem {now}, por isso não foi possível aplicar seu posicionamento anterior.",
     changedSame:
-      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+      "Você posicionou {n} de {total} cartões. Desde então o autor alterou a lista, por isso não foi possível aplicar seu posicionamento anterior.",
     changedCountHouse:
-      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+      "Você posicionou {n} de {total} cartões. A lista agora tem {now}, por isso não foi possível aplicar seu posicionamento anterior.",
     changedSameHouse:
-      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
-    changedViewing: "You’re viewing the author’s ranking.",
-    backToLists: "Back to my lists",
+      "Você posicionou {n} de {total} cartões. Desde então a lista mudou, por isso não foi possível aplicar seu posicionamento anterior.",
+    changedViewing: "Você está vendo a classificação do autor.",
+    backToLists: "Voltar para minhas listas",
     viewUpdated: "Ver a lista atualizada",
   },
   publishWindow: {

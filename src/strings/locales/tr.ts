@@ -1988,20 +1988,20 @@ const tr: Translation = {
     resume: "Oyuna devam et",
     discard: "At",
     updatedElsewhere: "Başka bir cihazdan güncellendi",
-    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
-    review: "Review changes",
-    reviewOf: "Review changes to “{title}”",
-    changedTitle: "This list has changed",
+    // Marketing’s words, 22.12 (Codex review 1).
+    review: "Değişiklikleri gör",
+    reviewOf: "“{title}” değişikliklerini gör",
+    changedTitle: "Bu liste değişti",
     changedCount:
-      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+      "{total} karttan {n} tanesini yerleştirmiştiniz. Yazarın listesinde artık {now} kart var, bu yüzden önceki yerleşiminizi uygulayamadık.",
     changedSame:
-      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+      "{total} karttan {n} tanesini yerleştirmiştiniz. Yazar o zamandan beri listeyi değiştirdi, bu yüzden önceki yerleşiminizi uygulayamadık.",
     changedCountHouse:
-      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+      "{total} karttan {n} tanesini yerleştirmiştiniz. Listede artık {now} kart var, bu yüzden önceki yerleşiminizi uygulayamadık.",
     changedSameHouse:
-      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
-    changedViewing: "You’re viewing the author’s ranking.",
-    backToLists: "Back to my lists",
+      "{total} karttan {n} tanesini yerleştirmiştiniz. Liste o zamandan beri değişti, bu yüzden önceki yerleşiminizi uygulayamadık.",
+    changedViewing: "Yazarın sıralamasını görüyorsunuz.",
+    backToLists: "Listelerime dön",
     viewUpdated: "Güncellenen listeyi gör",
   },
   publishWindow: {

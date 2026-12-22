@@ -55,7 +55,7 @@ export function ListChanged({
         <Link className="btn btn--text" to="/b">
           <span>{strings.started.backToLists}</span>
         </Link>
-        <button type="button" className="btn btn--filled" onClick={onView}>
+        <button type="button" className="btn btn--filled list-changed__view" onClick={onView}>
           <span>{strings.started.viewUpdated}</span>
         </button>
       </div>
