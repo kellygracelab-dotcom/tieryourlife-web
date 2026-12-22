@@ -1756,7 +1756,7 @@ export function RankingBoard({
                         </Button>
                       </div>
                     ) : (
-                      <p className="pool__empty">{strings.boards.poolEmpty}</p>
+                      <p className="pool__empty pool__empty--how">{strings.boards.poolEmpty}</p>
                     ))}
                   {!allPlaced && left.length > POOL_SEARCH_FROM && tools === undefined && (
                     <input

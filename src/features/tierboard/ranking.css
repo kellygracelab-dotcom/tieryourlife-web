@@ -1268,7 +1268,8 @@ body:has(> .tip) .pool__hint {
       color: var(--ink);
     }
 
-    .ranking--under .pool__head:has(.pool__tools) .pool__empty {
+    /* Only the line that repeats the field's words; "Every card is in place" stays. */
+    .ranking--under .pool__head:has(.pool__tools) .pool__empty--how {
       display: none;
     }
   }
