@@ -322,6 +322,8 @@ const ar: Translation = {
     makeThis: "أنشئ هذه القائمة",
   },
   new: {
+    uploadSub: "اختر ملفًا واحدًا أو أكثر",
+    pasteSub: "اسم واحد في كل سطر",
     customColour: "مخصص",
     lightColour: "فاتح",
     darkColour: "داكن",
@@ -369,8 +371,8 @@ const ar: Translation = {
     pictureFailed: "تعذّر رفع {name}. حاول مرة أخرى.",
     addLabel: "إضافة بطاقة",
     addPlaceholder: "ابحث أو اكتب اسمًا أو الصق رابط صورة",
-    paste: "الصق الأسماء كقائمة",
-    linkHint: "الصق رابط صورة في حقل البحث: ستأخذ البطاقة تلك الصورة.",
+    paste: "الصق قائمة أسماء",
+    linkHint: "يمكنك أيضًا لصق رابط صورة هنا.",
     pasteLabel: "الأسماء، كل اسم في سطر",
     pasteHint: "السنة بين قوسين تميّز بين اسمين متطابقين: Dune (2021)",
     pasteAdd: { other: "أضف البطاقات: {n}" },
@@ -705,6 +707,7 @@ const ar: Translation = {
     },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "تصنيفك",
     placed: "وُضع {n} من {total}",
     toPool: "اختر بطاقة",
@@ -2168,6 +2171,8 @@ const ar: Translation = {
     },
   },
   boards: {
+    onlyHere: "في هذا المتصفح فقط",
+    syncPrompt: "سجّل الدخول للمزامنة بين الأجهزة",
     title: "قوائمك",
     count: {
       zero: "لا قوائم",
@@ -2386,7 +2391,6 @@ const ar: Translation = {
     cardNames: "الأسماء على البطاقات",
     cardNamesSub: "شريط بالاسم أسفل كل صورة",
     imageSaved: "حُفظت الصورة في التنزيلات",
-    fewLists: "يظهر البحث والفلاتر والترتيب هنا عندما يصبح لديك أكثر من ست قوائم.",
     modeStripSub: "سطر واحد لكل مستوى، تمرير أفقي",
     takeDown: "إزالة",
     show: "القوائم المعروضة",
@@ -2428,6 +2432,7 @@ const ar: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "من المجتمع",
     label: "المزيد لـ «{name}»",
     private: "خاصة",
     updating: "جارٍ التحديث",
@@ -2449,12 +2454,10 @@ const ar: Translation = {
     },
     discard: "تجاهل نسختك",
     discarded: "تم تجاهل نسختك",
-    savedLabel: "محفوظة",
     publicLabel: "عامة",
   },
   started: {
-    title: "متابعة",
-    count: "متابعة · {n}",
+    heading: "قيد التقدم",
     placed: "{n} من {total} موضوعة",
     placedIn: "{section} · {n} من {total} موضوعة",
     continue: "متابعة",
@@ -2613,6 +2616,7 @@ const ar: Translation = {
     back: "رجوع",
   },
   sync: {
+    clearWarning: "مسح بيانات هذا المتصفح يحذف القوائم المحلية.",
     offBusy: "جارٍ الحذف…",
     offFailed: "تعذّر حذف النسخة، لذا يبقى النسخ الاحتياطي مفعّلًا. حاول مرة أخرى.",
     dataTitle: "بياناتك",
@@ -2640,7 +2644,6 @@ const ar: Translation = {
     now: "انسخ الآن",
     backingUp: "جارٍ النسخ…",
     guestNote: "غيّر المتصفح أو امسحه وستختفي. الحساب يحتفظ بها ويجلبها إلى الهاتف.",
-    localOnly: "{count}، على هذا الجهاز فقط",
     mergeTitle: "قوائم أُنشئت بلا حساب",
     mergeBody: "في هذا المتصفح {local} أُنشئت بلا حساب. هل تنقلها إلى حسابك؟",
     mergeFootnote: "إذا بقيت في المتصفح فستظهر كلما كنت خارج حسابك. لا يُحذف شيء في الحالتين.",

@@ -124,7 +124,7 @@ test("a Community guest sees the web image prompt at the action and adds a catal
     ? page.getByRole("dialog", { name: "Add cards" })
     : page.locator(".pool__tools");
   const upload = add.getByRole("button", { name: "Upload images" });
-  const paste = add.getByRole("button", { name: "Paste names as a list" });
+  const paste = add.getByRole("button", { name: "Paste a list of names" });
   await expect(field).toBeFocused();
   await expect(upload).toBeVisible();
   await expect(paste).toBeVisible();

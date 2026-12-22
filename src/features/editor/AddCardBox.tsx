@@ -49,6 +49,7 @@ import { scopeName, scopesFrom, sourcesOf } from "./pictureNames";
 import { WebPictureSignIn } from "../tierboard/WebPictureSignIn";
 import { useUploadSignIn } from "../tierboard/useUploadSignIn";
 import { PictureTile } from "./PictureTile";
+import { WayButton } from "./WayButton";
 import { ownPicture, pictureFromLink, picturePicked } from "../../lib/usageEvents";
 
 /** Pictures going up at once: enough to keep the line busy, few enough not to starve each other. */
@@ -616,6 +617,17 @@ export function AddCardBox({
 
   const added = new Set(items.map((item) => item.key));
   const sources = found.status === "ready" ? sourcesOf(found.items) : null;
+  // In the phone's sheet the other ways in are two whole rows under an empty
+  // field, and give its answers the room once it is in use: an icon each
+  // beside it then (Codex review 22.12, 6).
+  const wayLook = typed !== "" || draft !== null ? "icon" : "row";
+  const uploadText = uploading > 0 ? plural(strings.new.uploading, uploading) : strings.new.upload;
+  const choose = () => choosePictures(uploadArea.current?.querySelector("button") ?? null);
+  const noteLine = note !== null && (
+    <p className="cards__note cards__note--warn" role="alert">
+      {note}
+    </p>
+  );
   const uploadAction = (
     <div ref={uploadArea} className="cards__upload" title={strings.new.upload}>
       <input
@@ -627,23 +639,26 @@ export function AddCardBox({
         aria-label={strings.new.upload}
         onChange={onFiles}
       />
-      <Button
-        variant={inSheet ? "text" : "tonal"}
-        icon="upload"
-        onClick={() => choosePictures(uploadArea.current?.querySelector("button") ?? null)}
-        disabled={uploading > 0}
-      >
-        {uploading > 0 ? plural(strings.new.uploading, uploading) : strings.new.upload}
-      </Button>
-      {note !== null && (
-        <p className="cards__note cards__note--warn" role="alert">
-          {note}
-        </p>
+      {inSheet ? (
+        <WayButton
+          look={wayLook}
+          icon="upload"
+          title={uploadText}
+          sub={strings.new.uploadSub}
+          onClick={choose}
+          disabled={uploading > 0}
+        />
+      ) : (
+        <Button variant="tonal" icon="upload" onClick={choose} disabled={uploading > 0}>
+          {uploadText}
+        </Button>
       )}
+      {!inSheet && noteLine}
     </div>
   );
   const pasteAction = (
     <PasteBox
+      look={inSheet ? wayLook : "button"}
       items={items}
       room={room}
       category={category}
@@ -683,61 +698,65 @@ export function AddCardBox({
         <label className={inSheet ? "visually-hidden" : "editor__label"} htmlFor="card-input">
           {strings.new.addLabel}
         </label>
-        {/* A first empty list's field: the newcomer's third tip points here (ui/Tips). */}
-        <form
-          id={searchFormId}
-          onSubmit={onSubmit}
-          className="editor__field"
-          data-tip={items.length === 0 ? "add" : undefined}
-        >
-          <Icon name={linkTyped === null ? "search" : "link"} />
-          <input
-            ref={field}
-            id="card-input"
-            type="text"
-            value={typed}
-            placeholder={strings.new.addPlaceholder}
-            autoComplete="off"
-            // A link is longer than any name.
-            maxLength={linkTyped === null && !typed.includes("://") ? 80 : 2000}
-            aria-expanded={showing}
-            onClick={() => setOpen(true)}
-            onChange={(event) => {
-              const value = event.target.value;
-              // Words typed over a picture of one's own leave it.
-              if (draft?.source.kind === "file") setDraft(null);
-              const how = (event.nativeEvent as InputEvent).inputType;
-              setNameFirst(how === "insertFromPaste" || how === "insertFromDrop");
-              setTyped(value);
-              setOpen(true);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown") setOpen(true);
-            }}
-          />
-          {(typed !== "" || draft !== null) && (
-            <ClearButton
-              onClear={() => {
-                setTyped("");
-                setDraft(null);
-                field.current?.focus();
+        <div className={inSheet ? `cards__entry cards__entry--${wayLook}` : "cards__entry"}>
+          {/* A first empty list's field: the newcomer's third tip points here (ui/Tips). */}
+          <form
+            id={searchFormId}
+            onSubmit={onSubmit}
+            className="editor__field"
+            data-tip={items.length === 0 ? "add" : undefined}
+          >
+            <Icon name={linkTyped === null ? "search" : "link"} />
+            <input
+              ref={field}
+              id="card-input"
+              type="text"
+              value={typed}
+              // The sheet says the link under the field; the pool's one row has no room for that line.
+              placeholder={inSheet ? strings.new.firstField : strings.new.addPlaceholder}
+              autoComplete="off"
+              // A link is longer than any name.
+              maxLength={linkTyped === null && !typed.includes("://") ? 80 : 2000}
+              aria-expanded={showing}
+              onClick={() => setOpen(true)}
+              onChange={(event) => {
+                const value = event.target.value;
+                // Words typed over a picture of one's own leave it.
+                if (draft?.source.kind === "file") setDraft(null);
+                const how = (event.nativeEvent as InputEvent).inputType;
+                setNameFirst(how === "insertFromPaste" || how === "insertFromDrop");
+                setTyped(value);
+                setOpen(true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown") setOpen(true);
               }}
             />
+            {(typed !== "" || draft !== null) && (
+              <ClearButton
+                onClear={() => {
+                  setTyped("");
+                  setDraft(null);
+                  field.current?.focus();
+                }}
+              />
+            )}
+          </form>
+          {/* A picture's link goes in the same field: said under it while it waits for words (audit D12). */}
+          {draft === null && (!inSheet || wayLook === "row") && (
+            <p className="cards__note cards__link-hint">
+              <Icon name="link" />
+              <span>{strings.new.linkHint}</span>
+            </p>
           )}
-        </form>
-        {inSheet && (
-          <div className="cards__alternatives">
-            {uploadAction}
-            {pasteAction}
-          </div>
-        )}
-        {/* The placeholder's "paste a picture link" goes once typing starts; this stays (audit D12). */}
-        {!inSheet && draft === null && (
-          <p className="cards__note cards__link-hint">
-            <Icon name="link" />
-            <span>{strings.new.linkHint}</span>
-          </p>
-        )}
+          {inSheet && (
+            <div className="cards__alternatives">
+              {uploadAction}
+              {pasteAction}
+            </div>
+          )}
+        </div>
+        {inSheet && noteLine}
         {showing && draft !== null && (
           <div className="cards__found cards__found--draft">
             <DraftCard

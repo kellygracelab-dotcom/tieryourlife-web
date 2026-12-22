@@ -103,7 +103,7 @@ describe("Continue", () => {
     );
     show(store);
     // A group's label with the count, the list's section and how far it is (artboard 14).
-    const block = within(screen.getByRole("region", { name: "Continue · 1" }));
+    const block = within(screen.getByRole("region", { name: "In progress" }));
     expect(block.getByText("Every A24 film")).toBeInTheDocument();
     // On one line, the section giving way when short of room; the whole in its title (artboard 46).
     expect(block.getByTitle("Film & TV · 3 of 10 placed")).toHaveTextContent(
@@ -128,7 +128,7 @@ describe("Continue", () => {
     );
     noteChanged(store, "films", { placed: 1, total: 229, updatedAt: 7 });
     show(store);
-    const block = within(screen.getByRole("region", { name: "Continue · 1" }));
+    const block = within(screen.getByRole("region", { name: "In progress" }));
     expect(block.getByText("1 of 229 placed")).toBeInTheDocument();
     expect(block.queryByRole("link", { name: /^Continue/ })).toBeNull();
     expect(block.queryByRole("link", { name: "Resume game" })).toBeNull();
@@ -186,7 +186,7 @@ describe("Continue", () => {
     expect(store.read(playKey("list:a24"))).toBeNull();
     expect(notices[0]?.text).toBe("Your version discarded");
     await act(async () => notices[0]?.action?.onClick());
-    expect(screen.getByRole("region", { name: "Continue · 1" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "In progress" })).toBeInTheDocument();
     expect(store.read(playKey("list:a24"))).not.toBeNull();
   });
 
@@ -234,7 +234,7 @@ describe("Continue", () => {
         expect(notices[0]?.text).toBe("Your version discarded");
         expect(notices[0]?.action?.text).toBe("Undo");
         act(() => notices[0]?.action?.onClick());
-        expect(screen.getByRole("region", { name: "Continue · 1" })).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "In progress" })).toBeInTheDocument();
         expect(store.read(playKey("list:a24"))).not.toBeNull();
         expect(rowOf("Every A24 film").querySelector(".started__under")).toBeNull();
         document.body.innerHTML = "";
@@ -269,7 +269,7 @@ describe("Continue", () => {
       finger("pointerup", row, 20);
       act(() => vi.advanceTimersByTime(250));
       expect(store.read(draftKey("a24"))).not.toBeNull();
-      expect(screen.getByRole("region", { name: "Continue · 1" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "In progress" })).toBeInTheDocument();
     });
   });
 });

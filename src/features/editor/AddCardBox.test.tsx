@@ -45,8 +45,10 @@ function setup({
   guest = false,
   askUploads,
   onPictureKept,
+  inSheet = false,
 }: {
   find: FindPictures;
+  inSheet?: boolean;
   keep?: Keep;
   category?: string | null;
   items?: EditorItem[];
@@ -70,6 +72,7 @@ function setup({
   render(
     <SessionContext.Provider value={session}>
       <AddCardBox
+        inSheet={inSheet}
         items={items}
         category={category}
         dispatch={dispatch}
@@ -485,9 +488,9 @@ describe("AddCardBox", () => {
   it("keeps the picture link hint under the field, and names the bulk paste for names", async () => {
     const find = vi.fn<FindPictures>(async () => page([picture("anilist:20")]));
     setup({ find });
-    const hint = "Paste a picture link into the search field: the card takes that picture.";
+    const hint = "You can also paste an image link here.";
     expect(screen.getByText(hint)).toBeInTheDocument();
-    const paste = screen.getByRole("button", { name: "Paste names as a list" });
+    const paste = screen.getByRole("button", { name: "Paste a list of names" });
     expect(paste.querySelector(".ms")).toHaveTextContent("content_paste");
     expect(
       screen.getByRole("button", { name: "Upload images" }).querySelector(".ms"),
@@ -495,6 +498,40 @@ describe("AddCardBox", () => {
     // Typing does not take it away, as it does the placeholder.
     await typeAndWait("naruto");
     expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
+  // Codex review 22.12, 6: the phone's sheet asks by name first, says the link goes in the
+  // same field, and offers the other two ways as rows, then as icons once the field is in use.
+  it("in the sheet, offers the other ways as rows under an empty field, then as icons beside it", async () => {
+    const find = vi.fn<FindPictures>(async () => page([picture("anilist:20")]));
+    setup({ find, inSheet: true });
+    const field = screen.getByRole("textbox", { name: "Add a card" });
+    expect(field).toHaveAttribute("placeholder", "Search or type a name");
+    expect(screen.getByText("You can also paste an image link here.")).toBeInTheDocument();
+    const upload = screen.getByRole("button", { name: "Upload images" });
+    expect(upload).toHaveClass("cards__way");
+    expect(upload).toHaveAccessibleDescription("Choose one or more files");
+    const paste = screen.getByRole("button", { name: "Paste a list of names" });
+    expect(paste).toHaveAccessibleDescription("One name per line");
+    // No separate button for a link, and no invitation to a card without a picture.
+    expect(screen.queryByRole("button", { name: /link/i })).toBeNull();
+    expect(screen.queryByText(/without a picture|text only/i)).toBeNull();
+
+    await typeAndWait("naruto");
+    expect(screen.queryByText("You can also paste an image link here.")).toBeNull();
+    const icon = screen.getByRole("button", { name: "Upload images" });
+    expect(icon).toHaveClass("cards__way--icon");
+    expect(icon).toHaveAttribute("title", "Upload images");
+    expect(screen.getByRole("button", { name: "Paste a list of names" })).toHaveClass(
+      "cards__way--icon",
+    );
+    // The name alone is still added as it was, by its own button or Enter.
+    expect(screen.getByRole("button", { name: "Add “naruto” as a card" })).toBeInTheDocument();
+
+    // Emptied, the rows come back; the paste opens its box from either.
+    await userEvent.clear(field);
+    await userEvent.click(screen.getByRole("button", { name: "Paste a list of names" }));
+    expect(screen.getByRole("textbox", { name: "Paste a list" })).toBeInTheDocument();
   });
 
   it("puts a web picture on its card at once from its preview, its own copy taking its place when kept", async () => {
@@ -1067,7 +1104,7 @@ describe("AddCardBox", () => {
       ]),
     );
     const { dispatch } = setup({ find });
-    await userEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Paste a list of names" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Paste a list" }), {
       target: { value: "Naruto" },
     });
@@ -1101,7 +1138,7 @@ describe("AddCardBox", () => {
       return page([picture(`anilist:${q}`, { title: q })]);
     });
     const { dispatch } = setup({ find });
-    await userEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Paste a list of names" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Paste a list" }), {
       target: { value: "Naruto\nBleach" },
     });
@@ -1186,7 +1223,7 @@ describe("AddCardBox, with a busy catalogue", () => {
       )
       .mockResolvedValue(page([picture("anilist:20", { title: "Naruto" })]));
     const { dispatch } = setup({ find });
-    fireEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste a list of names" }));
     const field = screen.getByRole("textbox", { name: "Paste a list" });
     fireEvent.change(field, { target: { value: "Naruto" } });
     await act(async () => {

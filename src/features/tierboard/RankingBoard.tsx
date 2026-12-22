@@ -67,6 +67,7 @@ import { bringsPicture, incomingOf, usePastedPictures, type Incoming } from "../
 import { useDock } from "./useDock";
 import { useHeadHeight } from "./useHeadHeight";
 import { usePoolBelow } from "./usePoolBelow";
+import { barOffersAdd, useInSight, useTierWithoutLetter } from "./stickyBar";
 import { useFixedDock } from "./useFixedDock";
 import { TRAY_DOTS, useTray } from "./useTray";
 import { CardName, TileCaption } from "./CardName";
@@ -774,20 +775,33 @@ export function RankingBoard({
   const [addedFrom, setAddedFrom] = useState(list.items.length);
   const openTools = useRef(false);
   const toolsBox = () => (wide ? poolBox.current : sheet.current);
-  const openAdding = () => {
+  // What opened the sheet takes the focus back when it closes, by Done or
+  // Escape, the page staying where it was (Codex review 22.12, 6). Safari does
+  // not focus a button on a press: the press names its button.
+  const openedBy = useRef<HTMLElement | null>(null);
+  const openAdding = (by?: HTMLElement | null) => {
+    const active = document.activeElement;
+    openedBy.current =
+      by ?? (active instanceof HTMLElement && active !== document.body ? active : null);
     setAddedFrom(list.items.length);
     setAdding(true);
   };
-  const toggleAdding = () => {
+  const toggleAdding = (event?: { currentTarget: HTMLElement }) => {
     openTools.current = !adding;
     if (adding) setAdding(false);
-    else openAdding();
+    else openAdding(event?.currentTarget);
   };
   useEffect(() => {
     if (!adding || !openTools.current) return;
     openTools.current = false;
     toolsBox()?.querySelector<HTMLInputElement>(".pool__tools input[type='text']")?.focus();
   }, [adding]);
+  useEffect(() => {
+    if (adding || wide) return;
+    const back = openedBy.current;
+    openedBy.current = null;
+    if (back?.isConnected === true) back.focus({ preventScroll: true });
+  }, [adding, wide]);
   // From the first cards' card: the sheet opens at once, then the field takes
   // the cursor or the picker or the paste box opens, in the same tap.
   const openSheetFor = (then: "field" | "upload" | "paste") => {
@@ -1358,22 +1372,77 @@ export function RankingBoard({
     .filter(Boolean)
     .join(" ");
 
+  // The bar on a long board (Codex review 22.12, 2): the tier read under it
+  // when its letter is out of sight, and + Add when the pool's own is.
+  const barBox = useRef<HTMLDivElement>(null);
+  const hasBar = !(seeded || (noCards && !wide));
+  const letterless = useTierWithoutLetter(boardBox, barBox, poolBox, hasBar && !strip);
+  const readTier = letterless === null ? undefined : list.tiers[letterless];
+  const addInSight = useInSight(
+    poolBox,
+    tools === undefined
+      ? null
+      : wide
+        ? ".pool__tools .editor__field"
+        : ".pool__add, .pool__add-chip",
+  );
+  const barAdd = hasBar && barOffersAdd(tools !== undefined, addInSight);
+  // On a narrow window the sheet opens over the page where it stands; on a
+  // wide one the pool's field comes into view and takes the cursor.
+  const addFromBar = (event: { currentTarget: HTMLElement }) => {
+    if (!wide) {
+      openTools.current = true;
+      openAdding(event.currentTarget);
+      return;
+    }
+    const field = poolBox.current?.querySelector<HTMLInputElement>(
+      ".pool__tools input[type='text']",
+    );
+    field?.scrollIntoView?.({ block: "center", inline: "nearest" });
+    field?.focus({ preventScroll: true });
+  };
+  const placedText = fill(strings.rank.placed, { n: placedCount(state), total: list.items.length });
   const bar = (
     <div
+      ref={barBox}
       className={[
         "ranking__bar",
         inHead && "ranking__bar--head",
         edit?.owner !== undefined && "ranking__bar--owner",
+        barAdd && "ranking__bar--add",
       ]
         .filter(Boolean)
         .join(" ")}
     >
       {inHead && edit?.owner?.status}
       <p className="ranking__progress">
+        {/* The tier read under the bar, its letter as the band's small words take it (tierColour). */}
+        {readTier !== undefined && (
+          <span
+            className="ranking__tier band"
+            aria-hidden="true"
+            title={readTier.label}
+            style={
+              {
+                "--band-light": shownLight(readTier.colorLight),
+                "--band-dark": readTier.colorDark,
+                ...smallWordsOn(readTier.colorLight, readTier.colorDark),
+              } as CSSProperties
+            }
+          >
+            {readTier.label}
+          </span>
+        )}
         {/* The count stays for a screen reader while Pick a card stands in its place. */}
-        <span aria-live="polite" className={toPool.below ? "visually-hidden" : undefined}>
-          {fill(strings.rank.placed, { n: placedCount(state), total: list.items.length })}
+        <span aria-live="polite" className={toPool.below ? "visually-hidden" : "ranking__count"}>
+          {placedText}
         </span>
+        {/* Short of room beside + Add, the eye reads "265/265"; a screen reader still hears it whole. */}
+        {barAdd && !toPool.below && (
+          <span className="ranking__count-short" aria-hidden="true">
+            {fill(strings.rank.placedShort, { n: placedCount(state), total: list.items.length })}
+          </span>
+        )}
         {toPool.below && (
           <button type="button" className="ranking__to-pool" onClick={toPool.goToPool}>
             <span>{strings.rank.toPool}</span>
@@ -1389,6 +1458,11 @@ export function RankingBoard({
         >
           {strings.rank.undo}
         </Button>
+        {barAdd && (
+          <Button variant="outlined" icon="add" className="ranking__add" onClick={addFromBar}>
+            {strings.new.add}
+          </Button>
+        )}
         {edit !== undefined && !edit.owner?.live && (
           <Button onClick={edit.cancel} disabled={locked}>
             {edit.owner === undefined ? strings.rank.cancel : strings.new.discardChanges}
@@ -1507,7 +1581,7 @@ export function RankingBoard({
       {/* Theirs has no bar, so its tiers stand where Mine's do. */}
       <div className="ranking__side">
         {/* No card yet on a phone: no count and no Undo until there is one. */}
-        {seeded || (noCards && !wide)
+        {!hasBar
           ? null
           : inHead && frame.headSlot !== null
             ? createPortal(bar, frame.headSlot)

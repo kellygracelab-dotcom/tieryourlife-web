@@ -56,7 +56,7 @@ function setup(category: string | null = "sport") {
       upload={vi.fn<Upload>()}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
+  fireEvent.click(screen.getByRole("button", { name: "Paste a list of names" }));
   return { find, dispatch };
 }
 
@@ -161,7 +161,7 @@ describe("Paste a list, step 2", () => {
       },
     ]);
     // The box is done: the button that opens it is back.
-    expect(screen.getByRole("button", { name: "Paste names as a list" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Paste a list of names" })).toBeEnabled();
     // Pictures the search chose by itself: nobody picked them.
     expect(count).not.toHaveBeenCalled();
   });
@@ -289,7 +289,7 @@ describe("Paste a list, when the search says how sure it is", () => {
         upload={vi.fn<Upload>()}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Paste names as a list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste a list of names" }));
     await findFor("Киев\nParis\nLviv", "Find pictures for 3 names");
     expect(rows()).toEqual([
       { name: "Paris", line: "Others go by this name — is this the one?", look: true },

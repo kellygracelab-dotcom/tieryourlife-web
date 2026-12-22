@@ -159,7 +159,7 @@ describe("New here? on an empty Your lists", () => {
       0,
       load,
     );
-    expect(await screen.findByRole("heading", { name: "Continue · 1" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "In progress" })).toBeInTheDocument();
     expect(screen.queryByText("No lists yet")).toBeNull();
     expect(screen.getByText("Start with")).toBeInTheDocument();
     expect(screen.queryByText("New here?")).toBeNull();
@@ -236,7 +236,7 @@ describe("New here? on an empty Your lists", () => {
       JSON.stringify({ listId: "other", title: "Pizza", rows: [[0]], itemCount: 5 }),
     );
     open(boardsRepository(memoryStore()), "/b", undefined, begun);
-    expect(await screen.findByRole("heading", { name: "Continue · 1" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "In progress" })).toBeInTheDocument();
     expect(screen.queryByText("No lists yet")).toBeNull();
     act(() => {
       begun.remove("tyl:draft:other");
@@ -310,11 +310,8 @@ describe("BoardsPage", () => {
     expect(opened()).toHaveLength(6);
     expect(screen.queryByRole("searchbox", { name: "Search your lists" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Which lists to show" })).toBeNull();
-    expect(
-      screen.getByText(
-        "Search, filters and sorting appear here when you have more than six lists.",
-      ),
-    ).toBeInTheDocument();
+    // No line promising the tools to come: a few lists are just the lists (Codex review 22.12, 3).
+    expect(screen.queryByText(/appear here when you have more than six lists/)).toBeNull();
     expect(screen.getByRole("link", { name: "New list" })).toHaveAttribute("href", "/b/new");
 
     act(() => repository.save(ranked("b6", "List 6", 1)));
@@ -438,7 +435,9 @@ describe("BoardsPage", () => {
       arrangeItems(done, [liveItems(done).map((item) => item.uid), [], [], [], []], 0),
     ]);
     const router = open(repository, "/b", undefined, rowsStore());
-    expect(document.querySelector(".boards__count")).toHaveTextContent(/^3 lists$/);
+    expect(document.querySelector(".boards__count")).toHaveTextContent(
+      /^3 lists · Only in this browser$/,
+    );
     const links = opened();
     expect(links.map((link) => link.textContent)).toEqual([
       expect.stringContaining("Films I make people watch"),
@@ -495,12 +494,14 @@ describe("BoardsPage", () => {
     ]);
     open(repository);
     // Only how many lists under the title (artboard 42); Public and Saved are on the lists.
-    expect(document.querySelector(".boards__count")).toHaveTextContent(/^3 lists$/);
+    expect(document.querySelector(".boards__count")).toHaveTextContent(
+      /^3 lists · Only in this browser$/,
+    );
     const label = (name: string) =>
       screen.getByRole("link", { name: `Open ${name}` }).querySelector(".list-label")?.textContent;
     expect(label("Pizza in Lisbon")).toBeUndefined();
     expect(label("Games of 2024")).toBe("Public");
-    expect(label("Ghibli films")).toBe("Saved");
+    expect(label("Ghibli films")).toBe("From Community");
     expect(screen.getByRole("button", { name: "Remove Ghibli films from favourites" })).toHaveClass(
       "board-tile__star--on",
     );
@@ -783,19 +784,28 @@ describe("BoardsPage", () => {
     repository.saveAll([{ ...ranked("a", "Albums", 1), authorName: "someone" }]);
     open(repository, "/b", undefined, rowsStore());
     const link = screen.getByRole("link", { name: "Open Albums" });
-    expect(within(link).getByText("Saved")).toHaveClass("list-label", "board-card__label");
-    expect(link).toHaveAccessibleDescription("Saved 3 cards · 2 placed");
+    expect(within(link).getByText("From Community")).toHaveClass("list-label", "board-card__label");
+    expect(link).toHaveAccessibleDescription("From Community 3 cards · 2 placed");
     const star = screen.getByRole("button", { name: "Add Albums to favourites" });
     expect(star).not.toHaveClass("board-card__star--on");
   });
 
-  it("offers a guest the sign-in that keeps lists living only in this browser", () => {
+  it("tells a guest at the top that the lists live only in this browser, and offers the sign-in there", () => {
     const repository = boardsRepository(memoryStore());
     repository.saveAll([board("a", "Albums", 1)]);
     open(repository);
-    expect(screen.getByText("1 list, on this device only")).toBeInTheDocument();
-    expect(screen.getByText(/An account keeps them/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(document.querySelector(".boards__count")).toHaveTextContent(
+      /^1 list · Only in this browser$/,
+    );
+    const head = document.querySelector<HTMLElement>(".boards__head")!;
+    expect(
+      within(head).getByRole("button", { name: "Sign in to sync across devices" }),
+    ).toBeInTheDocument();
+    // Under the lists one short line, and no second Sign in.
+    expect(
+      screen.getByText("Clearing this browser’s data removes local lists."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
 
   it("puts lists back where they were in Recent after Undo", async () => {

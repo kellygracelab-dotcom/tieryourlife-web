@@ -42,9 +42,9 @@ test.describe("a wide screen", () => {
     await expect(head.getByText("0 of 3 placed")).toBeVisible();
     await expect(side.getByRole("button", { name: "Undo" })).toHaveCount(0);
 
-    const header = await page.evaluate(() =>
-      parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")),
-    );
+    // The app bar's real lower edge, not the token: the head sat 5 px under it, cards showing (Codex review 22.12, 2).
+    const appBar = (await page.locator("header.top").boundingBox())!;
+    const header = appBar.y + appBar.height;
     const onPage = () =>
       page.evaluate(() =>
         Math.round(document.querySelector(".pool")!.getBoundingClientRect().top + window.scrollY),
@@ -390,8 +390,9 @@ test.describe("a wide screen", () => {
         expect(Math.abs(one.w - feedCard.width)).toBeLessThanOrEqual(1);
         expect(one.y).toBe(first.y);
       }
+      // One list begun is one row the column's width (Codex review 22.12, 3).
       const begun = (await page.locator(".started__list > li").first().boundingBox())!;
-      expect(Math.abs(begun.width - feedCard.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(begun.width - column.width)).toBeLessThanOrEqual(1);
       const trash = (await page.locator(".boards__actions").boundingBox())!;
       expect(Math.round(trash.x + trash.width)).toBe(Math.round(home.x + home.width));
     }

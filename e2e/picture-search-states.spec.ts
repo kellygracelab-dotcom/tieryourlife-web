@@ -44,7 +44,7 @@ async function newList(page: Page, touch: boolean) {
   if (touch) await press(page.getByRole("button", { name: "Search or type a name" }), touch);
 }
 
-const HINT = "Paste a picture link into the search field: the card takes that picture.";
+const HINT = "You can also paste an image link here.";
 
 test.describe("a picked catalogue thumbnail", () => {
   test.use({ viewport: { width: 1360, height: 900 }, hasTouch: false, isMobile: false });
@@ -134,21 +134,29 @@ test("the first add screen names the paste of names and says where a picture lin
     // The phone's first cards' card says it under its field, and so does the sheet.
     await expect(page.locator(".first-cards").getByText(HINT)).toBeVisible();
     await press(page.getByRole("button", { name: "Search or type a name" }), hasTouch);
-    await expect(page.getByRole("dialog").getByText(HINT)).toHaveCount(0);
-    const paste = page.getByRole("dialog").getByRole("button", { name: "Paste names as a list" });
+    // The empty sheet says it under its field too (Codex review 22.12, 6).
+    await expect(page.getByRole("dialog").getByText(HINT)).toBeVisible();
+    const paste = page.getByRole("dialog").getByRole("button", { name: "Paste a list of names" });
     await expect(paste).toBeVisible();
-    await expect(paste.locator(".ms")).toHaveText("content_paste");
+    await expect(paste.locator(".ms").first()).toHaveText("content_paste");
     // The link hint stays in the first-cards entry. The open search keeps the result in view.
     await page.getByRole("textbox", { name: "Add a card" }).fill("Dune");
     await expect(page.getByRole("dialog").getByText(HINT)).toHaveCount(0);
   } else {
-    // A wide window's one row says it in the empty pool's line.
+    // A wide dock with room names Paste a list of names beside the field, and the field
+    // says where a link goes: the empty pool's line that repeated it is gone (Codex review 22.12, 6).
+    await expect(page.getByRole("button", { name: "Paste a list of names" })).toHaveText(
+      /Paste a list of names/,
+    );
+    await expect(page.getByRole("textbox", { name: "Add a card" })).toHaveAttribute(
+      "placeholder",
+      /paste a picture link/,
+    );
     await expect(
       page.getByText(
         "Add cards by name or from the catalogue, or paste a picture link into the field.",
       ),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Paste names as a list" })).toBeAttached();
+    ).toBeHidden();
   }
 });
 

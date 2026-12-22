@@ -100,9 +100,13 @@ export function ContinueBlock({
     });
   };
   return (
-    <section className="started" aria-labelledby="started-title">
+    // One begun list is a row of its own on a wide window, not a cell of four (Codex review 22.12, 3).
+    <section
+      className={started.length === 1 ? "started started--one" : "started"}
+      aria-labelledby="started-title"
+    >
       <h2 id="started-title" className="started__title">
-        {fill(strings.started.count, { n: started.length })}
+        {strings.started.heading}
       </h2>
       <ul
         className="started__list"

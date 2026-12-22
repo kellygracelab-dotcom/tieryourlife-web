@@ -289,6 +289,8 @@ const ptBR: Translation = {
     makeThis: "Criar esta lista",
   },
   new: {
+    uploadSub: "Escolha um ou mais arquivos",
+    pasteSub: "Um nome por linha",
     customColour: "Personalizada",
     lightColour: "Claro",
     darkColour: "Escuro",
@@ -323,8 +325,8 @@ const ptBR: Translation = {
     pictureFailed: "Não foi possível enviar {name}. Tente de novo.",
     addLabel: "Adicionar um cartão",
     addPlaceholder: "Pesquise, digite um nome ou cole o link de uma imagem",
-    paste: "Colar nomes como lista",
-    linkHint: "Cole o link de uma imagem no campo de busca: o cartão usa essa imagem.",
+    paste: "Colar uma lista de nomes",
+    linkHint: "Você também pode colar aqui o link de uma imagem.",
     pasteLabel: "Nomes, um por linha",
     pasteHint: "Um ano entre parênteses distingue os de mesmo nome: Dune (2021)",
     pasteAdd: { other: "Adicionar cartões: {n}" },
@@ -653,6 +655,7 @@ const ptBR: Translation = {
     },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "Sua classificação",
     placed: "{n} de {total} colocados",
     toPool: "Escolha um cartão",
@@ -1879,6 +1882,8 @@ const ptBR: Translation = {
     },
   },
   boards: {
+    onlyHere: "Só neste navegador",
+    syncPrompt: "Entre para sincronizar entre dispositivos",
     title: "Suas listas",
     count: { one: "{n} lista", many: "{n} listas", other: "{n} listas" },
     published: { one: "{n} público", many: "{n} públicos", other: "{n} públicos" },
@@ -2030,7 +2035,6 @@ const ptBR: Translation = {
     cardNames: "Nomes nos cartões",
     cardNamesSub: "Uma faixa com o nome na parte de baixo de cada imagem",
     imageSaved: "Imagem salva nos seus downloads",
-    fewLists: "Busca, filtros e ordenação aparecem aqui quando você tiver mais de seis listas.",
     modeStripSub: "Uma linha por nível, rolagem lateral",
     takeDown: "Remover",
     show: "Quais listas mostrar",
@@ -2071,6 +2075,7 @@ const ptBR: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "Da Comunidade",
     label: "Mais para “{name}”",
     private: "privada",
     updating: "atualizando",
@@ -2085,12 +2090,10 @@ const ptBR: Translation = {
     deleteMany: { one: "Excluir {n} lista", other: "Excluir {n} listas" },
     discard: "Descartar sua versão",
     discarded: "Versão descartada",
-    savedLabel: "Salva",
     publicLabel: "Pública",
   },
   started: {
-    title: "Continuar",
-    count: "Continuar · {n}",
+    heading: "Em andamento",
     placed: "{n} de {total} posicionados",
     placedIn: "{section} · {n} de {total} posicionados",
     continue: "Continuar",
@@ -2214,6 +2217,7 @@ const ptBR: Translation = {
     back: "Voltar",
   },
   sync: {
+    clearWarning: "Limpar os dados deste navegador apaga as listas locais.",
     offBusy: "Apagando…",
     offFailed: "Não foi possível apagar a cópia, então o backup continua ligado. Tente de novo.",
     dataTitle: "Seus dados",
@@ -2242,7 +2246,6 @@ const ptBR: Translation = {
     backingUp: "Guardando cópia…",
     guestNote:
       "Troque de navegador ou limpe este e eles somem. Uma conta os guarda e os leva ao celular.",
-    localOnly: "{count}, só neste dispositivo",
     mergeTitle: "Listas feitas sem conta",
     mergeBody: "Este navegador tem {local} feitas sem conta. Passar para a sua conta?",
     mergeFootnote:

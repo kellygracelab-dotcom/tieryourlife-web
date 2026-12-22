@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
   type MouseEvent,
+  type RefObject,
 } from "react";
 import {
   Link,
@@ -432,6 +433,28 @@ function useAwayOnScroll(query: string | null): boolean {
   return query !== null && away;
 }
 
+/**
+ * The bar's own height, border and all, written to the root as --top-h: what
+ * sticks under the bar (a long board's count, Codex review 22.12, 2) starts at
+ * its real lower edge, not at the 56 px it is meant to be, whatever the type
+ * size or the zoom. A bar that is not drawn (one's own list on a phone) is 0.
+ */
+function useTopHeight(top: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const bar = top.current;
+    if (bar === null || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty("--top-h", `${Math.round(bar.getBoundingClientRect().height)}px`),
+    );
+    observer.observe(bar, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--top-h");
+    };
+  }, [top]);
+}
+
 export function Shell() {
   const { account, signIn } = useSession();
   const [seen] = useState(() => lastSeen());
@@ -492,6 +515,8 @@ export function Shell() {
   // wherever the old page's link was (often nowhere at all). A page that
   // took the focus itself keeps it, and so does the bar's search box.
   const main = useRef<HTMLElement>(null);
+  const top = useRef<HTMLElement>(null);
+  useTopHeight(top);
   const shownPath = useRef(location.pathname);
   useEffect(() => {
     if (shownPath.current === location.pathname) return;
@@ -548,6 +573,7 @@ export function Shell() {
         {strings.nav.skipToContent}
       </a>
       <header
+        ref={top}
         className={[
           "top",
           titled && "top--titled",

@@ -283,6 +283,10 @@ export const en = {
     makeThis: "Make this list",
   },
   new: {
+    // Under Upload images in the phone's Add cards (Codex review 22.12, 6).
+    uploadSub: "Choose one or more files",
+    // Under Paste a list of names there.
+    pasteSub: "One name per line",
     customColour: "Custom",
     lightColour: "Light",
     darkColour: "Dark",
@@ -318,9 +322,9 @@ export const en = {
     addLabel: "Add a card",
     addPlaceholder: "Search, type a name, or paste a picture link",
     // The bulk paste: many names, one card each. A single picture's link goes in the field (audit D12).
-    paste: "Paste names as a list",
+    paste: "Paste a list of names",
     // Under the field while it waits for words: the placeholder's link part goes once typing starts.
-    linkHint: "Paste a picture link into the search field: the card takes that picture.",
+    linkHint: "You can also paste an image link here.",
     pasteLabel: "Names, one to a line",
     pasteHint: "A year in brackets tells two of one name apart: Dune (2021)",
     pasteAdd: { one: "Add {n} card", other: "Add {n} cards" },
@@ -665,6 +669,8 @@ export const en = {
     unranked: { one: "{n} card left", other: "{n} cards left" },
   },
   rank: {
+    // Beside + Add in a phone's bar: the count, short; the whole of placed is still heard (Codex review 22.12, 2).
+    placedShort: "{n}/{total}",
     yours: "Your ranking",
     placed: "{n} of {total} placed",
     toPool: "Pick a card",
@@ -1791,6 +1797,9 @@ export const en = {
     },
   },
   boards: {
+    // A guest's lists, after their count (Codex review 22.12, 3).
+    onlyHere: "Only in this browser",
+    syncPrompt: "Sign in to sync across devices",
     title: "Your lists",
     count: { one: "{n} list", other: "{n} lists" },
     published: { one: "{n} public", other: "{n} public" },
@@ -1931,7 +1940,6 @@ export const en = {
     cardNames: "Names on cards",
     cardNamesSub: "A strip with the name at the bottom of each picture",
     imageSaved: "Picture saved to your downloads",
-    fewLists: "Search, filters and sorting appear here when you have more than six lists.",
     modeStripSub: "One line per tier, scrolls sideways",
     takeDown: "Take it down",
     show: "Which lists to show",
@@ -1972,6 +1980,8 @@ export const en = {
   // Somebody else's lists begun here, at the top of Your lists and the home page (audit B1).
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    // On a copy of somebody else's list in Your lists, where Saved read as a backup (Codex review 22.12, 3).
+    fromCommunity: "From Community",
     label: "More for {name}",
     private: "private",
     updating: "updating",
@@ -1986,13 +1996,11 @@ export const en = {
     deleteMany: { one: "Delete {n} list", other: "Delete {n} lists" },
     discard: "Discard your version",
     discarded: "Your version discarded",
-    savedLabel: "Saved",
     publicLabel: "Public",
   },
   started: {
-    title: "Continue",
-    // Over the begun lists in Your lists, as a group's label: "CONTINUE · 2" (artboard 14).
-    count: "Continue · {n}",
+    // Over the begun lists in Your lists, as a group's label (Codex review 22.12, 3).
+    heading: "In progress",
     placed: "{n} of {total} placed",
     // "Anime · 4 of 25 placed".
     placedIn: "{section} · {n} of {total} placed",
@@ -2126,6 +2134,8 @@ export const en = {
     back: "Back",
   },
   sync: {
+    // Under a guest's lists (Codex review 22.12, 3).
+    clearWarning: "Clearing this browser’s data removes local lists.",
     offBusy: "Deleting…",
     offFailed: "The copy could not be deleted, so backup stays on. Try again.",
     dataTitle: "Your data",
@@ -2154,7 +2164,6 @@ export const en = {
     backingUp: "Backing up…",
     guestNote:
       "Change browsers or clear this one and they are gone. An account keeps them, and brings them to the phone.",
-    localOnly: "{count}, on this device only",
     mergeTitle: "Lists made without an account",
     mergeBody: "This browser has {local} made without an account. Move them into your account?",
     mergeFootnote:

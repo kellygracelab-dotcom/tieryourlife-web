@@ -242,18 +242,28 @@
   vertical-align: middle;
 }
 
-/* A guest's lists live in this browser only: said under them, with the sign-in that keeps them. */
+/*
+ * A guest's lists live in this browser only: the count says so at the top
+ * with the sign-in; under the lists one short line says what clearing the
+ * browser does, clear of the phone's round button (Codex review 22.12, 3).
+ */
 .boards__local-only {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+  margin: 0;
   font: var(--text-small);
-  color: var(--ink-faint);
+  color: var(--ink-dim);
 }
 
-.boards__local-only p {
-  margin: 0;
+.boards__local-only .ms {
+  flex: none;
+  font-size: 18px;
+  line-height: inherit;
+}
+
+body:has(.fab) .boards__local-only {
+  padding-inline-end: 72px;
 }
 
 /*
@@ -1366,13 +1376,6 @@
   font-size: 28px;
 }
 
-/* Under a few lists: where the tools will come. */
-.boards__few {
-  margin: 20px 0 0;
-  font: 400 13px/18px var(--font);
-  color: var(--ink-dim);
-}
-
 /* ⋮ on a list (artboard 39): in a tile's lower end corner (artboard 42), before
    the chevron in a row; shown where the list is pointed at or focused, and
    always on a touch screen. */
@@ -1426,7 +1429,9 @@
   .board-tile:hover .board-more,
   .board-card:hover .board-more,
   .board-tile:focus-within .board-more,
-  .board-card:focus-within .board-more {
+  .board-card:focus-within .board-more,
+  .started__card:hover .board-more,
+  .started__card:focus-within .board-more {
     opacity: 1;
   }
 }

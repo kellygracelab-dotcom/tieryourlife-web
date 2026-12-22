@@ -49,9 +49,34 @@
   gap: 12px 16px;
 }
 
+/* The title over its count; a guest's sign-in beside the count, or under it when short of room. */
 .boards__text {
+  display: flex;
   flex: 1 1 240px;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
   min-width: 0;
+}
+
+.boards__text > .boards__title {
+  flex: 1 1 100%;
+}
+
+.boards__sync {
+  margin-top: 4px;
+}
+
+/* Reads as a link: the link colour, not the text button's dim ink (Designer, 22.12). */
+.boards__sync .sign-in__link {
+  min-height: 32px;
+  margin-inline: -8px;
+  padding: 4px 8px;
+  color: var(--link);
+}
+
+.boards__sync .sign-in__link:hover:not(:disabled) {
+  color: var(--link-hover);
 }
 
 .boards__title {
@@ -212,9 +237,12 @@
   gap: 10px;
 }
 
+/* A group's label as In progress has it: small capitals in the dim ink (the app's section headings). */
 .boards__heading {
   margin: 0;
-  font: var(--text-label);
+  font: 500 12px/16px var(--font);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
   color: var(--ink-dim);
 }
 

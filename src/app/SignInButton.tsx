@@ -12,7 +12,14 @@ import "./SignInButton.css";
  * nothing at all. In a browser inside another app the note above it already
  * says why it cannot work.
  */
-export function SignInButton({ label }: { label: string }) {
+export function SignInButton({
+  label,
+  variant = "filled",
+}: {
+  label: string;
+  /** Filled where it is the page's own way in; text where it is a line's link beside words. */
+  variant?: "filled" | "text";
+}) {
   const { signIn } = useSession();
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const [code, setCode] = useState("");
@@ -36,7 +43,12 @@ export function SignInButton({ label }: { label: string }) {
     <>
       <InAppNote />
       <div className="sign-in">
-        <Button variant="filled" onClick={press} disabled={state === "busy"}>
+        <Button
+          variant={variant}
+          className={variant === "text" ? "sign-in__link" : undefined}
+          onClick={press}
+          disabled={state === "busy"}
+        >
           {label}
         </Button>
         {state === "failed" && (

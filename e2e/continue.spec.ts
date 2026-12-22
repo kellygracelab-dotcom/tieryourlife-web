@@ -44,7 +44,7 @@ async function begin(page: Page) {
     { draft: DRAFT, game: GAME, id: LIST_ID },
   );
   await page.goto("/b");
-  const block = page.getByRole("region", { name: "Continue · 1" });
+  const block = page.getByRole("region", { name: "In progress" });
   await expect(block.getByRole("link", { name: "Resume game" })).toBeVisible();
   return block;
 }
@@ -177,7 +177,7 @@ test("a list begun on the phone continues here, and Discard and Undo reach the a
     ]),
   });
   await page.goto("/b");
-  const block = page.getByRole("region", { name: "Continue · 1" });
+  const block = page.getByRole("region", { name: "In progress" });
   await expect(block.getByText("Film & TV · 4 of 45 placed")).toBeVisible();
   await expect(block.getByRole("link", { name: "Resume game" })).toBeVisible();
   await block.getByRole("button", { name: "More for Game of Thrones characters" }).click();
@@ -296,7 +296,7 @@ test("a list changed since it was begun says so, keeps the draft, and Continue b
     );
   }, draftKey);
   await page.goto("/b");
-  const block = page.getByRole("region", { name: "Continue · 1" });
+  const block = page.getByRole("region", { name: "In progress" });
   await expect(block.getByText("1 of 2 placed")).toBeVisible();
   const draft = await page.evaluate((key) => localStorage.getItem(key), draftKey);
   await block.getByRole("link", { name: "Continue “Every A24 film, ranked”" }).click();
@@ -393,7 +393,7 @@ for (const scheme of ["light", "dark"] as const) {
     // Light: the filled button's own blue and white, as before.
     if (scheme === "light") expect(played).toEqual(["rgb(74, 91, 170)", "rgb(255, 255, 255)"]);
     else expect(played[0]).toBe("rgb(186, 195, 255)");
-    // Continue, and every other filled button, keep their own colours.
+    // Every other filled button keeps its own colours (Continue wears Play's: board-review.spec).
     const filled = await page.evaluate(() => {
       const probe = document.createElement("button");
       probe.className = "btn btn--filled";

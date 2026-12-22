@@ -425,6 +425,8 @@ export function BoardsPage({
   // promising tools to come was one more line on a small screen (walkthrough
   // items 8 and 10, Danylo, 25.11).
   const phone = useMedia(PHONE);
+  // Lists kept only in this browser: a guest's, until they sign in.
+  const guest = account?.kind === "guest" && !signedIn;
   // Drawn again when a begun list is discarded or put back, as Continue is.
   useSyncExternalStore(subscribeStarted, startedVersion, startedVersion);
   const begun = startedLists(store, new Set()).length > 0;
@@ -732,7 +734,19 @@ export function BoardsPage({
           {live.length > 0 && (
             // How many lists, and only that (artboard 42): a sum of cards placed
             // across them said nothing, and Public shows on each list that is.
-            <p className="boards__count">{plural(strings.boards.count, live.length)}</p>
+            // A guest reads beside it where they are kept, and the way to keep
+            // them everywhere, at the top rather than under the last list
+            // (Codex review 22.12, 3).
+            <p className="boards__count">
+              {guest
+                ? `${plural(strings.boards.count, live.length)} · ${strings.boards.onlyHere}`
+                : plural(strings.boards.count, live.length)}
+            </p>
+          )}
+          {guest && live.length > 0 && (
+            <div className="boards__sync">
+              <SignInButton label={strings.boards.syncPrompt} variant="text" />
+            </div>
           )}
         </div>
         <div className="boards__actions">
@@ -903,7 +917,8 @@ export function BoardsPage({
             </>
           ) : (
             <Group
-              heading={null}
+              // Under In progress, one's own lists say they are: two kinds, told apart at a glance.
+              heading={begun ? strings.boards.title : null}
               boards={shown}
               view={viewNow}
               selecting={selecting}
@@ -915,18 +930,14 @@ export function BoardsPage({
               newTile={few && !phone}
             />
           )}
-          {few && !phone && <p className="boards__few">{strings.boards.fewLists}</p>}
         </>
       )}
-      {/* Lists kept only in this browser, and the way to keep them for good, as the phone offers. */}
-      {account?.kind === "guest" && !signedIn && live.length > 0 && (
-        <div className="boards__local-only">
-          <p>
-            {fill(strings.sync.localOnly, { count: plural(strings.boards.count, live.length) })}
-          </p>
-          <p>{strings.sync.guestNote}</p>
-          <SignInButton label={strings.nav.signIn} />
-        </div>
+      {/* What clearing the browser does to lists kept only here: one short line, clear of the round button. */}
+      {guest && live.length > 0 && (
+        <p className="boards__local-only">
+          <Icon name="info" />
+          <span>{strings.sync.clearWarning}</span>
+        </p>
       )}
       <Snackbar notice={notice} onDone={forget} />
       {menu !== null && menuBoards.length > 0 && (

@@ -281,6 +281,8 @@ const ja: Translation = {
     makeThis: "このリストを作る",
   },
   new: {
+    uploadSub: "1つ以上のファイルを選択",
+    pasteSub: "1行に名前を1つ",
     customColour: "カスタム",
     lightColour: "ライト",
     darkColour: "ダーク",
@@ -315,8 +317,8 @@ const ja: Translation = {
     pictureFailed: "{name} をアップロードできませんでした。もう一度お試しください。",
     addLabel: "カードを追加",
     addPlaceholder: "検索、名前を入力、または画像のリンクを貼り付け",
-    paste: "名前をリストで貼り付け",
-    linkHint: "画像のリンクを検索欄に貼り付けると、カードにその画像が使われます。",
+    paste: "名前のリストを貼り付け",
+    linkHint: "ここに画像のリンクを貼り付けることもできます。",
     pasteLabel: "名前を 1 行に 1 つ",
     pasteHint: "同じ名前は括弧内の年で区別できます: Dune (2021)",
     pasteAdd: { other: "{n} 枚を追加" },
@@ -634,6 +636,7 @@ const ja: Translation = {
     unranked: { other: "残りのカード {n} 枚" },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "あなたのランキング",
     placed: "{total} 枚中 {n} 枚を配置",
     toPool: "カードを選ぶ",
@@ -1777,6 +1780,8 @@ const ja: Translation = {
     },
   },
   boards: {
+    onlyHere: "このブラウザのみ",
+    syncPrompt: "ログインするとデバイス間で同期できます",
     title: "あなたのリスト",
     count: { other: "{n}リスト" },
     published: { other: "{n} 件が公開" },
@@ -1909,7 +1914,6 @@ const ja: Translation = {
     cardNames: "カードに名前",
     cardNamesSub: "各画像の下に名前の帯を表示",
     imageSaved: "画像をダウンロードに保存しました",
-    fewLists: "リストが7つ以上になると、検索・絞り込み・並べ替えがここに表示されます。",
     modeStripSub: "ティアごとに1行、横スクロール",
     takeDown: "取り下げる",
     show: "表示するリスト",
@@ -1948,6 +1952,7 @@ const ja: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "コミュニティから",
     label: "「{name}」のその他の操作",
     private: "非公開",
     updating: "更新中",
@@ -1962,12 +1967,10 @@ const ja: Translation = {
     deleteMany: { other: "{n}件のリストを削除" },
     discard: "自分のバージョンを破棄",
     discarded: "自分のバージョンを破棄しました",
-    savedLabel: "保存済み",
     publicLabel: "公開",
   },
   started: {
-    title: "続きから",
-    count: "続きから · {n}",
+    heading: "進行中",
     placed: "{total}枚中{n}枚配置済み",
     placedIn: "{section} · {total}枚中{n}枚配置済み",
     continue: "続ける",
@@ -2091,6 +2094,7 @@ const ja: Translation = {
     back: "戻る",
   },
   sync: {
+    clearWarning: "このブラウザのデータを消去すると、ローカルのリストも消えます。",
     offBusy: "削除中…",
     offFailed:
       "コピーを削除できなかったため、バックアップはオンのままです。もう一度お試しください。",
@@ -2120,7 +2124,6 @@ const ja: Translation = {
     backingUp: "バックアップ中…",
     guestNote:
       "ブラウザを変えたり消去したりすると消えます。アカウントがあれば残り、スマホにも届きます。",
-    localOnly: "{count}、この端末だけにあります",
     mergeTitle: "アカウントなしで作ったリスト",
     mergeBody: "このブラウザにはアカウントなしで作った{local}があります。アカウントに移しますか？",
     mergeFootnote:

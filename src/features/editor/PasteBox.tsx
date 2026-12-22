@@ -16,6 +16,7 @@ import { Chip } from "../../ui/Chip";
 import { rememberPickedPicture } from "../../lib/pickedPictures";
 import { MediaImage } from "../../ui/MediaImage";
 import { busyText, missText, waitingText } from "./linkText";
+import { WayButton, type WayLook } from "./WayButton";
 import type { EditorAction } from "./model";
 import {
   cardsFor,
@@ -385,7 +386,14 @@ export function PasteBox({
   loadQuota,
   onNote,
   onDone,
+  look = "button",
 }: {
+  /**
+   * How the closed box offers itself: a button; in the phone's sheet with an
+   * empty field a whole row with what it does under its name; while the
+   * field is in use there, its icon alone (Codex review 22.12, 6).
+   */
+  look?: WayLook;
   items: readonly { key: string }[];
   room: number;
   category: string | null;
@@ -602,18 +610,26 @@ export function PasteBox({
   };
 
   if (!open) {
+    const start = () => {
+      setScope(own);
+      setOpen(true);
+    };
     return (
       <div className="cards__paste" title={strings.new.paste}>
-        <Button
-          icon="content_paste"
-          onClick={() => {
-            setScope(own);
-            setOpen(true);
-          }}
-          disabled={room <= 0}
-        >
-          {strings.new.paste}
-        </Button>
+        {look === "button" ? (
+          <Button icon="content_paste" onClick={start} disabled={room <= 0}>
+            {strings.new.paste}
+          </Button>
+        ) : (
+          <WayButton
+            look={look}
+            icon="content_paste"
+            title={strings.new.paste}
+            sub={strings.new.pasteSub}
+            onClick={start}
+            disabled={room <= 0}
+          />
+        )}
       </div>
     );
   }

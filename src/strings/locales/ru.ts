@@ -300,6 +300,8 @@ const ru: Translation = {
     makeThis: "Создать такой список",
   },
   new: {
+    uploadSub: "Выберите один или несколько файлов",
+    pasteSub: "По одному названию в строке",
     customColour: "Свой цвет",
     lightColour: "Светлый",
     darkColour: "Тёмный",
@@ -333,8 +335,8 @@ const ru: Translation = {
     pictureFailed: "{name} не удалось загрузить. Попробуйте ещё раз.",
     addLabel: "Добавить карточку",
     addPlaceholder: "Поищите, введите название или вставьте ссылку на картинку",
-    paste: "Вставить названия списком",
-    linkHint: "Вставьте ссылку на картинку в поле поиска — карточка возьмёт эту картинку.",
+    paste: "Вставить список названий",
+    linkHint: "Сюда можно вставить и ссылку на изображение.",
     pasteLabel: "Названия, по одному в строке",
     pasteHint: "Год в скобках различает одноимённые: Dune (2021)",
     pasteAdd: {
@@ -677,6 +679,7 @@ const ru: Translation = {
     },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "Ваш рейтинг",
     placed: "Разложено {n} из {total}",
     toPool: "Выбрать карточку",
@@ -2013,6 +2016,8 @@ const ru: Translation = {
     },
   },
   boards: {
+    onlyHere: "Только в этом браузере",
+    syncPrompt: "Войдите, чтобы синхронизировать между устройствами",
     title: "Ваши списки",
     count: { one: "{n} список", few: "{n} списка", many: "{n} списков", other: "{n} списка" },
     published: {
@@ -2193,7 +2198,6 @@ const ru: Translation = {
     cardNames: "Названия на карточках",
     cardNamesSub: "Полоска с названием внизу каждой картинки",
     imageSaved: "Картинка сохранена в загрузки",
-    fewLists: "Поиск, фильтры и сортировка появятся здесь, когда списков станет больше шести.",
     modeStripSub: "Одна строка на уровень, прокрутка вбок",
     takeDown: "Снять",
     show: "Какие списки показать",
@@ -2234,6 +2238,7 @@ const ru: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "Из Сообщества",
     label: "Ещё для «{name}»",
     private: "личный",
     updating: "обновляется",
@@ -2253,12 +2258,10 @@ const ru: Translation = {
     },
     discard: "Сбросить вашу версию",
     discarded: "Ваша версия сброшена",
-    savedLabel: "Сохранён",
     publicLabel: "Публичный",
   },
   started: {
-    title: "Продолжить",
-    count: "Продолжить · {n}",
+    heading: "В процессе",
     placed: "Разложено {n} из {total}",
     placedIn: "{section} · разложено {n} из {total}",
     continue: "Продолжить",
@@ -2408,6 +2411,7 @@ const ru: Translation = {
     back: "Назад",
   },
   sync: {
+    clearWarning: "Очистка данных этого браузера удалит списки, сохранённые только здесь.",
     offBusy: "Удаляем…",
     offFailed:
       "Не удалось удалить копию, поэтому резервное копирование остаётся включённым. Попробуйте ещё раз.",
@@ -2437,7 +2441,6 @@ const ru: Translation = {
     backingUp: "Сохраняем копию…",
     guestNote:
       "Смените браузер или очистите этот — и их нет. Аккаунт их сохранит и принесёт в телефон.",
-    localOnly: "{count}, только на этом устройстве",
     mergeTitle: "Списки, сделанные без аккаунта",
     mergeBody:
       "В этом браузере есть списки, сделанные без аккаунта: {local}. Перенести их в ваш аккаунт?",
