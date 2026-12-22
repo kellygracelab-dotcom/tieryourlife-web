@@ -66,7 +66,7 @@ const SPOKEN: {
 }[] = [
   {
     browser: "ru-RU",
-    heading: "Осталось карточек",
+    heading: "Колода",
     lang: "ru",
     scratch: "Начать с нуля",
     left: "Осталось 3 карточки",
@@ -75,7 +75,7 @@ const SPOKEN: {
   },
   {
     browser: "pt-PT",
-    heading: "Cartões restantes",
+    heading: "O monte",
     lang: "pt-BR",
     scratch: "Começar do zero",
     left: "Faltam 3 cartões",
@@ -84,7 +84,7 @@ const SPOKEN: {
   },
   {
     browser: "es-MX",
-    heading: "Por colocar",
+    heading: "El mazo",
     lang: "es",
     scratch: "Empezar de cero",
     left: "Quedan 3 tarjetas",
@@ -93,7 +93,7 @@ const SPOKEN: {
   },
   {
     browser: "de-AT",
-    heading: "Verbleibende Karten",
+    heading: "Der Stapel",
     lang: "de",
     scratch: "Von vorn beginnen",
     left: "Noch 3 Karten",
@@ -102,7 +102,7 @@ const SPOKEN: {
   },
   {
     browser: "fr-CA",
-    heading: "Cartes restantes",
+    heading: "La pioche",
     lang: "fr",
     scratch: "Repartir de zéro",
     left: "3 cartes restantes",
@@ -111,7 +111,7 @@ const SPOKEN: {
   },
   {
     browser: "pl-PL",
-    heading: "Pozostałe karty",
+    heading: "Talia",
     lang: "pl",
     scratch: "Zacznij od zera",
     left: "Zostały 3 karty",
@@ -120,7 +120,7 @@ const SPOKEN: {
   },
   {
     browser: "tr-TR",
-    heading: "Kalan kartlar",
+    heading: "Deste",
     lang: "tr",
     scratch: "Sıfırdan başla",
     left: "3 kart kaldı",
@@ -129,7 +129,7 @@ const SPOKEN: {
   },
   {
     browser: "ja-JP",
-    heading: "残りのカード",
+    heading: "山札",
     lang: "ja",
     scratch: "最初からやり直す",
     left: "残り 3 枚",
@@ -139,7 +139,7 @@ const SPOKEN: {
   // The digits: Western in engines on CLDR 42 and later, Arabic-Indic before.
   {
     browser: "ar-EG",
-    heading: "البطاقات المتبقية",
+    heading: "الرزمة",
     lang: "ar",
     dir: "rtl",
     scratch: "البدء من الصفر",
