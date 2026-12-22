@@ -1974,7 +1974,7 @@ const ar: Translation = {
     resetBody: "ستُفرَّغ كل المستويات.",
     resetConfirm: "إعادتها",
     play: "العب",
-    needsCards: "يحتاج اللعب إلى 3 بطاقات على الأقل.",
+    needsCards: "يحتاج اللعب إلى {n} بطاقات على الأقل.",
     savedGame: "توجد لعبة محفوظة.",
     couldNotOpen: "تعذّر فتح اللعب. تحقّق من الاتصال وحاول مرة أخرى.",
     cardsFrom: {
@@ -2462,6 +2462,21 @@ const ar: Translation = {
     resume: "استئناف اللعبة",
     discard: "تجاهل",
     updatedElsewhere: "تم التحديث من جهاز آخر",
+    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
+    changedViewing: "You’re viewing the author’s ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "عرض القائمة المحدَّثة",
   },
   publishWindow: {
     title: "نشر «{title}»",

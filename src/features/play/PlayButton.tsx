@@ -1,7 +1,8 @@
 import { useId } from "react";
-import { strings } from "../../strings";
+import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { tipSeen } from "../../ui/tipMemory";
+import { MIN_CARDS } from "./chosen";
 import "./play.css";
 
 export interface PlayButtonProps {
@@ -31,7 +32,8 @@ export function PlayButton({
   tipRanked = false,
 }: PlayButtonProps) {
   const id = useId();
-  const description = [disabled && strings.play.needsCards, saved && strings.play.savedGame]
+  const needs = fill(strings.play.needsCards, { n: MIN_CARDS });
+  const description = [disabled && needs, saved && strings.play.savedGame]
     .filter(Boolean)
     .join(" ");
   return (
@@ -44,7 +46,7 @@ export function PlayButton({
         // as the name and once as the description. Disabled, the tooltip is the reason.
         aria-label={disabled ? strings.play.play : undefined}
         aria-describedby={description === "" ? undefined : `${id}-why`}
-        title={disabled ? strings.play.needsCards : strings.play.play}
+        title={disabled ? needs : strings.play.play}
         data-tip={tip === null ? undefined : "play"}
         data-tip-n={tip ?? undefined}
         data-tip-ranked={tip !== null && tipRanked ? "true" : undefined}

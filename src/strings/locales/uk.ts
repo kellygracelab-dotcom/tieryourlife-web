@@ -1856,7 +1856,7 @@ const uk: Translation = {
     resetBody: "Усі рівні спорожніють.",
     resetConfirm: "Повернути",
     play: "Грати",
-    needsCards: "Для гри потрібно щонайменше 3 картки.",
+    needsCards: "Для гри потрібно щонайменше {n} картки.",
     savedGame: "Є збережена гра.",
     couldNotOpen: "Не вдалося відкрити гру. Перевірте зʼєднання і спробуйте ще раз.",
     cardsFrom: {
@@ -1893,13 +1893,13 @@ const uk: Translation = {
     lead: "Вибирайте кращу з двох карток. Рівні заповняться самі.",
     kept: "Після першого вибору можна вийти будь-коли — гра збережеться.",
     savedLine: "{game} · {asked} з {total}",
-    startedToday: "Почата сьогодні",
-    startedYesterday: "Почата вчора",
+    startedToday: "почата сьогодні",
+    startedYesterday: "почата вчора",
     startedDaysAgo: {
-      one: "Почата {n} день тому",
-      few: "Почата {n} дні тому",
-      many: "Почата {n} днів тому",
-      other: "Почата {n} дня тому",
+      one: "почата {n} день тому",
+      few: "почата {n} дні тому",
+      many: "почата {n} днів тому",
+      other: "почата {n} дня тому",
     },
     resume: "Продовжити",
     newGame: "Або почніть нову гру",
@@ -2252,6 +2252,21 @@ const uk: Translation = {
     resume: "Продовжити гру",
     discard: "Скинути",
     updatedElsewhere: "Оновлено з іншого пристрою",
+    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The authorʼs list now has {now}, so we couldnʼt apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldnʼt apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldnʼt apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldnʼt apply your earlier placement.",
+    changedViewing: "Youʼre viewing the authorʼs ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "Відкрити оновлений список",
   },
   publishWindow: {
     title: "Опублікувати «{title}»",

@@ -3,8 +3,8 @@ import { memoryStore, type KeyValueStore } from "../../lib/storage";
 import { EVERYTHING } from "../play/chosen";
 import { newGame } from "../play/game";
 import { EXPIRES_AFTER, encodeGame, playKey } from "../play/savedGames";
-import { draftKey } from "../tierboard/draft";
-import { CONTINUE_MAX, startedLists } from "./started";
+import { draftKey, outdatedDraft } from "../tierboard/draft";
+import { changedNoted, CONTINUE_MAX, discardStarted, noteChanged, startedLists } from "./started";
 
 const NOW = Date.UTC(2026, 10, 16, 12);
 
@@ -50,6 +50,7 @@ describe("the lists begun here (audit B1)", () => {
         placed: 1,
         total: 5,
         game: false,
+        changed: false,
         savedAt: NOW,
       },
       {
@@ -61,6 +62,7 @@ describe("the lists begun here (audit B1)", () => {
         placed: 3,
         total: 5,
         game: false,
+        changed: false,
         savedAt: NOW - 10,
       },
     ]);
@@ -96,5 +98,38 @@ describe("the lists begun here (audit B1)", () => {
     store.write(playKey("list:g"), encodeGame(game, NOW));
     expect(startedLists(store, new Set(), NOW)[0]?.game).toBe(true);
     expect(startedLists(store, new Set(), NOW + EXPIRES_AFTER + 1)[0]?.game).toBe(false);
+  });
+
+  // Codex review 22.12, 1: a list changed since it was placed offers Review changes, not Continue.
+  it("knows a list found changed for the draft it was found in, and not for one placed afresh", () => {
+    const store = memoryStore();
+    begin(store, "c", [[0]], { itemCount: 229, updatedAt: 7 });
+    const scope = { id: "c", updatedAt: 9, itemCount: 265, tierCount: 1 };
+    const found = outdatedDraft(store, scope)!;
+    expect(found).toEqual({ placed: 1, total: 229, updatedAt: 7 });
+    expect(startedLists(store, new Set(), NOW)[0]?.changed).toBe(false);
+    const draft = store.read(draftKey("c"));
+    noteChanged(store, "c", found);
+    // The draft itself is never touched.
+    expect(store.read(draftKey("c"))).toBe(draft);
+    expect(startedLists(store, new Set(), NOW)[0]).toMatchObject({
+      changed: true,
+      placed: 1,
+      total: 229,
+    });
+    expect(changedNoted(store, "c", { updatedAt: 7, itemCount: 229 })).toBe(true);
+    // Placed again on the list as it is now: that draft is Continue's again.
+    begin(store, "c", [[0]], { itemCount: 265, updatedAt: 9 });
+    expect(startedLists(store, new Set(), NOW)[0]?.changed).toBe(false);
+  });
+
+  it("takes the note away with the begun list, and puts it back with Undo", () => {
+    const store = memoryStore();
+    begin(store, "c", [[0]], { updatedAt: 7 });
+    noteChanged(store, "c", { placed: 1, total: 5, updatedAt: 7 });
+    const undo = discardStarted(store, "c", null);
+    expect(store.keys?.()).toEqual([]);
+    undo();
+    expect(startedLists(store, new Set(), NOW)[0]?.changed).toBe(true);
   });
 });

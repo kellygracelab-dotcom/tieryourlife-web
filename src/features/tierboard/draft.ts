@@ -135,6 +135,39 @@ export function parseDraft(text: string | null, scope: DraftScope): Rows | null 
   return rows;
 }
 
+/** A draft of a list placed for another version of it, as far as it got there. */
+export interface OutdatedDraft {
+  /** Cards placed, and the cards the list had then. */
+  placed: number;
+  total: number;
+  /** The version of the list it was placed on. */
+  updatedAt: number;
+}
+
+/**
+ * The draft kept for this list when cards were placed in it but it does not
+ * fit this version (Codex review 22.12, 1): placements are positions, so it
+ * cannot be put on this one, and it is only told, never changed or removed.
+ * Null when there is none, nothing in it was placed, or it fits.
+ */
+export function outdatedDraft(store: KeyValueStore, scope: DraftScope): OutdatedDraft | null {
+  const text = store.read(draftKey(scope.id, startedOwner(store)));
+  if (text === null || parseDraft(text, scope) !== null) return null;
+  let draft: Partial<Draft>;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed === null || typeof parsed !== "object") return null;
+    draft = parsed as Partial<Draft>;
+  } catch {
+    return null;
+  }
+  const { listId, rows, itemCount, updatedAt } = draft;
+  if (listId !== scope.id || !Array.isArray(rows)) return null;
+  if (typeof itemCount !== "number" || typeof updatedAt !== "number") return null;
+  const placed = rows.reduce((sum, row) => sum + (Array.isArray(row) ? row.length : 0), 0);
+  return placed === 0 ? null : { placed: Math.min(placed, itemCount), total: itemCount, updatedAt };
+}
+
 export function loadDraft(store: KeyValueStore, scope: DraftScope): Rows | null {
   return parseDraft(store.read(draftKey(scope.id, startedOwner(store))), scope);
 }

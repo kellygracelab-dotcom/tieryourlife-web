@@ -1729,7 +1729,7 @@ const de: Translation = {
     resetBody: "Alle Stufen werden geleert.",
     resetConfirm: "Zurücklegen",
     play: "Spielen",
-    needsCards: "Zum Spielen brauchst du mindestens 3 Karten.",
+    needsCards: "Zum Spielen brauchst du mindestens {n} Karten.",
     savedGame: "Ein Spiel ist gespeichert.",
     couldNotOpen:
       "Spielen ließ sich nicht öffnen. Prüfe die Verbindung und versuch es noch einmal.",
@@ -1758,9 +1758,9 @@ const de: Translation = {
     lead: "Wähle die bessere von zwei Karten. Die Stufen füllen sich von selbst.",
     kept: "Nach deiner ersten Wahl kannst du jederzeit aufhören – das Spiel bleibt gespeichert.",
     savedLine: "{game} · {asked} von {total}",
-    startedToday: "Heute begonnen",
-    startedYesterday: "Gestern begonnen",
-    startedDaysAgo: { one: "Vor {n} Tag begonnen", other: "Vor {n} Tagen begonnen" },
+    startedToday: "heute begonnen",
+    startedYesterday: "gestern begonnen",
+    startedDaysAgo: { one: "vor {n} Tag begonnen", other: "vor {n} Tagen begonnen" },
     resume: "Fortsetzen",
     newGame: "Oder ein neues Spiel starten",
     joining: {
@@ -2048,6 +2048,21 @@ const de: Translation = {
     resume: "Spiel fortsetzen",
     discard: "Verwerfen",
     updatedElsewhere: "Von einem anderen Gerät aktualisiert",
+    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
+    changedViewing: "You’re viewing the author’s ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "Aktualisierte Liste ansehen",
   },
   publishWindow: {
     title: "„{title}“ veröffentlichen",

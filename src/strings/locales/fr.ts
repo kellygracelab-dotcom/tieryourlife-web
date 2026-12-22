@@ -1776,7 +1776,7 @@ const fr: Translation = {
     resetBody: "Tous les rangs seront vidés.",
     resetConfirm: "Les remettre",
     play: "Jouer",
-    needsCards: "Il faut au moins 3 cartes pour jouer.",
+    needsCards: "Il faut au moins {n} cartes pour jouer.",
     savedGame: "Une partie est sauvegardée.",
     couldNotOpen: "Impossible d’ouvrir le jeu. Vérifiez la connexion et réessayez.",
     cardsFrom: {
@@ -1808,12 +1808,12 @@ const fr: Translation = {
     lead: "Choisissez la meilleure de deux cartes. Les rangs se remplissent tout seuls.",
     kept: "Après votre premier choix, vous pouvez partir à tout moment — la partie est conservée.",
     savedLine: "{game} · {asked} sur {total}",
-    startedToday: "Commencée aujourd’hui",
-    startedYesterday: "Commencée hier",
+    startedToday: "commencée aujourd’hui",
+    startedYesterday: "commencée hier",
     startedDaysAgo: {
-      one: "Commencée il y a {n} jour",
-      many: "Commencée il y a {n} jours",
-      other: "Commencée il y a {n} jours",
+      one: "commencée il y a {n} jour",
+      many: "commencée il y a {n} jours",
+      other: "commencée il y a {n} jours",
     },
     resume: "Reprendre",
     newGame: "Ou lancez une nouvelle partie",
@@ -2127,6 +2127,21 @@ const fr: Translation = {
     resume: "Reprendre la partie",
     discard: "Abandonner",
     updatedElsewhere: "Mis à jour depuis un autre appareil",
+    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
+    changedViewing: "You’re viewing the author’s ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "Voir la liste mise à jour",
   },
   publishWindow: {
     title: "Publier « {title} »",

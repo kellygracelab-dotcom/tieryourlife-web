@@ -325,6 +325,23 @@ describe("the fingerprint", () => {
     );
   });
 
+  it("leaves this device's note of its last game write out of the fingerprint (QA 22.12, Д1)", async () => {
+    const play = playOf({
+      kind: "hill",
+      count: 2,
+      seed: 1,
+      refine: false,
+      ids: ["a", "b"],
+      history: [],
+      round: 0,
+      startedAt: 5,
+    })!;
+    const plain = board({ play });
+    const noted = board({ play, playSavedAt: { at: 9, play: "stamp" } });
+    expect(fingerprintText(noted)).toBe(fingerprintText(plain));
+    expect(await fingerprintOf(noted)).toBe(await fingerprintOf(plain));
+  });
+
   it("writes a game in its normal form: no empty scope, keepTier only when true with one tier", () => {
     const base = {
       kind: "hill",

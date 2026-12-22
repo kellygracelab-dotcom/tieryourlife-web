@@ -1,3 +1,4 @@
+import { hashOf } from "../../lib/gluedCollage";
 import type { SyncedPlay } from "../../api/boards";
 import type { Chosen } from "./chosen";
 import { mainGame, refinePairs, type GameSpec, type Outcome } from "./engine";
@@ -103,26 +104,69 @@ function roundOf(game: Game): number {
   return mainGame(game.spec, game.history).round ?? 0;
 }
 
+/**
+ * This device's note of its last write of a board's game: when, and which
+ * game it wrote (stampOf). Kept on the board here only, never in the account.
+ */
+export interface GameSavedHere {
+  at: number;
+  play: string;
+}
+
+/** Tells one game, at one answer, from any other: what this device wrote, or not. */
+export function stampOf(play: SyncedPlay): string {
+  return hashOf(
+    JSON.stringify([
+      play.kind,
+      play.count,
+      play.seed,
+      play.refine,
+      play.startedAt,
+      play.ids,
+      play.history,
+      play.scope ?? null,
+    ]),
+  );
+}
+
+/** A board's game as the board holds it, and this device's note of its own last write. */
+export interface BoardGame {
+  play: SyncedPlay | null;
+  savedHere?: GameSavedHere;
+}
+
 /** A board's own game, read from and written to the board: the page hands `usePlay` this. */
 export function boardGames(
-  read: () => SyncedPlay | null,
-  write: (play: SyncedPlay | null) => void,
+  read: () => BoardGame,
+  write: (play: SyncedPlay | null, savedHere: GameSavedHere | null) => void,
   poolId: string | null,
   now: () => number = Date.now,
 ): SavedGames {
   return {
     load: () => {
-      const play = read();
+      const { play, savedHere } = read();
       if (play === null) return null;
-      // Thirty days from its start, as the phone counts; the backend counts
-      // from the last write, so a late copy there is gone soon after.
-      if (now() - play.startedAt > EXPIRES_AFTER) {
-        write(null);
+      // Thirty days from the last write, as the phone and the account count
+      // (QA 22.12, Д1), never from the start: a game begun long ago and
+      // answered yesterday on the phone goes on. Only this device's own copy,
+      // as it wrote it last, untouched since, is known to be that old here;
+      // the account has left it out by then too, so it goes. A game the
+      // account or another device brought is never ended by this device.
+      if (
+        savedHere !== undefined &&
+        savedHere.play === stampOf(play) &&
+        now() - savedHere.at > EXPIRES_AFTER
+      ) {
+        write(null, null);
         return null;
       }
       return fromSynced(play, poolId);
     },
-    save: (_key, game) => write(toSynced(game, poolId, now())),
-    discard: () => write(null),
+    save: (_key, game) => {
+      const at = now();
+      const play = toSynced(game, poolId, at);
+      write(play, { at, play: stampOf(play) });
+    },
+    discard: () => write(null, null),
   };
 }

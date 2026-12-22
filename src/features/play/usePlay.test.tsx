@@ -260,7 +260,7 @@ describe("Play on a page", () => {
 
     await userEvent.click(playButton());
     expect(screen.getByText("King of the hill · 1 of 2")).toBeInTheDocument();
-    expect(screen.getByText("Your game · Started today")).toBeInTheDocument();
+    expect(screen.getByText("Your game · started today")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(screen.getAllByText("Duel 2 of 2")).not.toHaveLength(0);
   });

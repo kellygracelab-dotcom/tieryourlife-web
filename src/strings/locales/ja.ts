@@ -1678,7 +1678,7 @@ const ja: Translation = {
     resetBody: "すべてのティアが空になります。",
     resetConfirm: "戻す",
     play: "プレイ",
-    needsCards: "プレイするにはカードが3枚以上必要です。",
+    needsCards: "プレイするにはカードが{n}枚以上必要です。",
     savedGame: "保存したゲームがあります。",
     couldNotOpen: "プレイを開けませんでした。接続を確認して、もう一度お試しください。",
     cardsFrom: { other: "「{title}」のカード {n} 枚" },
@@ -1975,6 +1975,21 @@ const ja: Translation = {
     resume: "ゲームを再開",
     discard: "破棄",
     updatedElsewhere: "別のデバイスで更新されました",
+    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
+    changedViewing: "You’re viewing the author’s ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "更新されたリストを見る",
   },
   publishWindow: {
     title: "「{title}」を公開",

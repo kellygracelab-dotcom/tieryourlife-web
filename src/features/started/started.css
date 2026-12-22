@@ -206,3 +206,48 @@
   background: var(--hover);
   color: var(--ink);
 }
+
+/*
+ * Over a list changed since this device placed cards in it (Codex review
+ * 22.12, 1): what happened, then Back to my lists and View updated list, the
+ * main action, at the end of the row; on a narrow phone they share it.
+ */
+.list-changed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--board-w, 100%);
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface-container-high);
+}
+
+.list-changed__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: var(--text-title);
+  color: var(--ink);
+}
+
+.list-changed__text {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--ink);
+}
+
+.list-changed__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.list-changed__actions .btn--filled {
+  flex: 0 1 auto;
+}

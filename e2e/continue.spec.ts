@@ -258,3 +258,81 @@ for (const width of [1351, 375]) {
     expect(ga.y).toBe(gb.y);
   });
 }
+
+// Codex review 22.12, 1, and the Designer's ruling: a list begun here on an
+// older version of it is told over the board, View updated list the main
+// action; the draft stays as it was, and Continue becomes Review changes.
+test("a list changed since it was begun says so, keeps the draft, and Continue becomes Review changes", async ({
+  page,
+}) => {
+  const draftKey = "tyl:draft:abc";
+  // Every call this spec does not answer is refused here, as in CI.
+  await page.addInitScript(() => localStorage.setItem("tyl:usageOff", "1"));
+  await page.route(
+    (url) => /\/(lists|boards)(\/|$)/.test(url.pathname) || /^\/api\//.test(url.pathname),
+    (route) => {
+      const request = route.request();
+      if (["script", "stylesheet", "document", "font"].includes(request.resourceType()))
+        return route.fallback();
+      return route.fulfill({ status: 404, json: { error: "not in this spec", code: "NOT_FOUND" } });
+    },
+  );
+  await mockBackend(page);
+  await page.addInitScript((key) => {
+    if (sessionStorage.getItem("begun") !== null) return;
+    sessionStorage.setItem("begun", "1");
+    // Placed on the list when it had two cards; it has three now.
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        listId: "abc",
+        updatedAt: 1,
+        itemCount: 2,
+        title: "Every A24 film, ranked",
+        picture: null,
+        savedAt: Date.now(),
+        rows: [[1], []],
+      }),
+    );
+  }, draftKey);
+  await page.goto("/b");
+  const block = page.getByRole("region", { name: "Continue · 1" });
+  await expect(block.getByText("1 of 2 placed")).toBeVisible();
+  const draft = await page.evaluate((key) => localStorage.getItem(key), draftKey);
+  await block.getByRole("link", { name: "Continue “Every A24 film, ranked”" }).click();
+
+  const notice = page.getByRole("region", { name: "This list has changed" });
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText(
+    "You placed 1 of 2 cards. The author’s list now has 3, so we couldn’t apply your earlier placement.",
+  );
+  await expect(notice).toContainText("You’re viewing the author’s ranking.");
+  const board = page.getByRole("region", { name: "Their ranking" });
+  await expect(board).toBeVisible();
+  // Both actions in sight and inside the window, the main one filled.
+  const view = notice.getByRole("button", { name: "View updated list" });
+  const back = notice.getByRole("link", { name: "Back to my lists" });
+  await expect(view).toHaveClass(/btn--filled/);
+  const width = page.viewportSize()!.width;
+  for (const action of [view, back]) {
+    const box = (await action.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+  }
+  await view.click();
+  await expect(notice).toHaveCount(0);
+  await expect(board).toBeFocused();
+  expect(await page.evaluate((key) => localStorage.getItem(key), draftKey)).toBe(draft);
+
+  // Back in Your lists: no promise of the old arrangement, the draft still there.
+  await page.goto("/b");
+  const review = block.getByRole("link", { name: "Review changes to “Every A24 film, ranked”" });
+  await expect(review).toBeVisible();
+  await expect(block.getByRole("link", { name: /^Continue “/ })).toHaveCount(0);
+  await review.click();
+  await expect(notice).toBeVisible();
+  await notice.getByRole("link", { name: "Back to my lists" }).click();
+  await expect(page).toHaveURL(/\/b$/);
+  await expect(review).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), draftKey)).toBe(draft);
+});

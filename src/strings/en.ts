@@ -1681,7 +1681,8 @@ export const en = {
     resetBody: "Every tier will be emptied.",
     resetConfirm: "Put them back",
     play: "Play",
-    needsCards: "Play needs at least 3 cards.",
+    // {n}: 3 for a whole list, 2 for cards chosen in the Play window (QA 22.12, Д3).
+    needsCards: "Play needs at least {n} cards.",
     savedGame: "A game is saved.",
     couldNotOpen: "Play could not open. Check the connection and try again.",
     cardsFrom: { one: "{n} card from {title}", other: "{n} cards from {title}" },
@@ -1708,9 +1709,10 @@ export const en = {
     lead: "Pick the better of two cards. The tiers fill in by themselves.",
     kept: "After your first pick, leave any time — the game is kept.",
     savedLine: "{game} · {asked} of {total}",
-    startedToday: "Started today",
-    startedYesterday: "Started yesterday",
-    startedDaysAgo: { one: "Started {n} day ago", other: "Started {n} days ago" },
+    // Only ever after "Your game · ", so lower case mid-line (QA 22.12, Д2).
+    startedToday: "started today",
+    startedYesterday: "started yesterday",
+    startedDaysAgo: { one: "started {n} day ago", other: "started {n} days ago" },
     resume: "Resume",
     newGame: "Or start a new game",
     joining: {
@@ -2001,6 +2003,22 @@ export const en = {
     discard: "Discard",
     // A begun list here replaced by a later version from the phone or another browser (shared Continue).
     updatedElsewhere: "Updated from another device",
+    // A begun list placed for an older version of the list: its draft no longer fits it,
+    // and stays as it was (Codex review 22.12, 1). {n} of {total}: the draft's; {now}: the list's.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
+    changedViewing: "You’re viewing the author’s ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "View updated list",
   },
   publishWindow: {
     title: "Publish “{title}”",

@@ -3,7 +3,7 @@ import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
-import { playable } from "./chosen";
+import { MIN_CHOSEN, playable } from "./chosen";
 import type { GameKind } from "./engine";
 import { estimate, gameProgress, type Resume } from "./game";
 import { gameName, startedText } from "./labels";
@@ -203,7 +203,7 @@ export function GamePicker({
         </div>
         {!fits && (
           <p className="play-placed" id={`${id}-needs`}>
-            {strings.play.needsCards}
+            {fill(strings.play.needsCards, { n: MIN_CHOSEN })}
           </p>
         )}
         {warned && (

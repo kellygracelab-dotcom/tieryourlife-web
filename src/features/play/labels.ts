@@ -85,7 +85,7 @@ const dayOf = (time: number): number => {
   return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY);
 };
 
-/** "Started yesterday": by the reader's calendar, not by 24-hour spans. */
+/** "started yesterday", after "Your game · ": by the reader's calendar, not by 24-hour spans. */
 export function startedText(startedAt: number, now: number): string {
   const days = dayOf(now) - dayOf(startedAt);
   if (days <= 0) return strings.play.startedToday;

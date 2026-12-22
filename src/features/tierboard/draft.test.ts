@@ -7,6 +7,7 @@ import {
   loadDraft,
   loadDraftLabels,
   loadPlacedDraft,
+  outdatedDraft,
   parseDraft,
   saveDraft,
   serializeDraft,
@@ -110,3 +111,33 @@ describe("draft", () => {
 function base() {
   return { listId: scope.id, updatedAt: scope.updatedAt, itemCount: scope.itemCount };
 }
+
+// Codex review 22.12, 1: a draft placed on an older version is told, never changed.
+describe("a draft placed on an older version of the list", () => {
+  const placedOn = (over: Partial<DraftScope>, rows: number[][]) =>
+    serializeDraft({ ...scope, ...over }, rows);
+
+  it("is told with how far it got, whether the count changed or only the list", () => {
+    const store = memoryStore();
+    const text = placedOn({ updatedAt: 1600, itemCount: 3 }, [[0], [2]]);
+    store.write(draftKey("abc"), text);
+    expect(outdatedDraft(store, scope)).toEqual({ placed: 2, total: 3, updatedAt: 1600 });
+    expect(store.read(draftKey("abc"))).toBe(text);
+    // The same count, another version: still not this list's.
+    store.write(draftKey("abc"), placedOn({ updatedAt: 1600 }, [[0], [1]]));
+    expect(outdatedDraft(store, scope)).toEqual({ placed: 2, total: 4, updatedAt: 1600 });
+  });
+
+  it("is none when the draft fits, has nothing placed, or is another list's", () => {
+    const store = memoryStore();
+    expect(outdatedDraft(store, scope)).toBeNull();
+    store.write(draftKey("abc"), placedOn({}, [[0], [1]]));
+    expect(outdatedDraft(store, scope)).toBeNull();
+    store.write(draftKey("abc"), placedOn({ updatedAt: 1600 }, [[], []]));
+    expect(outdatedDraft(store, scope)).toBeNull();
+    store.write(draftKey("abc"), placedOn({ id: "other", updatedAt: 1600 }, [[0], []]));
+    expect(outdatedDraft(store, scope)).toBeNull();
+    store.write(draftKey("abc"), "{not json");
+    expect(outdatedDraft(store, scope)).toBeNull();
+  });
+});

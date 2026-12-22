@@ -65,6 +65,7 @@ import {
   loadDraftLabels,
   loadPoolOrder,
   loadPlacedDraft,
+  outdatedDraft,
   scopeOf,
   withLabels,
 } from "../features/tierboard/draft";
@@ -102,7 +103,15 @@ import { Snackbar, useBoardNotice } from "../ui/Snackbar";
 import { useBackCloses } from "../ui/useBackCloses";
 import { PlayButton } from "../features/play/PlayButton";
 import { localGames, playKey } from "../features/play/savedGames";
-import { wantsMine, wantsResume, wantsSave } from "../features/started/started";
+import { ListChanged } from "../features/started/ListChanged";
+import {
+  changedNoted,
+  noteChanged,
+  wantsContinue,
+  wantsMine,
+  wantsResume,
+  wantsSave,
+} from "../features/started/started";
 import { usePlay } from "../features/play/usePlay";
 import type { PlayCard, PlayTier } from "../features/play/board";
 import { AuthorTools, VisitorTools, type Report, type Unpublish } from "./ListPageMenus";
@@ -435,6 +444,31 @@ function OpenList({
   });
   // One's own version stays where it is while somebody else's is looked at, read-only.
   const [peek, setPeek] = useState(() => view === "mine" && chosen !== null);
+  // Cards placed here on an older version of the list, which this one cannot
+  // take (Codex review 22.12, 1): said over the board the first time it is
+  // found, and whenever one comes from Continue to go on with it, rather than
+  // the author's ranking shown as if it were one's own. The draft stays.
+  const [outdated] = useState(() =>
+    own || begunHere(localStorageStore, list) || copyOfList(boards.all(), list.id) !== null
+      ? null
+      : outdatedDraft(localStorageStore, scopeOf(list)),
+  );
+  const [changedShown, setChangedShown] = useState(
+    () =>
+      outdated !== null &&
+      (wantsContinue(location.state) ||
+        wantsResume(location.state) ||
+        wantsSave(location.state) ||
+        !changedNoted(localStorageStore, list.id, {
+          updatedAt: outdated.updatedAt,
+          itemCount: outdated.total,
+        })),
+  );
+  useEffect(() => {
+    // Continue offers Review changes for this draft from now on.
+    if (outdated !== null) noteChanged(localStorageStore, list.id, outdated);
+  }, [outdated, list.id]);
+  const boardWanted = useRef(false);
   const keepChosen = (ranking: ReaderRanking | null) => {
     setChosen(ranking === null ? null : named(ranking));
     void navigate(
@@ -640,7 +674,8 @@ function OpenList({
       );
     },
   });
-  const resumeAsked = useRef(wantsResume(location.state));
+  // A game over a version the list no longer fits does not go on: the notice says why.
+  const resumeAsked = useRef(wantsResume(location.state) && !changedShown);
   useEffect(() => {
     if (resumeAsked.current) {
       resumeAsked.current = false;
@@ -737,7 +772,8 @@ function OpenList({
       });
     },
   };
-  const saveAsked = useRef(wantsSave(location.state));
+  // Nor is a list saved to one's own that is not the version one came to save.
+  const saveAsked = useRef(wantsSave(location.state) && !changedShown);
   useEffect(() => {
     if (saveAsked.current && shown === "mine" && !own) {
       saveAsked.current = false;
@@ -923,6 +959,16 @@ function OpenList({
     />
   );
   const poolTools = canEditCopy ? (inSheet: boolean) => copyEditor("add", inSheet) : undefined;
+  // View updated list: the board as it is now takes the focus, and comes into sight.
+  useEffect(() => {
+    if (!boardWanted.current) return;
+    boardWanted.current = false;
+    const drawn = page.current?.querySelector<HTMLElement>("section.ranking");
+    if (!drawn) return;
+    if (!drawn.hasAttribute("tabindex")) drawn.tabIndex = -1;
+    drawn.focus({ preventScroll: true });
+    drawn.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  });
 
   return (
     <article
@@ -933,6 +979,18 @@ function OpenList({
           : `list-page board-frame list-page--${boardDock}`
       }
     >
+      {changedShown && outdated !== null && !outOfSight && (
+        <ListChanged
+          draft={outdated}
+          cards={list.items.length}
+          house={editorial}
+          viewingAuthors={shown === "theirs" && chosen === null}
+          onView={() => {
+            boardWanted.current = true;
+            setChangedShown(false);
+          }}
+        />
+      )}
       <header className={own ? "list-head" : "list-head list-head--visitor"}>
         <PageTitle title={list.title} />
         <div className="list-head__text">

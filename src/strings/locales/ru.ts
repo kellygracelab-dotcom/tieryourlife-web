@@ -1863,7 +1863,7 @@ const ru: Translation = {
     resetBody: "Все уровни опустеют.",
     resetConfirm: "Вернуть",
     play: "Играть",
-    needsCards: "Для игры нужно хотя бы 3 карточки.",
+    needsCards: "Для игры нужно хотя бы {n} карточки.",
     savedGame: "Есть сохранённая игра.",
     couldNotOpen: "Не удалось открыть игру. Проверьте соединение и попробуйте ещё раз.",
     cardsFrom: {
@@ -1901,13 +1901,13 @@ const ru: Translation = {
     lead: "Выбирайте лучшую из двух карточек. Уровни заполнятся сами.",
     kept: "После первого выбора можно уйти в любой момент — игра сохранится.",
     savedLine: "{game} · {asked} из {total}",
-    startedToday: "Начата сегодня",
-    startedYesterday: "Начата вчера",
+    startedToday: "начата сегодня",
+    startedYesterday: "начата вчера",
     startedDaysAgo: {
-      one: "Начата {n} день назад",
-      few: "Начата {n} дня назад",
-      many: "Начата {n} дней назад",
-      other: "Начата {n} дня назад",
+      one: "начата {n} день назад",
+      few: "начата {n} дня назад",
+      many: "начата {n} дней назад",
+      other: "начата {n} дня назад",
     },
     resume: "Продолжить",
     newGame: "Или начните новую игру",
@@ -2266,6 +2266,21 @@ const ru: Translation = {
     resume: "Продолжить игру",
     discard: "Сбросить",
     updatedElsewhere: "Обновлено с другого устройства",
+    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
+    changedViewing: "You’re viewing the author’s ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "Открыть обновлённый список",
   },
   publishWindow: {
     title: "Опубликовать «{title}»",

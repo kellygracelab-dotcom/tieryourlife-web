@@ -4,7 +4,14 @@ import { canonicalPlay } from "../boards/fingerprint";
 import { playOf } from "../boards/repository";
 import { nextPair, type Outcome } from "./engine";
 import { newGame, reconcile, startRefine, type Game } from "./game";
-import { boardGames, fromSynced, toSynced } from "./syncedGames";
+import {
+  boardGames,
+  fromSynced,
+  stampOf,
+  toSynced,
+  type BoardGame,
+  type GameSavedHere,
+} from "./syncedGames";
 
 /** Answers a game to its end, the left card winning every duel. */
 function played(game: Game): Game {
@@ -136,40 +143,100 @@ describe("a game kept in the board", () => {
     expect(newGame("hill", ["x", "y"], { kind: "all" }, 3, 10, 5).spec).not.toHaveProperty("tiers");
   });
 
-  it("loads, saves and discards through the board", () => {
-    let kept: SyncedPlay | null = null;
+  /** A board's game held as BoardPage holds it: the game, and this device's note of its last write. */
+  function boardWith(play: SyncedPlay | null, savedHere?: GameSavedHere) {
+    const slot: BoardGame = { play, ...(savedHere === undefined ? {} : { savedHere }) };
+    const writes: (SyncedPlay | null)[] = [];
+    let today = 0;
     const games = boardGames(
-      () => kept,
-      (play) => {
-        kept = play;
+      () => slot,
+      (next, note) => {
+        writes.push(next);
+        slot.play = next;
+        if (note === null) delete slot.savedHere;
+        else slot.savedHere = note;
       },
-      "pool",
-      () => 50,
+      null,
+      () => today,
     );
-    expect(games.load("b")).toBeNull();
+    return {
+      slot,
+      writes,
+      games,
+      on: (at: number) => {
+        today = at;
+      },
+    };
+  }
+
+  it("loads, saves and discards through the board, noting when this device wrote", () => {
+    const board = boardWith(null);
+    board.on(50);
+    expect(board.games.load("b")).toBeNull();
     const game = newGame("hill", ["x", "y", "z"], { kind: "all" }, 3, 10);
-    games.save("b", game);
-    expect(kept).toMatchObject({ kind: "hill", ids: ["x", "y", "z"], startedAt: 10 });
-    expect(games.load("b")?.ids).toEqual(["x", "y", "z"]);
-    games.discard("b");
-    expect(kept).toBeNull();
+    board.games.save("b", game);
+    expect(board.slot.play).toMatchObject({ kind: "hill", ids: ["x", "y", "z"], startedAt: 10 });
+    expect(board.slot.savedHere).toEqual({ at: 50, play: stampOf(board.slot.play!) });
+    expect(board.games.load("b")?.ids).toEqual(["x", "y", "z"]);
+    board.games.discard("b");
+    expect(board.slot.play).toBeNull();
+    expect(board.slot.savedHere).toBeUndefined();
   });
 
-  it("lets a game go thirty days after its start, as the phone does", () => {
-    let kept: SyncedPlay | null = toSynced(
-      newGame("hill", ["x", "y", "z"], { kind: "all" }, 3, 0),
-      null,
-      0,
+  const DAY = 24 * 60 * 60 * 1000;
+  const TODAY = 400 * DAY;
+  const begun = (at: number) => newGame("hill", ["x", "y", "z"], { kind: "all" }, 3, at);
+
+  it("keeps a game begun 40 days ago and answered yesterday on another device (QA 22.12, Д1)", () => {
+    // The account's copy, as the phone wrote it yesterday; this device never wrote it.
+    const play: SyncedPlay = {
+      ...toSynced(begun(TODAY - 40 * DAY), null, TODAY - DAY),
+      history: [[0, 1, 0]],
+    };
+    const board = boardWith(play);
+    board.on(TODAY);
+    expect(board.games.load("b")?.history).toEqual([[0, 1, 0]]);
+    expect(board.writes).toEqual([]);
+    expect(board.slot.play).toEqual(play);
+  });
+
+  it("keeps a game this device wrote long ago once another device has answered it since", () => {
+    const board = boardWith(null);
+    board.on(TODAY - 40 * DAY);
+    board.games.save("b", begun(TODAY - 40 * DAY));
+    // The phone answers a duel yesterday; the account's copy comes down over this one.
+    board.slot.play = { ...board.slot.play!, history: [[0, 1, 0]] };
+    board.on(TODAY);
+    expect(board.games.load("b")?.history).toEqual([[0, 1, 0]]);
+    expect(board.writes).toHaveLength(1);
+  });
+
+  it("keeps a game begun long ago that this device answered within thirty days", () => {
+    const board = boardWith(null);
+    board.on(TODAY - 29 * DAY);
+    board.games.save("b", begun(TODAY - 90 * DAY));
+    board.on(TODAY);
+    expect(board.games.load("b")).not.toBeNull();
+    expect(board.writes).toHaveLength(1);
+  });
+
+  it("lets its own game go thirty days after this device last wrote it, as the phone and the account do", () => {
+    const board = boardWith(null);
+    board.on(TODAY - 31 * DAY);
+    board.games.save("b", begun(TODAY - 31 * DAY));
+    board.on(TODAY);
+    expect(board.games.load("b")).toBeNull();
+    expect(board.slot.play).toBeNull();
+    expect(board.slot.savedHere).toBeUndefined();
+  });
+
+  it("tells one game, at one answer, from another by its stamp", () => {
+    const play = toSynced(begun(5), null, 5);
+    expect(stampOf({ ...play })).toBe(stampOf(play));
+    expect(stampOf({ ...play, history: [[0, 1, 0]] })).not.toBe(stampOf(play));
+    expect(stampOf({ ...play, history: [[0, 1, 1]] })).not.toBe(
+      stampOf({ ...play, history: [[0, 1, 0]] }),
     );
-    const games = boardGames(
-      () => kept,
-      (play) => {
-        kept = play;
-      },
-      null,
-      () => 31 * 24 * 60 * 60 * 1000,
-    );
-    expect(games.load("b")).toBeNull();
-    expect(kept).toBeNull();
+    expect(stampOf({ ...play, startedAt: 6 })).not.toBe(stampOf(play));
   });
 });

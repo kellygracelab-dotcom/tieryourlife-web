@@ -683,14 +683,22 @@ function OpenBoard({
   const games = useMemo(
     () =>
       boardGames(
-        () => repository.get(uid)?.play ?? null,
-        (game) => {
+        () => {
+          const current = repository.get(uid);
+          return {
+            play: current?.play ?? null,
+            ...(current?.playSavedAt === undefined ? {} : { savedHere: current.playSavedAt }),
+          };
+        },
+        (game, savedHere) => {
           const current = repository.get(uid);
           // A game started here takes the place of one this site cannot read.
+          // When this device wrote it stays on the board here, never in the account.
           if (current !== null) {
             repository.save({
               ...current,
               play: game,
+              playSavedAt: savedHere ?? undefined,
               ...(game === null ? {} : { otherPlay: undefined }),
             });
           }

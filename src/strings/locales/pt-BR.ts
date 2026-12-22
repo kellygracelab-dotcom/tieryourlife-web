@@ -1740,7 +1740,7 @@ const ptBR: Translation = {
     resetBody: "Todos os níveis ficarão vazios.",
     resetConfirm: "Devolver",
     play: "Jogar",
-    needsCards: "Para jogar, são necessários pelo menos 3 cartões.",
+    needsCards: "Para jogar, são necessários pelo menos {n} cartões.",
     savedGame: "Há um jogo salvo.",
     couldNotOpen: "Não foi possível abrir o jogo. Verifique a conexão e tente de novo.",
     cardsFrom: {
@@ -1775,12 +1775,12 @@ const ptBR: Translation = {
     lead: "Escolha o melhor de dois cartões. Os níveis se preenchem sozinhos.",
     kept: "Depois da primeira escolha, saia quando quiser: o jogo fica salvo.",
     savedLine: "{game} · {asked} de {total}",
-    startedToday: "Começou hoje",
-    startedYesterday: "Começou ontem",
+    startedToday: "começou hoje",
+    startedYesterday: "começou ontem",
     startedDaysAgo: {
-      one: "Começou há {n} dia",
-      many: "Começou há {n} dias",
-      other: "Começou há {n} dias",
+      one: "começou há {n} dia",
+      many: "começou há {n} dias",
+      other: "começou há {n} dias",
     },
     resume: "Retomar",
     newGame: "Ou comece um jogo novo",
@@ -2098,6 +2098,21 @@ const ptBR: Translation = {
     resume: "Retomar jogo",
     discard: "Descartar",
     updatedElsewhere: "Atualizado em outro dispositivo",
+    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
+    changedViewing: "You’re viewing the author’s ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "Ver a lista atualizada",
   },
   publishWindow: {
     title: "Publicar “{title}”",

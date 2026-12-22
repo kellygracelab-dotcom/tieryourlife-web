@@ -177,6 +177,15 @@ function otherPlayOf(raw: unknown): Readonly<Record<string, unknown>> | null {
     : null;
 }
 
+/** This device's note of its last write of the board's game, or null for none that holds together. */
+function savedHereOf(raw: unknown): { at: number; play: string } | null {
+  if (raw === null || typeof raw !== "object") return null;
+  const { at, play } = raw as Record<string, unknown>;
+  return typeof at === "number" && Number.isFinite(at) && typeof play === "string" && play !== ""
+    ? { at, play }
+    : null;
+}
+
 /** A house board's credit for its cover, as kept: the cover it is for, and the credit or null. */
 function coverCreditOf(raw: unknown): CoverCredit | null {
   if (raw === null || typeof raw !== "object") return null;
@@ -294,6 +303,7 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
   const play = playOf(source.play);
   const otherPlay =
     play === null ? (otherPlayOf(source.play) ?? otherPlayOf(source.otherPlay)) : null;
+  const playSavedAt = play === null ? null : savedHereOf(source.playSavedAt);
   if (!tiers.some((tier) => tier.isPool)) {
     tiers.push({
       uid: `${uid}:pool`,
@@ -374,6 +384,7 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
     anonymous: source.anonymous === true,
     play,
     ...(otherPlay === null ? {} : { otherPlay }),
+    ...(playSavedAt === null ? {} : { playSavedAt }),
     ...(coverCredit === null ? {} : { coverCredit }),
   };
 }

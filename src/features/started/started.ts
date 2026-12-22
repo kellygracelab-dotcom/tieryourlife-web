@@ -1,9 +1,10 @@
 import type { KeyValueStore } from "../../lib/storage";
 import { decodeGame, EXPIRES_AFTER, playKey } from "../play/savedGames";
-import type { Draft } from "../tierboard/draft";
+import type { Draft, OutdatedDraft } from "../tierboard/draft";
 import { KEPT_PREFIX } from "../ranking/kept";
 import {
   listGameBoardKey,
+  startedChangedKey,
   startedGoneKey,
   startedIdsOf,
   startedKeysOf,
@@ -17,6 +18,52 @@ export const wantsResume = (state: unknown): boolean =>
   typeof state === "object" &&
   state !== null &&
   (state as { resumeGame?: unknown }).resumeGame === true;
+
+/**
+ * What the list's page reads from Continue, Review changes and a begun list's
+ * Open: one came to go on with one's own version, so a version that no longer
+ * fits the list is told, every time (Codex review 22.12, 1).
+ */
+export const CONTINUE_MINE = { continueMine: true } as const;
+
+export const wantsContinue = (state: unknown): boolean =>
+  typeof state === "object" &&
+  state !== null &&
+  (state as { continueMine?: unknown }).continueMine === true;
+
+/**
+ * The list's page found this device's draft placed for an older version of
+ * the list: noted by the draft it was found in, so Continue offers Review
+ * changes for that draft, and nothing for one placed afresh since. The draft
+ * itself is never touched.
+ */
+export function noteChanged(
+  store: KeyValueStore,
+  listId: string,
+  draft: OutdatedDraft,
+  owner: string | null = startedOwner(store),
+): void {
+  store.write(
+    startedChangedKey(listId, owner),
+    JSON.stringify({ updatedAt: draft.updatedAt, itemCount: draft.total }),
+  );
+}
+
+/** Whether the list's change was already noted for this draft. */
+export function changedNoted(
+  store: KeyValueStore,
+  listId: string,
+  draft: { updatedAt?: unknown; itemCount?: unknown },
+  owner: string | null = startedOwner(store),
+): boolean {
+  const noted = readDraft(store.read(startedChangedKey(listId, owner)));
+  return (
+    noted !== null &&
+    typeof noted.updatedAt === "number" &&
+    noted.updatedAt === draft.updatedAt &&
+    noted.itemCount === draft.itemCount
+  );
+}
 
 /** What the list's page reads from New here?'s Try it: one's own half first, the cards to place. */
 export const TRY_MINE = { tryMine: true } as const;
@@ -77,6 +124,8 @@ export interface Started {
   total: number;
   /** A game over it is saved here: Resume game goes straight back into it. */
   game: boolean;
+  /** Its list was found changed since it was placed: Review changes, not Continue. */
+  changed: boolean;
   savedAt: number;
 }
 
@@ -144,6 +193,7 @@ export function startedLists(
       placed: Math.min(placed, draft.itemCount),
       total: draft.itemCount,
       game: hasGame(store, listId, owner, now),
+      changed: changedNoted(store, listId, draft, owner),
       savedAt: typeof draft.savedAt === "number" ? draft.savedAt : 0,
     });
   }

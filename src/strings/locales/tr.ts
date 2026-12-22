@@ -1684,7 +1684,7 @@ const tr: Translation = {
     resetBody: "Tüm kademeler boşalacak.",
     resetConfirm: "Geri gönder",
     play: "Oyna",
-    needsCards: "Oynamak için en az 3 kart gerekir.",
+    needsCards: "Oynamak için en az {n} kart gerekir.",
     savedGame: "Kayıtlı bir oyun var.",
     couldNotOpen: "Oyun açılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
     cardsFrom: { other: "“{title}” içinden {n} kart" },
@@ -1711,8 +1711,8 @@ const tr: Translation = {
     lead: "İki karttan daha iyisini seçin. Seviyeler kendiliğinden dolar.",
     kept: "İlk seçiminizden sonra istediğiniz zaman çıkın, oyun kaydedilir.",
     savedLine: "{game} · {asked}/{total}",
-    startedToday: "Bugün başladı",
-    startedYesterday: "Dün başladı",
+    startedToday: "bugün başladı",
+    startedYesterday: "dün başladı",
     startedDaysAgo: { other: "{n} gün önce başladı" },
     resume: "Devam et",
     newGame: "Ya da yeni bir oyun başlat",
@@ -1988,6 +1988,21 @@ const tr: Translation = {
     resume: "Oyuna devam et",
     discard: "At",
     updatedElsewhere: "Başka bir cihazdan güncellendi",
+    // English until Marketing translates (new-strings.md); viewUpdated is Marketing's, 22.12.
+    review: "Review changes",
+    reviewOf: "Review changes to “{title}”",
+    changedTitle: "This list has changed",
+    changedCount:
+      "You placed {n} of {total} cards. The author’s list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSame:
+      "You placed {n} of {total} cards. The author has changed the list since, so we couldn’t apply your earlier placement.",
+    changedCountHouse:
+      "You placed {n} of {total} cards. The list now has {now}, so we couldn’t apply your earlier placement.",
+    changedSameHouse:
+      "You placed {n} of {total} cards. The list has changed since, so we couldn’t apply your earlier placement.",
+    changedViewing: "You’re viewing the author’s ranking.",
+    backToLists: "Back to my lists",
+    viewUpdated: "Güncellenen listeyi gör",
   },
   publishWindow: {
     title: "“{title}” listesini yayımla",
