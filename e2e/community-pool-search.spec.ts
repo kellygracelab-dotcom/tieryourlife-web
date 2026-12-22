@@ -170,7 +170,7 @@ test("Ukrainian add actions fit their buttons on a 390px screen", async ({
     const actions = page.locator(".add-sheet:visible .cards__alternatives button");
     await expect(actions).toHaveCount(2);
     await expect(actions.nth(0)).toHaveAccessibleName("Завантажити зображення");
-    await expect(actions.nth(1)).toHaveAccessibleName("Вставити назви списком");
+    await expect(actions.nth(1)).toHaveAccessibleName("Вставити список назв");
     for (const action of await actions.all()) {
       const overflow = await action.evaluate((el) => {
         const label = el.querySelector("span:last-child")!;

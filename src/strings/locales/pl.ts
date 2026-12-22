@@ -296,6 +296,8 @@ const pl: Translation = {
     makeThis: "Utwórz tę listę",
   },
   new: {
+    uploadSub: "Wybierz jeden lub więcej plików",
+    pasteSub: "Jedna nazwa w wierszu",
     customColour: "Własny",
     lightColour: "Jasny",
     darkColour: "Ciemny",
@@ -330,8 +332,8 @@ const pl: Translation = {
     pictureFailed: "Nie udało się przesłać {name}. Spróbuj ponownie.",
     addLabel: "Dodaj kartę",
     addPlaceholder: "Szukaj, wpisz nazwę albo wklej link do obrazu",
-    paste: "Wklej nazwy jako listę",
-    linkHint: "Wklej link do obrazu w pole wyszukiwania: karta weźmie ten obraz.",
+    paste: "Wklej listę nazw",
+    linkHint: "Możesz tu też wkleić link do obrazu.",
     pasteLabel: "Nazwy, po jednej w wierszu",
     pasteHint: "Rok w nawiasie odróżnia pozycje o tej samej nazwie: Dune (2021)",
     pasteAdd: { other: "Dodaj karty: {n}" },
@@ -660,6 +662,7 @@ const pl: Translation = {
     },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "Twój ranking",
     placed: "Umieszczono {n} z {total}",
     toPool: "Wybierz kartę",
@@ -1989,6 +1992,8 @@ const pl: Translation = {
     },
   },
   boards: {
+    onlyHere: "Tylko w tej przeglądarce",
+    syncPrompt: "Zaloguj się, aby synchronizować między urządzeniami",
     title: "Twoje listy",
     count: { one: "{n} lista", few: "{n} listy", many: "{n} list", other: "{n} listy" },
     published: {
@@ -2163,8 +2168,6 @@ const pl: Translation = {
     cardNames: "Nazwy na kartach",
     cardNamesSub: "Pasek z nazwą u dołu każdego obrazu",
     imageSaved: "Obraz zapisano w pobranych",
-    fewLists:
-      "Wyszukiwanie, filtry i sortowanie pojawią się tu, gdy będziesz mieć więcej niż sześć list.",
     modeStripSub: "Jeden wiersz na poziom, przewijanie w bok",
     takeDown: "Usuń",
     show: "Które listy pokazać",
@@ -2206,6 +2209,7 @@ const pl: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "Ze Społeczności",
     label: "Więcej dla „{name}”",
     private: "prywatna",
     updating: "aktualizacja",
@@ -2225,12 +2229,10 @@ const pl: Translation = {
     },
     discard: "Odrzuć swoją wersję",
     discarded: "Wersja odrzucona",
-    savedLabel: "Zapisana",
     publicLabel: "Publiczna",
   },
   started: {
-    title: "Kontynuuj",
-    count: "Kontynuuj · {n}",
+    heading: "W toku",
     placed: "Umieszczono {n} z {total}",
     placedIn: "{section} · umieszczono {n} z {total}",
     continue: "Kontynuuj",
@@ -2375,6 +2377,7 @@ const pl: Translation = {
     back: "Wstecz",
   },
   sync: {
+    clearWarning: "Wyczyszczenie danych tej przeglądarki usunie lokalne listy.",
     offBusy: "Usuwanie…",
     offFailed:
       "Nie udało się usunąć kopii, więc kopia zapasowa pozostaje włączona. Spróbuj ponownie.",
@@ -2404,7 +2407,6 @@ const pl: Translation = {
     backingUp: "Zapisywanie kopii…",
     guestNote:
       "Zmień przeglądarkę albo wyczyść tę i znikną. Konto je zachowa i przyniesie do telefonu.",
-    localOnly: "{count}, tylko na tym urządzeniu",
     mergeTitle: "Listy zrobione bez konta",
     mergeBody:
       "W tej przeglądarce są listy zrobione bez konta: {local}. Przenieść je na twoje konto?",

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 import "./Button.css";
@@ -19,7 +19,8 @@ interface LinkProps extends CommonProps {
 }
 
 interface ClickProps extends CommonProps {
-  onClick?: () => void;
+  /** The press, its button the event's currentTarget (Safari does not focus it). */
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   /** The element that says more about the press, such as a status line. */
   "aria-describedby"?: string;

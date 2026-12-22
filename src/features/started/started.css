@@ -253,18 +253,84 @@
 }
 
 /*
- * View updated list and Review changes wear Play's colours, lavender in the
- * dark theme (Designer, 22.12): the --link tokens Play is filled with on a
- * list's head. In the light theme they are the filled button's own colours.
+ * View updated list, Review changes and a begun list's Continue wear Play's
+ * colours, lavender in the dark theme (Designer, 22.12): the --link tokens
+ * Play is filled with on a list's head. In the light theme they are the
+ * filled button's own colours.
  */
 .btn--filled.list-changed__view,
-.btn--filled.started__go--review {
+.btn--filled.started__go {
   background: var(--link);
   color: var(--on-link);
 }
 
 .btn--filled.list-changed__view:hover:not(:disabled),
-.btn--filled.started__go--review:hover:not(:disabled) {
+.btn--filled.started__go:hover:not(:disabled) {
   background: var(--link-hover);
   color: var(--on-link);
+}
+
+/*
+ * One begun list (Codex review 22.12, 3): on a wide window a compact row of
+ * its own, the pictures, its name over how far it is, Continue and ⋮, not a
+ * cell of four with an empty band beside it. The count says how far; the bar
+ * has no room in the row. On a narrow window the name has two lines. (Your
+ * lists' own grid, BoardsPage.css, is for the cards of several.)
+ */
+.boards .started--one .started__list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.boards .started--one .started__name {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (min-width: 720px) {
+  .boards .started--one .started__face {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+  }
+
+  .boards .started--one .started__top {
+    display: contents;
+  }
+
+  .boards .started--one .started__thumbs,
+  .boards .started--one .started__thumb--none {
+    order: 0;
+  }
+
+  .boards .started--one .started__text {
+    flex: 1 1 auto;
+    order: 1;
+  }
+
+  .boards .started--one .started__name {
+    font: 500 16px/22px var(--font);
+  }
+
+  .boards .started--one .started__bar {
+    display: none;
+  }
+
+  .boards .started--one .started__actions {
+    flex: none;
+    order: 2;
+    margin: 0;
+  }
+
+  .boards .started--one .btn.started__go {
+    flex: none;
+    min-width: 160px;
+  }
+
+  .boards .started--one .started__more {
+    order: 3;
+    margin-inline-start: 0;
+  }
 }

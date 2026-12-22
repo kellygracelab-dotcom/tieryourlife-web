@@ -296,6 +296,8 @@ const fr: Translation = {
     makeThis: "Créer cette liste",
   },
   new: {
+    uploadSub: "Choisissez un ou plusieurs fichiers",
+    pasteSub: "Un nom par ligne",
     customColour: "Personnalisée",
     lightColour: "Clair",
     darkColour: "Sombre",
@@ -332,8 +334,8 @@ const fr: Translation = {
     pictureFailed: "Impossible d’envoyer {name}. Réessayez.",
     addLabel: "Ajouter une carte",
     addPlaceholder: "Cherchez, tapez un nom ou collez le lien d’une image",
-    paste: "Coller des noms en liste",
-    linkHint: "Collez le lien d’une image dans le champ de recherche : la carte prend cette image.",
+    paste: "Coller une liste de noms",
+    linkHint: "Vous pouvez aussi coller ici le lien d’une image.",
     pasteLabel: "Des noms, un par ligne",
     pasteHint: "Une année entre parenthèses distingue les homonymes : Dune (2021)",
     pasteAdd: { other: "Ajouter des cartes : {n}" },
@@ -666,6 +668,7 @@ const fr: Translation = {
     },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "Votre classement",
     placed: "{n} sur {total} placées",
     toPool: "Choisir une carte",
@@ -1908,6 +1911,8 @@ const fr: Translation = {
     },
   },
   boards: {
+    onlyHere: "Uniquement dans ce navigateur",
+    syncPrompt: "Connectez-vous pour synchroniser entre vos appareils",
     title: "Vos listes",
     count: { one: "{n} liste", many: "{n} listes", other: "{n} listes" },
     published: { one: "{n} public", many: "{n} publics", other: "{n} publics" },
@@ -2059,7 +2064,6 @@ const fr: Translation = {
     cardNames: "Noms sur les cartes",
     cardNamesSub: "Une bande avec le nom en bas de chaque image",
     imageSaved: "Image enregistrée dans vos téléchargements",
-    fewLists: "La recherche, les filtres et le tri apparaissent ici au-delà de six listes.",
     modeStripSub: "Une ligne par rang, défilement latéral",
     takeDown: "Retirer",
     show: "Quelles listes afficher",
@@ -2100,6 +2104,7 @@ const fr: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "De la Communauté",
     label: "Plus pour « {name} »",
     private: "privée",
     updating: "mise à jour en cours",
@@ -2114,12 +2119,10 @@ const fr: Translation = {
     deleteMany: { one: "Supprimer {n} liste", other: "Supprimer {n} listes" },
     discard: "Abandonner votre version",
     discarded: "Version abandonnée",
-    savedLabel: "Enregistrée",
     publicLabel: "Publique",
   },
   started: {
-    title: "Continuer",
-    count: "Continuer · {n}",
+    heading: "En cours",
     placed: "{n} sur {total} placées",
     placedIn: "{section} · {n} sur {total} placées",
     continue: "Continuer",
@@ -2244,6 +2247,7 @@ const fr: Translation = {
     back: "Retour",
   },
   sync: {
+    clearWarning: "Effacer les données de ce navigateur supprime les listes locales.",
     offBusy: "Suppression…",
     offFailed: "La copie n’a pas pu être supprimée, la sauvegarde reste activée. Réessayez.",
     dataTitle: "Vos données",
@@ -2272,7 +2276,6 @@ const fr: Translation = {
     backingUp: "Sauvegarde en cours…",
     guestNote:
       "Changez de navigateur ou videz celui-ci et ils disparaissent. Un compte les garde et les apporte sur le téléphone.",
-    localOnly: "{count}, uniquement sur cet appareil",
     mergeTitle: "Listes créées sans compte",
     mergeBody: "Ce navigateur a {local} créées sans compte. Les mettre dans votre compte ?",
     mergeFootnote:

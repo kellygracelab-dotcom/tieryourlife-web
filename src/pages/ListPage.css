@@ -428,7 +428,8 @@
   .list-page--under .list-head,
   .list-page--beside .list-head {
     position: sticky;
-    top: var(--header-height);
+    /* At the site bar's real lower edge (--top-h, Shell), not 56 under its 61 (Codex review 22.12, 2). */
+    top: var(--top-h, var(--header-height));
     z-index: 20;
     margin-inline: calc(-1 * var(--space-8));
     padding-block: 8px;

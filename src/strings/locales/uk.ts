@@ -296,6 +296,8 @@ const uk: Translation = {
     makeThis: "Створити такий список",
   },
   new: {
+    uploadSub: "Виберіть один або кілька файлів",
+    pasteSub: "По одній назві в рядку",
     customColour: "Свій колір",
     lightColour: "Світлий",
     darkColour: "Темний",
@@ -330,8 +332,8 @@ const uk: Translation = {
     pictureFailed: "{name} не вдалося завантажити. Спробуйте ще раз.",
     addLabel: "Додати картку",
     addPlaceholder: "Пошукайте, введіть назву або вставте посилання на картинку",
-    paste: "Вставити назви списком",
-    linkHint: "Вставте посилання на картинку в поле пошуку — картка візьме цю картинку.",
+    paste: "Вставити список назв",
+    linkHint: "Сюди можна вставити й посилання на зображення.",
     pasteLabel: "Назви, по одній у рядку",
     pasteHint: "Рік у дужках розрізняє однойменні: Dune (2021)",
     pasteAdd: {
@@ -672,6 +674,7 @@ const uk: Translation = {
     },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "Ваш рейтинг",
     placed: "Розкладено {n} із {total}",
     toPool: "Вибрати картку",
@@ -2005,6 +2008,8 @@ const uk: Translation = {
     },
   },
   boards: {
+    onlyHere: "Лише в цьому браузері",
+    syncPrompt: "Увійдіть, щоб синхронізувати між пристроями",
     title: "Ваші списки",
     count: { one: "{n} список", few: "{n} списки", many: "{n} списків", other: "{n} списку" },
     published: {
@@ -2179,7 +2184,6 @@ const uk: Translation = {
     cardNames: "Назви на картках",
     cardNamesSub: "Смужка з назвою внизу кожної картинки",
     imageSaved: "Картинку збережено в завантаження",
-    fewLists: "Пошук, фільтри й сортування зʼявляться тут, коли списків стане більше шести.",
     modeStripSub: "Один рядок на рівень, прокрутка вбік",
     takeDown: "Зняти",
     show: "Які списки показати",
@@ -2220,6 +2224,7 @@ const uk: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "Зі Спільноти",
     label: "Ще для «{name}»",
     private: "особистий",
     updating: "оновлюється",
@@ -2239,12 +2244,10 @@ const uk: Translation = {
     },
     discard: "Скинути вашу версію",
     discarded: "Вашу версію скинуто",
-    savedLabel: "Збережений",
     publicLabel: "Публічний",
   },
   started: {
-    title: "Продовжити",
-    count: "Продовжити · {n}",
+    heading: "У процесі",
     placed: "Розкладено {n} із {total}",
     placedIn: "{section} · розкладено {n} із {total}",
     continue: "Продовжити",
@@ -2384,6 +2387,7 @@ const uk: Translation = {
     back: "Назад",
   },
   sync: {
+    clearWarning: "Очищення даних цього браузера видалить списки, збережені лише тут.",
     offBusy: "Видаляємо…",
     offFailed:
       "Не вдалося видалити копію, тому резервне копіювання лишається увімкненим. Спробуйте ще раз.",
@@ -2413,7 +2417,6 @@ const uk: Translation = {
     backingUp: "Зберігаємо копію…",
     guestNote:
       "Зміните браузер або очистите цей — і їх немає. Обліковий запис їх збереже та принесе в телефон.",
-    localOnly: "{count}, лише на цьому пристрої",
     mergeTitle: "Списки, створені без акаунта",
     mergeBody:
       "У цьому браузері є списки, створені без акаунта: {local}. Перенести їх у ваш акаунт?",

@@ -29,7 +29,9 @@ export function spokenTitleOf(board: Board): string {
 
 /**
  * The label before a list's count in Your lists (artboard 42): Public for one
- * out in Community, Saved for a copy of somebody else's, none for one's own.
+ * out in Community, From Community for a copy of somebody else's (every such
+ * copy is of a list out there: "Saved" read as a backup's word, Codex review
+ * 22.12, 3), none for one's own.
  * One being sent in the background says so: Public · updating, or
  * Publishing… for its first time out (BRIEF, 2). An Update a moderator holds
  * says so after Public, and one refused says that until the next one is sent.
@@ -47,7 +49,7 @@ export function labelOf(
       return `${strings.listMenu.publicLabel} · ${strings.boards.updateRefusedShort}`;
     return strings.listMenu.publicLabel;
   }
-  return isSavedCopy(board) ? strings.listMenu.savedLabel : null;
+  return isSavedCopy(board) ? strings.listMenu.fromCommunity : null;
 }
 
 /**

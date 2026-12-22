@@ -50,7 +50,7 @@ test("new catalogue, pasted and named cards lead a nonempty pool and survive reo
   const read = () => pool.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   await expect.poll(read).toEqual(["New photo", "A", "B"]);
   if (hasTouch) await page.locator(".pool__add").click();
-  await page.getByRole("button", { name: "Paste names as a list" }).click();
+  await page.getByRole("button", { name: "Paste a list of names" }).click();
   await page.getByRole("textbox", { name: "Paste a list" }).fill("X\nY");
   await page.getByRole("button", { name: "Find pictures for 2 names" }).click();
   await page.getByRole("button", { name: "Add 2 cards" }).click();

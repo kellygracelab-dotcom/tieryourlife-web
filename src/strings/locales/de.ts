@@ -287,6 +287,8 @@ const de: Translation = {
     makeThis: "Diese Liste erstellen",
   },
   new: {
+    uploadSub: "Wähle eine oder mehrere Dateien",
+    pasteSub: "Ein Name pro Zeile",
     customColour: "Eigene",
     lightColour: "Hell",
     darkColour: "Dunkel",
@@ -321,8 +323,8 @@ const de: Translation = {
     pictureFailed: "{name} konnte nicht hochgeladen werden. Versuch es noch einmal.",
     addLabel: "Karte hinzufügen",
     addPlaceholder: "Suchen, einen Namen tippen oder einen Bildlink einfügen",
-    paste: "Namen als Liste einfügen",
-    linkHint: "Füg einen Bildlink ins Suchfeld ein: Die Karte übernimmt dieses Bild.",
+    paste: "Namensliste einfügen",
+    linkHint: "Du kannst hier auch einen Bildlink einfügen.",
     pasteLabel: "Namen, einer pro Zeile",
     pasteHint: "Ein Jahr in Klammern unterscheidet Gleichnamige: Dune (2021)",
     pasteAdd: { other: "Karten hinzufügen: {n}" },
@@ -647,6 +649,7 @@ const de: Translation = {
     unranked: { one: "Noch {n} Karte", other: "Noch {n} Karten" },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "Deine Rangliste",
     placed: "{n} von {total} platziert",
     toPool: "Karte auswählen",
@@ -1841,6 +1844,8 @@ const de: Translation = {
     },
   },
   boards: {
+    onlyHere: "Nur in diesem Browser",
+    syncPrompt: "Melde dich an, um zwischen Geräten zu synchronisieren",
     title: "Deine Listen",
     count: { one: "{n} Liste", other: "{n} Listen" },
     published: { one: "{n} öffentlich", other: "{n} öffentlich" },
@@ -1981,7 +1986,6 @@ const de: Translation = {
     cardNames: "Namen auf den Karten",
     cardNamesSub: "Ein Streifen mit dem Namen unten auf jedem Bild",
     imageSaved: "Bild in deinen Downloads gespeichert",
-    fewLists: "Suche, Filter und Sortierung erscheinen hier, sobald du mehr als sechs Listen hast.",
     modeStripSub: "Eine Zeile pro Stufe, seitlich scrollbar",
     takeDown: "Entfernen",
     show: "Welche Listen zeigen",
@@ -2021,6 +2025,7 @@ const de: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "Aus der Community",
     label: "Mehr zu „{name}“",
     private: "privat",
     updating: "wird aktualisiert",
@@ -2035,12 +2040,10 @@ const de: Translation = {
     deleteMany: { one: "{n} Liste löschen", other: "{n} Listen löschen" },
     discard: "Deine Version verwerfen",
     discarded: "Deine Version verworfen",
-    savedLabel: "Gespeichert",
     publicLabel: "Öffentlich",
   },
   started: {
-    title: "Weitermachen",
-    count: "Weitermachen · {n}",
+    heading: "In Arbeit",
     placed: "{n} von {total} platziert",
     placedIn: "{section} · {n} von {total} platziert",
     continue: "Weiter",
@@ -2166,6 +2169,7 @@ const de: Translation = {
     back: "Zurück",
   },
   sync: {
+    clearWarning: "Wenn du die Daten dieses Browsers löschst, gehen lokale Listen verloren.",
     offBusy: "Wird gelöscht…",
     offFailed:
       "Die Kopie konnte nicht gelöscht werden, die Sicherung bleibt an. Versuch es noch einmal.",
@@ -2195,7 +2199,6 @@ const de: Translation = {
     backingUp: "Wird gesichert…",
     guestNote:
       "Browserwechsel oder Leeren, und sie sind weg. Ein Konto bewahrt sie auf und bringt sie aufs Telefon.",
-    localOnly: "{count}, nur auf diesem Gerät",
     mergeTitle: "Listen ohne Konto",
     mergeBody:
       "In diesem Browser sind {local}, die ohne Konto gemacht wurden. In dein Konto übernehmen?",

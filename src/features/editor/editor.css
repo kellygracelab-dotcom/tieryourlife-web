@@ -216,6 +216,154 @@
   flex-basis: 100%;
 }
 
+/*
+ * The phone's sheet (Codex review 22.12, 6). With the field empty: the field,
+ * the line that a picture's link goes in it too, then Upload images and Paste
+ * a list of names as two whole rows. Once the field is in use the answers
+ * have the room: the two are an icon each beside the field.
+ */
+/* Out of the sheet the wrapper is no box: the field and its line lay out as before. */
+.cards__entry {
+  display: contents;
+}
+
+.cards__entry--row,
+.cards__entry--icon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cards__entry--row > * {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.cards__entry--row > .cards__alternatives {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin-top: 12px;
+}
+
+.cards__entry--row .cards__upload,
+.cards__entry--row .cards__paste:not(.cards__paste--open) {
+  display: block;
+}
+
+/* A line between the two rows, from the words to the row's end, as a list's divider. */
+.cards__entry--row .cards__paste:not(.cards__paste--open) .cards__way {
+  position: relative;
+}
+
+.cards__entry--row .cards__paste:not(.cards__paste--open) .cards__way::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  /* The row's padding, the icon and the gap: where the words start. */
+  inset-inline: 68px 0;
+  border-top: 1px solid var(--line);
+  pointer-events: none;
+}
+
+.cards__entry--icon > form {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.cards__entry--icon > .cards__link-hint {
+  display: none;
+}
+
+.cards__entry--icon > .cards__alternatives {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+/* Paste a list opened from its icon: the box takes the whole width under the field. */
+.cards__entry--icon > .cards__alternatives:has(.cards__paste--open) {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+}
+
+.cards__way {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cards__way:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cards__way:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cards__way:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.cards__way-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface-container-high);
+  color: var(--ink);
+}
+
+.cards__way-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cards__way-title {
+  font: 500 16px/24px var(--font);
+  overflow-wrap: anywhere;
+}
+
+.cards__way-sub {
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+}
+
+.cards__way-go {
+  flex: none;
+  color: var(--ink-dim);
+}
+
+.cards__way--icon {
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 22px;
+  color: var(--ink-dim);
+}
+
 .cards__upload {
   display: flex;
   flex-wrap: wrap;

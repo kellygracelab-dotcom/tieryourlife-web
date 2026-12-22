@@ -296,7 +296,7 @@ test("a paste with 36 reviewed pictures keeps both ends of the batch while board
   });
   try {
     await page.goto("/new?title=QA%20batch&category=film_tv");
-    await page.getByRole("button", { name: "Paste names as a list" }).click();
+    await page.getByRole("button", { name: "Paste a list of names" }).click();
     await page.getByRole("textbox", { name: "Paste a list" }).fill(names.join("\n"));
     await page.getByRole("button", { name: "Find pictures for 36 names" }).click();
     const images = page.locator(".paste-row__picture img");

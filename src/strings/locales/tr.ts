@@ -282,6 +282,8 @@ const tr: Translation = {
     makeThis: "Bu listeyi oluştur",
   },
   new: {
+    uploadSub: "Bir veya daha fazla dosya seçin",
+    pasteSub: "Her satıra bir ad",
     customColour: "Özel",
     lightColour: "Açık",
     darkColour: "Koyu",
@@ -315,8 +317,8 @@ const tr: Translation = {
     pictureFailed: "{name} yüklenemedi. Tekrar deneyin.",
     addLabel: "Kart ekle",
     addPlaceholder: "Arayın, bir ad yazın ya da bir görsel bağlantısı yapıştırın",
-    paste: "Adları liste olarak yapıştır",
-    linkHint: "Bir görsel bağlantısını arama alanına yapıştırın: kart o görseli alır.",
+    paste: "Ad listesi yapıştır",
+    linkHint: "Buraya bir görsel bağlantısı da yapıştırabilirsiniz.",
     pasteLabel: "Adlar, her satıra bir tane",
     pasteHint: "Parantez içindeki yıl aynı adlıları ayırır: Dune (2021)",
     pasteAdd: { other: "Kart ekle: {n}" },
@@ -630,6 +632,7 @@ const tr: Translation = {
     unranked: { other: "{n} kart kaldı" },
   },
   rank: {
+    placedShort: "{n}/{total}",
     yours: "Sıralamanız",
     placed: "{n} / {total} yerleştirildi",
     toPool: "Bir kart seçin",
@@ -1786,6 +1789,8 @@ const tr: Translation = {
     },
   },
   boards: {
+    onlyHere: "Yalnızca bu tarayıcıda",
+    syncPrompt: "Cihazlar arasında eşitlemek için oturum açın",
     title: "Listeleriniz",
     count: { one: "{n} liste", other: "{n} liste" },
     published: { one: "{n} herkese açık", other: "{n} herkese açık" },
@@ -1921,7 +1926,6 @@ const tr: Translation = {
     cardNames: "Kartlarda adlar",
     cardNamesSub: "Her görselin altında adın yazdığı bir şerit",
     imageSaved: "Görsel indirilenlere kaydedildi",
-    fewLists: "Altıdan fazla listen olduğunda arama, filtreler ve sıralama burada görünür.",
     modeStripSub: "Seviye başına bir satır, yana kaydırılır",
     takeDown: "Kaldır",
     show: "Hangi listeler gösterilsin",
@@ -1961,6 +1965,7 @@ const tr: Translation = {
   },
   // The menu of a list in Your lists: a right click, ⋮, a long press (artboard 39).
   listMenu: {
+    fromCommunity: "Topluluk’tan",
     label: "“{name}” için daha fazla",
     private: "özel",
     updating: "güncelleniyor",
@@ -1975,12 +1980,10 @@ const tr: Translation = {
     deleteMany: { one: "{n} listeyi sil", other: "{n} listeyi sil" },
     discard: "Sürümünüzü atın",
     discarded: "Sürümünüz atıldı",
-    savedLabel: "Kayıtlı",
     publicLabel: "Herkese açık",
   },
   started: {
-    title: "Devam et",
-    count: "Devam et · {n}",
+    heading: "Devam eden",
     placed: "{n}/{total} yerleştirildi",
     placedIn: "{section} · {n}/{total} yerleştirildi",
     continue: "Devam et",
@@ -2104,6 +2107,7 @@ const tr: Translation = {
     back: "Geri",
   },
   sync: {
+    clearWarning: "Bu tarayıcının verilerini temizlemek yerel listeleri siler.",
     offBusy: "Siliniyor…",
     offFailed: "Kopya silinemedi, bu yüzden yedekleme açık kalıyor. Yeniden deneyin.",
     dataTitle: "Verileriniz",
@@ -2132,7 +2136,6 @@ const tr: Translation = {
     backingUp: "Yedekleniyor…",
     guestNote:
       "Tarayıcı değiştirin ya da bunu temizleyin, giderler. Bir hesap onları saklar ve telefona getirir.",
-    localOnly: "{count}, yalnızca bu cihazda",
     mergeTitle: "Hesapsız yapılan listeler",
     mergeBody: "Bu tarayıcıda hesapsız yapılmış {local} var. Hesabınıza taşınsın mı?",
     mergeFootnote:
