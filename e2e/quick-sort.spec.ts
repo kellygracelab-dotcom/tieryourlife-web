@@ -84,11 +84,14 @@ const boxOf = async (target: Locator) => {
   return box!;
 };
 
-/** Duels to the end, the first card of each winning; how many there were. */
+/** Duels to the end, the first card of each winning: the last number a heading gave one. */
 async function duelsToTheEnd(page: Page): Promise<number> {
-  for (let n = 0; ; n++) {
-    if ((await heading(page).count()) === 0) return n;
+  let seen = 0;
+  for (;;) {
+    // Read once: between the last duel and the result the heading goes by itself.
     const before = await heading(page).allTextContents();
+    if (before.length === 0) return seen;
+    seen = Number(/^Duel (\d+)/.exec(before[0]!)?.[1] ?? seen);
     await page.keyboard.press("ArrowLeft");
     await expect.poll(() => heading(page).allTextContents()).not.toEqual(before);
   }
@@ -136,8 +139,14 @@ test("a big board opens on Quick sort: a tap a card, duels inside S, and the res
 
   await expect(heading(page)).toHaveText(/^Duel 1 of \d$/);
   await expect(page.locator(".duel__line")).toHaveText("Quick sort · Duels inside S");
-  const duels = await duelsToTheEnd(page);
-  await expect(ready(page)).toContainText(`59 cards · ${duels} duels`);
+  const most = Number(/\d+$/.exec((await heading(page).textContent())!)![0]);
+  const seen = await duelsToTheEnd(page);
+  await expect(ready(page)).toContainText(/59 cards · \d+ duels/);
+  const played = Number(/· (\d+) duels/.exec((await ready(page).textContent())!)![1]);
+  // Never more than the first duel said, and sooner over once the order is certain.
+  // The very last one is headed "Last duel" where the game goes to its limit.
+  expect(played).toBeLessThanOrEqual(most);
+  expect([seen, seen + 1]).toContain(played);
   expect(await counts(page)).toEqual({ S: 4, B: 48, D: 7, Pool: 1 });
   expect((await stored(page)).play).toBeNull();
 
@@ -255,6 +264,7 @@ test("a game begun on the phone goes on here, and its answers go back to the acc
       ],
     ]),
   });
+  await page.route("**/lists/sections", (r) => r.fulfill({ json: { sections: [] } }));
   await page.route("**/lists/stats", (r) => r.fulfill({ status: 204 }));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/b");
@@ -289,6 +299,7 @@ test("on somebody else's list it fills one's own version, over cards chosen too"
   await page.route(`**/lists/${LIST_ID}/rankings*`, (route) =>
     route.fulfill({ json: { rankings: [], total: 0 } }),
   );
+  await page.route("**/lists/sections", (r) => r.fulfill({ json: { sections: [] } }));
   await page.route("**/lists/follow/*", (route) => route.fulfill({ json: { following: false } }));
   await page.route("**/lists/stats", (route) => route.fulfill({ status: 204 }));
   await page.emulateMedia({ reducedMotion: "reduce" });
