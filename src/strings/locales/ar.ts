@@ -773,6 +773,7 @@ const ar: Translation = {
     loadAgain: "تحميلها من جديد",
   },
   shareCard: {
+    mine: "ترتيبي",
     placed: {
       zero: "لا شيء مرتّب",
       one: "واحدة مرتّبة",

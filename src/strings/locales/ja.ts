@@ -690,6 +690,7 @@ const ja: Translation = {
     loadAgain: "読み込み直す",
   },
   shareCard: {
+    mine: "マイランキング",
     placed: { other: "{n} 枚を配置済み" },
     notPlaced: { other: "未配置のカードがあと {n} 枚" },
     rankIt: "自分でランク付け",

@@ -732,6 +732,7 @@ const uk: Translation = {
     loadAgain: "Завантажити знову",
   },
   shareCard: {
+    mine: "Мій рейтинг",
     placed: {
       one: "{n} розкладена",
       few: "{n} розкладені",

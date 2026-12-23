@@ -1528,6 +1528,7 @@ describe("BoardPage: share and publish", () => {
       expect.objectContaining({ title: "Films" }),
       [[0], [], [], [], []],
       window.location.origin,
+      true,
     );
   });
 
@@ -1571,6 +1572,7 @@ describe("BoardPage: share and publish", () => {
       expect.anything(),
       expect.anything(),
       `${window.location.origin}/l/L1`,
+      true,
     );
   });
 
@@ -1609,6 +1611,7 @@ describe("BoardPage: share and publish", () => {
       expect.anything(),
       expect.anything(),
       window.location.origin,
+      true,
     );
   });
 });
@@ -3235,6 +3238,8 @@ describe("BoardPage: a house list", () => {
       expect.anything(),
       expect.anything(),
       `${window.location.origin}/l/H2`,
+      // The house's, nobody's own: the picture does not say "My ranking".
+      false,
     );
   });
   it("says why it did not go out, and goes out as a new list when the old one is gone", async () => {

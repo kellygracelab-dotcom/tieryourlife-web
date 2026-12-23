@@ -731,6 +731,7 @@ const fr: Translation = {
     loadAgain: "La recharger",
   },
   shareCard: {
+    mine: "Mon classement",
     placed: { one: "{n} classée", many: "{n} classées", other: "{n} classées" },
     notPlaced: {
       one: "Encore {n} carte à classer",

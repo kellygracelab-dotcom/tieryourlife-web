@@ -705,6 +705,7 @@ const de: Translation = {
     loadAgain: "Neu laden",
   },
   shareCard: {
+    mine: "Meine Rangliste",
     placed: { one: "{n} eingeordnet", other: "{n} eingeordnet" },
     notPlaced: {
       one: "{n} weitere Karte noch nicht eingeordnet",

@@ -10,6 +10,7 @@ import { isEditorial } from "../../lib/editorial";
 import { drawnLines, fitText, type Measure } from "../../lib/textFit";
 import { fill, plural, strings } from "../../strings";
 import { cardNamesOn } from "../../lib/cardNames";
+import { frameOf, shownFocus, type CoverFocus } from "../../lib/coverFocus";
 import { shownScheme } from "../../lib/theme";
 import { shownLight } from "../../lib/tierColour";
 import { shared } from "../../lib/usageEvents";
@@ -21,8 +22,8 @@ import { PICTURE_WAIT_MS } from "../../lib/pictureWait";
  * tier with a "+N" chip, as many tiers as fit, then "and N more tiers". One's
  * own board is drawn as the phone draws it instead (see BOARD_SHAPE). The
  * list's name takes up to two lines, the cards not placed one line under the
- * tiers, and the footer the mark with a pill that leads to the list itself
- * (artboard 40).
+ * tiers, and the footer the mark with a pill that names the site (artboard 40;
+ * its short address since the UX review of 23.12, item 3).
  */
 export const SHARE = {
   width: 1080,
@@ -159,9 +160,12 @@ export interface ShareData {
   rows: readonly (readonly number[])[];
   /**
    * The list's own link, or the site's where the list has none (one not
-   * published, or held for a moderator). Drawn without its scheme.
+   * published, or held for a moderator). The picture shows its host alone:
+   * nobody types a code read off a picture.
    */
   address: string;
+  /** The person's own arrangement: the line under the name says "My ranking". */
+  mine?: boolean;
   /** One's own board, drawn as the phone draws it (BOARD_SHAPE); a ranking's picture is 4:5. */
   board?: boolean;
   /** Each pictured card's name on its foot, as the board shows it while names are on (artboard 36). */
@@ -183,12 +187,14 @@ export function planOf(data: ShareData, nameLines = 1): SharePlan {
   });
 }
 
-/**
- * The address as the footer shows it, without its scheme. One with a path
- * is a list's own link, which only a list out in the world has.
- */
-export const shortAddress = (address: string): string =>
+const withoutScheme = (address: string): string =>
   address.replace(/^[a-z][a-z\d+.-]*:\/\//i, "").replace(/\/+$/, "");
+
+/** The address as the footer shows it: the site's alone, "tieryourlife.com", no list's code after it. */
+export const shortAddress = (address: string): string => withoutScheme(address).split("/")[0] ?? "";
+
+/** An address with a path is a list's own link, which only a list out in the world has. */
+const isOut = (address: string): boolean => withoutScheme(address).includes("/");
 
 /** The slice of a 2D context the drawing needs, so a test can hand in a recorder. */
 export interface Paint {
@@ -206,6 +212,18 @@ export interface Paint {
   restore(): void;
   clip(): void;
   drawImage(image: CanvasImageSource, x: number, y: number, w: number, h: number): void;
+  /** The part of the picture at sx, sy drawn into the box at x, y. */
+  drawImage(
+    image: CanvasImageSource,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): void;
   arc(
     x: number,
     y: number,
@@ -418,6 +436,36 @@ function nameTile(paint: Paint, x: number, y: number, title: string, scheme: Sch
   });
 }
 
+/** A picture's own size in pixels; null for one that has none to say (a drawing without a size). */
+function sizeOf(picture: CanvasImageSource): { width: number; height: number } | null {
+  const { naturalWidth, naturalHeight, width, height } = picture as Partial<HTMLImageElement>;
+  const size = { width: naturalWidth ?? width ?? 0, height: naturalHeight ?? height ?? 0 };
+  return size.width > 0 && size.height > 0 ? size : null;
+}
+
+/**
+ * A card's picture filling its tile, cropped at the edges with its proportions
+ * kept, at the part the board shows (ui/FocusedPicture): where the card's own
+ * framing says, else where its shape does. Squeezed whole into the narrow
+ * tile, a round pizza came out oval (UX review of 23.12, item 3).
+ */
+function pictureTile(
+  paint: Paint,
+  x: number,
+  y: number,
+  picture: CanvasImageSource,
+  focus: CoverFocus | null | undefined,
+) {
+  const { width, height } = SHARE.tile;
+  const size = sizeOf(picture);
+  if (size === null) {
+    paint.drawImage(picture, x, y, width, height);
+    return;
+  }
+  const part = frameOf(size, width / height, shownFocus(focus, size));
+  paint.drawImage(picture, part.left, part.top, part.width, part.height, x, y, width, height);
+}
+
 /**
  * A pictured card's name along its foot, white on a shade, two lines at most,
  * as the board and the app draw it (17.11): broken between words only; a word
@@ -519,14 +567,14 @@ function drawMark(paint: Paint, x: number, y: number, size: number) {
   paint.fill();
 }
 
-/** The pill's type: from its size down to the floor before the invitation gives way to the link alone. */
+/** The pill's type: from its size down to the floor before the invitation gives way to the address alone. */
 const PILL = { size: 26, floor: 20, height: 54, inset: 27 } as const;
 
 /**
  * The footer: the mark and the name on the left; on the right the pill that
- * sends people to rank the list themselves, at its own link (the site's
- * where it has none). Too long for its room, the pill's type gets smaller;
- * still too long, the link stands alone, since it is what leads somewhere.
+ * sends people to rank the list themselves, at the site's short address. Too
+ * long for its room, the pill's type gets smaller; still too long, the
+ * address stands alone, since it is what leads somewhere.
  */
 function footer(paint: Paint, height: number, address: string, scheme: Scheme) {
   const { width, pad, mark } = SHARE;
@@ -588,16 +636,23 @@ export async function drawShare(
   });
   paint.fillStyle = scheme.dim;
   paint.font = `400 26px ${FONT}`;
-  // How long the list is, how much of it is placed, and whose it is: only a
-  // list out in the world, the one with a link of its own, names its author.
+  // One's own: "My ranking" and how long the list is, no author's name beside
+  // it, which would read as whose ranking it is; what is not placed is said
+  // under the tiers. Nothing placed is no ranking yet. Anybody else's: how much
+  // of it is placed, and whose the list is, for a list out in the world, the
+  // one with a link of its own.
   const author = data.authorName.trim();
-  const byline = [
-    plural(strings.card.items, data.itemCount),
-    plural(strings.shareCard.placed, data.itemCount - notPlacedOf(data)),
-    author.length > 0 && shortAddress(data.address).includes("/")
-      ? fill(strings.card.by, { name: author })
-      : "",
-  ]
+  const count = plural(strings.card.items, data.itemCount);
+  const placed = data.itemCount - notPlacedOf(data);
+  const byline = (
+    data.mine === true
+      ? [placed > 0 ? strings.shareCard.mine : "", count]
+      : [
+          count,
+          plural(strings.shareCard.placed, placed),
+          author.length > 0 && isOut(data.address) ? fill(strings.card.by, { name: author }) : "",
+        ]
+  )
     .filter((part) => part.length > 0)
     .join(" · ");
   paint.fillText(
@@ -639,7 +694,7 @@ export async function drawShare(
       paint.beginPath();
       paint.roundRect(card.x, y, tile.width, tile.height, SHARE.tileRadius);
       paint.clip();
-      paint.drawImage(picture, card.x, y, tile.width, tile.height);
+      pictureTile(paint, card.x, y, picture, item.pictureFocus);
       if (data.names === true) nameStrip(paint, card.x, y, item.title);
       paint.restore();
     }
@@ -759,6 +814,8 @@ export type Share = (
   list: PublishedList,
   rows: readonly (readonly number[])[],
   address: string,
+  /** The person's own arrangement, which the picture says. */
+  mine?: boolean,
 ) => Promise<"saved" | void>;
 
 /** The share sheet's part of a navigator: a test hands in its own. */
@@ -774,11 +831,13 @@ const onPhone = (): boolean =>
  * link beside it, or saved as a file where there is no sheet. A sheet
  * closed without sharing is no failure.
  * Says "saved" when the file was saved, so the page can say where it went.
+ * `mine` is false for a board of the house's, which is nobody's own ranking.
  */
 export async function shareBoardPicture(
   list: PublishedList,
   rows: readonly (readonly number[])[],
   address: string,
+  mine = true,
   render: typeof renderShare = renderShare,
   save: typeof saveBlob = saveBlob,
   sheet: ShareSheet | null = onPhone() ? navigator : null,
@@ -791,6 +850,7 @@ export async function shareBoardPicture(
     items: list.items,
     rows,
     address,
+    mine,
     board: true,
     names: cardNamesOn(),
     dark: shownScheme() === "dark",
@@ -817,6 +877,7 @@ export async function downloadShare(
   list: PublishedList,
   rows: readonly (readonly number[])[],
   address: string,
+  mine = false,
   render: typeof renderShare = renderShare,
   save: typeof saveBlob = saveBlob,
 ): Promise<void> {
@@ -828,6 +889,7 @@ export async function downloadShare(
     items: list.items,
     rows,
     address,
+    mine,
     names: cardNamesOn(),
     dark: shownScheme() === "dark",
   });

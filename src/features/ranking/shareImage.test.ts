@@ -57,8 +57,11 @@ function recorder() {
     save: () => {},
     restore: () => {},
     clip: () => {},
-    drawImage: (_image, x, y, w, h) => {
-      calls.push(`image @${x},${y} ${w}x${h}`);
+    // Whole into the box with four numbers, a part of it with eight.
+    drawImage: (_image: CanvasImageSource, ...at: number[]) => {
+      const [x, y, w, h] = at.slice(-4);
+      const part = at.length === 8 ? ` of ${at.slice(0, 4).join(",")}` : "";
+      calls.push(`image @${x},${y} ${w}x${h}${part}`);
     },
     arc: () => {},
   };
@@ -179,7 +182,7 @@ describe("drawShare", () => {
         "Film 1 @332,258",
         "Film 2 @226,590",
         "TierYourLife @118,1275",
-        "Rank it yourself · tieryourlife.web.app/r/abcdefgh @505,1275",
+        "Rank it yourself · tieryourlife.web.app @615,1275",
       ]),
     );
     expect(texts().some((text) => text.startsWith("+"))).toBe(false);
@@ -226,12 +229,12 @@ describe("drawShare", () => {
     expect(own.texts()).toEqual(
       expect.arrayContaining([
         "3 cards · 3 placed · by Danylo @48,140",
-        "Rank it yourself · tieryourlife.web.app/l/L1 @565,1275",
+        "Rank it yourself · tieryourlife.web.app @615,1275",
       ]),
     );
   });
 
-  it("makes the pill's type smaller for a long link, then lets the link stand alone", async () => {
+  it("shows the site's address alone, and lets it stand without the invitation when both are too long", async () => {
     // Letters 0.5 of the size wide.
     const halfSize = (on: Paint) => (text: string) => ({
       width: text.length * Number(/([\d.]+)px/.exec(on.font)?.[1] ?? 0) * 0.5,
@@ -241,24 +244,92 @@ describe("drawShare", () => {
     const id = "a1B2c3D4e5F6g7H8i9J0";
     await drawShare(
       paint,
-      { ...data, address: `https://tieryourlife.web.app/l/${id}` },
+      { ...data, address: `https://tieryourlife.com/l/${id}` },
       async () => null,
     );
     const at = texts().findIndex((text) =>
-      text.startsWith(`Rank it yourself · tieryourlife.web.app/l/${id} @`),
+      text.startsWith("Rank it yourself · tieryourlife.com @"),
     );
     expect(at).toBeGreaterThan(-1);
-    expect(fonts[at]).toMatch(/^400 2[0-5]px /);
+    expect(fonts[at]).toMatch(/^400 26px /);
+    expect(texts().some((text) => text.includes(id))).toBe(false);
 
+    // Not on the site's own address, but on a preview's or a local copy's, which may be long.
     const long = recorder();
     long.paint.measureText = halfSize(long.paint);
     await drawShare(
       long.paint,
-      { ...data, address: `https://tieryourlife.web.app/l/${"x".repeat(60)}` },
+      { ...data, address: `https://${"x".repeat(60)}.web.app/l/L1` },
       async () => null,
     );
-    const pill = long.texts().find((text) => text.includes("tieryourlife.web.app/l/"));
-    expect(pill).toMatch(/^tieryourlife\.web\.app\/l\/x+… @/);
+    expect(long.texts().find((text) => text.includes("xxx"))).toMatch(/^x+… @|^x+\.web\.app @/);
+  });
+
+  it("says My ranking and the count on one's own, with no author beside them", async () => {
+    const own = recorder();
+    const listed = { ...data, address: "https://tieryourlife.com/l/L1", mine: true };
+    await drawShare(own.paint, listed, async () => null);
+    expect(own.texts()).toContain("My ranking · 3 cards @48,140");
+    expect(own.texts().some((text) => text.includes("Danylo"))).toBe(false);
+
+    // Nothing placed yet is no ranking: the count alone, the rest said under the tiers.
+    const empty = recorder();
+    await drawShare(empty.paint, { ...listed, rows: [[], [], []] }, async () => null);
+    expect(empty.texts()).toContain("3 cards @48,140");
+    expect(empty.texts().some((text) => text.startsWith("3 more cards not placed yet @"))).toBe(
+      true,
+    );
+
+    // Somebody else's says how much of it is placed, and whose the list is.
+    const others = recorder();
+    await drawShare(others.paint, { ...listed, mine: false }, async () => null);
+    expect(others.texts()).toContain("3 cards · 3 placed · by Danylo @48,140");
+  });
+
+  describe("a photo in the upright tile", () => {
+    const photo = (width: number, height: number) =>
+      ({ naturalWidth: width, naturalHeight: height }) as unknown as CanvasImageSource;
+    /** What drawImage was given for the first card: the part of the photo, and the box. */
+    const drawn = async (image: CanvasImageSource, card: Partial<ShareData["items"][number]>) => {
+      const calls: number[][] = [];
+      const { paint } = recorder();
+      paint.drawImage = (_image: CanvasImageSource, ...at: number[]) => void calls.push(at);
+      const items = [{ ...item(0), ...card }];
+      await drawShare(paint, { ...data, itemCount: 1, items, rows: [[0]] }, async () => image);
+      const [sx, sy, sw, sh, x, y, w, h] = calls[0]!;
+      return { part: { sx: sx!, sy: sy!, sw: sw!, sh: sh! }, box: { x, y, w: w!, h: h! } };
+    };
+
+    it.each([
+      ["square", 1200, 1200],
+      ["wide", 1600, 900],
+      ["tall", 900, 2000],
+      ["upright, a little wider than the tile", 600, 800],
+    ])("is cropped, not squeezed: %s", async (_name, width, height) => {
+      const { part, box } = await drawn(photo(width, height), {});
+      expect(box).toEqual({ x: 178, y: 190, w: SHARE.tile.width, h: SHARE.tile.height });
+      // As much larger across as down: a circle stays a circle.
+      expect(box.w / part.sw).toBeCloseTo(box.h / part.sh, 6);
+      // Inside the photo, and reaching two of its edges: nothing more is cut than has to be.
+      expect(part.sx).toBeGreaterThanOrEqual(0);
+      expect(part.sy).toBeGreaterThanOrEqual(0);
+      expect(part.sx + part.sw).toBeLessThanOrEqual(width + 1e-6);
+      expect(part.sy + part.sh).toBeLessThanOrEqual(height + 1e-6);
+      expect(Math.min(width - part.sw, height - part.sh)).toBeCloseTo(0, 6);
+      // From the middle across, as the board shows it.
+      expect(part.sx).toBeCloseTo((width - part.sw) / 2, 6);
+    });
+
+    it("shows a tall one high, as the board does, and any one where its own framing says", async () => {
+      const tall = await drawn(photo(900, 2000), {});
+      expect(tall.part.sy).toBeLessThan((2000 - tall.part.sh) / 2);
+
+      const framed = await drawn(photo(1600, 900), { pictureFocus: { x: 0.9, y: 0.5, zoom: 2 } });
+      // Twice as near, around the point chosen.
+      expect(framed.part.sh).toBeCloseTo(450, 6);
+      expect(framed.part.sx + framed.part.sw).toBeCloseTo(0.9 * 1600 + framed.part.sw / 2, 6);
+      expect(framed.box.w / framed.part.sw).toBeCloseTo(framed.box.h / framed.part.sh, 6);
+    });
   });
 
   it("sets a long name whole on two lines, and cuts only what a third would take", async () => {
@@ -356,7 +427,7 @@ describe("drawShare", () => {
       expect.arrayContaining([
         "Oscar films 2025 #e4e1e9",
         "S #121318",
-        "Rank it yourself · tieryourlife.web.app/r/abcdefgh #1b1b21",
+        "Rank it yourself · tieryourlife.web.app #1b1b21",
       ]),
     );
     expect(texts()).toContain("TierYourLife @118,1275");
@@ -639,10 +710,10 @@ describe("a board's picture", () => {
     onTestFinished(() => {
       count.mockRestore();
     });
-    await shareBoardPicture(board, [[1], [], []], "host/l/L1", render, save, sheet);
+    await shareBoardPicture(board, [[1], [], []], "host/l/L1", true, render, save, sheet);
     expect(count.mock.calls).toEqual([["share.image"]]);
     expect(render).toHaveBeenCalledWith(
-      expect.objectContaining({ board: true, rows: [[1], [], []], dark: false }),
+      expect.objectContaining({ board: true, mine: true, rows: [[1], [], []], dark: false }),
     );
     expect(share).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Films", text: "Films\nhost/l/L1" }),
@@ -651,17 +722,17 @@ describe("a board's picture", () => {
 
     // Closed without sharing: nothing more happens.
     share.mockRejectedValueOnce(new DOMException("closed", "AbortError"));
-    await shareBoardPicture(board, [[1], [], []], "host/l/L1", render, save, sheet);
+    await shareBoardPicture(board, [[1], [], []], "host/l/L1", true, render, save, sheet);
     expect(save).not.toHaveBeenCalled();
     expect(count).toHaveBeenCalledTimes(1);
 
     // No sheet, or a refusal: the file is saved.
     // A file saved is said, so the page can tell where the picture went.
     await expect(
-      shareBoardPicture(board, [[1], [], []], "host/l/L1", render, save, null),
+      shareBoardPicture(board, [[1], [], []], "host/l/L1", true, render, save, null),
     ).resolves.toBe("saved");
     share.mockRejectedValueOnce(new DOMException("too late", "NotAllowedError"));
-    await shareBoardPicture(board, [[1], [], []], "host/l/L1", render, save, sheet);
+    await shareBoardPicture(board, [[1], [], []], "host/l/L1", true, render, save, sheet);
     expect(save).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenCalledWith(blob, "films-tieryourlife.png");
     // Each picture saved is one shared too.
@@ -695,7 +766,7 @@ describe("downloadShare", () => {
     onTestFinished(() => {
       vi.restoreAllMocks();
     });
-    await downloadShare(list, [[1], [0], []], "host/r/abcdefgh", render, save);
+    await downloadShare(list, [[1], [0], []], "host/r/abcdefgh", true, render, save);
     expect(step.mock.calls).toEqual([["shared"]]);
     expect(count.mock.calls).toEqual([["share.image"]]);
     expect(render).toHaveBeenCalledWith({
@@ -706,6 +777,7 @@ describe("downloadShare", () => {
       items: list.items,
       rows: [[1], [0], []],
       address: "host/r/abcdefgh",
+      mine: true,
       // Names on the pictures, as the board shows them unless turned off (artboard 36).
       names: true,
       // In the scheme the page is shown in: light here, where nothing chose dark.
@@ -724,6 +796,7 @@ describe("downloadShare", () => {
       { ...({} as PublishedList), title: "Films", authorName: "", tiers, items: [item(0)] },
       [[0]],
       "host/r/abcdefgh",
+      false,
       render,
       vi.fn(),
     );
@@ -733,11 +806,11 @@ describe("downloadShare", () => {
 
 describe("shortAddress", () => {
   it.each([
-    ["https://tieryourlife.web.app", "tieryourlife.web.app"],
-    ["https://tieryourlife.web.app/", "tieryourlife.web.app"],
-    ["https://tieryourlife.web.app/l/a1B2c3", "tieryourlife.web.app/l/a1B2c3"],
-    ["http://127.0.0.1:4173/l/x%20y", "127.0.0.1:4173/l/x%20y"],
-    ["tieryourlife.web.app/r/abcdefgh", "tieryourlife.web.app/r/abcdefgh"],
+    ["https://tieryourlife.com", "tieryourlife.com"],
+    ["https://tieryourlife.com/", "tieryourlife.com"],
+    ["https://tieryourlife.com/l/a1B2c3", "tieryourlife.com"],
+    ["http://127.0.0.1:4173/l/x%20y", "127.0.0.1:4173"],
+    ["tieryourlife.com/r/abcdefgh", "tieryourlife.com"],
   ])("shows %s as %s", (address, short) => {
     expect(shortAddress(address)).toBe(short);
   });

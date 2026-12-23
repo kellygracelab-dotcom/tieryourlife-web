@@ -737,6 +737,7 @@ const ru: Translation = {
     loadAgain: "Загрузить заново",
   },
   shareCard: {
+    mine: "Мой рейтинг",
     placed: {
       one: "{n} разложена",
       few: "{n} разложены",

@@ -712,6 +712,7 @@ const ptBR: Translation = {
     loadAgain: "Carregar de novo",
   },
   shareCard: {
+    mine: "Minha classificação",
     placed: { one: "{n} classificado", many: "{n} classificados", other: "{n} classificados" },
     notPlaced: {
       one: "Mais {n} cartão ainda sem classificar",

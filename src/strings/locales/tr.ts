@@ -686,6 +686,7 @@ const tr: Translation = {
     loadAgain: "Yeniden yükle",
   },
   shareCard: {
+    mine: "Sıralamam",
     placed: { one: "{n} sıralandı", other: "{n} sıralandı" },
     notPlaced: {
       one: "{n} kart daha henüz sıralanmadı",

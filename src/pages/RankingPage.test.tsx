@@ -178,6 +178,8 @@ describe("RankingPage", () => {
       expect.objectContaining({ id: "wMRMFDxo8UejcAi2VVMW", title: "Every A24 film, ranked" }),
       ranking.rows,
       `${window.location.host}/r/abcdefgh`,
+      // Not this browser's own: the picture does not say "My ranking".
+      false,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not make the image");
     await userEvent.click(screen.getByRole("button", { name: "Download image" }));

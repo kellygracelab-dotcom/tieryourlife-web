@@ -709,6 +709,7 @@ const es: Translation = {
     loadAgain: "Volver a cargarla",
   },
   shareCard: {
+    mine: "Mi clasificación",
     placed: { one: "{n} clasificada", many: "{n} clasificadas", other: "{n} clasificadas" },
     notPlaced: {
       one: "{n} tarjeta más aún sin clasificar",

@@ -728,6 +728,8 @@ export const en = {
   },
   /** The picture a list is shared as (artboard 40): the counts under the name, the footer's pill. */
   shareCard: {
+    // One's own arrangement, before the count: "My ranking · 22 cards" (UX review of 23.12, item 3; Marketing).
+    mine: "My ranking",
     placed: { one: "{n} placed", other: "{n} placed" },
     notPlaced: { one: "{n} more card not placed yet", other: "{n} more cards not placed yet" },
     rankIt: "Rank it yourself",

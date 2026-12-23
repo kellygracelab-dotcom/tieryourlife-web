@@ -720,6 +720,7 @@ const pl: Translation = {
     loadAgain: "Wczytaj ponownie",
   },
   shareCard: {
+    mine: "Mój ranking",
     placed: {
       one: "{n} ułożona",
       few: "{n} ułożone",
