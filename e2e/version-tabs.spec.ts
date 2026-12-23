@@ -9,7 +9,11 @@ import { LIST_ID, list, mockBackend } from "./fixtures";
  */
 
 /** Every request answered here: the fixtures' own, and nothing else leaves the machine. */
-async function openList(page: Page, baseURL: string | undefined) {
+async function openList(
+  page: Page,
+  baseURL: string | undefined,
+  more: () => Promise<void> = async () => {},
+) {
   const origin = new URL(baseURL ?? "http://127.0.0.1").origin;
   // Registered first, so the fixtures' own answers, registered after, come before it.
   await page.route("**/*", (route) => {
@@ -18,6 +22,7 @@ async function openList(page: Page, baseURL: string | undefined) {
     return route.abort();
   });
   await mockBackend(page);
+  await more();
   await page.goto(`/l/${LIST_ID}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(list.title);
 }
@@ -153,3 +158,80 @@ test("the version tabs answer the keyboard and keep to their row at every width"
   // No sideways scroll on a phone.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+/** The list with a hundred and forty cards more in its first tier: the board scrolls far. */
+async function openLongList(page: Page, baseURL: string | undefined) {
+  const more = Array.from({ length: 140 }, (_, n) => ({
+    ...list.items[0]!,
+    title: `Film ${n + 1}`,
+    imageUrl: null,
+    tierIndex: 0,
+  }));
+  const long = { ...list, itemCount: 143, items: [...list.items, ...more] };
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openList(page, baseURL, async () => {
+    await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: long }));
+  });
+  await expect(page.getByRole("button", { name: "Film 140", exact: true })).toBeAttached();
+}
+
+for (const width of [390, 1280]) {
+  test(`the row of the tabs and the count's sticky row never cover each other in a long scroll at ${width}`, async ({
+    page,
+    baseURL,
+    hasTouch,
+  }) => {
+    test.skip(hasTouch && width === 1280, "a phone's width");
+    await page.setViewportSize({ width, height: 800 });
+    await openLongList(page, baseURL);
+
+    for (const begun of [false, true]) {
+      if (begun) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.getByRole("button", { name: "Climax", exact: true }).click();
+        await page.keyboard.press("2");
+        await expect(tab(page, "Yours · Unsaved")).toBeVisible();
+      }
+      const foot = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      expect(foot).toBeGreaterThan(500);
+      // Down through the head by small steps and on by long ones, then up a little: the site's bar is back.
+      const stops = [0, 60, 120, 180, 240, 300, 400, 800, foot * 0.6, foot * 0.6 - 150];
+      for (const stop of stops) {
+        await page.evaluate((y) => window.scrollTo(0, y), stop);
+        await page.waitForTimeout(80);
+        const at = `${begun ? "tabs" : "start line"}, scrolled to ${Math.round(stop)}`;
+        const row = (await page.locator(".version-tabs").boundingBox())!;
+        // On a wide window the row lends its parts to the head: its count and buttons are measured.
+        const bar = await page.locator(".ranking__bar").evaluate((element) => {
+          const boxes = Array.from(element.children, (part) => part.getBoundingClientRect());
+          const x = Math.min(...boxes.map((box) => box.left));
+          const y = Math.min(...boxes.map((box) => box.top));
+          return {
+            x,
+            y,
+            width: Math.max(...boxes.map((box) => box.right)) - x,
+            height: Math.max(...boxes.map((box) => box.bottom)) - y,
+          };
+        });
+        const apart =
+          row.y + row.height <= bar.y + 1 ||
+          bar.y + bar.height <= row.y + 1 ||
+          row.x + row.width <= bar.x + 1 ||
+          bar.x + bar.width <= row.x + 1;
+        expect(apart, at).toBe(true);
+        // The count's row stays in the window, one line high, nothing in it past the edge.
+        expect(bar.y, at).toBeGreaterThanOrEqual(-1);
+        expect(bar.height, at).toBeLessThanOrEqual(60);
+        expect(bar.x, at).toBeGreaterThanOrEqual(0);
+        expect(bar.x + bar.width, at).toBeLessThanOrEqual(width);
+      }
+      // A wide window keeps the head, the tabs in it: they are pressed deep in the board too.
+      if (width === 1280 && begun) {
+        await tab(page, "Author’s ranking").click();
+        await expect(tab(page, "Author’s ranking")).toHaveAttribute("aria-selected", "true");
+        await tab(page, "Yours · Unsaved").click();
+        await expect(tab(page, "Yours · Unsaved")).toHaveAttribute("aria-selected", "true");
+      }
+    }
+  });
+}

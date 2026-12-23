@@ -158,6 +158,47 @@ html:has(.top--away:not(:focus-within)) .ranking__bar {
     display: inline;
     white-space: nowrap;
   }
+
+  /* Start from scratch is wider than the Undo it stands in for (Codex 4): + Add is its icon then,
+     its word still its name, so the row stays one line. */
+  .ranking__bar--add:has(.ranking__stand-in) {
+    flex-wrap: nowrap;
+  }
+
+  .ranking__bar--add .ranking__stand-in {
+    padding-inline: 8px;
+  }
+
+  .ranking__bar--add:has(.ranking__stand-in) .ranking__actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .ranking__bar--add:has(.ranking__stand-in) .ranking__to-pool {
+    min-width: 0;
+  }
+
+  .ranking__bar--add:has(.ranking__stand-in) .ranking__to-pool > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ranking__bar:has(.ranking__stand-in) .ranking__add {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .ranking__bar:has(.ranking__stand-in) .ranking__add > span:not(.btn__icon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Someone who asked their system for less transparency gets none. */
