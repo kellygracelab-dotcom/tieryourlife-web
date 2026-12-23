@@ -130,12 +130,12 @@
   min-height: 48px;
   justify-content: center;
   background: var(--link);
-  color: var(--play-on-primary);
+  color: var(--on-link);
 }
 
 .btn.pick__play:hover:not(:disabled) {
   background: var(--link-hover);
-  color: var(--play-on-primary);
+  color: var(--on-link);
 }
 
 .btn.pick__play:disabled {
@@ -327,7 +327,7 @@
   height: 20px;
   border-radius: 50%;
   background: var(--link);
-  color: var(--play-on-primary);
+  color: var(--on-link);
   pointer-events: none;
 }
 

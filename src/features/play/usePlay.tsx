@@ -609,6 +609,10 @@ export function usePlay(
   const source = restart?.chosen ?? starting;
   const ids = restart?.ids ?? chosenIds(board, starting);
   const kept = keptTier(board, source);
+  // Ordered inside their own tier, one of several, the cards stay where they are: nothing to
+  // warn of, as on the app. A board of one tier is all of it put in another order.
+  const oneTier = board.tiers.length === 1 || standardTiers?.offered === true;
+  const placed = kept !== null && !oneTier ? 0 : placedOf(board, ids);
   // Every card of a board's one tier is the whole board.
   const named =
     restart !== null && !(offered && ids.length === board.order.length) ? source : current;
@@ -623,7 +627,7 @@ export function usePlay(
             fromPool={area === "pool"}
             part={isPart(board, named)}
             count={ids.length}
-            placed={placedOf(board, ids)}
+            placed={placed}
             keptIn={kept === null ? null : (board.tiers[kept]?.label ?? null)}
             placeInto={
               offered

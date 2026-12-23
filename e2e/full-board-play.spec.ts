@@ -92,7 +92,7 @@ async function playPicked(page: Page, cards: number[], chip: string) {
   await page.getByRole("button", { name: /^Start/ }).click();
   const picks = page.getByRole("button", { name: /^Pick / });
   await picks.first().click();
-  await expect(page.getByRole("heading", { name: "Duel 2 of 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Final" })).toBeVisible();
   await picks.first().click();
   // The game ends on the board, its result already there and said in a window over it (artboard 35).
   const ready = page.getByRole("dialog", { name: "Your ranking is ready" });

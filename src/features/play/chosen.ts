@@ -48,8 +48,7 @@ export function chosenIds(board: PlayBoard, chosen: Chosen): string[] {
 
 /**
  * How many of these cards already stand in a tier, for "Play will rearrange
- * your 12 placed cards": a game moves them to other tiers, or into another
- * order in the one they stay in.
+ * your 12 placed cards".
  */
 export function placedOf(board: PlayBoard, ids: readonly string[]): number {
   const pool = new Set(board.pool);

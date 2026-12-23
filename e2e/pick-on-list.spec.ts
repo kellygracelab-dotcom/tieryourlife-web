@@ -136,6 +136,46 @@ test("picks cards, a tier and Cards left on one's own board, and plays just thos
     .toEqual(["c0", "c4", "c7"]);
 });
 
+test("beside a saved game the picked cards start a new one, and only they are counted", async ({
+  page,
+  baseURL,
+}) => {
+  await openOwn(page, baseURL);
+  await play(page).click();
+  await page.locator("label.play-tile").filter({ hasText: "Bracket" }).click();
+  await page.getByRole("button", { name: /^Start/ }).click();
+  await page
+    .getByRole("button", { name: /^Pick / })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: /Duel 2/ })).toBeVisible();
+  // Back is Continue later: the game is kept, the page stays.
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await toThePicking(page);
+  await letter(page, /^Tier S/).click();
+  await card(page, 4).click();
+  await start(page).click();
+  const begin = page.locator(".play-start");
+  await expect(begin).toHaveText(/^Start new · Bracket · /);
+  await expect(page.locator(".play-cards")).toHaveText(/^5 chosen cards/);
+  await expect(page.getByText("Play will rearrange all 5 cards.")).toBeVisible();
+
+  await page.locator(".play-cards").click();
+  await page.getByRole("button", { name: "Pick on the list" }).click();
+  await card(page, 7).click();
+  await start(page).click();
+  await expect(page.locator(".play-cards")).toHaveText(/^6 chosen cards/);
+  await expect(page.getByText("Play will rearrange your 5 placed cards.")).toBeVisible();
+  await expect(begin).toHaveText(/^Start new · Bracket · /);
+  // The window's own Back and focus after the picking.
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(play(page)).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe(`/b/${UID}`);
+});
+
 test("asks for three cards, and names their number everywhere", async ({ page, baseURL }) => {
   await openOwn(page, baseURL);
   await toThePicking(page);

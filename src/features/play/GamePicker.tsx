@@ -254,7 +254,7 @@ export function GamePicker({
 /**
  * What the game will move, before Start is pressed (design brief of 22.12):
  * "all" only when every card of the game stands in a tier. On somebody else's
- * list it says first whose version changes; on one's own with nothing placed
+ * list it says first whose version changes; on one's own with nothing to move
  * there is nothing to say.
  */
 function warningOf({
