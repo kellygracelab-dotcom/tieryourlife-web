@@ -85,6 +85,8 @@ test("a guest's version is there on the way back; Start over and Undo take it aw
 
   // Away by a link and Back.
   await page.goto("/about");
+  // Back only once the page is up: WebKit told to go back while it starts comes back to it.
+  await expect(page.getByRole("heading", { level: 1, name: "About" })).toBeVisible();
   await page.goBack();
   await expect(line(page)).toBeVisible();
   await expect(unsaved(page)).toHaveAttribute("aria-selected", "true");
