@@ -120,17 +120,15 @@ for (const locale of LOCALES) {
   });
 }
 
-test("the words over the popular cards never break before their dot", async ({
-  page,
-  hasTouch,
-}) => {
-  test.skip(hasTouch, "a computer's dock");
-  test.slow();
-  await popularBackend(page);
-  await page.goto("/b");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  for (const locale of LOCALES) {
-    await page.evaluate((to) => localStorage.setItem("tyl:locale", to), locale);
+// A test a language: all eleven in one took a slow machine of CI past its time.
+for (const locale of LOCALES) {
+  test(`the words over the popular cards never break before their dot, in ${locale}`, async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(hasTouch, "a computer's dock");
+    await popularBackend(page);
+    await page.addInitScript((to) => localStorage.setItem("tyl:locale", to), locale);
     for (const category of ["film_tv", "games", "books"]) {
       await page.goto(`/b/new?title=New&category=${category}&start=1`);
       await expect(page.locator(".suggested__card")).toHaveCount(12);
@@ -169,5 +167,5 @@ test("the words over the popular cards never break before their dot", async ({
         });
       }
     }
-  }
-});
+  });
+}
