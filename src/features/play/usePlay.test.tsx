@@ -1082,6 +1082,75 @@ describe("Play on a page", () => {
       expect(keptIn(store)).not.toHaveProperty("into");
     });
 
+    it("keeps the tiers and the switch for the cards picked on the list, a saved game's too", async () => {
+      const store = memoryStore();
+      // Four in S, two in C, the rest left.
+      const tiers = [
+        tier("s", ["c0", "c1", "c2", "c3"]),
+        ...["a", "b"].map((id) => tier(id)),
+        tier("c", ["c4", "c5"]),
+        tier("d"),
+      ];
+      render(<Page store={store} cards={cardsOf(12)} tiers={tiers} />);
+      const pickOnBoard = async (toggle: readonly string[], play: string) => {
+        await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Pick on the list" }));
+        for (const name of toggle) await userEvent.click(screen.getByRole("button", { name }));
+        await userEvent.click(screen.getByRole("button", { name: play }));
+      };
+      const warning = () => document.querySelector(".play-warning")?.textContent;
+      await userEvent.click(playButton());
+      await press("B");
+      await pickOnBoard(
+        [0, 1, 2, 4, 5, 6, 7, 8].map((n) => `Card ${n}`),
+        "Play 8 cards",
+      );
+      expect(screen.getByText("8 chosen cards")).toBeInTheDocument();
+      expect(chosenLetters()).toEqual(["S", "A", "B"]);
+      expect(screen.getByRole("switch")).toBeChecked();
+      expect(warning()).toMatch(/^infoPlay will rearrange 8 cards into S, A and B\./);
+      await start();
+      await pickLeft(1);
+      const kept = keptIn(store)!;
+      expect(kept).toMatchObject({
+        spec: { tiers: 4 },
+        chosen: { kind: "sample", source: { kind: "all" } },
+        into: ["s", "a", "b"],
+        leaveRest: true,
+      });
+      expect([...kept.ids].sort()).toEqual(["c0", "c1", "c2", "c4", "c5", "c6", "c7", "c8"]);
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+
+      // Beside the saved game no letter is pressed: they are its own, and stay for other cards.
+      await userEvent.click(playButton());
+      await pickOnBoard(["Select all", "Card 0", "Card 1", "Card 4", "Card 9"], "Play 8 cards");
+      expect(chosenLetters()).toEqual(["S", "A", "B"]);
+      expect(screen.getByRole("switch")).toBeChecked();
+      expect(warning()).toMatch(/^infoPlay will rearrange 8 cards into S, A and B\./);
+      expect(screen.getByRole("button", { name: /^Start new · Smart/ })).toBeEnabled();
+    });
+
+    it("warns of S's cards picked for S to B, and not once S alone orders them", async () => {
+      const tiers = [tier("s", ["c0", "c1", "c2"]), tier("a", ["c3"]), tier("b"), tier("c")];
+      render(<Page store={memoryStore()} cards={TEN} tiers={tiers} />);
+      const warning = () => document.querySelector(".play-warning")?.textContent;
+      await userEvent.click(playButton());
+      await press("B");
+      await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Pick on the list" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Tier S/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Play 3 cards" }));
+      expect(chosenLetters()).toEqual(["S", "A", "B"]);
+      expect(warning()).toMatch(/^infoPlay will rearrange 3 cards into S, A and B\./);
+      await press("S");
+      expect(screen.getByRole("switch")).not.toBeChecked();
+      expect(warning()).toBeUndefined();
+      // Those that don't make S would leave it: they move after all.
+      await userEvent.click(screen.getByRole("switch"));
+      expect(warning()).toMatch(/^infoPlay will rearrange 3 cards into S\./);
+    });
+
     it("names somebody else's tiers by their places", async () => {
       const store = memoryStore();
       const tiers = ["0", "1", "2"].map((id) => tier(id));
