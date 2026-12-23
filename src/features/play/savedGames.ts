@@ -73,30 +73,37 @@ export function decodeOtherGame(
 /**
  * This device's games. With a `snapshot`, a game is kept for that snapshot
  * only: one saved over a list before it was published again would pin its
- * answers on whatever cards now stand in those places, so it goes.
+ * answers on whatever cards now stand in those places, so it goes. A game of
+ * a kind this site cannot play is none to it, and stays under the same rules
+ * until a game answered here takes its place.
  */
 export function localGames(
   store: KeyValueStore,
   now: () => number = Date.now,
   snapshot?: string,
 ): SavedGames {
+  const lasts = (saved: { savedAt: number; snapshot: string | null }) =>
+    now() - saved.savedAt <= EXPIRES_AFTER &&
+    (snapshot === undefined || saved.snapshot === snapshot);
+  /** The text holds a game this site cannot play, still good for this board. */
+  const keepsOther = (text: string | null) => {
+    const other = text === null ? null : decodeOtherGame(text);
+    return other !== null && lasts(other);
+  };
   return {
     load(boardKey) {
       const text = store.read(playKey(boardKey));
       if (text === null) return null;
       const saved = decodeGame(text);
-      if (
-        saved === null ||
-        now() - saved.savedAt > EXPIRES_AFTER ||
-        (snapshot !== undefined && saved.snapshot !== snapshot)
-      ) {
-        store.remove(playKey(boardKey));
-        return null;
-      }
-      return saved.game;
+      if (saved !== null && lasts(saved)) return saved.game;
+      if (!keepsOther(text)) store.remove(playKey(boardKey));
+      return null;
     },
     save: (boardKey, game) => store.write(playKey(boardKey), encodeGame(game, now(), snapshot)),
-    discard: (boardKey) => store.remove(playKey(boardKey)),
+    // What is let go is a game played here: one begun and left unanswered took nothing's place.
+    discard(boardKey) {
+      if (!keepsOther(store.read(playKey(boardKey)))) store.remove(playKey(boardKey));
+    },
   };
 }
 

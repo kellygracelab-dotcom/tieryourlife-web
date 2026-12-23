@@ -119,6 +119,39 @@ describe("this device's saved games", () => {
     expect(store.read(playKey("b1"))).toBeNull();
   });
 
+  describe("over a game of a kind it cannot play", () => {
+    const text = encodeOtherGame({ kind: "quick", sorted: [0, -1] }, 1_000, "7:3");
+    const holding = () => {
+      const store = memoryStore();
+      store.write(playKey("list:x"), text);
+      return store;
+    };
+
+    it("offers none and leaves it there, for its month and its snapshot", () => {
+      const store = holding();
+      const at = (now: number, snapshot?: string) => localGames(store, () => now, snapshot);
+      expect(at(1_000 + EXPIRES_AFTER, "7:3").load("list:x")).toBeNull();
+      expect(at(1_000).load("list:x")).toBeNull();
+      expect(store.read(playKey("list:x"))).toBe(text);
+      expect(at(1_001 + EXPIRES_AFTER, "7:3").load("list:x")).toBeNull();
+      expect(store.read(playKey("list:x"))).toBeNull();
+      const changed = holding();
+      expect(localGames(changed, () => 1_000, "8:4").load("list:x")).toBeNull();
+      expect(changed.read(playKey("list:x"))).toBeNull();
+    });
+
+    it("gives its place to a game answered here, never to one left unanswered", () => {
+      const store = holding();
+      const games = localGames(store, () => 1_000, "7:3");
+      games.discard("list:x");
+      expect(store.read(playKey("list:x"))).toBe(text);
+      games.save("list:x", game());
+      expect(games.load("list:x")).toEqual(game());
+      games.discard("list:x");
+      expect(store.read(playKey("list:x"))).toBeNull();
+    });
+  });
+
   it("drops what it cannot read", () => {
     const store = memoryStore();
     store.write(playKey("b1"), "{");

@@ -107,6 +107,15 @@ async function renameTo(page: Page, name: string) {
 
 const play = (page: Page) => page.getByRole("button", { name: "Play", exact: true });
 
+/** What a list's page asks beside the list itself: nobody ranked it, nobody is followed. */
+async function quietList(page: Page) {
+  await page.route(`**/lists/${LIST_ID}/rankings*`, (route) =>
+    route.fulfill({ json: { rankings: [], total: 0 } }),
+  );
+  await page.route("**/lists/follow/*", (route) => route.fulfill({ json: { following: false } }));
+  await page.route("**/lists/stats", (route) => route.fulfill({ status: 204 }));
+}
+
 /** One duel answered, the name earlier in the alphabet winning; whether another is asked. */
 async function answer(page: Page): Promise<boolean> {
   const heading = page.getByRole("heading", { name: /^Duel/ });
@@ -206,6 +215,7 @@ test("on somebody else's list the cards that do not reach its tiers land in Card
   page,
 }) => {
   await mockBackend(page);
+  await quietList(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(({ key, text }) => localStorage.setItem(key, text), {
     key: `play:list:${LIST_ID}`,
@@ -238,4 +248,73 @@ test("on somebody else's list the cards that do not reach its tiers land in Card
   expect([...a!, ...pool!].sort()).toEqual(["Climax", "Ex Machina", "The Witch"]);
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
   await expect.poll(() => rows(page)).toEqual(before);
+});
+
+test("somebody else's list with a game the site cannot play is opened and moved about, and the game stays the account's", async ({
+  page,
+}) => {
+  const kept = {
+    ...quick,
+    count: 3,
+    ids: ["0", "1", "2"],
+    sorted: [0, -1],
+    tiers: 2,
+    into: ["0", "1"],
+  };
+  const account = await signIn(page, {
+    started: new Map([
+      [
+        LIST_ID,
+        {
+          listId: LIST_ID,
+          updatedAt: 5,
+          changedAt: startedAt,
+          listVersion: list.updatedAt,
+          itemCount: 3,
+          tierCount: 2,
+          title: list.title,
+          picture: null,
+          pictures: [],
+          category: "film_tv",
+          rows: [[0], []],
+          placed: 1,
+          play: kept,
+        },
+      ],
+    ]),
+  });
+  await quietList(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const stored = () => page.evaluate((id) => localStorage.getItem(`play:list@me:${id}`), LIST_ID);
+  await page.goto("/b");
+  const block = page.getByRole("region", { name: "In progress" });
+  await block.getByRole("link", { name: /^Continue “/ }).click();
+  await expect(page.locator(".pool__items .tile")).toHaveCount(2);
+  const before = await stored();
+  expect(JSON.parse(before!).other).toEqual(kept);
+
+  await page.locator('.tile[data-item="2"]').click();
+  await page.getByRole("button", { name: /Place Climax in S/ }).click();
+  await expect(page.locator(".pool__items .tile")).toHaveCount(1);
+  // A game begun over it and left with nothing answered takes nothing's place.
+  await play(page).click();
+  await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Start/ }).click();
+  await expect(page.getByRole("heading", { name: /^Duel/ })).toBeVisible();
+  await page.getByRole("button", { name: "Quit" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await stored()).toBe(before);
+
+  // The moves are this visit's; what goes up next from here is Discard, and its Undo with the game whole.
+  await page.goto("/b");
+  await block.getByRole("button", { name: `More for ${list.title}` }).click();
+  await page.getByRole("menuitem", { name: /Discard your version/ }).click();
+  await expect.poll(() => account.started.get(LIST_ID)?.removed).toBe("discard");
+  await page.locator(".snackbar").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => account.started.get(LIST_ID)?.removed).toBeUndefined();
+  expect(JSON.stringify(account.started.get(LIST_ID)!.play)).toBe(JSON.stringify(kept));
+  expect(account.calls.filter((call) => call.includes("/boards/started/"))).toEqual([
+    `DELETE /boards/started/${LIST_ID}`,
+    `PUT /boards/started/${LIST_ID}`,
+  ]);
 });
