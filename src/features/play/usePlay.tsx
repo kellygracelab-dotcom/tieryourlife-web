@@ -156,6 +156,10 @@ export interface Play {
   quit: () => void;
 }
 
+/** A kept game with the answers it has, whatever ids its cards and tiers have here. */
+const answersOf = (kept: Game | null): string =>
+  JSON.stringify({ ...kept, ids: null, chosen: null, into: null });
+
 /** The same cards, in whatever order. */
 const sameIds = (a: readonly string[], b: readonly string[]): boolean => {
   const has = new Set(a);
@@ -172,10 +176,6 @@ const sameRows = (rows: readonly (readonly string[])[], board: PlayBoard): boole
 
 /** With fewer cards than this in a tier there is nothing for duels to put in order there. */
 const TIER_TOO_CARDS = 3;
-
-/** A kept game with the answers it has, whatever ids its cards and tiers have here. */
-const answersOf = (kept: Game | null): string =>
-  JSON.stringify({ ...kept, ids: null, chosen: null, into: null });
 
 type Screen = "none" | "picker" | "cards" | "layer" | "ready";
 
@@ -635,6 +635,7 @@ export function usePlay(
    * the others stay in their tier or in Cards left.
    */
   const put = (rules: Screens, stopped: Game) => {
+    endSavedNotice();
     if (rules.isOver(stopped)) {
       end(rules, stopped);
       return;
@@ -644,7 +645,6 @@ export function usePlay(
       notify({ text: strings.play.changed });
       return;
     }
-    endSavedNotice();
     const ground = boardFor(stopped);
     const { ids, rows } = rules.soFar(stopped, ground);
     const played = place(rules, stopped, ids, rows, true);
