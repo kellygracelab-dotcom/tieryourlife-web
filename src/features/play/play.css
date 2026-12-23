@@ -825,8 +825,20 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  width: 100%;
+  overflow-wrap: normal;
+}
+
+/* A word too long for its card at the smallest size, on its own line, ends the name (TierPreview's PreviewName). */
+.tier-preview__name--cut {
+  display: block;
+}
+
+.tier-preview__cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Still unsure: the picture fades a little under a dashed line; a name keeps its contrast. */
