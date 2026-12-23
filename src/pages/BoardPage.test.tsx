@@ -2800,6 +2800,36 @@ describe("BoardPage: Play", () => {
     });
   });
 
+  it("takes “Game saved · Discard” down as the game goes on or its tiers go on the board", async () => {
+    localStorage.clear();
+    const repository = boardsRepository(memoryStore());
+    repository.save(filmBoard());
+    open(repository, "/b/films");
+    const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
+    const later = async () => {
+      await press("Quit");
+      await press("Continue later");
+      expect(screen.getByText("Game saved · 1 of 2")).toBeInTheDocument();
+    };
+    await press(/^Play/);
+    await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
+    await press(/^Start/);
+    await userEvent.click((await screen.findAllByRole("button", { name: /^Pick / }))[0]!);
+    await screen.findByRole("heading", { name: "Last duel" });
+    await later();
+
+    await press(/^Play/);
+    await press("Continue");
+    expect(screen.queryByText("Game saved · 1 of 2")).toBeNull();
+    await later();
+
+    await press(/^Play/);
+    await press("Put on my list now");
+    expect(await screen.findByRole("dialog", { name: "Your ranking is ready" })).toBeVisible();
+    expect(screen.queryByText("Game saved · 1 of 2")).toBeNull();
+    expect(repository.get("films")!.play?.history).toHaveLength(1);
+  });
+
   it("keeps Play off a board of fewer than three cards", () => {
     const repository = boardsRepository(memoryStore());
     const next = uids();

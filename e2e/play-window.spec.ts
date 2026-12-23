@@ -262,6 +262,33 @@ test("Back in a duel keeps the game with no window between", async ({ page }) =>
   expect((await stored(page)).play.history).toHaveLength(1);
 });
 
+test("“Game saved · Discard” is gone once the game goes on or is put on the list", async ({
+  page,
+}) => {
+  await openBoard(page, boardOf(12));
+  await start(page, "Smart");
+  await answer(page, 3);
+  const notice = page.getByText("Game saved · 3 of 63");
+  const later = async () => {
+    await page.getByRole("button", { name: "Quit" }).click();
+    await paused(page).getByRole("button", { name: "Continue later" }).click();
+    await expect(notice).toBeVisible();
+    // Held by the pointer, it would stay for as long as this takes.
+    await notice.hover();
+    await play(page).press("Enter");
+  };
+  await later();
+  await sheet(page).getByRole("button", { name: "Continue" }).press("Enter");
+  await expect(cards(page).first()).toBeVisible();
+  expect(await notice.count()).toBe(0);
+  await later();
+  await sheet(page).getByRole("button", { name: "Put on my list now" }).press("Enter");
+  await expect(ready(page)).toBeVisible();
+  expect(await notice.count()).toBe(0);
+  await expect(page.getByRole("button", { name: "Discard" })).toHaveCount(0);
+  expect((await stored(page)).play.history).toHaveLength(3);
+});
+
 test("a bracket ends on its winner and rough tiers", async ({ page }) => {
   await openBoard(page, boardOf(0, 6));
   await start(page, "Bracket");

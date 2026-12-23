@@ -81,13 +81,18 @@ const ACTS =
  * (never after it), and gone at the next action on the board: a card taken
  * up or pressed, a control of the board used, or a change to it (`acted`,
  * called where the page keeps one). A long notice, the only way back to
- * something, stays its time.
+ * something, stays its time. `withdraw` takes down the one it is given and no
+ * other.
  */
 export function useBoardNotice() {
   const [notice, setNotice] = useState<SnackbarNotice | null>(null);
   const done = useCallback(() => setNotice(null), []);
   const acted = useCallback(
     () => setNotice((shown) => (shown === null || shown.long === true ? shown : null)),
+    [],
+  );
+  const withdraw = useCallback(
+    (one: SnackbarNotice) => setNotice((shown) => (shown === one ? null : shown)),
     [],
   );
   const brief = notice !== null && notice.long !== true;
@@ -100,7 +105,7 @@ export function useBoardNotice() {
     document.addEventListener("pointerdown", onPress, { capture: true });
     return () => document.removeEventListener("pointerdown", onPress, { capture: true });
   }, [brief, acted]);
-  return { notice, setNotice, done, acted };
+  return { notice, setNotice, done, acted, withdraw };
 }
 
 /** The room between two notices. */
