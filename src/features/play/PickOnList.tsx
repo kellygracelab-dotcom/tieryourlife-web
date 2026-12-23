@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
@@ -159,6 +160,7 @@ export function PickOnList({ board, initial, onPlay, onLeave }: PickOnListProps)
       aria-modal="true"
       aria-labelledby={`${id}-title`}
       onKeyDown={arrows}
+      onFocus={wholeInSight}
     >
       <div className="pick__bar">
         <button
@@ -208,6 +210,12 @@ export function PickOnList({ board, initial, onPlay, onLeave }: PickOnListProps)
     </div>,
     document.body,
   );
+}
+
+/** A card the keyboard reached, by Tab or an arrow, half out at an edge: a browser may leave it so. */
+function wholeInSight({ target }: FocusEvent<HTMLElement>): void {
+  if (target.dataset.card === undefined || !target.matches(":focus-visible")) return;
+  target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
 /** The arrows go from card to card, as they lie on the screen. */
@@ -394,7 +402,7 @@ const PickTile = memo(function PickTile({
     );
   }
   return (
-    <li className="pick__card">
+    <li className={on ? "pick__card pick__card--on" : "pick__card"}>
       <button
         ref={tile}
         type="button"

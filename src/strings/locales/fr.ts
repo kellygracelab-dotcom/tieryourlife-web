@@ -1803,7 +1803,7 @@ const fr: Translation = {
     pickTitle: "Choisissez les cartes à jouer",
     pickHint: "Touchez des cartes, ou la lettre d’un rang pour le prendre en entier.",
     pickHintMouse:
-      "Cliquez sur des cartes, ou sur la lettre d’un rang pour le prendre en entier · Maj + clic pour une suite",
+      "Cliquez sur des cartes, ou sur la lettre d’un rang pour le prendre en entier · Maj + clic pour plusieurs à la suite",
     pickAtLeast: {
       one: "Choisissez au moins {n} carte.",
       many: "Choisissez au moins {n} cartes.",

@@ -347,3 +347,190 @@ for (const [count, budget] of [
     );
   });
 }
+
+/** An overflow the ring, the tick or the focus loses to an edge that clips it, in pixels; 0 when whole. */
+const cutBy = (page: Page, id: string, reach: number) =>
+  page.locator(`.pick [data-card="${id}"]`).evaluate((tile, out) => {
+    const own = tile.getBoundingClientRect();
+    const boxes = [
+      {
+        left: own.left - out,
+        right: own.right + out,
+        top: own.top - out,
+        bottom: own.bottom + out,
+      },
+    ];
+    const tick = tile.parentElement!.querySelector(".pick__tick");
+    if (tick !== null) boxes.push(tick.getBoundingClientRect());
+    let cut = 0;
+    for (let up = tile.parentElement; up !== null; up = up.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(up);
+      if (overflowX === "visible" && overflowY === "visible") continue;
+      const clip = up.getBoundingClientRect();
+      for (const box of boxes)
+        cut = Math.max(
+          cut,
+          clip.left - box.left,
+          box.right - clip.right,
+          clip.top - box.top,
+          box.bottom - clip.bottom,
+        );
+    }
+    return Math.round(cut * 10) / 10;
+  }, reach);
+
+const NAMES = ["Midsommar", "Ex Machina"];
+/** 40 pictured cards: S and A have full lines and more on every width, the rest are left. */
+const pictured = {
+  ...list,
+  itemCount: 60,
+  tiers: [
+    { label: "S", caption: "Masterpieces", colorLight: "#b03a32", colorDark: "#f1948c" },
+    { label: "A", caption: null, colorLight: "#c06a25", colorDark: "#e9a867" },
+  ],
+  items: Array.from({ length: 60 }, (_, i) => ({
+    title: NAMES[i] ?? `Card ${i}`,
+    imageUrl: `https://pics.test/${i}.svg`,
+    tierIndex: i < 20 ? 0 : i < 36 ? 1 : null,
+  })),
+};
+
+for (const [width, height] of [
+  [390, 844],
+  [700, 900],
+  [1280, 900],
+] as const)
+  for (const hl of ["en", "ar"]) {
+    test(`the ring, the tick and the focus are whole at every edge, ${width} ${hl}`, async ({
+      page,
+      baseURL,
+      hasTouch,
+    }) => {
+      test.skip(hasTouch, "measured at three widths in one browser");
+      await page.setViewportSize({ width, height });
+      await only(page, baseURL);
+      await page.route("https://pics.test/**", (route) =>
+        route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="60"><rect width="40" height="60" fill="#7a4b3a"/></svg>',
+        }),
+      );
+      await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: pictured }));
+      await page.goto(`/l/${LIST_ID}?hl=${hl}`);
+      await page.locator(".play-button").first().click();
+      await page.locator(".play-cards").click();
+      await page.locator(".play-pick-on-list").click();
+      await page.locator(".pick__all").click();
+      const cards = page.locator(".pick [data-card]");
+      await expect(page.locator(".pick__card--on")).toHaveCount(60);
+
+      // Two pixels outside the card and one in, at most; the names clear of it.
+      const ring = await page
+        .locator(".pick__card--on")
+        .first()
+        .evaluate((el) => {
+          const style = getComputedStyle(el, "::before");
+          return { out: -parseFloat(style.left), line: parseFloat(style.borderLeftWidth) };
+        });
+      expect(ring).toEqual({ out: 2, line: 3 });
+      for (const n of [0, 1]) {
+        const clear = await cards.nth(n).evaluate((tile) => {
+          const words = document.createRange();
+          words.selectNodeContents(tile.querySelector(".tile__caption")!);
+          const own = tile.getBoundingClientRect();
+          return Math.min(
+            ...[...words.getClientRects()].flatMap((line) => [
+              line.left - own.left,
+              own.right - line.right,
+            ]),
+          );
+        });
+        expect(clear).toBeGreaterThanOrEqual(0.9);
+      }
+      // A tier's caption clear of its ring.
+      const letterClear = await page
+        .locator(".pick__letter")
+        .first()
+        .evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el.querySelector(".tier__caption")!);
+          const own = el.getBoundingClientRect();
+          const style = getComputedStyle(el, "::before");
+          const gap = parseFloat(/(\d+)px inset|inset.* (\d+)px/.exec(style.boxShadow)![1] ?? "0");
+          const at = words.getBoundingClientRect();
+          return (
+            Math.min(at.left - own.left, own.right - at.right) -
+            parseFloat(style.borderLeftWidth) -
+            gap
+          );
+        });
+      expect(letterClear).toBeGreaterThan(0);
+
+      // By the keyboard through every card, both ways: each comes into sight whole.
+      const ids = await cards.evaluateAll((els) =>
+        els.map((el) => (el as HTMLElement).dataset.card!),
+      );
+      await page.keyboard.press("Tab");
+      await cards.first().focus();
+      const onward = hl === "ar" ? "ArrowLeft" : "ArrowRight";
+      const backward = hl === "ar" ? "ArrowRight" : "ArrowLeft";
+      const cuts: Record<string, number> = {};
+      const look = async (id: string) => {
+        await expect(page.locator(`.pick [data-card="${id}"]`)).toBeFocused();
+        const cut = await cutBy(page, id, 5);
+        if (cut > 0) cuts[id] = cut;
+      };
+      for (const id of ids) {
+        await look(id);
+        if (id !== ids.at(-1)) await page.keyboard.press(onward);
+      }
+      const style = await page.locator(".pick [data-card]:focus").evaluate((el) => ({
+        width: getComputedStyle(el).outlineWidth,
+        focus: getComputedStyle(el).outlineColor,
+        ring: getComputedStyle(el.parentElement!, "::before").borderLeftColor,
+      }));
+      expect(style.width).toBe("2px");
+      expect(style.focus).not.toBe(style.ring);
+      for (const id of [...ids].reverse()) {
+        await look(id);
+        if (id !== ids[0]) await page.keyboard.press(backward);
+      }
+      expect(cuts).toEqual({});
+
+      // The strip of Cards left at the very start and the very end of its scroll.
+      const strip = page.locator(".pick__pool .pool__items");
+      for (const end of [0, 1]) {
+        await strip.evaluate((el, last) => {
+          const way = getComputedStyle(el).direction === "rtl" ? -1 : 1;
+          el.scrollTo(last * way * el.scrollWidth, last * el.scrollHeight);
+        }, end);
+        expect(await cutBy(page, end === 0 ? ids[36]! : ids.at(-1)!, 5)).toBe(0);
+      }
+    });
+  }
+
+// German has the longest hint: from 1200 it stands in the bar and must not push it out of shape.
+for (const width of [1200, 1280])
+  test(`the longest hint fits the bar at ${width}`, async ({ page, baseURL, hasTouch }) => {
+    test.skip(hasTouch, "a computer's bar");
+    await page.setViewportSize({ width, height: 900 });
+    await only(page, baseURL);
+    await page.goto(`/l/${LIST_ID}?hl=de`);
+    await page.locator(".play-button").first().click();
+    await page.locator(".play-cards").click();
+    await page.locator(".play-pick-on-list").click();
+    await page.locator(".pick__all").click();
+    const bar = page.locator(".pick__bar");
+    await expect(bar.locator(".pick__hint")).toContainText("Umschalt-Klick");
+    const shape = await bar.evaluate((el) => ({
+      height: el.getBoundingClientRect().height,
+      spill: el.scrollWidth - el.clientWidth,
+      hint: el.querySelector(".pick__hint")!.getBoundingClientRect().height,
+      title: el.querySelector(".pick__title")!.getBoundingClientRect().height,
+    }));
+    expect(shape.spill).toBe(0);
+    expect(shape.title).toBeLessThan(30);
+    // Two lines at most, in the bar's own height.
+    expect(shape.hint).toBeLessThanOrEqual(36);
+    expect(shape.height).toBeLessThanOrEqual(61);
+  });

@@ -1695,7 +1695,7 @@ const ja: Translation = {
     pickTitle: "プレイするカードを選択",
     pickHint: "カードをタップして選択。ティアの文字をタップすると、そのティア全体を選べます。",
     pickHintMouse:
-      "カードをクリックして選択、ティアの文字でそのティア全体 · Shift＋クリックで続けて選択",
+      "カードをクリックして選択、ティアの文字でそのティア全体 · Shift＋クリックで範囲を選択",
     pickAtLeast: { other: "カードを{n}枚以上選んでください。" },
     selectAll: "すべて選択",
     selectAllN: "{n}枚すべてを選択",

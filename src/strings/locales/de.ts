@@ -1748,7 +1748,7 @@ const de: Translation = {
     pickTitle: "Karten zum Spielen auswählen",
     pickHint: "Tippe auf Karten oder auf den Buchstaben einer Stufe für die ganze Stufe.",
     pickHintMouse:
-      "Klicke auf Karten oder auf den Buchstaben einer Stufe für die ganze Stufe · Umschalt-Klick für eine Reihe",
+      "Klicke auf Karten oder auf den Buchstaben einer Stufe für die ganze Stufe · Umschalt-Klick für mehrere hintereinander",
     pickAtLeast: {
       one: "Wähle mindestens {n} Karte aus.",
       other: "Wähle mindestens {n} Karten aus.",
