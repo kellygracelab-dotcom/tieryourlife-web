@@ -3,7 +3,9 @@ import { memoryStore } from "../../lib/storage";
 import { newGame, startRefine, type Game } from "./game";
 import {
   decodeGame,
+  decodeOtherGame,
   encodeGame,
+  encodeOtherGame,
   EXPIRES_AFTER,
   LAST_GAME_KEY,
   lastGame,
@@ -36,6 +38,27 @@ describe("a saved game's text", () => {
     });
     expect(decodeGame(encodeGame(game(), 5, "7:3"))?.snapshot).toBe("7:3");
     expect(decodeGame(encodeGame(refining, 5))?.game).toEqual(refining);
+  });
+
+  it("keeps the tiers it places into, and is refused when they contradict it", () => {
+    const placing: Game = { ...game(), into: ["a", "b"], leaveRest: true };
+    expect(decodeGame(encodeGame(placing, 5))?.game).toEqual(placing);
+    const kept = (over: object) => decodeGame(encodeGame({ ...placing, ...over }, 5));
+    expect(kept({ leaveRest: undefined })?.game).toEqual({ ...game(), into: ["a", "b"] });
+    expect(kept({ into: undefined })).toBeNull();
+    expect(kept({ into: [] })).toBeNull();
+    expect(kept({ into: ["a", "a"] })).toBeNull();
+    const chosen = { kind: "rows", tiers: ["s"], pool: false, keepTier: true };
+    expect(kept({ chosen })).toBeNull();
+  });
+
+  it("keeps a game of a kind it does not know whole, and offers none to play", () => {
+    const other = { kind: "quick", sorted: [0, -1], into: ["0", "2"], deep: { at: [1, null] } };
+    const text = encodeOtherGame(other, 5, "7:3");
+    expect(decodeOtherGame(text)).toEqual({ other, savedAt: 5, snapshot: "7:3" });
+    expect(decodeGame(text)).toBeNull();
+    expect(decodeOtherGame(encodeGame(game(), 5, "7:3"))).toBeNull();
+    expect(decodeOtherGame("not json")).toBeNull();
   });
 
   it("is refused when it is not a game", () => {

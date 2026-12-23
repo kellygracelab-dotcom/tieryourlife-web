@@ -25,8 +25,12 @@ export interface StartedContent {
   rows: number[][];
   labels?: (string | null)[];
   poolOrder?: number[];
-  /** A game over the list: its cards are their places in the list, its tiers theirs, the pool "pool". */
-  play: SyncedPlay | null;
+  /**
+   * A game over the list: its cards are their places in the list, its tiers
+   * theirs, the pool "pool". One of a kind this site does not know goes back
+   * as it came.
+   */
+  play: SyncedPlay | Readonly<Record<string, unknown>> | null;
 }
 
 export interface StartedList extends StartedContent {
@@ -106,7 +110,7 @@ export function startedRecordOf(value: unknown): StartedRecord | null {
     ...(labels === undefined ? {} : { labels }),
     ...(poolOrder === undefined ? {} : { poolOrder }),
     placed: isCount(value.placed) ? value.placed : rows.flat().length,
-    play: isRecord(value.play) ? (value.play as unknown as SyncedPlay) : null,
+    play: isRecord(value.play) ? value.play : null,
   };
 }
 

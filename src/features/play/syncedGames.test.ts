@@ -144,6 +144,29 @@ describe("a game kept in the board", () => {
   });
 
   /** A board's game held as BoardPage holds it: the game, and this device's note of its last write. */
+  it("keeps the tiers it places into there and back, and out of this device's note", () => {
+    const play = playOf({
+      ...example,
+      kind: "smart",
+      tiers: 3,
+      round: 0,
+      keepTier: undefined,
+      into: ["t-a", "t-c"],
+      leaveRest: true,
+    })!;
+    const game = fromSynced(play, "pool");
+    expect(game).toMatchObject({ into: ["t-a", "t-c"], leaveRest: true, spec: { tiers: 3 } });
+    expect(toSynced(game, "pool", play.startedAt)).toEqual(play);
+    const { into: _into, leaveRest: _rest, ...plain } = play;
+    expect(stampOf(play)).toBe(stampOf(plain));
+    expect(toSynced(fromSynced(plain, "pool"), "pool", play.startedAt)).toEqual(plain);
+  });
+
+  it("recognises a note this device made before games named their tiers", () => {
+    // The stamp the site wrote for the shared example up to 23.12.2026.
+    expect(stampOf(example)).toBe("cf19zzmsvt");
+  });
+
   function boardWith(play: SyncedPlay | null, savedHere?: GameSavedHere) {
     const slot: BoardGame = { play, ...(savedHere === undefined ? {} : { savedHere }) };
     const writes: (SyncedPlay | null)[] = [];

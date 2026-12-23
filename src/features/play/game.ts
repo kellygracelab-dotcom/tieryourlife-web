@@ -36,6 +36,13 @@ export interface Game {
    */
   refineFixed?: { from: number; pairs: Pair[] };
   chosen: Chosen;
+  /**
+   * The tiers the result goes into, by id from the top; absent for the whole
+   * board. Read from a game another device began, never begun here yet.
+   */
+  into?: readonly string[];
+  /** With `into` only: one group more is cut below its tiers, and goes to the pool. */
+  leaveRest?: true;
 }
 
 export function newGame(
@@ -209,18 +216,24 @@ export const answered = (game: Game): number => duels(game.history).length;
 /**
  * Where the game leaves its cards: one row of ids per tier of the board, best
  * first, each best on the left. Cards kept in their tier fill that tier alone,
- * in order.
+ * in order. A game that names its tiers is cut into as many groups, one to
+ * each, and with `leaveRest` one more, which is in no row: the pool's.
  */
 export function resultOf(game: Game, board: PlayBoard): string[][] {
   const tierCount = Math.max(1, board.tiers.length);
   const idOf = (card: number): string => game.ids[card] ?? "";
   // A game drawn from a tier that is gone places nothing: never the whole board instead.
-  if (lostTier(board, game.chosen)) return Array.from({ length: tierCount }, () => []);
+  if (lostTier(board, game.chosen, game.into)) return Array.from({ length: tierCount }, () => []);
   const kept = keptTier(board, game.chosen);
   if (kept !== null) {
     const rows: string[][] = Array.from({ length: tierCount }, () => []);
     rows[kept] = standing(game.spec.count, duels(game.history)).order.map(idOf);
     return rows;
+  }
+  const { into } = game;
+  if (into !== undefined) {
+    const groups = result(game.spec, game.history, into.length + (game.leaveRest ? 1 : 0));
+    return board.tiers.map((tier) => (groups[into.indexOf(tier.id)] ?? []).map(idOf));
   }
   return result(game.spec, game.history, tierCount).map((row) => row.map(idOf));
 }
@@ -261,9 +274,10 @@ export function estimate(kind: GameKind, count: number): Estimate {
 /** A session always keeps the exact participant IDs with which it began. */
 export type Resume = { kind: "ready" | "changed"; game: Game };
 
-/** A card gone from the board, or a tier the game was drawn from: the board changed, start again. */
+/** A card gone from the board, or a tier the game was drawn from or goes into: the board changed, start again. */
 export function reconcile(game: Game, board: PlayBoard): Resume {
-  const complete = game.ids.every((id) => board.cards.has(id)) && !lostTier(board, game.chosen);
+  const complete =
+    game.ids.every((id) => board.cards.has(id)) && !lostTier(board, game.chosen, game.into);
   return { kind: complete ? "ready" : "changed", game };
 }
 

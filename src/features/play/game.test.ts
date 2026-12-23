@@ -4,7 +4,7 @@ import { decodeGame, encodeGame } from "./savedGames";
 import { fromSynced, toSynced } from "./syncedGames";
 import { playOf } from "../boards/repository";
 import { areaName, areaOf, EVERYTHING, type Chosen } from "./chosen";
-import { refinePairs, swissRound, swissRounds, type GameKind } from "./engine";
+import { refinePairs, result, swissRound, swissRounds, type GameKind } from "./engine";
 import {
   answered,
   applied,
@@ -373,6 +373,97 @@ describe("applying a result", () => {
     expect(
       applied(board, [["c"], ["b", "a"]], { ids: ["a", "b", "c"], chosen: EVERYTHING }),
     ).toEqual([["c"], ["b", "a"]]);
+  });
+});
+
+describe("a game that names its tiers (Place into)", () => {
+  // S s1 s2 s3, A a1 a2, B b1, C empty; the pool p1 p2 p3.
+  const cards = cardsNamed("s1", "s2", "s3", "a1", "a2", "b1", "p1", "p2", "p3");
+  const board = boardOf(cards, [
+    tier("s", ["s1", "s2", "s3"]),
+    tier("a", ["a1", "a2"]),
+    tier("b", ["b1"]),
+    tier("c"),
+  ]);
+  const pooled = (rows: string[][]) => board.order.filter((id) => !rows.flat().includes(id));
+  const over = (ids: string[], into: string[], leaveRest = false, kind: GameKind = "swiss") =>
+    playOut(
+      { ...start(kind, ids), into, ...(leaveRest ? { leaveRest: true as const } : {}) },
+      lowerWins,
+    );
+
+  it("cuts the result into one group a tier, the engine's own cut, each to its tier", () => {
+    const game = over(["s1", "s2", "a1", "p1", "p2", "p3"], ["a", "c"]);
+    const groups = result(game.spec, game.history, 2).map((row) => row.map((i) => game.ids[i]));
+    const rows = resultOf(game, board);
+    expect(rows).toEqual([[], groups[0], [], groups[1]]);
+    // A played card leaves its old place; the ones that sat out stay in theirs.
+    const after = applied(board, rows, game);
+    expect(after[0]).toEqual(["s3"]);
+    expect(after[1]).toEqual([...rows[1]!, "a2"]);
+    expect(after[2]).toEqual(["b1"]);
+    expect(after[3]).toEqual(rows[3]);
+    expect(pooled(after)).toEqual([]);
+  });
+
+  it("leaves the last group in Cards left, a card that stood in a tier too", () => {
+    const game = over(["s1", "p1", "s2", "a1", "b1", "p2"], ["s", "a"], true);
+    const groups = result(game.spec, game.history, 3).map((row) => row.map((i) => game.ids[i]!));
+    const rows = resultOf(game, board);
+    expect(rows).toEqual([groups[0], groups[1], [], []]);
+    expect(groups[2]).not.toEqual([]);
+    const after = applied(board, rows, game);
+    expect(pooled(after).sort()).toEqual([...groups[2]!, "p3"].sort());
+  });
+
+  it("orders everything in its one tier, or splits it in two with the rest left", () => {
+    const ids = ["p3", "a1", "p1", "p2"];
+    const one = over(ids, ["b"], false, "smart");
+    expect(resultOf(one, board)[2]).toHaveLength(4);
+    const split = resultOf(over(ids, ["b"], true), board);
+    expect(split[2]!.length).toBeGreaterThan(0);
+    expect(split[2]!.length).toBeLessThan(4);
+    expect(split.flat()).toHaveLength(split[2]!.length);
+  });
+
+  it("has no rule of its own for fewer cards than tiers, nor for a last group with nothing in it", () => {
+    const two = over(["p1", "p2"], ["s", "a", "b", "c"]);
+    const groups = result(two.spec, two.history, 4).map((row) => row.map((i) => two.ids[i]));
+    expect(resultOf(two, board)).toEqual(groups);
+    // Nobody won a duel: one group, so nothing is left over.
+    const drawn = playOut(
+      { ...start("bracket", ["p1", "p2"]), into: ["a"], leaveRest: true },
+      () => 0,
+    );
+    const tied = { ...drawn, history: drawn.history.map(([a, b]) => [a, b, null] as const) };
+    expect(resultOf(tied as unknown as Game, board)).toEqual([[], ["p1", "p2"], [], []]);
+  });
+
+  it("follows its tiers when they are moved, and is changed when one is gone", () => {
+    const game = over(["p1", "p2", "p3"], ["a", "c"]);
+    const moved = { ...board, tiers: [...board.tiers].reverse() };
+    expect(reconcile(game, moved).kind).toBe("ready");
+    expect(resultOf(game, moved)).toEqual([...resultOf(game, board)].reverse());
+    const without = { ...board, tiers: board.tiers.filter((one) => one.id !== "c") };
+    expect(reconcile(game, without).kind).toBe("changed");
+    expect(resultOf(game, without)).toEqual([[], [], []]);
+    // A tier it neither came from nor goes into may go.
+    const other = { ...board, tiers: board.tiers.filter((one) => one.id !== "b") };
+    expect(reconcile(game, other).kind).toBe("ready");
+  });
+
+  it("keeps its tiers through an answer, an Undo and Refine, and is never begun with any", () => {
+    const begun: Game = {
+      ...start("swiss", ["p1", "p2", "p3", "a1"]),
+      into: ["s"],
+      leaveRest: true,
+    };
+    const steps = [pick(begun, currentPair(begun)![0]), skip(begun), undo(skip(begun))];
+    const ended = playOut(begun, lowerWins);
+    for (const one of [...steps, ended, startRefine(ended), undo(startRefine(ended))]) {
+      expect(one).toMatchObject({ into: ["s"], leaveRest: true });
+    }
+    expect(start("smart", ["p1", "p2", "p3"])).not.toHaveProperty("into");
   });
 });
 

@@ -1,6 +1,6 @@
 import type { KeyValueStore } from "../../lib/storage";
-import type { Chosen, Selection } from "./chosen";
-import { MAX_BOARD_ITEMS, MAX_PLAY_ANSWERS } from "../../api/boards";
+import { sourceOf, type Chosen, type Selection } from "./chosen";
+import { MAX_BOARD_ITEMS, MAX_PLAY_ANSWERS, placeIntoOf } from "../../api/boards";
 import type { GameKind, Outcome, Pair } from "./engine";
 import type { Game } from "./game";
 
@@ -41,6 +41,30 @@ export function decodeGame(
     const game = gameOf(value.game);
     const snapshot = typeof value.snapshot === "string" ? value.snapshot : null;
     return game === null ? null : { game, savedAt: value.savedAt, snapshot };
+  } catch {
+    return null;
+  }
+}
+
+/** A game of a kind this site does not know, as the account sent it. */
+export type OtherPlay = Readonly<Record<string, unknown>>;
+
+/**
+ * The text such a game over somebody else's list is kept as, whole, under the
+ * key of a game this site can play: no game to decodeGame, so Play offers
+ * none, and another game takes its place.
+ */
+export const encodeOtherGame = (other: OtherPlay, savedAt: number, snapshot: string): string =>
+  JSON.stringify({ version: 1, savedAt, snapshot, other });
+
+export function decodeOtherGame(
+  text: string,
+): { other: OtherPlay; savedAt: number; snapshot: string } | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (!isRecord(value) || value.version !== 1 || !isNumber(value.savedAt)) return null;
+    const { other, savedAt, snapshot } = value;
+    return isRecord(other) && typeof snapshot === "string" ? { other, savedAt, snapshot } : null;
   } catch {
     return null;
   }
@@ -191,12 +215,20 @@ function gameOf(value: unknown): Game | null {
   const history = every(value.history, (outcome) => outcomeOf(outcome, count));
   const chosen = chosenOf(value.chosen);
   if (history === null || chosen === null) return null;
+  const source = sourceOf(chosen);
+  const target = placeIntoOf({
+    into: value.into,
+    leaveRest: value.leaveRest,
+    keepTier: source.kind !== "all" && source.keepTier,
+  });
+  if (target === null) return null;
   const game: Game = {
     spec: { kind, count, seed, refine, ...(smart ? { tiers: tiers as number } : {}) },
     ids: value.ids,
     history,
     startedAt: value.startedAt,
     chosen,
+    ...target,
   };
   if (value.refineFixed === undefined) return game;
   const refineFixed = refineOf(value.refineFixed, count, history.length);

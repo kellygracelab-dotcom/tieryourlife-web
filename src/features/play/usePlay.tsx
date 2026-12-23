@@ -350,8 +350,8 @@ export function usePlay(
   };
 
   const apply = (rules: Screens, finished: Game, result: string[][], unplayed: Unplayed) => {
-    // A tier the game was drawn from left the board since: nothing is put anywhere (WIRE-SPEC rule 6).
-    if (lostTier(board, finished.chosen)) {
+    // A tier the game was drawn from, or goes into, left the board since: nothing is put anywhere (WIRE-SPEC rule 6).
+    if (lostTier(board, finished.chosen, finished.into)) {
       notify({ text: strings.play.changed });
       return;
     }
@@ -390,7 +390,7 @@ export function usePlay(
   // A choice one of whose tiers left the board is no choice: the picker
   // starts from the whole board again, never "0 cards" with Start off.
   const current = lostTier(board, chosen) ? EVERYTHING : chosen;
-  const savedLost = savedGame !== null && lostTier(board, savedGame.chosen);
+  const savedLost = savedGame !== null && lostTier(board, savedGame.chosen, savedGame.into);
 
   // Until the screens are here, nothing: the button keeps the focus.
   const view =
