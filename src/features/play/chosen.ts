@@ -47,14 +47,13 @@ export function chosenIds(board: PlayBoard, chosen: Chosen): string[] {
 }
 
 /**
- * How many of the chosen cards already stand in a tier, for "You’ve placed 4
- * cards" in Play (artboards 15, 24): a game that re-tiers them moves them.
- * None when the game only orders the one tier they stay in.
+ * How many of these cards already stand in a tier, for "Play will rearrange
+ * your 12 placed cards": a game moves them to other tiers, or into another
+ * order in the one they stay in.
  */
-export function placedChosen(board: PlayBoard, chosen: Chosen): number {
-  if (keptTier(board, chosen) !== null) return 0;
+export function placedOf(board: PlayBoard, ids: readonly string[]): number {
   const pool = new Set(board.pool);
-  return chosenIds(board, chosen).filter((id) => !pool.has(id)).length;
+  return ids.filter((id) => !pool.has(id)).length;
 }
 
 /** The selection a chosen set was drawn from: a sample's source, or itself. */

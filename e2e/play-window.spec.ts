@@ -261,7 +261,7 @@ test("a bracket ends on its winner and rough tiers", async ({ page }) => {
   await expect(ready(page).getByRole("button", { name: "Play again" })).toBeVisible();
 });
 
-test("a saved game stands on top of the window with its tiers and its three ways on", async ({
+test("a saved game stands on top of the window with its tiers and the ways on", async ({
   page,
 }) => {
   await openBoard(page, boardOf(0));
@@ -284,7 +284,8 @@ test("a saved game stands on top of the window with its tiers and its three ways
   await expect(ready(page)).toContainText("cards placed from 14 of 24 duels");
   expect((await stored(page)).play.history).toHaveLength(14);
   await ready(page).getByRole("button", { name: "Play again" }).click();
-  await sheet(page).getByRole("button", { name: "Start over" }).click();
+  await expect(sheet(page).getByRole("button", { name: /^Start over/ })).toHaveCount(1);
+  await sheet(page).getByRole("button", { name: "Start over: Bracket" }).click();
   await expect(page.getByRole("heading", { name: "Duel 1 of 24" })).toBeVisible();
 });
 
@@ -294,6 +295,7 @@ test("a board of one tier is sorted into S–D, and one Undo takes it all back",
   const tiers = page.locator(".tier");
   await play(page).click();
   await expect(sheet(page)).toContainText("Fills Films · 100 duels");
+  await expect(sheet(page)).toContainText("Play will rearrange all 40 cards.");
   await sheet(page).getByRole("button", { name: "Place into S–D" }).click();
   await expect(sheet(page)).toContainText("Play will rearrange 40 cards into S–D.");
   await expect(sheet(page)).toContainText("Fills every tier · 100 duels, never more");

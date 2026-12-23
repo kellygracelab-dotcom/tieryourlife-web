@@ -1870,7 +1870,7 @@ const ptBR: Translation = {
     savedRound: "{game} · rodada {round} de {rounds} · {asked} de {total}",
     soFar: "Até agora:",
     putNow: "Colocar na minha lista agora",
-    startOver: "Começar de novo",
+    startOverGame: "Começar de novo: {game}",
     newGame: "Ou um jogo novo",
     lastDuel: "Último duelo",
     duelOfGame: "{game} · duelo {n} de {total}",

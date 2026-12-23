@@ -1768,7 +1768,7 @@ const tr: Translation = {
     savedRound: "{game} · tur {round}/{rounds} · {asked}/{total}",
     soFar: "Şimdilik:",
     putNow: "Şimdi listeme uygula",
-    startOver: "Baştan başla",
+    startOverGame: "Baştan başla: {game}",
     newGame: "Ya da yeni bir oyun",
     lastDuel: "Son düello",
     duelOfGame: "{game} · düello {n}/{total}",

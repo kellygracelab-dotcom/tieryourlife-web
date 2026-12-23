@@ -9,7 +9,7 @@ import { boardOf, type PlayBoard, type PlayCard, type PlayTier } from "./board";
 import {
   areaName,
   chosenIds,
-  placedChosen,
+  placedOf,
   EVERYTHING,
   keptTier,
   lostTier,
@@ -148,6 +148,12 @@ export interface Play {
   quit: () => void;
 }
 
+/** The same cards, in whatever order. */
+const sameIds = (a: readonly string[], b: readonly string[]): boolean => {
+  const has = new Set(a);
+  return a.length === b.length && b.every((id) => has.has(id));
+};
+
 type Screen = "none" | "picker" | "cards" | "layer" | "ready";
 
 /**
@@ -211,7 +217,8 @@ export function usePlay(
           ],
     [board, cards, standardRows, left],
   );
-  const [placing, setPlacing] = useState(false);
+  /** "Place into S–D" as the person set it; null leaves it as the saved game has it. */
+  const [placing, setPlacing] = useState<boolean | null>(null);
   /** Whether the game sorts into S–D out of the board's one tier. */
   const sortsOut = (played: Game): boolean =>
     played.chosen.kind === "all" &&
@@ -233,6 +240,8 @@ export function usePlay(
   // The game on the layer; the saved one is what the store holds for this board.
   const [game, setGame] = useState<Game | null>(null);
   const [chosen, setChosen] = useState<Chosen>(EVERYTHING);
+  // Chosen in Choose cards since the last game: then the saved game's own cards give way.
+  const [byHand, setByHand] = useState(false);
   // "Paused" over the duel.
   const [paused, setPaused] = useState(false);
   // What the last game put on the board, and over which tiers, for the end window while it is open.
@@ -336,7 +345,7 @@ export function usePlay(
   const open = () => {
     if (board.order.length < MIN_CARDS) return;
     beforePlay?.();
-    setPlacing(false);
+    setPlacing(null);
     setScreen("picker");
   };
 
@@ -359,7 +368,8 @@ export function usePlay(
     const before = games.load(boardKey);
     const beforeOut = before !== null && sortsOut(before);
     rememberGame(store, gameKind);
-    setPlacing(false);
+    setPlacing(null);
+    setByHand(false);
     // Smart sorts into the board's tiers, or orders the one tier it keeps.
     const into = out ? letters : board;
     const levels = keptTier(board, from) === null ? into.tiers.length : ids.length;
@@ -390,7 +400,6 @@ export function usePlay(
     const resumed = rules.reconcile(savedGame, board);
     if (resumed.kind !== "ready") return;
     setKind(resumed.game.spec.kind);
-    setChosen(resumed.game.chosen);
     // Undo took its tiers away with its result: they come back with it.
     if (sortsOut(resumed.game)) standardTiers?.add(resumed.game.startedAt);
     show(resumed.game);
@@ -488,6 +497,8 @@ export function usePlay(
     // The cards are elsewhere now: the next game starts from the whole board,
     // not from members and rows the result has just moved (QA W-GS1).
     setChosen(EVERYTHING);
+    setByHand(false);
+    setPlacing(null);
     setGame(null);
     // The result in a window over the board, where a corner's notice used to
     // say it for four seconds (artboard 35).
@@ -525,6 +536,8 @@ export function usePlay(
     const { ids, rows } = rules.soFar(stopped, ground);
     const played = place(rules, stopped, ids, rows);
     setChosen(EVERYTHING);
+    setByHand(false);
+    setPlacing(null);
     setGame(null);
     setPaused(false);
     const unsure = rules.dashedIds(stopped);
@@ -559,33 +572,58 @@ export function usePlay(
   // starts from the whole board again, never "0 cards" with Start off.
   const current = lostTier(board, chosen) ? EVERYTHING : chosen;
   const savedLost = savedGame !== null && lostTier(board, savedGame.chosen, savedGame.into);
+  // The saved game's kind is chosen, and it can go on: Start is that game over.
+  const again =
+    savedGame !== null &&
+    !savedLost &&
+    kind === savedGame.spec.kind &&
+    savedGame.ids.every((id) => board.cards.has(id))
+      ? savedGame
+      : null;
   // Everything in one tier: ordered inside it, as ever, or sorted into S–D once that is asked for.
   const [firstLetter] = letters.tiers;
   const offered = standardTiers?.offered === true && current.kind === "all";
+  const sorting = placing ?? (again !== null && !byHand && sortsOut(again));
   const own = offered ? board.tiers.find((tier) => tier.cardIds.length > 0) : undefined;
   const starting: Chosen =
-    own !== undefined && !placing
+    own !== undefined && !sorting
       ? { kind: "rows", tiers: [own.id], pool: false, keepTier: true }
       : current;
-  const kept = keptTier(board, starting);
-  const area = areaName(board, current).kind;
+  // Over its own cards, a card added since not among them, into the same tiers:
+  // others chosen by hand, or S–D switched, make it a new game.
+  const restart =
+    again !== null &&
+    (!offered || sorting === sortsOut(again)) &&
+    (!byHand ||
+      (keptTier(board, starting) === keptTier(board, again.chosen) &&
+        sameIds(again.ids, chosenIds(board, starting))))
+      ? again
+      : null;
+  // What Start plays, and so what the window counts and warns of.
+  const source = restart?.chosen ?? starting;
+  const ids = restart?.ids ?? chosenIds(board, starting);
+  const kept = keptTier(board, source);
+  // Every card of a board's one tier is the whole board.
+  const named =
+    restart !== null && !(offered && ids.length === board.order.length) ? source : current;
+  const area = areaName(board, named).kind;
   // Until the screens are here, nothing: the button keeps the focus.
   const view =
     shown === null ? null : (
       <SheetArrival.Provider value={arriving}>
         {screen === "picker" && !resuming && (
           <shown.GamePicker
-            from={area === "board" || area === "pool" ? null : areaTitle(board, current, title)}
+            from={area === "board" || area === "pool" ? null : areaTitle(board, named, title)}
             fromPool={area === "pool"}
-            count={chosenIds(board, current).length}
-            placed={placedChosen(board, starting)}
+            count={ids.length}
+            placed={placedOf(board, ids)}
             keptIn={kept === null ? null : (board.tiers[kept]?.label ?? null)}
             placeInto={
               offered
                 ? {
                     from: firstLetter?.label ?? "",
                     to: letters.tiers.at(-1)?.label ?? "",
-                    on: placing,
+                    on: sorting,
                     onChange: setPlacing,
                   }
                 : null
@@ -603,18 +641,12 @@ export function usePlay(
                     canStartAgain: !savedLost,
                   }
             }
+            startsOver={restart !== null}
             theirs={theirs}
             now={now()}
             onChooseCards={() => setScreen("cards")}
             onResume={() => resume(shown)}
             onPutSaved={() => savedGame !== null && put(shown, savedGame)}
-            onStartOver={() =>
-              savedGame !== null &&
-              begin(shown, savedGame.spec.kind, savedGame.chosen, {
-                members: savedGame.ids,
-                out: sortsOut(savedGame),
-              })
-            }
             onStartAgain={() =>
               savedGame !== null &&
               begin(shown, savedGame.spec.kind, savedGame.chosen, {
@@ -622,16 +654,21 @@ export function usePlay(
               })
             }
             onDiscard={forget}
-            onStart={() => begin(shown, kind, starting, { out: offered && placing })}
+            onStart={() =>
+              restart !== null
+                ? begin(shown, kind, source, { members: restart.ids, out: sortsOut(restart) })
+                : begin(shown, kind, starting, { out: offered && sorting })
+            }
             onCancel={close}
           />
         )}
         {screen === "cards" && (
           <shown.ChooseCards
             board={board}
-            chosen={current}
+            chosen={named}
             onDone={(next) => {
               setChosen(next);
+              setByHand(true);
               setScreen("picker");
             }}
             // Reached from the picker, the arrow goes back to it; Cancel closes the sheet, as on the app.

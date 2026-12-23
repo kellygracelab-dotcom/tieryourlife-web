@@ -1835,7 +1835,7 @@ const de: Translation = {
     savedRound: "{game} · Runde {round} von {rounds} · {asked} von {total}",
     soFar: "Bisher:",
     putNow: "Jetzt in meine Liste übernehmen",
-    startOver: "Von vorn",
+    startOverGame: "Von vorn: {game}",
     newGame: "Oder ein neues Spiel",
     lastDuel: "Letztes Duell",
     duelOfGame: "{game} · Duell {n} von {total}",

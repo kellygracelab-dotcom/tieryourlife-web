@@ -2006,7 +2006,7 @@ const ru: Translation = {
     savedRound: "{game} · раунд {round} из {rounds} · {asked} из {total}",
     soFar: "Сейчас:",
     putNow: "Перенести в мой список сейчас",
-    startOver: "Начать заново",
+    startOverGame: "Начать заново: {game}",
     newGame: "Или новая игра",
     lastDuel: "Последняя дуэль",
     duelOfGame: "{game} · дуэль {n} из {total}",

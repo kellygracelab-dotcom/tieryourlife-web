@@ -1789,7 +1789,7 @@ export const en = {
     savedRound: "{game} · round {round} of {rounds} · {asked} of {total}",
     soFar: "So far:",
     putNow: "Put on my list now",
-    startOver: "Start over",
+    startOverGame: "Start over: {game}",
     newGame: "Or a new game",
     lastDuel: "Last duel",
     duelOfGame: "{game} · duel {n} of {total}",

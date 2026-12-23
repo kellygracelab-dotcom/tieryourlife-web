@@ -56,6 +56,8 @@ interface GamePickerProps {
   onKind: (kind: GameKind) => void;
   /** The game saved for this board; null when none is. */
   saved: SavedOnBoard | null;
+  /** Start would begin the saved game again: the same kind over the same cards. */
+  startsOver?: boolean;
   /** Somebody else's list: the result goes into one's own version. */
   theirs: boolean;
   now: number;
@@ -63,9 +65,7 @@ interface GamePickerProps {
   onResume: () => void;
   /** The saved game's tiers so far onto the board; it is kept. */
   onPutSaved: () => void;
-  /** The saved game's kind over the same cards, from the first duel. */
-  onStartOver: () => void;
-  /** The same for a game that cannot go on: over what is left of its cards. */
+  /** A game that cannot go on, again over what is left of its cards. */
   onStartAgain: () => void;
   onDiscard: () => void;
   onStart: () => void;
@@ -79,8 +79,8 @@ interface GamePickerProps {
  * Choose cards. Under the tiles, always in sight while the four games
  * are all there is, what the game will move,
  * that it is kept, and Start, which says what it starts. A saved game comes
- * first, as the window's main action; Start is then outlined and starts a new
- * one.
+ * first, as the window's main action; Start is then outlined and starts that
+ * one over, or a new one.
  */
 export function GamePicker({
   from,
@@ -92,12 +92,12 @@ export function GamePicker({
   kind,
   onKind,
   saved,
+  startsOver = false,
   theirs,
   now,
   onChooseCards,
   onResume,
   onPutSaved,
-  onStartOver,
   onStartAgain,
   onDiscard,
   onStart,
@@ -111,11 +111,13 @@ export function GamePicker({
       : fill(plural(strings.play.cardsFrom, count), { title: from });
   // A saved game that can go on is the main action; Start then begins a new one.
   const resumable = saved !== null && saved.resume.kind === "ready";
+  const words = !resumable
+    ? strings.play.startGame
+    : startsOver
+      ? strings.play.startOverGame
+      : strings.play.startNew;
   const start = fits
-    ? fill(resumable ? strings.play.startNew : strings.play.startGame, {
-        game: gameName(kind),
-        time: minutesText(kind, count),
-      })
+    ? fill(words, { game: gameName(kind), time: minutesText(kind, count) })
     : strings.play.start;
   const warning = fits ? warningOf({ theirs, placed, count, placeInto }) : null;
   return (
@@ -186,7 +188,6 @@ export function GamePicker({
               now={now}
               onResume={onResume}
               onPut={onPutSaved}
-              onStartOver={onStartOver}
               onStartAgain={onStartAgain}
               onDiscard={onDiscard}
             />
@@ -283,7 +284,7 @@ function warningOf({
 
 /**
  * The saved game: what it is and how far it got, the tiers it gives so far,
- * Continue, and under it Start over and Put on my list now. One whose cards
+ * Continue, and under it Put on my list now. One whose cards
  * left the board only starts again; when a tier of its area is gone, it can
  * only be let go.
  */
@@ -292,7 +293,6 @@ function SavedGame({
   now,
   onResume,
   onPut,
-  onStartOver,
   onStartAgain,
   onDiscard,
 }: {
@@ -300,7 +300,6 @@ function SavedGame({
   now: number;
   onResume: () => void;
   onPut: () => void;
-  onStartOver: () => void;
   onStartAgain: () => void;
   onDiscard: () => void;
 }) {
@@ -343,16 +342,11 @@ function SavedGame({
           </div>
         )}
       </SavedCard>
-      <div className="play-saved__more">
-        <button type="button" className="btn play-outlined" onClick={onStartOver}>
-          <span>{strings.play.startOver}</span>
+      {met && (
+        <button type="button" className="btn play-tonal play-saved__put" onClick={onPut}>
+          <span>{strings.play.putNow}</span>
         </button>
-        {met && (
-          <button type="button" className="btn play-tonal" onClick={onPut}>
-            <span>{strings.play.putNow}</span>
-          </button>
-        )}
-      </div>
+      )}
     </>
   );
 }

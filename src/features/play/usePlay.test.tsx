@@ -643,11 +643,132 @@ describe("Play on a page", () => {
       expect(localGames(store, () => NOW).load("b1")).toEqual(saved);
 
       await userEvent.click(screen.getByRole("button", { name: "Play again" }));
-      await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+      await pickGame(/King of the hill/);
+      await userEvent.click(screen.getByRole("button", { name: "Start over: King of the hill" }));
       // The same game over the same four cards, c4 still not one of them.
       expect(screen.getByRole("dialog", { name: "King of the hill" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Duel 1 of 3" })).toBeInTheDocument();
     });
+  });
+
+  describe("Start with a saved game", () => {
+    const four = ["c0", "c1", "c2", "c3"];
+    const hill = (over: Partial<ReturnType<typeof newGame>> = {}) => ({
+      ...newGame("hill", over.ids ?? four, EVERYTHING, 4, NOW),
+      history: [[0, 1, 0] as const],
+      ...over,
+    });
+    const keptIn = (store: KeyValueStore) => localGames(store, () => NOW).load("b1");
+    const cardsChip = () => document.querySelector(".play-cards")!.textContent;
+
+    it("starts the same game over, or another as a new one over the whole board", async () => {
+      const store = memoryStore();
+      localGames(store, () => NOW).save("b1", hill());
+      render(<Page store={store} cards={cardsOf(5)} />);
+      await userEvent.click(playButton());
+      await pickGame(/King of the hill/);
+      // What it says is what it starts: that game's four cards, not the fifth added since.
+      expect(screen.getByRole("button", { name: "Start over: King of the hill" })).toBeEnabled();
+      expect(cardsChip()).toContain("4 cards");
+      await pickGame(/Bracket/);
+      expect(
+        screen.getByRole("button", { name: "Start new · Bracket · 1\u00a0min" }),
+      ).toBeEnabled();
+      expect(cardsChip()).toContain("5 cards");
+    });
+
+    it("lets the saved game go at once, with Undo, and keeps the new one from its first answer", async () => {
+      const store = memoryStore();
+      const notify = vi.fn<PlayOptions["notify"]>();
+      const saved = hill();
+      localGames(store, () => NOW).save("b1", saved);
+      render(<Page store={store} cards={cardsOf(5)} notify={notify} />);
+      await userEvent.click(playButton());
+      await pickGame(/King of the hill/);
+      await userEvent.click(screen.getByRole("button", { name: "Start over: King of the hill" }));
+      expect(keptIn(store)).toBeNull();
+      const notice = notify.mock.lastCall![0];
+      expect(notice.text).toBe("Saved game discarded");
+      act(() => notice.action!.onClick());
+      expect(keptIn(store)).toEqual(saved);
+
+      await userEvent.click(screen.getByRole("button", { name: "Start over: King of the hill" }));
+      await pickLeft(1);
+      expect(keptIn(store)).toMatchObject({ ids: four, chosen: EVERYTHING });
+      expect(keptIn(store)!.history).toHaveLength(1);
+    });
+
+    it("keeps a game's area and leaves the tiers it named, as Start over always did", async () => {
+      const store = memoryStore();
+      const chosen = { kind: "rows", tiers: ["s"], pool: false, keepTier: false } as const;
+      localGames(store, () => NOW).save(
+        "b1",
+        hill({ ids: ["c0", "c1", "c2"], chosen, into: ["a"], leaveRest: true }),
+      );
+      render(
+        <Page
+          store={store}
+          cards={cardsOf(5)}
+          tiers={[tier("s", ["c0", "c1", "c2"]), tier("a")]}
+        />,
+      );
+      await userEvent.click(playButton());
+      await pickGame(/King of the hill/);
+      expect(screen.getByText("Play will rearrange all 3 cards.")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Start over: King of the hill" }));
+      await pickLeft(1);
+      expect(keptIn(store)).toMatchObject({ ids: ["c0", "c1", "c2"], chosen });
+      expect(keptIn(store)).not.toHaveProperty("into");
+    });
+
+    it("begins a new game of the same kind over other cards chosen by hand", async () => {
+      const store = memoryStore();
+      localGames(store, () => NOW).save("b1", hill());
+      render(<Page store={store} cards={cardsOf(5)} />);
+      await userEvent.click(playButton());
+      await pickGame(/King of the hill/);
+      await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+      await userEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: "Continue" }),
+      );
+      expect(cardsChip()).toContain("5 cards");
+      await userEvent.click(screen.getByRole("button", { name: /^Start new · King of the hill/ }));
+      await pickLeft(1);
+      expect(keptIn(store)!.ids).toHaveLength(5);
+    });
+
+    it("has the old card and Start for a game that cannot go on", async () => {
+      const store = memoryStore();
+      localGames(store, () => NOW).save("b1", hill({ ids: [...four, "gone"] }));
+      render(<Page store={store} cards={cardsOf(5)} />);
+      await userEvent.click(playButton());
+      await pickGame(/King of the hill/);
+      expect(screen.getByRole("button", { name: "Start again" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Start over/ })).toBeNull();
+      expect(screen.getByRole("button", { name: /^Start King of the hill/ })).toHaveClass(
+        "btn--filled",
+      );
+    });
+  });
+
+  it("warns of a new order inside the one tier chosen", async () => {
+    render(
+      <Page
+        store={memoryStore()}
+        cards={cardsOf(5)}
+        tiers={[tier("s", ["c0", "c1", "c2"]), tier("a", ["c3"])]}
+      />,
+    );
+    await userEvent.click(playButton());
+    expect(screen.getByText("Play will rearrange your 4 placed cards.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Everything/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Tier S/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText(inSummary("3 cards from S"))).toBeInTheDocument();
+    expect(screen.getByText(/^Fills S · /)).toBeInTheDocument();
+    expect(screen.getByText("Play will rearrange all 3 cards.")).toBeInTheDocument();
+    expect(screen.getByText("Use Undo to restore your ranking.")).toBeInTheDocument();
   });
 
   it("ends a bracket on its winner and rough tiers", async () => {
@@ -782,6 +903,7 @@ describe("Play on a page", () => {
       render(<Board store={store} add={add} takeBack={vi.fn()} />);
       await userEvent.click(playButton());
       expect(into()).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText("Play will rearrange all 4 cards.")).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: /^Start (?!over|again)/ }));
       await pickLeft(1);
       expect(add).not.toHaveBeenCalled();
@@ -791,6 +913,38 @@ describe("Play on a page", () => {
         pool: false,
         keepTier: true,
       });
+    });
+
+    it("starts a game over as it was, in the one tier or into S–D", async () => {
+      const store = memoryStore();
+      const add = vi.fn();
+      render(<Board store={store} add={add} takeBack={vi.fn()} />);
+      const startOver = () => screen.queryByRole("button", { name: "Start over: Smart" });
+      await userEvent.click(playButton());
+      await userEvent.click(screen.getByRole("button", { name: /^Start Smart/ }));
+      await pickLeft(1);
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+      await userEvent.click(playButton());
+      expect(into()).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText(inSummary("4 cards"))).toBeInTheDocument();
+      expect(startOver()).toBeInTheDocument();
+      // Asked for now, S–D makes it another game.
+      await userEvent.click(into());
+      expect(startOver()).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: /^Start new · Smart/ }));
+      await pickLeft(1);
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+      expect(add).toHaveBeenCalledTimes(1);
+
+      await userEvent.click(playButton());
+      expect(into()).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("Play will rearrange 4 cards into S–D.")).toBeInTheDocument();
+      await userEvent.click(startOver()!);
+      expect(add).toHaveBeenCalledTimes(2);
+      await pickLeft(1);
+      expect(localGames(store, () => NOW).load("b1")!.chosen).toEqual(EVERYTHING);
     });
   });
 });

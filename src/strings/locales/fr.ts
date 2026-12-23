@@ -1902,7 +1902,7 @@ const fr: Translation = {
     savedRound: "{game} · manche {round} sur {rounds} · {asked} sur {total}",
     soFar: "Pour l’instant :",
     putNow: "Mettre dans ma liste maintenant",
-    startOver: "Recommencer",
+    startOverGame: "Recommencer : {game}",
     newGame: "Ou une nouvelle partie",
     lastDuel: "Dernier duel",
     duelOfGame: "{game} · duel {n} sur {total}",

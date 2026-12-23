@@ -2164,7 +2164,7 @@ const ar: Translation = {
     savedRound: "{game} · الجولة {round} من {rounds} · {asked} من {total}",
     soFar: "حتى الآن:",
     putNow: "ضعها في قائمتي الآن",
-    startOver: "البدء من جديد",
+    startOverGame: "البدء من جديد: {game}",
     newGame: "أو لعبة جديدة",
     lastDuel: "المواجهة الأخيرة",
     duelOfGame: "{game} · المواجهة {n} من {total}",

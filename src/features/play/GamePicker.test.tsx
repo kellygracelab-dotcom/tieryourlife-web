@@ -242,7 +242,7 @@ describe("the game picker", () => {
 
 describe("a saved game in the picker", () => {
   it("comes first: what it is, how far, its tiers so far, and the ways on", async () => {
-    const { onResume, onPutSaved, onStartOver } = show({ saved: kept("bracket", 4) });
+    const { onResume, onPutSaved } = show({ saved: kept("bracket", 4) });
     const card = document.querySelector<HTMLElement>(".play-saved")!;
     expect(within(card).getByText("Your game · saved 2 days ago")).toBeInTheDocument();
     // Six cards: three duels, then three left, one duel.
@@ -260,14 +260,21 @@ describe("a saved game in the picker", () => {
     expect(onResume).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Put on my list now" }));
     expect(onPutSaved).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
-    expect(onStartOver).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /^Start over/ })).not.toBeInTheDocument();
 
     // The games under it are the other way to go.
     expect(screen.getByText("Or a new game")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Start new · Losers stay · 9\u00a0min" }),
     ).toHaveClass("btn--outlined");
+  });
+
+  it("starts the saved game over with the button that starts a new one", async () => {
+    const { onStart } = show({ saved: kept("bracket", 4), kind: "bracket", startsOver: true });
+    const start = screen.getByRole("button", { name: "Start over: Bracket" });
+    expect(start).toHaveClass("btn--outlined");
+    await userEvent.click(start);
+    expect(onStart).toHaveBeenCalled();
   });
 
   it("counts only the cards it has met", () => {

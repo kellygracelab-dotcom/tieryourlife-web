@@ -1764,7 +1764,7 @@ const ja: Translation = {
     savedRound: "{game} · ラウンド {round}/{rounds} · {asked}/{total}",
     soFar: "現時点:",
     putNow: "今すぐ自分のリストに反映",
-    startOver: "最初からやり直す",
+    startOverGame: "最初からやり直す: {game}",
     newGame: "または新しいゲーム",
     lastDuel: "最後の対戦",
     duelOfGame: "{game} · 対戦 {n} / {total}",

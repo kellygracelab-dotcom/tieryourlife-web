@@ -1999,7 +1999,7 @@ const uk: Translation = {
     savedRound: "{game} · раунд {round} з {rounds} · {asked} з {total}",
     soFar: "Зараз:",
     putNow: "Перенести в мій список зараз",
-    startOver: "Почати заново",
+    startOverGame: "Почати заново: {game}",
     newGame: "Або нова гра",
     lastDuel: "Остання дуель",
     duelOfGame: "{game} · дуель {n} з {total}",

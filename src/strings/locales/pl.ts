@@ -1982,7 +1982,7 @@ const pl: Translation = {
     savedRound: "{game} · runda {round} z {rounds} · {asked} z {total}",
     soFar: "Na teraz:",
     putNow: "Przenieś na moją listę teraz",
-    startOver: "Zacznij od nowa",
+    startOverGame: "Zacznij od nowa: {game}",
     newGame: "Albo nowa gra",
     lastDuel: "Ostatni pojedynek",
     duelOfGame: "{game} · pojedynek {n} z {total}",
