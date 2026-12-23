@@ -8,9 +8,11 @@ import { MIN_CHOSEN, playable } from "./chosen";
 import type { PlacedOffer } from "./engine";
 import { dashedIds, gameProgress, hasResult, soFar, type Resume, type TileKind } from "./game";
 import { gameName, minutesText, savedLine, savedNote, tileLine } from "./labels";
+import { heldNote } from "./heldNote";
 import { placedLine, PlacedOffers } from "./PlacedOffers";
 import type { PlacedKind } from "./placedSound";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
+import { PutButton } from "./PutButton";
 import type { QuickOffer } from "./quickGame";
 import { QuickIcon, QuickStages } from "./QuickParts";
 import { TierPreview } from "./TierPreview";
@@ -73,6 +75,8 @@ interface GamePickerProps {
   /** Somebody else's list: the result goes into one's own version. */
   theirs: boolean;
   now: number;
+  /** Back from the choice of cards: the focus is on their chip again. */
+  fromCards?: boolean;
   onChooseCards: () => void;
   onResume: () => void;
   /** The saved game's tiers so far onto the board; it is kept. */
@@ -87,8 +91,9 @@ interface GamePickerProps {
 /**
  * "Play" with its four games side by side (Designer's brief of 22.12): each a
  * tile with its time largest, its name and one line, the chosen one outlined
- * and ticked. The cards a game is over are a chip by the title, which opens
- * Choose cards. Under the tiles, always in sight while the four games
+ * and ticked. The cards a game is over are a chip, which opens Choose cards:
+ * by the title, or by "Or a new game", whose cards they are, once something
+ * stands over that line. Under the tiles, always in sight while the four games
  * are all there is, what the game will move,
  * that it is kept, and Start, which says what it starts. A saved game comes
  * first, as the window's main action; Start is then outlined and starts that
@@ -110,6 +115,7 @@ export function GamePicker({
   startsOver = false,
   theirs,
   now,
+  fromCards = false,
   onChooseCards,
   onResume,
   onPutSaved,
@@ -126,20 +132,29 @@ export function GamePicker({
       : fill(plural(strings.play.cardsFrom, count), { title: from });
   // A saved game that can go on is the main action; Start then begins a new one.
   const resumable = saved !== null && saved.resume.kind === "ready";
-  // Over a whole board already placed, the new game is that ranking from the start.
-  const again =
-    placedOffer !== null ? count === placedOffer.placed + placedOffer.fresh : startsOver;
   const second = resumable || placedOffer !== null;
-  const words =
-    second && again
+  const words = !resumable
+    ? strings.play.startGame
+    : startsOver
       ? strings.play.startOverGame
-      : resumable
-        ? strings.play.startNew
-        : strings.play.startGame;
+      : strings.play.startNew;
   const start = fits
     ? fill(words, { game: gameName(kind), time: minutesText(kind, count, quick) })
     : strings.play.start;
   const warning = fits ? warningOf({ theirs, placed, count, placeInto }) : null;
+  // "Or a new game" and the chip of its cards, under what comes before it.
+  const newGame = saved !== null || placedOffer !== null;
+  const chip = (
+    <button
+      type="button"
+      className="play-cards"
+      aria-label={`${cards}, ${strings.play.chooseCards}`}
+      onClick={onChooseCards}
+    >
+      <span>{cards}</span>
+      <Icon name="expand_more" className="play-cards__chevron" />
+    </button>
+  );
   return (
     <PlaySheet
       title={strings.play.play}
@@ -148,17 +163,8 @@ export function GamePicker({
       // More than the four games: where it is too tall, all of it scrolls, the warning and Start after the tiles.
       className={second || placeInto !== null ? "play-sheet--flow" : undefined}
       onClose={onCancel}
-      aside={
-        <button
-          type="button"
-          className="play-cards"
-          aria-label={`${cards}, ${strings.play.chooseCards}`}
-          onClick={onChooseCards}
-        >
-          <span>{cards}</span>
-          <Icon name="expand_more" className="play-cards__chevron" />
-        </button>
-      }
+      focus={fromCards ? ".play-cards" : undefined}
+      aside={newGame ? undefined : chip}
       footer={
         <div className="play-foot">
           {!fits && (
@@ -202,20 +208,23 @@ export function GamePicker({
     >
       <div className="play-choice">
         {saved !== null && (
-          <>
-            <SavedGame
-              saved={saved}
-              now={now}
-              onResume={onResume}
-              onPut={onPutSaved}
-              onStartAgain={onStartAgain}
-              onDiscard={onDiscard}
-            />
-            <p className="play-choice__label">{strings.play.newGame}</p>
-          </>
+          <SavedGame
+            saved={saved}
+            now={now}
+            onResume={onResume}
+            onPut={onPutSaved}
+            onStartAgain={onStartAgain}
+            onDiscard={onDiscard}
+          />
         )}
         {placedOffer !== null && onStartPlaced !== undefined && (
           <PlacedOffers offer={placedOffer} onStart={onStartPlaced} />
+        )}
+        {newGame && (
+          <div className="play-choice__new">
+            <p className="play-choice__label">{strings.play.newGame}</p>
+            {chip}
+          </div>
         )}
         {placeInto !== null && (
           <button
@@ -347,6 +356,7 @@ function SavedGame({
     );
   }
   const { overall } = gameProgress(game);
+  const held = heldNote(game, saved.board);
   const share = overall.total > 0 ? Math.min(1, overall.asked / overall.total) : 0;
   // Only skips so far: no tiers to show, nothing to put anywhere.
   const met = hasResult(game);
@@ -365,7 +375,7 @@ function SavedGame({
           <span style={{ width: `${Math.round(share * 100)}%` }} />
         </span>
         <QuickStages game={game} board={saved.board} />
-        {met && (
+        {met && held === null && (
           <div className="play-saved__tiers">
             <TierPreview rows={rows} board={saved.board} dashed={dashedIds(game)} mini />
             <p className="play-saved__counts">{`${strings.play.soFar} ${counts.join(" · ")}`}</p>
@@ -373,9 +383,9 @@ function SavedGame({
         )}
       </SavedCard>
       {met && (
-        <button type="button" className="btn play-tonal play-saved__put" onClick={onPut}>
-          <span>{strings.play.putNow}</span>
-        </button>
+        <PutButton className="play-tonal play-saved__put" held={held} onPut={onPut}>
+          {strings.play.putNow}
+        </PutButton>
       )}
     </>
   );

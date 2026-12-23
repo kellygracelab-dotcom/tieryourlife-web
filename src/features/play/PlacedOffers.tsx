@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { fill, plural, strings } from "../../strings";
+import { currentLocale, fill, plural, strings } from "../../strings";
 import type { PlacedOffer } from "./engine";
 import { minutesOf } from "./game";
 import type { PlacedKind } from "./placedSound";
@@ -46,39 +46,43 @@ export function PlacedOffers({
     },
   ];
   return (
-    <>
-      <div className="placed-offers">
-        {games.map(({ kind, name, line, duels }, at) => {
-          const time = plural(strings.play.minutes, minutesOf(duels));
-          const start = fill(strings.play.startMinutes, { time });
-          const main = at === 0;
-          return (
-            <div key={kind} className={main ? "placed-offer placed-offer--main" : "placed-offer"}>
-              <span className="placed-offer__text">
-                <span className="placed-offer__name">{name}</span>
-                <span className="placed-offer__line" id={`${id}-${kind}`}>
-                  {line}
-                </span>
+    <div className="placed-offers">
+      {games.map(({ kind, name, line, duels }, at) => {
+        const time = plural(strings.play.minutes, minutesOf(duels));
+        const start = fill(strings.play.startMinutes, { time });
+        const main = at === 0;
+        return (
+          <div key={kind} className={main ? "placed-offer placed-offer--main" : "placed-offer"}>
+            <span className="placed-offer__text">
+              <span className="placed-offer__name">{name}</span>
+              <span className="placed-offer__line" id={`${id}-${kind}`}>
+                {line}
               </span>
-              <button
-                type="button"
-                className={
-                  main
-                    ? "btn btn--filled play-main placed-offer__start"
-                    : "btn play-outlined placed-offer__start"
-                }
-                // Two buttons that say little but a time: each by its game.
-                aria-label={`${name}, ${start}`}
-                aria-describedby={`${id}-${kind}`}
-                onClick={() => onStart(kind)}
-              >
-                <span>{main ? start : time}</span>
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      <p className="play-choice__label">{strings.play.newGame}</p>
-    </>
+            </span>
+            <button
+              type="button"
+              className={
+                main
+                  ? "btn btn--filled play-main placed-offer__start"
+                  : "btn play-outlined placed-offer__start"
+              }
+              // Two buttons that say little but a time: each by its game, whatever it shows.
+              aria-label={`${name}, ${strings.play.start.toLocaleLowerCase(currentLocale())}, ${time}`}
+              aria-describedby={`${id}-${kind}`}
+              onClick={() => onStart(kind)}
+            >
+              {main ? (
+                <span>{start}</span>
+              ) : (
+                <>
+                  <span className="placed-offer__time">{time}</span>
+                  <span className="placed-offer__full">{start}</span>
+                </>
+              )}
+            </button>
+          </div>
+        );
+      })}
+    </div>
   );
 }

@@ -1631,7 +1631,7 @@ describe("ListPage, Play", () => {
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
     await playToTheEnd();
     // No result screen, no Put in Mine, no Refine: the ordinary board of the list.
     expect(screen.queryByRole("heading", { name: "Your result" })).toBeNull();
@@ -1655,7 +1655,7 @@ describe("ListPage, Play", () => {
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
     await playToTheEnd();
     const after = rowsNow();
     // A move by hand after the game.
@@ -1684,7 +1684,7 @@ describe("ListPage, Play", () => {
     ).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
     // The end window says it first; the offer under it waits until it closes (artboard 35).
     const ready = await playToTheWindow();
     expect(
@@ -1702,6 +1702,24 @@ describe("ListPage, Play", () => {
     localStorage.clear();
   });
 
+  it("offers the games over a placed board for one's own version alone, a kept one too", async () => {
+    const offer = () => screen.queryByRole("button", { name: /^Check the tier edges, start, / });
+    const openPlay = async () => {
+      mocks.loadList.mockResolvedValue(twoTiers);
+      openAs({ kind: "guest", uid: "g1" });
+      await screen.findByRole("heading", { level: 1 });
+      await userEvent.click(screen.getByRole("button", { name: "Play" }));
+    };
+    localStorage.clear();
+    await openPlay();
+    expect(offer()).toBeNull();
+    cleanup();
+    saveDraft(localStorageStore, scopeOf(twoTiers), [[1], [0]]);
+    await openPlay();
+    expect(offer()).toBeInTheDocument();
+    localStorage.clear();
+  });
+
   it("undoes the game without opening a sharing offer", async () => {
     localStorage.clear();
     saveDraft(localStorageStore, scopeOf(twoTiers), [[1], []]);
@@ -1710,7 +1728,7 @@ describe("ListPage, Play", () => {
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
     await playToTheEnd();
     expect(
       screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
@@ -1737,7 +1755,7 @@ describe("ListPage, Play", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
     await userEvent.keyboard("{ArrowLeft}");
     await screen.findByRole("heading", { name: "Last duel" });
     await act(() => router.navigate(-1));

@@ -111,6 +111,11 @@ export interface PlayOptions {
   title: string;
   /** Somebody else's list: the picker says the result goes into one's own version. */
   theirs?: boolean;
+  /**
+   * False while the board shown is not one's own yet: the two games over a
+   * placed board are for the person's own placing, not for somebody else's.
+   */
+  offersPlaced?: boolean;
   /** For a board of one tier, and one a game has given the standard ones. */
   standardTiers?: StandardTiers | null;
   /**
@@ -213,6 +218,7 @@ export function usePlay(
   const {
     title,
     theirs = false,
+    offersPlaced = true,
     standardTiers = null,
     onApply,
     notify,
@@ -765,7 +771,7 @@ export function usePlay(
                 : null
             }
             quick={quick}
-            placedOffer={savedGame === null ? shown.offerOf(board) : null}
+            placedOffer={savedGame === null && offersPlaced ? shown.offerOf(board) : null}
             onStartPlaced={(one) => beginPlaced(shown, one)}
             kind={picked}
             onKind={(next) => {
@@ -787,6 +793,7 @@ export function usePlay(
             startsOver={restart !== null}
             theirs={theirs}
             now={now()}
+            fromCards={at.from === "cards"}
             onChooseCards={() => setScreen("cards")}
             onResume={() => resume(shown)}
             onPutSaved={() => savedGame !== null && put(shown, savedGame)}

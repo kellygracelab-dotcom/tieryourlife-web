@@ -52,6 +52,7 @@ interface PageProps {
   notify?: (notice: SnackbarNotice) => void;
   withdraw?: PlayOptions["withdraw"];
   theirs?: boolean;
+  offersPlaced?: boolean;
   share?: PlayOptions["share"];
   standardTiers?: PlayOptions["standardTiers"];
   rankings?: PlayOptions["rankings"];
@@ -66,6 +67,7 @@ function Page({
   notify = () => undefined,
   withdraw,
   theirs,
+  offersPlaced,
   share,
   standardTiers,
   rankings,
@@ -73,6 +75,7 @@ function Page({
   const play = usePlay(boardKey, cards, tiers, store, {
     title: "Films",
     theirs,
+    offersPlaced,
     onApply,
     notify,
     withdraw,
@@ -1109,8 +1112,9 @@ describe("Play on a page", () => {
     const placedTiers = [tier("s", ["c0", "c1"]), tier("a"), tier("b", ["c2", "c3", "c4"])];
     const placedPage = { cards: seven, tiers: placedTiers };
     const place = () =>
-      screen.queryByRole("button", { name: /^Place the .*new cards?, Start · \d+.min$/ });
-    const edges = () => screen.queryByRole("button", { name: /^Check the tier edges, Start · / });
+      screen.queryByRole("button", { name: /^Place the .*new cards?, start, \d+.min$/ });
+    const edges = () =>
+      screen.queryByRole("button", { name: /^Check the tier edges, start, \d+.min$/ });
     /** The duels to the end, with the key given for each. */
     async function answerAll(key = "{ArrowLeft}") {
       while (document.querySelector(".duel__title")?.textContent) {
@@ -1120,7 +1124,7 @@ describe("Play on a page", () => {
       return shownReady();
     }
 
-    it("offers its new cards and its edges first, and a new game as starting over", async () => {
+    it("offers its new cards and its edges first, and a new game under them", async () => {
       render(<Page store={memoryStore()} {...placedPage} />);
       await userEvent.click(playButton());
       expect(screen.getByText("5 cards are placed. 2 new ones wait in Cards left.")).toBeVisible();
@@ -1130,7 +1134,7 @@ describe("Play on a page", () => {
       expect(place()).toHaveAccessibleDescription(/^Up to 2 duels/);
       expect(edges()).not.toHaveClass("play-main");
       expect(screen.getByText("Or a new game")).toBeVisible();
-      const start = screen.getByRole("button", { name: "Start over: Smart" });
+      const start = screen.getByRole("button", { name: /^Start Smart · \d+.min$/ });
       expect(start).toHaveClass("btn--outlined");
       expect(start).toHaveAccessibleDescription(/^Play will rearrange your 5 placed cards/);
     });
@@ -1239,16 +1243,50 @@ describe("Play on a page", () => {
       expect(screen.getByRole("heading", { name: "Last duel" })).toBeInTheDocument();
     });
 
-    it("says part way through the edges how far it got", async () => {
+    it("has nothing to put on the list while every card holds its tier, and says why", async () => {
       render(<Page store={memoryStore()} {...placedPage} />);
       await userEvent.click(playButton());
       await userEvent.click(edges()!);
       await pickLeft(1, "{ArrowRight}");
       await userEvent.keyboard("{Escape}");
-      await userEvent.click(screen.getByRole("button", { name: "Put on my list" }));
+      const put = screen.getByRole("button", { name: "Put on my list" });
+      // Nothing moved yet: the button is there, says why, and does nothing.
+      expect(put).toHaveAttribute("aria-disabled", "true");
+      expect(put).toHaveAccessibleDescription("Every card held its tier");
+      expect(screen.getByRole("button", { name: "Keep playing" })).toHaveFocus();
+      await userEvent.click(put);
+      expect(screen.getByRole("dialog", { name: "Paused" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+
+      await userEvent.click(playButton());
+      expect(screen.getByText("Check the tier edges · 1 of 3")).toBeInTheDocument();
+      expect(screen.queryByText(/^So far:/)).toBeNull();
+      const now = screen.getByRole("button", { name: "Put on my list now" });
+      expect(now).toHaveAttribute("aria-disabled", "true");
+      expect(now).toHaveAccessibleDescription("Every card held its tier");
+    });
+
+    it("puts the edges on the list part way once a card has moved, and says how far it got", async () => {
+      const threeTiers = [
+        tier("s", ["c0", "c1"]),
+        tier("a", ["c2", "c3"]),
+        tier("b", ["c4", "c5", "c6"]),
+      ];
+      const onApply = vi.fn<PlayOptions["onApply"]>();
+      render(<Page store={memoryStore()} cards={seven} tiers={threeTiers} onApply={onApply} />);
+      await userEvent.click(playButton());
+      await userEvent.click(edges()!);
+      // c1 loses to c2 and c3; A's own edge is still to come.
+      await pickLeft(2, "{ArrowRight}");
+      await userEvent.keyboard("{Escape}");
+      const put = screen.getByRole("button", { name: "Put on my list" });
+      expect(put).toHaveFocus();
+      expect(put).not.toHaveAttribute("aria-disabled");
+      await userEvent.click(put);
       expect(
-        within(await shownReady()).getByText("Every card held its tier · duel 1 of 3"),
+        within(await shownReady()).getByText(/^1 card moved one tier down · duel 2 of \d$/),
       ).toBeVisible();
+      expect(onApply.mock.lastCall![0]).toEqual([["c0"], ["c2", "c3", "c1"], ["c4", "c5", "c6"]]);
     });
 
     it("only lets a saved one go once the board lost a card of it, and offers it anew", async () => {
@@ -1265,19 +1303,27 @@ describe("Play on a page", () => {
       expect(place()).toHaveClass("play-main");
     });
 
-    it("is offered on somebody else's list too, over the version shown", async () => {
-      render(<Page store={memoryStore()} {...placedPage} theirs />);
+    it("is offered on somebody else's list once the version shown is one's own", async () => {
+      const { rerender } = render(
+        <Page store={memoryStore()} {...placedPage} theirs offersPlaced={false} />,
+      );
       await userEvent.click(playButton());
+      expect(place() ?? edges()).toBeNull();
+      expect(screen.getByRole("button", { name: /^Start Smart · / })).toHaveClass("btn--filled");
+      rerender(<Page store={memoryStore()} {...placedPage} theirs />);
       expect(place()).toBeInTheDocument();
       expect(screen.getByText("Only your version changes.")).toBeInTheDocument();
     });
 
-    it("starts a game over some of its cards by its time, not as starting over", async () => {
+    it("moves the cards chip to the new game, and gives it the focus back", async () => {
       render(<Page store={memoryStore()} {...placedPage} />);
       await userEvent.click(playButton());
-      await userEvent.click(screen.getByRole("button", { name: /Choose cards$/ }));
+      const chip = () => screen.getByRole("button", { name: /Choose cards$/ });
+      expect(chip().parentElement).toHaveTextContent(/^Or a new game/);
+      await userEvent.click(chip());
       await userEvent.click(screen.getByRole("checkbox", { name: /^Cards left/ }));
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(chip()).toHaveFocus();
       expect(screen.getByRole("button", { name: /^Start Smart · / })).toHaveClass("btn--outlined");
       expect(place()).toBeInTheDocument();
     });

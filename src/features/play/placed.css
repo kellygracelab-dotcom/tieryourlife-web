@@ -51,10 +51,44 @@
   min-height: 44px;
 }
 
-/* On a narrow phone the text would be left a word a line: Start goes under it, in both rows alike. */
+.placed-offer__full {
+  display: none;
+}
+
+/*
+ * On a narrow phone the text would be left a word a line: Start goes under it,
+ * in both rows alike, and there the second says Start too.
+ */
 @media (max-width: 379px) {
   .placed-offer {
     flex-direction: column;
     align-items: stretch;
   }
+
+  .placed-offer__time {
+    display: none;
+  }
+
+  .placed-offer__full {
+    display: inline;
+  }
+}
+
+/* "Or a new game" and the cards it is over; the chip goes under the words where both do not fit. */
+.play-choice__new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0 8px;
+}
+
+.play-choice__new .play-choice__label {
+  padding: 0;
+}
+
+/* Nothing to put on the list yet: still reached and read out, with the reason, but not pressed. */
+.btn[aria-disabled="true"].play-put {
+  opacity: 0.45;
+  pointer-events: none;
 }

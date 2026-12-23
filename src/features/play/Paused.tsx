@@ -2,7 +2,9 @@ import { fill, strings } from "../../strings";
 import type { PlayBoard } from "./board";
 import { dashedIds, gameProgress, soFar, type Game } from "./game";
 import { duelNow } from "./labels";
+import { heldNote } from "./heldNote";
 import { PlaySheet } from "./PlaySheet";
+import { PutButton } from "./PutButton";
 import { TierPreview } from "./TierPreview";
 
 interface PausedProps {
@@ -26,6 +28,7 @@ export function Paused({ game, board, onPut, onKeepPlaying, onLater }: PausedPro
   const { n, total } = duelNow(progress);
   const { ids, rows } = soFar(game, board);
   const dashed = dashedIds(game);
+  const held = heldNote(game, board);
   return (
     <PlaySheet
       title={strings.play.paused}
@@ -34,23 +37,23 @@ export function Paused({ game, board, onPut, onKeepPlaying, onLater }: PausedPro
         { n, total },
       )}
       className="play-paused"
-      focus=".play-paused__put"
+      focus={held === null ? ".play-paused__put" : ".play-paused__keep"}
       onClose={onKeepPlaying}
       actions={
         <>
           <button type="button" className="btn play-outlined" onClick={onLater}>
             <span>{strings.play.continueLater}</span>
           </button>
-          <button type="button" className="btn play-tonal" onClick={onKeepPlaying}>
-            <span>{strings.play.keepPlaying}</span>
-          </button>
           <button
             type="button"
-            className="btn btn--filled play-main play-paused__put"
-            onClick={onPut}
+            className="btn play-tonal play-paused__keep"
+            onClick={onKeepPlaying}
           >
-            <span>{strings.play.putOnMyList}</span>
+            <span>{strings.play.keepPlaying}</span>
           </button>
+          <PutButton className="btn--filled play-main play-paused__put" held={held} onPut={onPut}>
+            {strings.play.putOnMyList}
+          </PutButton>
         </>
       }
       after={<p className="play-kept">{strings.play.pausedNote}</p>}

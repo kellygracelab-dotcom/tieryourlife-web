@@ -74,7 +74,7 @@ const button = (page: Page) => page.locator(".play-button");
 const window = (page: Page) => page.getByRole("dialog", { name: "Play", exact: true });
 const place = (page: Page) => window(page).getByRole("button", { name: /^Place the .*new card/ });
 const edges = (page: Page) =>
-  window(page).getByRole("button", { name: /^Check the tier edges, Start · / });
+  window(page).getByRole("button", { name: /^Check the tier edges, start, / });
 const heading = (page: Page) => page.locator(".duel__title");
 const line = (page: Page) => page.locator(".duel__line");
 const ready = (page: Page) => page.getByRole("dialog", { name: "Your ranking is ready" });
@@ -119,7 +119,8 @@ test("the new cards find their places among the others, and one Undo takes them 
   await expect(window(page)).toContainText("7 cards are placed. 2 new ones wait in Cards left.");
   await expect(window(page)).toContainText("Up to 4 duels · each finds its place");
   await expect(window(page)).toContainText("Up to 6 duels · a card moves only if it keeps losing");
-  await expect(window(page).getByRole("button", { name: "Start over: Smart" })).toBeVisible();
+  await expect(window(page).getByRole("button", { name: /^Start Smart · / })).toBeVisible();
+  await expect(window(page).getByRole("button", { name: /^Start over/ })).toHaveCount(0);
   // The offer is the window's first and main action, reached by the keys.
   await expect(place(page)).toHaveClass(/play-main/);
   await place(page).focus();
@@ -263,6 +264,8 @@ for (const kind of ["place", "edges"] as const) {
   });
 }
 
+const listPlay = (page: Page) => page.getByRole("button", { name: "Play", exact: true });
+
 /** Somebody else's list with two of its cards in no tier. */
 async function openList(page: Page) {
   await mockBackend(page);
@@ -282,7 +285,7 @@ async function openList(page: Page) {
   await page.route("**/lists/stats", (route) => route.fulfill({ status: 204 }));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`/l/${LIST_ID}`);
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await listPlay(page).click();
 }
 
 const row = (page: Page, at: number) =>
@@ -290,15 +293,75 @@ const row = (page: Page, at: number) =>
     .locator(`.board > .tier >> nth=${at} >> .tile`)
     .evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")));
 
-test("on somebody else's list they fill one's own version", async ({ page }) => {
+test("edges that hold so far have nothing to put on the list, and say why", async ({ page }) => {
+  await openBoard(page, boardOf({ ...ROWS, Pool: [] }));
+  await button(page).click();
+  await edges(page).click();
+  const order = "Cabaret Alien Brazil Dune Eraserhead Fargo Gravity";
+  await answer(page, "Alien Brazil Cabaret Dune Eraserhead Fargo Gravity");
+  await page.keyboard.press("Escape");
+  const put = paused(page).getByRole("button", { name: "Put on my list" });
+  await expect(put).toBeDisabled();
+  await expect(put).toHaveAccessibleDescription("Every card held its tier");
+  await expect(paused(page).getByRole("button", { name: "Keep playing" })).toBeFocused();
+  // Reached and read out, but pressing it does nothing.
+  await put.press("Enter");
+  await paused(page).getByRole("button", { name: "Continue later" }).click();
+  await button(page).click();
+  await expect(window(page).locator(".play-saved")).not.toContainText("So far");
+  const now = window(page).getByRole("button", { name: "Put on my list now" });
+  await expect(now).toBeDisabled();
+  await expect(now).toHaveAccessibleDescription("Every card held its tier");
+  await window(page).getByRole("button", { name: "Continue" }).click();
+  await toTheEnd(page, order);
+  await expect(ready(page)).toBeVisible();
+});
+
+test("the cards chip stands by “Or a new game”, between the offers and the games", async ({
+  page,
+}) => {
+  await openBoard(page);
+  await button(page).click();
+  const chip = window(page).locator(".play-choice__new .play-cards");
+  await expect(chip).toHaveText(/All 9 cards/);
+  await expect(window(page).locator(".play-cards")).toHaveCount(1);
+  // WebKit's Tab leaves buttons out, so the order is the document's.
+  const order = await window(page)
+    .locator("button:visible, input")
+    .evaluateAll((all) =>
+      all.map((one) => (one instanceof HTMLInputElement ? "tile" : one.className)),
+    );
+  expect(order.slice(0, 4)).toEqual([
+    expect.stringContaining("placed-offer__start"),
+    expect.stringContaining("placed-offer__start"),
+    "play-cards",
+    "tile",
+  ]);
+  await chip.click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(chip).toBeFocused();
+});
+
+test("on somebody else's list they come once one's own version is begun, and fill it", async ({
+  page,
+}) => {
   const order = "Heat Alien Brazil Cabaret Dune Eraserhead Fargo Gravity Ikiru";
   await openList(page);
+  // The author's placing is not one's own to go on from.
+  await expect(window(page)).toContainText("Pick your favourite in each pair.");
+  await expect(page.locator(".placed-offer")).toHaveCount(0);
+  await window(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(window(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Eraserhead", exact: true }).click();
+  await page.keyboard.press("1");
+  await expect.poll(() => row(page, 0)).toEqual(["Alien", "Brazil", "Eraserhead"]);
+  await listPlay(page).click();
   await expect(window(page)).toContainText("Only your version changes.");
   await place(page).click();
   await answer(page, order);
   await page.keyboard.press("Escape");
   await paused(page).getByRole("button", { name: "Continue later" }).click();
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await listPlay(page).click();
   await expect(window(page).locator(".play-saved__line")).toHaveText(
     "Place the 2 new cards · 1 of 2",
   );
@@ -306,10 +369,10 @@ test("on somebody else's list they fill one's own version", async ({ page }) => 
   await toTheEnd(page, order);
   await expect(ready(page)).toContainText("2 cards placed from 2 duels");
   await ready(page).getByRole("button", { name: "See my list" }).click();
-  expect(await row(page, 0)).toEqual(["Alien", "Heat", "Brazil"]);
+  expect(await row(page, 0)).toEqual(["Alien", "Brazil", "Heat", "Eraserhead"]);
   expect((await row(page, 1)).at(-1)).toBe("Ikiru");
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
-  await expect.poll(() => row(page, 0)).toEqual(["Alien", "Brazil"]);
+  await expect.poll(() => row(page, 0)).toEqual(["Alien", "Brazil", "Eraserhead"]);
 });
 
 test("one begun over somebody else's list on the phone goes on here", async ({ page }) => {
@@ -357,7 +420,7 @@ for (const { locale, width, height } of [
       await expect(offers).toHaveCount(2);
       const main = page.locator(".placed-offer__start").first();
       await expect(main).toBeInViewport({ ratio: 1 });
-      for (const one of await page.locator(".placed-offer, .placed-offer *").all()) {
+      for (const one of await page.locator(".placed-offer, .placed-offer *:visible").all()) {
         const spill = await one.evaluate((el) => {
           const box = el.getBoundingClientRect();
           const sheet = el.closest(".play-sheet")!.getBoundingClientRect();
@@ -368,6 +431,18 @@ for (const { locale, width, height } of [
         });
         expect(spill).toEqual({ out: false, cut: false });
       }
+      // Under the text both say Start; beside it the second keeps to its time.
+      const stacked = width < 380;
+      const second = page.locator(".placed-offer__start").nth(1);
+      await expect(second.locator(".placed-offer__full")).toBeVisible({ visible: stacked });
+      await expect(second.locator(".placed-offer__time")).toBeVisible({ visible: !stacked });
+      const chip = page.locator(".play-choice__new .play-cards");
+      const inside = await chip.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const row = el.parentElement!.getBoundingClientRect();
+        return box.left >= row.left - 0.5 && box.right <= row.right + 0.5;
+      });
+      expect(inside).toBe(true);
       const heights = await page
         .locator(".placed-offer__start")
         .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height));
