@@ -413,6 +413,8 @@ describe("the shared examples of a game in a board's fingerprint", () => {
       const read = parseBoard({ uid: "u", tiers: [{ uid: "pool", isPool: true }], play: game })!;
       expect(JSON.stringify(read.play ?? read.otherPlay)).toBe(JSON.stringify(game));
       const { play, otherPlay } = read;
+      // Kept whole, as the site before Quick sort's screens keeps it, it stands for the same.
+      if (play !== null) expect(canonicalOtherPlay({ ...play })).toBe(canonical);
       expect(play === null ? canonicalOtherPlay(otherPlay!) : canonicalPlay(play)).toBe(canonical);
       const whole = board({ ...shared, play, ...(otherPlay === undefined ? {} : { otherPlay }) });
       expect(fingerprintText(whole)).toBe(boardText);
@@ -443,6 +445,13 @@ describe("laterGame", () => {
     expect(laterGame(quick([0, -1], 0), quick([0, -1, 1], 0))).toBe("there");
     expect(laterGame(quick([0, 0, 1], 2), quick([0, 0, 1], 1))).toBe("here");
     expect(laterGame(quick([0], 0), quick([1], 0))).toBe("there");
+    // Played here or kept whole, counted alike.
+    const played = (sorted: number[]) => {
+      const { otherPlay, ...rest } = quick(sorted, 0);
+      return { ...rest, play: otherPlay } as unknown as Board;
+    };
+    expect(laterGame(played([0, 1]), quick([0], 0))).toBe("here");
+    expect(laterGame(played([0]), quick([0, 1], 0))).toBe("there");
   });
 
   const playing = (startedAt: number, answered: number): Board =>
