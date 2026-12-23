@@ -14,6 +14,7 @@ import {
   startedText,
   tileLine,
 } from "./labels";
+import { newQuickGame, sortInto } from "./quickGame";
 import { fittedSize } from "./useFitText";
 
 const cards = (n: number) => Array.from({ length: n }, (_, card) => `c${card}`);
@@ -57,6 +58,22 @@ describe("the words of a game", () => {
     expect(secondLine(after(bracket25, 8))).toBe("Bracket");
     expect(duelTitle(after(bracket25, 23))).toBe("Final");
     expect(secondLine(after(bracket25, 23))).toBe("Bracket · duel 24 of 24");
+  });
+
+  it("names Quick sort by its first tier, counts its cards, then its duels inside that tier", () => {
+    let game: Game = newQuickGame(cards(50), EVERYTHING, ["s", "a"], 1, 0);
+    expect(gameName("quick")).toBe("Quick sort");
+    expect(tileLine("quick", 50, null, { tiers: 2, first: "Must see" })).toBe(
+      "One tap a card: its tier. Then Smart inside Must see.",
+    );
+    expect(savedLine(game)).toBe("Quick sort · 0 of 50");
+    for (let i = 0; i < 50; i++) {
+      expect(savedLine(game)).toBe(`Quick sort · ${i} of 50`);
+      game = sortInto(game, i < 4 ? 0 : 1);
+    }
+    expect(duelTitle(game)).toMatch(/^Duel 1 of \d$/);
+    expect(secondLine(game, "S")).toBe("Quick sort · Duels inside S");
+    expect(savedLine(game)).toMatch(/^Quick sort · 0 of \d$/);
   });
 
   it("says losers stay's round beside its name", () => {

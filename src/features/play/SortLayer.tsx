@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import { cardLabel, isNamed } from "../../lib/cardText";
@@ -27,7 +26,7 @@ import { fittedSize } from "./useFitText";
 import "./play.css";
 import "./sort.css";
 
-/** A second press of a mouse or a finger this soon is a bounce, not an answer for the next card. */
+/** A second press of the same button by a mouse or a finger this soon is a bounce, not an answer for the next card. */
 export const BOUNCE_MS = 150;
 
 interface SortLayerProps {
@@ -83,7 +82,7 @@ export function SortLayer({
   // The tier the last card went into, whose count moves; an Undo has none.
   const [hit, setHit] = useState<number | null>(null);
 
-  const answeredAt = useRef(0);
+  const pressed = useRef<{ answer: number | "skip"; at: number } | null>(null);
   const act = (answer: number | "skip" | "undo", bounces = false) => {
     if (answer === "undo") {
       if (!canUndo(game)) return;
@@ -93,22 +92,32 @@ export function SortLayer({
     }
     if (place === null || (typeof answer === "number" && answer >= tiers.length)) return;
     const now = performance.now();
-    if (bounces && now - answeredAt.current < BOUNCE_MS) return;
-    answeredAt.current = now;
+    const before = pressed.current;
+    if (bounces && before?.answer === answer && now - before.at < BOUNCE_MS) return;
+    pressed.current = { answer, at: now };
     setHit(answer === "skip" ? null : answer);
     onChange(answer === "skip" ? skipCard(game) : sortInto(game, answer));
   };
 
+  /** ← and → go from tier to tier, as they are drawn; onto the first from anywhere else. */
+  const along = (key: string) => {
+    const buttons = [...(row.current?.querySelectorAll("button") ?? [])];
+    const from = buttons.findIndex((button) => button === document.activeElement);
+    const rtl = row.current !== null && getComputedStyle(row.current).direction === "rtl";
+    const step = (key === "ArrowLeft") === rtl ? 1 : -1;
+    buttons[from === -1 ? 0 : from + step]?.focus();
+  };
+
   // The key listener is added once; it reaches the latest game through here.
-  const latest = useRef({ act, tiers, held: paused });
+  const latest = useRef({ act, along, tiers, held: paused });
   useEffect(() => {
-    latest.current = { act, tiers, held: paused };
+    latest.current = { act, along, tiers, held: paused };
   });
   useEffect(() => {
     // Caught on the way down, before the board's own keys hear it, as the
     // duels do. Escape and Tab go on to useModal; a key held down counts once.
     const onKey = (event: KeyboardEvent) => {
-      const { act: answer, tiers: into, held } = latest.current;
+      const { act: answer, along: move, tiers: into, held } = latest.current;
       if (event.key === "Escape" || event.key === "Tab" || held) return;
       event.stopPropagation();
       if (undoChord(event)) {
@@ -118,6 +127,11 @@ export function SortLayer({
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        move(event.key);
+        return;
+      }
       const tier = tierOfKey(event, into);
       const said = tier ?? (event.key === "ArrowDown" ? "skip" : undoKey(event) ? "undo" : null);
       if (said === null) return;
@@ -132,17 +146,6 @@ export function SortLayer({
   useEffect(() => {
     if (!paused && !box.current?.contains(document.activeElement)) stage.current?.focus();
   }, [game, paused]);
-
-  /** ← and → go from tier to tier, as they are drawn. */
-  const onArrows = (event: ReactKeyboardEvent) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const buttons = [...(row.current?.querySelectorAll("button") ?? [])];
-    const at = buttons.findIndex((button) => button === document.activeElement);
-    if (at === -1) return;
-    event.preventDefault();
-    const back = getComputedStyle(event.currentTarget).direction === "rtl" ? 1 : -1;
-    buttons[at + (event.key === "ArrowLeft" ? back : -back)]?.focus();
-  };
 
   const { n, total } = duelNow(progress);
   const title = fill(strings.play.cardOf, { n, total });
@@ -181,7 +184,6 @@ export function SortLayer({
       <div
         // Keyed by its turn: each card comes in anew, and one undone back to does too.
         key={progress.asked}
-        id={`${id}-card`}
         className={`duel-card sort-card${card.imageUrl === null ? " duel-card--text" : ""}`}
         role="img"
         aria-label={name}
@@ -204,7 +206,6 @@ export function SortLayer({
         className="sort__tiers"
         role="group"
         aria-label={strings.play.stageSort}
-        onKeyDown={onArrows}
         style={{ "--sort-tiers": tiers.length } as CSSProperties}
       >
         {tiers.map((tier, at) => (
@@ -255,7 +256,7 @@ export function SortLayer({
         />
       </div>
       <p className="play-hidden" aria-live="polite">
-        {`${title}. ${name}`}
+        {title}. <span id={`${id}-card`}>{name}</span>
       </p>
       {sideways ? (
         <div className="duel__side">

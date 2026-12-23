@@ -28,17 +28,18 @@ const smart = {
   leaveRest: true,
 };
 
-const quick = {
-  kind: "quick",
+/** The new cards into a placed board: a kind this site has no screen for. */
+const foreign = {
+  kind: "place",
   count: 5,
   seed: 7,
   refine: false,
   ids: ["c0", "c2", "c3", "c4", "c5"],
   history: [],
-  sorted: [0, -1, 2],
   round: 0,
   startedAt,
   tiers: 3,
+  groups: [1, 0, 0],
   into: ["t-s", "t-a", "t-b"],
 };
 
@@ -199,13 +200,13 @@ test("a game that names its tiers is played on: its cards in them, the rest in C
 test("a game of a kind the site cannot play goes back to the account as it came with an edit", async ({
   page,
 }) => {
-  const account = await signIn(page, { boards: withGame(quick) });
+  const account = await signIn(page, { boards: withGame(foreign) });
   await openBoard(page);
   await renameTo(page, `${TITLE}, edited`);
   await expect
     .poll(() => account.boards.get(UID)?.title, { timeout: 15_000 })
     .toBe(`${TITLE}, edited`);
-  expect(JSON.stringify(keptPlay(account))).toBe(JSON.stringify(quick));
+  expect(JSON.stringify(keptPlay(account))).toBe(JSON.stringify(foreign));
   // Nothing to resume here, and Play is as ever.
   await play(page).click();
   await expect(page.getByRole("button", { name: /^Start/ })).toBeVisible();
@@ -255,10 +256,10 @@ test("somebody else's list with a game the site cannot play is opened and moved 
   page,
 }) => {
   const kept = {
-    ...quick,
+    ...foreign,
     count: 3,
     ids: ["0", "1", "2"],
-    sorted: [0, -1],
+    groups: [1, 0],
     tiers: 2,
     into: ["0", "1"],
   };
