@@ -33,13 +33,26 @@ const withKeys = (): boolean =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
+/** What a tip's place depends on: a window opened over it takes it away, as its own attribute going does. */
+const WATCHED = ["data-tip", "aria-modal"];
+
+/**
+ * Whether tips wait for now: something on the page keeps its room clear of
+ * them (`data-tip-hold`: the answers a name is looked for in, whose last line
+ * says what Enter does), or a window lies over this place, the phone's Add
+ * cards with no card or tier in it (QA, 23.12).
+ */
+const held = (at: HTMLElement): boolean =>
+  document.querySelector("[data-tip-hold]") !== null ||
+  [...document.querySelectorAll("[aria-modal='true']")].some((window) => !window.contains(at));
+
 /** The first tip a page offers that is still wanted, in the tips' order. */
 function offered(): { id: TipId; at: HTMLElement } | null {
   for (const id of TIP_IDS) {
     const at = placeOf(id);
     // A place hidden from sight (the other half of a list, a closed panel) offers nothing.
     const seen = at !== null && (typeof at.checkVisibility !== "function" || at.checkVisibility());
-    if (at !== null && seen && tipWanted(id)) return { id, at };
+    if (at !== null && seen && tipWanted(id) && !held(at)) return { id, at };
   }
   return null;
 }
@@ -76,13 +89,14 @@ export function Tips() {
     if (shown !== null) {
       // Gone with its element, or with the word that offered it.
       const watch = new MutationObserver(() => {
-        if (!shown.at.isConnected || shown.at.dataset.tip !== shown.id) setShown(null);
+        if (!shown.at.isConnected || shown.at.dataset.tip !== shown.id || held(shown.at))
+          setShown(null);
       });
       watch.observe(document.body, {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ["data-tip"],
+        attributeFilter: WATCHED,
       });
       return () => watch.disconnect();
     }
@@ -92,7 +106,7 @@ export function Tips() {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["data-tip"],
+      attributeFilter: WATCHED,
     });
     const stop = subscribeToTips(look);
     return () => {

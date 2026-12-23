@@ -178,3 +178,53 @@ test("Paste a list: the names go to the backend together, judged there", async (
   expect(batches).toEqual([["Liverpool", "Arsenal", "PSG", "Real Madrid"]]);
   expect(singles).toBe(0);
 });
+
+const FILMS = [
+  "The Godfather",
+  "Alien",
+  "Heat",
+  "Jaws",
+  "Amélie",
+  "Parasite",
+  "Fargo",
+  "Rocky",
+  "Up",
+  "Coco",
+  "Her",
+  "Tár",
+  "Ran",
+  "Dune",
+];
+
+test("Paste a list on a phone: the window's top button adds the names and closes", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "The window of a phone's Add cards.");
+  await pasteBox(page, true);
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/lists/pictures")) asked++;
+  });
+  const sheet = page.locator(".add-sheet");
+  const top = sheet.locator(".add-sheet__done");
+  const names = page.getByRole("textbox", { name: "Paste a list" });
+  await expect(top).toHaveText("Done");
+
+  // A blank line is no name, and the one said twice is one card.
+  await names.fill([...FILMS, "", "heat"].join("\n"));
+  await expect(top).toHaveText("Add 14 cards");
+  await expect(page.getByRole("button", { name: "Find pictures for 14 names" })).toBeEnabled();
+  await names.fill("Alien");
+  await expect(top).toHaveText("Add 1 card");
+  await names.fill("");
+  await expect(top).toHaveText("Done");
+
+  await names.fill([...FILMS, "", "heat"].join("\n"));
+  await top.tap();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText(/0 of 14 placed/)).toBeVisible();
+  for (const name of FILMS)
+    await expect(page.getByRole("button", { name, exact: true })).toBeAttached();
+  expect(asked).toBe(0);
+});

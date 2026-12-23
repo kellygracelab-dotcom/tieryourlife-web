@@ -101,6 +101,35 @@ describe("the newcomer's tips", () => {
     vi.unstubAllGlobals();
   });
 
+  it("waits while something keeps its room clear, or a window lies over its place, and goes when one comes", async () => {
+    page([{ tip: "place" }]);
+    const answers = document.createElement("div");
+    answers.dataset.tipHold = "";
+    document.body.append(answers);
+    await wait();
+    expect(screen.queryByRole("status")).toBeNull();
+    // Not spent while it waited.
+    expect(tipWanted("place")).toBe(true);
+
+    // The phone's Add cards over the page: kept in it closed, a dialog only while open.
+    const sheet = document.createElement("div");
+    document.body.append(sheet);
+    sheet.setAttribute("aria-modal", "true");
+    answers.remove();
+    await wait();
+    expect(screen.queryByRole("status")).toBeNull();
+
+    sheet.removeAttribute("aria-modal");
+    await wait();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    await act(async () => {
+      sheet.setAttribute("aria-modal", "true");
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+    sheet.remove();
+  });
+
   it("offers Play for a ranking of one's own where every card is already placed", async () => {
     // Someone's ranked list has nothing left to place by hand (Designer, 360-430, 26.11).
     page([{ tip: "play", n: 219, ranked: true }]);

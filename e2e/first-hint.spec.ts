@@ -105,17 +105,21 @@ test("a tier's number key places it, and does not while a name is typed", async 
   test.skip(hasTouch, "the keys are a computer's");
   await openUnranked(page);
   await expect(page.locator(".tip")).toContainText("press 1–2");
+  await expect(card(page, "Ex Machina")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("2");
+  await expect(inTier(page, "A", "Ex Machina")).toBeVisible();
+
+  await page.evaluate(() => localStorage.clear());
+  await openUnranked(page);
   // Reached without a press, which would close the tip.
   const field = page.getByRole("textbox", { name: "Add a card" });
   await field.focus();
   await page.keyboard.press("2");
   await expect(field).toHaveValue("2");
   await expect(inTier(page, "A", "Ex Machina")).toHaveCount(0);
-  await field.fill("");
-  await field.blur();
-  await expect(card(page, "Ex Machina")).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("2");
-  await expect(inTier(page, "A", "Ex Machina")).toBeVisible();
+  // The tip gives way to the answers, and the card goes with it.
+  await expect(page.locator(".tip")).toHaveCount(0);
+  await expect(card(page, "Ex Machina")).toHaveAttribute("aria-pressed", "false");
 });
 
 for (const away of ["Got it", "No more tips"]) {

@@ -401,9 +401,9 @@ const ru: Translation = {
       book: "Книга",
       animal: "Животное",
     },
-    addAsName: "Добавить «{name}» карточкой",
-    pickHint:
-      "Нажмите на результат, чтобы добавить его. Enter добавит «{name}» карточкой только с названием.",
+    addAsName: "Добавить «{name}» текстом",
+    enterAdds: "Enter добавит: {what}",
+    enterAddsText: "Enter добавит «{name}» текстом",
     add: "Добавить",
     firstTitle: "Добавьте первые карточки",
     firstCaption: "Ищите фильмы, игры, аниме, музыку — картинка придёт с названием.",

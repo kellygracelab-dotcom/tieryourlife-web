@@ -18,6 +18,7 @@ import {
   type LinkFailure,
 } from "../../lib/linkPictures";
 import { isSearchLimit, searchLimitOf } from "../../lib/searchLimit";
+import { plainName } from "./plainName";
 
 /** A name somebody pasted, and what they put in brackets after it, if anything. */
 export interface Wanted {
@@ -184,16 +185,6 @@ const best = <T extends CatalogueItem>(cards: readonly T[]): T | null =>
  */
 export const looseIn = (category: string | null): boolean =>
   category !== null && preferredFor(category) === null;
-
-/** A name as it is compared: no case, no accents, no punctuation, "&" as "and". */
-export const plainName = (name: string): string =>
-  name
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
 
 /**
  * The catalogue's card for a pasted name, or none. A card of that name is

@@ -1,3 +1,4 @@
+import type { FoundPicture } from "../api/pictures";
 import { MAX_BOARD_ITEMS } from "../api/boards";
 import { privatePicturePath } from "./privatePictureRef";
 
@@ -64,4 +65,12 @@ export function pickedPicture(url: string | null | undefined, owner: string | nu
   const path = privatePicturePath(url);
   if (path && (!owner || !path.startsWith("users/" + owner + "/pictures/"))) return undefined;
   return previews.get(url);
+}
+
+/** The picture a tile shows goes on the card with it, so the card does not wait for its own. */
+export function rememberTile(found: FoundPicture, tile: HTMLElement): void {
+  const image = tile.querySelector("img");
+  if (image === null) return;
+  const shown = found.source === "web" ? (found.thumbUrl ?? found.imageUrl) : found.imageUrl;
+  rememberPickedPicture(shown, image);
 }

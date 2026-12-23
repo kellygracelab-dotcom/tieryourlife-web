@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { namesOnList, useNamesWait } from "../editor/useEnteredNames";
 import type { Board } from "./model";
 import { MAX_HISTORY } from "../tierboard/model";
 
@@ -29,6 +30,8 @@ export function useCommunityTrial(
   start: () => Trial | null,
   keep: (trial: Trial) => void,
 ) {
+  // Names entered in Add cards wait for their finds as long as the visit lasts.
+  useNamesWait(namesOnList(source.takenFrom ?? source.uid));
   const [trial, render] = useState<Trial>(() => start() ?? UNTOUCHED);
   const latest = useRef(trial);
   const update = (next: Trial) => {

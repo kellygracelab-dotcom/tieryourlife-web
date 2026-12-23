@@ -53,7 +53,11 @@ test("new catalogue, pasted and named cards lead a nonempty pool and survive reo
   await page.getByRole("button", { name: "Paste a list of names" }).click();
   await page.getByRole("textbox", { name: "Paste a list" }).fill("X\nY");
   await page.getByRole("button", { name: "Find pictures for 2 names" }).click();
-  await page.getByRole("button", { name: "Add 2 cards" }).click();
+  // The check's own Add: on a phone the window's top button says the same, and closes the window.
+  await page
+    .getByRole("region", { name: "Check the pictures" })
+    .getByRole("button", { name: "Add 2 cards" })
+    .click();
   await expect.poll(read).toEqual(["X", "Y", "New photo", "A", "B"]);
   await field.fill("Z");
   await field.press("Enter");

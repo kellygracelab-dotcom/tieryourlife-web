@@ -366,9 +366,9 @@ const ja: Translation = {
       book: "本",
       animal: "動物",
     },
-    addAsName: "「{name}」をカードとして追加",
-    pickHint:
-      "結果をクリックして追加します。Enter で「{name}」を名前だけのカードとして追加します。",
+    addAsName: "「{name}」をテキストとして追加",
+    enterAdds: "Enter で追加：{what}",
+    enterAddsText: "Enter で「{name}」をテキストとして追加",
     add: "追加",
     firstTitle: "最初のカードを追加",
     firstCaption: "映画、ゲーム、アニメ、音楽を検索 — 名前と一緒に画像も入ります。",
