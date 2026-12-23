@@ -7,10 +7,15 @@ import { expect, type Page } from "@playwright/test";
  * has woken up is lost, so it is repeated until the version reads as one's own.
  */
 export async function startFromScratch(page: Page): Promise<void> {
-  const version = page.locator(".list-head__version");
+  // One's own version once the version tabs stand under the buttons (Coordinator 22.12, Codex 4).
+  const version = page.getByRole("tablist");
   await expect(async () => {
     await page.getByLabel("More about this list").click();
-    await page.getByRole("button", { name: "Start from scratch" }).click({ timeout: 1_000 });
+    // The menu's line: the board's bar may hold a Start from scratch of its own in Undo's place.
+    await page
+      .locator(".menu__list")
+      .getByRole("button", { name: "Start from scratch" })
+      .click({ timeout: 1_000 });
     await expect(version).toBeVisible({ timeout: 1_000 });
   }).toPass();
 }

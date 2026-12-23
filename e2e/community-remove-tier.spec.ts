@@ -87,7 +87,7 @@ for (const viewer of ["guest", "account"]) {
       expect(after).toHaveLength(1);
       if (existing) expect(after).toEqual(before);
       await page.goto(source);
-      await page.getByRole("button", { name: /^see /i }).click();
+      await page.getByRole("tab", { name: "Author’s ranking" }).click();
       await expect(page.locator(".tier__label")).toHaveText(["S", "A"]);
       await expect(page.locator(".tier").first().locator(".tile")).toHaveText(/Ex Machina/);
     });
@@ -113,7 +113,7 @@ test("CT-004 a refused write never announces a removal or leaves the public list
   await expect(page).toHaveURL(`/l/${list.id}`);
   await expect(page.getByText(/Tier S removed/)).toBeVisible();
   await page.locator(".list-head__save").evaluate((button: HTMLElement) => button.click());
-  await expect(page.getByText("Your version · not saved")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeVisible();
   await expect(page.locator(".tier__label")).toHaveText(["A"]);
   await page.reload();
   await expect(page.locator(".tier__label")).toHaveText(["S", "A"]);

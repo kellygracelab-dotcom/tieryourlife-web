@@ -449,14 +449,14 @@ test("saves somebody's list to my boards with one button, and only once", async 
     await page.locator(".list-head__save").click();
   } else {
     await page.getByLabel("More about this list").click();
-    await page.getByRole("button", { name: "Save author’s list" }).click();
+    await page.getByRole("button", { name: "Save a copy" }).click();
   }
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Saved to your lists.")).toBeVisible();
 
   // Saved, the button opens the copy: the author's arrangement, the list's name, a board of mine.
   // On a phone it is a line of the ⋮ menu, which closed with the save.
-  const saved = page.getByRole("button", { name: "Saved", exact: true }).first();
+  const saved = page.getByRole("button", { name: /^Open saved copy/ }).first();
   if (!(await saved.isVisible())) await page.getByLabel("More about this list").click();
   await saved.click();
   await expect(page).toHaveURL(/\/b\//);

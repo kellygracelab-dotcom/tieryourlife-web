@@ -138,8 +138,11 @@ test("a laptop shows somebody else's cards four to a row in a column with no scr
   expect(await items.evaluate((list) => getComputedStyle(list).overflowY)).toBe("visible");
   const count = (await pool.locator(".pool__title").boundingBox())!;
   expect(count.height).toBeLessThan(30);
+  // One's unsaved version: Save is the filled button and Play steps back to outlined, as in the app.
   const play = page.locator(".list-head").getByRole("button", { name: "Play", exact: true });
-  expect(await play.evaluate((button) => getComputedStyle(button).backgroundColor)).not.toBe(
+  await expect(play).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.locator(".list-head__save")).not.toHaveCSS(
+    "background-color",
     "rgba(0, 0, 0, 0)",
   );
 });

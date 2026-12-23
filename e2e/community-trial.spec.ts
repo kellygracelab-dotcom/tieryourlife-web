@@ -68,7 +68,7 @@ for (const complete of [false, true]) {
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "#6B4E9E" }).click();
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Your version · not saved")).toBeAttached();
+    await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeAttached();
     await expect(row).toHaveCSS("--band-light", "#6B4E9E");
     await page.screenshot({ path: info.outputPath("after.png") });
     const frames = await watch.evaluate((w) => {
@@ -92,7 +92,7 @@ for (const complete of [false, true]) {
       ),
     ).toEqual(before.boards);
     await page.keyboard.press("Control+z");
-    await expect(page.getByText("Your version · not saved")).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toHaveCount(0);
     await expect(row).toHaveCSS("--band-light", list.tiers[0]!.colorLight);
     expect(writes).toEqual([]);
   });

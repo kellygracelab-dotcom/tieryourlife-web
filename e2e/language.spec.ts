@@ -166,8 +166,12 @@ for (const { browser, lang, dir, scratch, left, heading, placed, about } of SPOK
           .locator(".list-head summary.list-head__more, .list-head details.menu > summary")
           .first()
           .click();
-        await page.getByRole("button", { name: scratch, exact: true }).click({ timeout: 1_000 });
-        await expect(page.locator(".list-head__version")).toBeVisible({ timeout: 1_000 });
+        // The menu's line: the board's bar has one of its own in Undo's place.
+        await page
+          .locator(".menu__list")
+          .getByRole("button", { name: scratch, exact: true })
+          .click({ timeout: 1_000 });
+        await expect(page.getByRole("tablist")).toBeVisible({ timeout: 1_000 });
       }).toPass();
       const narrow = page.viewportSize()!.width < 840;
       await expect(page.getByRole("heading", { level: 2 })).toHaveText(
