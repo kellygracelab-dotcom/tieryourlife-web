@@ -1,9 +1,18 @@
 import type { CoverFocus } from "../lib/coverFocus";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { isTmdbPicture, type EditorCredit } from "../api/pictureAttribution";
 import type { SectionProposal, SectionStats } from "../api/sections";
 import { isSectionId, type PublishedList } from "../api/types";
+import { PageOpening } from "../app/PageOpening";
 import { usePageTitle } from "../app/pageTitle";
 import { RankingBoard } from "../features/tierboard/RankingBoard";
 import { BoardFrameContext } from "../features/tierboard/boardFrame";
@@ -132,6 +141,7 @@ import {
 } from "../lib/pictures";
 import { keepLinkedPicture, LinkRefused, linkRefusalOf } from "../lib/linkPictures";
 import { useSession } from "../app/session";
+import { wasSignedIn } from "../lib/signedInHint";
 import { type KeyValueStore, memoryStore, sessionStorageStore } from "../lib/storage";
 import { HOUSE_PANE_PATH, HouseBar, type HouseSending } from "../features/admin/HouseBar";
 import {
@@ -343,6 +353,44 @@ const sitePublishing: PublishingDeps = {
 };
 
 /**
+ * How long a board not here is waited for at most. Every request of the run
+ * gives up on its own after 20 s, but a run also waits for its turn behind
+ * another tab's (oneTab.ts); a board that comes later still opens.
+ */
+export const BOARD_WAIT_MS = 60_000;
+
+const onConnection = (changed: () => void) => {
+  window.addEventListener("online", changed);
+  window.addEventListener("offline", changed);
+  return () => {
+    window.removeEventListener("online", changed);
+    window.removeEventListener("offline", changed);
+  };
+};
+const isOnline = () => navigator.onLine;
+
+/**
+ * Whether a board this browser does not hold may still come: nobody has said
+ * who is here yet, or the account's boards have not been read on this visit.
+ * It said "List not found" meanwhile, for seconds on a phone, of a list that
+ * was there (CI, 23.12). Not offline, nor for good.
+ */
+function useBoardOnItsWay(missing: boolean): boolean {
+  const { account } = useSession();
+  const sync = useBoardSync();
+  const online = useSyncExternalStore(onConnection, isOnline);
+  const waiting =
+    missing && online && (account === null || (sync.signedIn && sync.backUp && !sync.settled));
+  const [givenUp, setGivenUp] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setGivenUp(true), BOARD_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  return waiting && !givenUp;
+}
+
+/**
  * A new board for the house is the staff's: the address alone makes one only
  * for the owner and the moderators, whom the backend lets publish as the
  * house. Anyone else following such a link gets a list of their own, kept
@@ -364,6 +412,9 @@ export function BoardPage(props: BoardPageProps) {
   const own = useBoard(uid, props.repository ?? site);
   const forHouse = useBoard(uid, props.houseRepository ?? houseBoards);
   const staff = account?.kind === "signedIn" && moderator.status === "yes";
+  // A new board is made from its address (`new`), and waits for nothing.
+  const fresh = Number(params.get("new")) > 0;
+  const onItsWay = useBoardOnItsWay(own === null && forHouse === null && !fresh);
   const unsure =
     account === null || (account.kind === "signedIn" && moderator.status === "unknown");
   // One's own board of the same uid stays one's own, whatever the house keeps.
@@ -373,6 +424,15 @@ export function BoardPage(props: BoardPageProps) {
   }
   if (own === null && !staff && unsure && houseLinkOfParam(params.get(HOUSE_PARAM)) !== null) {
     return <ListPageLoading note={strings.new.openingList} rows={2} />;
+  }
+  if (onItsWay) {
+    // A browser where nobody was signed in is a guest's, most likely, and the
+    // link a wrong one: the page goes on opening, with no list promised.
+    return account === null && !wasSignedIn() ? (
+      <PageOpening />
+    ) : (
+      <ListPageLoading note={strings.new.openingList} rows={2} />
+    );
   }
   return <OpenBoard {...props} staff={staff} />;
 }

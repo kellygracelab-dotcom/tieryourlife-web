@@ -159,6 +159,7 @@ function Probe() {
         {sync.signedIn ? "in" : "out"} {sync.status} - {sync.backUp ? "on" : "off"}
         {failed && " failed"}
       </p>
+      <p data-testid="settled">{String(sync.settled)}</p>
       <button
         type="button"
         onClick={() => {
@@ -270,6 +271,49 @@ describe("BoardSyncProvider", () => {
     await waitFor(() => expect(repository.get("theirs")?.title).toBe("Films"));
     expect(indexReads.length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("in idle -"));
+  });
+
+  it("says when a run of this visit has ended, not only that none is running", async () => {
+    const store = memoryStore();
+    // Synced on an earlier visit: that says nothing of what the account has now.
+    syncRecords(store, "me").markSynced(5);
+    const { api, releaseIndex } = fakeApi([theirBoard("theirs", "Films")], { holdIndexAfter: 0 });
+    const repository = boardsRepository(store);
+    render(<StrictMode>{tree(signedIn, { children: null, repository, store, api })}</StrictMode>);
+    const settled = screen.getByTestId("settled");
+    expect(settled).toHaveTextContent("false");
+    await act(settle);
+    expect(settled).toHaveTextContent("false");
+    // The cancelled first mount's run, then the second's own.
+    await waitFor(() => {
+      releaseIndex();
+      expect(settled).toHaveTextContent("true");
+    });
+    expect(repository.get("theirs")?.title).toBe("Films");
+  });
+
+  it("has settled when the run fails too, and starts over with another account", async () => {
+    const { api } = fakeApi();
+    let fail = true;
+    const deps = {
+      children: null,
+      store: memoryStore(),
+      api: {
+        ...api,
+        index: () =>
+          fail ? Promise.reject(new Error("no network")) : new Promise<never>(() => undefined),
+      },
+    };
+    const view = render(tree(signedIn, deps));
+    expect(screen.getByTestId("settled")).toHaveTextContent("false");
+    await waitFor(() => expect(screen.getByTestId("settled")).toHaveTextContent("true"));
+    expect(screen.getByTestId("probe")).toHaveTextContent("in stuck");
+    fail = false;
+    view.rerender(tree(other, deps));
+    expect(screen.getByTestId("settled")).toHaveTextContent("false");
+    // A guest waits for no account.
+    view.rerender(tree(GUEST, deps));
+    expect(screen.getByTestId("settled")).toHaveTextContent("true");
   });
 
   it("lets a change to the game alone wait for the longer pause, an edit going up soon", async () => {

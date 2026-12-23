@@ -265,7 +265,7 @@ const stubEverything = (tab: Page) =>
 async function openBoard(
   page: Page,
   cards: Card[],
-  { known = true, listRevision = 3, title = "Films of two devices" } = {},
+  { known = true, listRevision = 3, title = "Films of two devices", openingMs = 5_000 } = {},
 ) {
   await stubEverything(page);
   const account = await signIn(page, {
@@ -284,7 +284,10 @@ async function openBoard(
   });
   const served = await serveList(page, account, listBody(title, cards), listRevision);
   await page.goto("/b/k1");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  // While the board comes from the account the page says it is opening, under no heading.
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible({ timeout: openingMs });
+  await expect(heading).toHaveText(title);
   return { account, ...served };
 }
 
@@ -617,7 +620,13 @@ test("updates a list under review the usual way, and compares with the version w
 test("compares and replaces a list of 2000 cards", async ({ page, hasTouch }) => {
   test.slow();
   const many = Array.from({ length: 2000 }, (_, at) => ({ title: `Card ${at}`, tier: at % 3 }));
-  const { server } = await openBoard(page, many, { title: "Two thousand" });
+  // Drawing 2000 cards is one long task here: the dev server's React held a processor four
+  // times slower for 7 to 11 s and one six times slower for 11 to 20 s (2.7 and 6.9 s as built,
+  // 23.12), and the smokes' own machine is shared. This test is about the comparison, timed below.
+  const { server } = await openBoard(page, many, {
+    title: "Two thousand",
+    openingMs: 30_000,
+  });
   // The other device moved every fiftieth card one tier down.
   server.writeElsewhere(
     listBody(
