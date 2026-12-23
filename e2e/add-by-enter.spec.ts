@@ -77,7 +77,8 @@ test("Enter adds the marked find with its picture; the name alone is a row of it
   await expect(line(page)).toHaveText("Enter adds Hades · Game · 2020");
   await expect(line(page)).toBeInViewport({ ratio: 1 });
   const row = page.getByRole("button", { name: "Add “hades” as text" });
-  await expect(row).toBeInViewport({ ratio: 1 });
+  // A part of a pixel may lie past the edge in WebKit.
+  await expect(row).toBeInViewport({ ratio: 0.98 });
   await expect(page.locator(".cards__pick--marked")).toHaveCount(1);
   await expect(page.locator(".cards__pick").nth(1)).toHaveClass(/cards__pick--marked/);
   await field.press("Enter");
