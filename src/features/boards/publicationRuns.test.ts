@@ -4,6 +4,7 @@ import {
   beginRun,
   cancelRun,
   changeRun,
+  DONE_MS,
   ELSEWHERE_KEY,
   elsewhereOf,
   markElsewhere,
@@ -13,6 +14,7 @@ import {
   RETRY_DELAYS_MS,
   retrying,
   runOf,
+  sayDone,
   type RetryDeps,
 } from "./publicationRuns";
 
@@ -34,6 +36,25 @@ function instant() {
 }
 
 describe("publication runs", () => {
+  it("says Updated for its whole moment, though an earlier Update said it just before", () => {
+    vi.useFakeTimers();
+    try {
+      sayDone("words:u1", "updated");
+      vi.advanceTimersByTime(DONE_MS - 100);
+      beginRun("words:u1", "updating");
+      endRun("words:u1", null);
+      sayDone("words:u1", "updated");
+      vi.advanceTimersByTime(DONE_MS - 1);
+      expect(runOf("words:u1").done).toBe("updated");
+      vi.advanceTimersByTime(1);
+      expect(runOf("words:u1").done).toBe("upToDate");
+      vi.advanceTimersByTime(DONE_MS);
+      expect(runOf("words:u1").done).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("tries a lost connection three times, then waits for one, saying so, and goes on", async () => {
     const { deps, pauses, onlines } = instant();
     const call = vi
