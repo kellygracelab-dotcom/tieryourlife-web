@@ -622,6 +622,24 @@ html:has(.top--away:not(:focus-within)) .ranking__bar {
   display: none;
 }
 
+/* What the cards offered to a new list are, over them; its line is kept while they come. */
+.pool__hint--suggested {
+  flex-basis: 100%;
+  order: 10;
+  min-height: 15px;
+  font: 500 12px/15px var(--font);
+}
+
+/*
+ * As high as with the one-at-a-time switch, and beside the count from the
+ * start: the switch comes with the first card chosen, at the line's end, where
+ * a finger going back to + Add would press it instead and end the offer.
+ */
+.pool:has(.suggested) .pool__add {
+  margin-block: 2px;
+  margin-inline-end: auto;
+}
+
 /*
  * While a newcomer's tip is up (ui/Tips, a strip at the body's end) the
  * pool's standing hint steps aside: one hint on screen at a time

@@ -188,6 +188,8 @@ test("on one's own list the letter takes the ringed card, then is the tier's aga
 }) => {
   await mocked(page);
   await page.goto("/b/new");
+  // The address becomes the new list's own; a reload in the middle of that is refused by WebKit.
+  await page.waitForURL(/\/b\/(?!new)[^/]+/);
   await page.evaluate(() => localStorage.setItem("tyl.tips", '{"off":true,"seen":[]}'));
   await page.reload();
   await nameNewList(page, "Cheeses");

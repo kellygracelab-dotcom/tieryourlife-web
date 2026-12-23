@@ -142,6 +142,10 @@ export const listAtHand = (id: string, asAccount = false): PublishedList | undef
  */
 export const loadListAsWritten = (id: string): Promise<PublishedList> => lists.loadList(api, id);
 
+/** A house list for the popular cards of a new list (boards/starter.ts): counted as opened nowhere. */
+export const loadStarterList = (id: string): Promise<PublishedList> =>
+  lists.loadStarterList(api, id);
+
 /**
  * A list as its reader sees it: a house list comes in the reader's language.
  * One asked as the account always comes from the proxy; the page copy stays

@@ -14,6 +14,7 @@ import {
 } from "../features/boards/ownList";
 import { type BoardsRepository } from "../features/boards/repository";
 import { boards as site } from "../features/boards/owners";
+import { START_PARAM } from "../features/boards/suggested";
 import { nextUid } from "../features/boards/useBoards";
 import { editDraftKey, loadEditorDraft } from "../features/editor/model";
 import { loadList } from "../lib/api";
@@ -75,6 +76,7 @@ export function NewBoardPage({
       title={params.get("title")?.trim() ?? ""}
       category={isSectionId(category) ? category : null}
       house={params.get(HOUSE_PARAM)}
+      started={params.get(START_PARAM) !== null}
       repository={repository}
       store={store}
       now={now}
@@ -102,6 +104,7 @@ function NewBoard({
   title,
   category,
   house,
+  started,
   repository,
   store,
   now,
@@ -109,6 +112,8 @@ function NewBoard({
   title: string;
   category: string | null;
   house: string | null;
+  /** From a "Start with" that offers popular cards: the board page is told so. */
+  started: boolean;
   repository: BoardsRepository;
   store: KeyValueStore;
   now: () => number;
@@ -126,6 +131,7 @@ function NewBoard({
     const asked = new URLSearchParams({ new: String(now()) });
     if (title !== "") asked.set("title", title);
     if (category !== null) asked.set("category", category);
+    if (started) asked.set(START_PARAM, "1");
     if (house !== null && house !== "") asked.set(HOUSE_PARAM, house);
     void navigate(`/b/${encodeURIComponent(nextUid())}?${asked.toString()}`, { replace: true });
   });

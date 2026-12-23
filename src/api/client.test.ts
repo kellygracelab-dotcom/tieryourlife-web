@@ -60,6 +60,15 @@ describe("createApiClient", () => {
     expect(calls[1]!.init.keepalive).toBeUndefined();
   });
 
+  it("sends a request's own headers with the rest, and on that request alone", async () => {
+    const { client, calls } = clientWith([ok({}), ok({})]);
+    await client.request("GET", "/lists/a", { headers: { "X-TYL-Service": "starter" } });
+    await client.request("GET", "/lists/a");
+    const [own, plain] = calls.map((call) => call.init.headers as Record<string, string>);
+    expect(own).toMatchObject({ "X-TYL-Service": "starter", Accept: "application/json" });
+    expect(plain).not.toHaveProperty("X-TYL-Service");
+  });
+
   it("reads the next publication time from the weekly conflict, including after a token refresh", async () => {
     const retryAt = Date.UTC(2026, 10, 13, 9, 10, 11);
     const body = JSON.stringify({ code: "TOO_MANY_LISTS", retryAt });

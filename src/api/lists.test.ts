@@ -4,6 +4,7 @@ import {
   loadFeed,
   loadList,
   loadMyLists,
+  loadStarterList,
   publish,
   recordTake,
   republish,
@@ -127,6 +128,17 @@ describe("lists", () => {
     expect(request).toHaveBeenCalledWith("GET", "/lists/a%20b", {
       auth: "reader",
       appCheckWaitMs: 5_000,
+    });
+  });
+
+  it("says a list read for its popular cards is the site's own reading, which counts no opening", async () => {
+    const { client, request } = recordingClient({ id: "films" });
+    await expect(loadStarterList(client, "films")).resolves.toMatchObject({ id: "films" });
+    expect(request).toHaveBeenCalledExactlyOnceWith("GET", "/lists/films", {
+      headers: { "X-TYL-Service": "starter" },
+      auth: "reader",
+      appCheckWaitMs: 5_000,
+      timeoutMs: 8_000,
     });
   });
 

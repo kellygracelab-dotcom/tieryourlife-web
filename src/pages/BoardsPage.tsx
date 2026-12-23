@@ -45,6 +45,7 @@ import type { ScreenPoint } from "../features/tierboard/CardMenu";
 import type { BoardPageState } from "./BoardPage";
 import { keepOldDraft } from "../features/boards/ownList";
 import { takenDown, unpublished } from "../features/boards/takeDown";
+import { START_PARAM } from "../features/boards/suggested";
 import { nextUid, useBoards } from "../features/boards/useBoards";
 import type { UnpublishBoard } from "../features/boards/BoardSettings";
 import "../features/boards/boards.css";
@@ -146,13 +147,17 @@ const SORT_TEXT: Record<BoardSort, string> = {
   pool: strings.boards.sortPool,
 };
 
-/** Where an empty page starts: the phone's five suggestions, each a new list of that name in its section. */
-const STARTS: { text: string; category: Category }[] = [
-  { text: strings.boards.suggestFilms, category: "film_tv" },
-  { text: strings.boards.suggestGames, category: "games" },
+/**
+ * Where an empty page starts: the phone's five suggestions, each a new list of
+ * that name in its section. Three offer popular cards to start with (item 6 of
+ * the review of 23.12), which only a list begun here does (suggested.ts).
+ */
+const STARTS: { text: string; category: Category; popular?: true }[] = [
+  { text: strings.boards.suggestFilms, category: "film_tv", popular: true },
+  { text: strings.boards.suggestGames, category: "games", popular: true },
   { text: strings.boards.suggestRestaurants, category: "food" },
   { text: strings.boards.suggestAlbums, category: "music" },
-  { text: strings.boards.suggestBooks, category: "books" },
+  { text: strings.boards.suggestBooks, category: "books", popular: true },
 ];
 
 /**
@@ -319,11 +324,15 @@ function Empty({ ready, begun, phone }: { ready: ReactNode; begun: boolean; phon
       )}
       <p className="boards__start-with">{strings.boards.startWith}</p>
       <ul className="boards__starts">
-        {STARTS.map(({ text, category }) => (
+        {STARTS.map(({ text, category, popular }) => (
           <li key={category}>
             <Link
               className="boards__start"
-              to={`/b/new?${new URLSearchParams({ title: text, category }).toString()}`}
+              to={`/b/new?${new URLSearchParams({
+                title: text,
+                category,
+                ...(popular === true ? { [START_PARAM]: "1" } : {}),
+              }).toString()}`}
             >
               <Icon name="add" />
               {text}

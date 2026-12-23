@@ -87,6 +87,20 @@ import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
 import { hasCaption, shownLight, smallWordsOn } from "../../lib/tierColour";
 import { cardLabel } from "../../lib/cardText";
 
+/** Cards the page offers in the pool while a list is new: none of them is on the board. */
+export interface SuggestedCards {
+  /** What the row says it is; empty while its cards are on their way. */
+  title: string;
+  /**
+   * The row, one item of the pool's list. `titled` when it says its title
+   * itself: on a narrow window the title stands in the pool's hint's place.
+   * `hold` takes hold of a card of the board by its number, to carry it.
+   */
+  row: (at: { titled: boolean; hold: PointerDownFor }) => ReactNode;
+  /** The person goes on to placing: the row goes for good, and what they chose stays. */
+  leave: () => void;
+}
+
 /** The board as the owner's editor: it starts from what is saved, and Save writes it back. */
 export interface EditMode {
   poolOrder?: readonly number[];
@@ -121,6 +135,8 @@ export interface EditMode {
     pictures?: (incoming: Incoming, item: number | null) => void;
     /** The card just added, by its number: it is shown for a moment. */
     fresh?: number | null;
+    /** Cards offered to a new list, at the head of the pool's line (boards/useSuggested). */
+    suggested?: SuggestedCards | undefined;
     /** The tools start open: a draft is coming back after a sign-in. */
     toolsOpen?: boolean;
     /**
@@ -691,13 +707,18 @@ export function RankingBoard({
   // While the pool's search hides cards, a placement picks the next one among
   // those in sight: a hidden pick took the next number key unseen.
   const inSight = useRef<readonly number[] | null>(null);
+  // While a narrow window's tray shows its cards in the offered row alone, one
+  // let go over the tray goes back to its place: there is no other to see.
+  const keptOrder = useRef(false);
   const dispatch = useCallback(
     (action: BoardAction) =>
-      dispatchBoard(
-        (action.type === "place" || action.type === "unplace") && inSight.current !== null
-          ? { ...action, among: inSight.current }
-          : action,
-      ),
+      action.type === "unplace" && keptOrder.current
+        ? undefined
+        : dispatchBoard(
+            (action.type === "place" || action.type === "unplace") && inSight.current !== null
+              ? { ...action, among: inSight.current }
+              : action,
+          ),
     [dispatchBoard],
   );
   const boardSize = useBoardSize();
@@ -793,11 +814,22 @@ export function RankingBoard({
   const content = communityTools ?? edit?.owner?.tools;
   const tools = typeof content === "function" ? content(!wide) : content;
   const personalTools = edit?.owner?.live === true || communityTools !== undefined;
-  const emptyPool = personalTools && pool(state).length === 0;
+  // Cards offered to a new list stand in the pool, which is then not empty,
+  // though it has no card to count.
+  const suggested = edit?.owner?.suggested;
+  const poolless = personalTools && pool(state).length === 0;
+  const emptyPool = poolless && suggested === undefined;
   // One's own list with no card at all: on a phone the board asks for its
   // first cards above the tiers, and has no tray, count or Play until then
   // (mobile BRIEF 25.11, 1).
   const noCards = personalTools && list.items.length === 0;
+  const noTray = noCards && !wide && suggested === undefined;
+  // On a phone a card chosen from the offer stands once, in its row with the
+  // check (Designer, 23.12); a computer has room for the pool's own beside it.
+  const inOffer = !wide && suggested !== undefined;
+  useEffect(() => {
+    keptOrder.current = inOffer;
+  }, [inOffer]);
   // On a phone the tools are a sheet of the window's height (mobile BRIEF
   // 25.11, 2), kept in the page while closed so that Upload images and Paste
   // a list open it from the tap that asked, as the browser wants.
@@ -926,7 +958,7 @@ export function RankingBoard({
       )
     );
   // The first cards' card: a field that opens the sheet, and its two other ways in.
-  const firstCards = noCards && !wide && tools !== undefined && (
+  const firstCards = noTray && tools !== undefined && (
     <div className="first-cards">
       <h2 className="first-cards__title">{strings.new.firstTitle}</h2>
       <p className="first-cards__caption">{strings.new.firstCaption}</p>
@@ -1028,7 +1060,7 @@ export function RankingBoard({
 
   // Nothing to place yet and nobody typing elsewhere (the new board's name is
   // asked for first): the cursor waits in the field that brings cards in.
-  const askForCards = wide && emptyPool && tools !== undefined;
+  const askForCards = wide && poolless && tools !== undefined;
   const trayFocus = useTrayFocus();
   // Unless the field that brings cards in takes the cursor: then the board lets it.
   const { announcer, onFocus: followFocus } = useMoveFollowing(
@@ -1118,7 +1150,7 @@ export function RankingBoard({
     },
     [device],
   );
-  const single = oneByOne && !plainSeed;
+  const single = oneByOne && !plainSeed && suggested === undefined;
 
   // The owner's page keeps the draft: every placement goes out as it happens.
   const report = useRef(edit?.owner?.onChange);
@@ -1393,7 +1425,7 @@ export function RankingBoard({
     !wide && rows > 1 ? Math.ceil(shown.length / 2) : shown.length,
   );
   const picked = selected !== null && left.includes(selected);
-  const allPlaced = left.length === 0;
+  const allPlaced = left.length === 0 && suggested === undefined;
   // A list with no card has nothing placed either: no check mark and no "The
   // card is placed", which French and Portuguese said for 0 since their "one"
   // covers it (audit WB25, Designer D03).
@@ -1410,7 +1442,7 @@ export function RankingBoard({
     </div>
   );
   // The pool under the window's foot: the count offers the way down to it.
-  const toPool = usePoolBelow(poolBox, !seeded && !(noCards && !wide) && !allPlaced, shown[0]);
+  const toPool = usePoolBelow(poolBox, !seeded && !noTray && !allPlaced, shown[0]);
   const current = single && selected !== null ? list.items[selected] : undefined;
   const panel =
     current !== undefined && selected !== null ? (
@@ -1475,7 +1507,8 @@ export function RankingBoard({
       observer.disconnect();
       root.style.removeProperty("--tray-h");
     };
-  }, [wide]);
+    // The tray comes and goes with a new list's first cards.
+  }, [wide, noTray]);
   const poolClasses = [
     "pool",
     (under || !wide) && rows === 1 && "pool--single",
@@ -1773,7 +1806,7 @@ export function RankingBoard({
           </div>
         )}
 
-        {!plainSeed && !(noCards && !wide) && (
+        {!plainSeed && !noTray && (
           <div
             key={dock}
             ref={poolBox}
@@ -1851,7 +1884,7 @@ export function RankingBoard({
                       </h2>
                     )}
                     {emptyPool ? !wide && addChip : addButton}
-                    {!wide && maxRows > 1 && !allPlaced && !single && (
+                    {!wide && maxRows > 1 && !allPlaced && !single && suggested === undefined && (
                       <button
                         type="button"
                         className="pool__expand"
@@ -1862,9 +1895,21 @@ export function RankingBoard({
                         <Icon name="expand_more" />
                       </button>
                     )}
-                    {!plainSeed && (!emptyPool || oneByOne) && (
-                      <OneByOneToggle on={oneByOne} onChange={chooseOneByOne} />
-                    )}
+                    {/* Off while cards are offered, though the device may keep it on: the offer
+                        comes first. On a phone it is there from the first one chosen, and a
+                        press is where the placing begins. */}
+                    {!plainSeed &&
+                      (suggested === undefined
+                        ? !emptyPool || oneByOne
+                        : inOffer && left.length > 0) && (
+                        <OneByOneToggle
+                          on={single}
+                          onChange={(on) => {
+                            suggested?.leave();
+                            chooseOneByOne(on);
+                          }}
+                        />
+                      )}
                     {wide && canDock && <DockToggle dock={dock} onChoose={choose} />}
                   </div>
                   {pickedUp}
@@ -1915,6 +1960,13 @@ export function RankingBoard({
                         {strings.rank.oneByOneLeave}
                       </Button>
                     )
+                  ) : suggested !== undefined && selected === null ? (
+                    // The row's own words, the one thing said while it is there.
+                    !wide && (
+                      <p className="pool__hint pool__hint--suggested" aria-hidden="true">
+                        {suggested.title}
+                      </p>
+                    )
                   ) : allPlaced ? (
                     tools === undefined &&
                     !noneToPlace && (
@@ -1943,12 +1995,13 @@ export function RankingBoard({
                   (!allPlaced && (
                     <>
                       <ul className="pool__items" ref={tray} onScroll={readPage}>
-                        {poolTiles}
+                        {suggested?.row({ titled: wide, hold: drag.onPointerDown })}
+                        {!inOffer && poolTiles}
                       </ul>
-                      {shown.length === 0 && (
+                      {shown.length === 0 && suggested === undefined && (
                         <p className="pool__none">{strings.rank.searchNone}</p>
                       )}
-                      {pages > 1 && (
+                      {pages > 1 && suggested === undefined && (
                         <div className="pool__dots" aria-hidden="true">
                           {Array.from({ length: Math.min(pages, TRAY_DOTS) }, (_, i) => (
                             <span

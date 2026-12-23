@@ -1,0 +1,103 @@
+/*
+ * The popular cards a new list starts with (UX review of 23.12, item 6), first
+ * in the pool's line. In the tray and the dock they are a card's height and
+ * scroll with the pool; beside the board they are small, in rows of their own.
+ */
+.suggested__cards {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggested__cards > li {
+  flex: none;
+}
+
+/* What the person has chosen stands after a line. */
+.suggested:not(:last-child) {
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--line);
+}
+
+.suggested__title {
+  margin: 0;
+  font: 500 13px/18px var(--font);
+  color: var(--ink-dim);
+}
+
+.suggested__card.tile {
+  display: block;
+  cursor: pointer;
+}
+
+.suggested__mark {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--primary-container);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  color: var(--on-primary-container);
+}
+
+.suggested__mark .ms {
+  width: 16px;
+  height: 16px;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 16px;
+}
+
+.suggested__card[aria-pressed="true"] .suggested__mark {
+  background: var(--link);
+  color: var(--on-link);
+}
+
+@media (min-width: 840px) {
+  /* The dock's one line: the words stand before the cards, no line of their own. */
+  .ranking--under .suggested {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .ranking--under .suggested__title {
+    width: 88px;
+  }
+
+  .ranking--under .suggested__cards {
+    gap: var(--tile-gap);
+  }
+
+  /* Two rows of the dock or more, and the column beside the board: a block over the cards. */
+  .ranking--under .pool:not(.pool--single) .suggested,
+  .ranking:not(.ranking--under) .suggested {
+    grid-column: 1 / -1;
+    padding-inline-end: 0;
+    border-inline-end: 0;
+  }
+
+  .ranking .pool:not(.pool--single) .suggested__cards {
+    flex-wrap: wrap;
+  }
+
+  .ranking:not(.ranking--under) .suggested {
+    --tile-w: 56px;
+    --tile-h: 80px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ranking:not(.ranking--under) .suggested:not(:last-child) {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+}

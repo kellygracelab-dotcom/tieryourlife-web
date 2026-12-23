@@ -19,6 +19,7 @@ export function apiStubs() {
     api: { request: pending() },
     loadList: pending(),
     loadListAsWritten: pending(),
+    loadStarterList: pending(),
     preloadNeedsAccount: vi.fn(() => false),
     listAtHand: vi.fn(() => undefined),
     loadFeed: pending(),
