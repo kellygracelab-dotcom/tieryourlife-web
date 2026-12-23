@@ -1692,48 +1692,31 @@ export const en = {
     savedGame: "A game is saved.",
     couldNotOpen: "Play could not open. Check the connection and try again.",
     cardsFrom: { one: "{n} card from {title}", other: "{n} cards from {title}" },
+    cardsFromPool: {
+      one: "{n} card from Cards left",
+      other: "{n} cards from Cards left",
+    },
     chooseCards: "Choose cards",
     game: "Game",
     smart: "Smart",
-    smartLine:
-      "Asks only about cards that could still change tier. Nearly the same tiers in far fewer duels.",
-    smartShort: "Best tiers, fewer duels",
     swiss: "Losers stay",
-    swissLine: "Round after round. Slower, best for filling tiers.",
-    swissShort: "Round after round · fine tiers",
     hill: "King of the hill",
-    hillLine: "The winner stays and meets the next card. Quick; tiers come out rough.",
-    hillShort: "Winner stays · rough tiers",
     bracket: "Bracket",
-    bracketLine: "Pairs play, winners go on until one is left. Quick; tiers come out rough.",
-    bracketShort: "Knockout · rough tiers",
     duels: { one: "{n} duel", other: "{n} duels" },
-    duelsAtMost: { one: "{n} duel, never more", other: "{n} duels, never more" },
-    minutes: { one: "{n} min", other: "{n} min" },
-    estimate: "{duels} · {time}",
-    // The Play window's one line under its title (audit B4, the phone's artboard 8).
-    lead: "Pick the better of two cards. The tiers fill in by themselves.",
-    kept: "After your first pick, leave any time — the game is kept.",
+    // The number and its unit never part at a line's end: \u00a0 between them in every language.
+    minutes: { one: "{n}\u00a0min", other: "{n}\u00a0min" },
     savedLine: "{game} · {asked} of {total}",
-    // Only ever after "Your game · ", so lower case mid-line (QA 22.12, Д2).
+    // Only ever after "Your game · ", so lower case mid-line (QA 22.12, Д2). Said of a
+    // game another device kept, whose last answer has no date here.
     startedToday: "started today",
     startedYesterday: "started yesterday",
     startedDaysAgo: { one: "started {n} day ago", other: "started {n} days ago" },
-    resume: "Resume",
-    newGame: "Or start a new game",
-    joining: {
-      one: "{n} new card joins from the next round",
-      other: "{n} new cards join from the next round",
-    },
+    resume: "Continue",
     changed: "The list changed, so this game can’t go on",
     startAgain: "Start again",
-    // Under Start on somebody else's list; a house list has no author (walk 25.11).
-    intoYours: "The result goes into your version. The author’s ranking doesn’t change.",
-    intoYoursHouse: "The result goes into your version.",
     cancel: "Cancel",
     start: "Start",
     // The Play window's tiles (Designer's variant B, 28.11): the cards chip, Start saying what it starts.
-    bestTiers: "Best tiers",
     allCards: { one: "{n} card", other: "All {n} cards" },
     startGame: "Start {game} · {time}",
     startNew: "Start new · {game} · {time}",
@@ -1745,10 +1728,7 @@ export const en = {
     poolArea: "Cards left",
     rankedArea: "Placed",
     everything: { one: "Everything · {n} card", other: "Everything · {n} cards" },
-    selected: "{n} of {max} selected",
-    tooMany: "{n} selected, pick up to {max}",
     tierNamed: "Tier {tier}",
-    tooBig: "Too many for one game. Use search to pick some.",
     pickCards: "Pick cards",
     picked: { one: "{n} picked", other: "{n} picked" },
     continue: "Continue",
@@ -1757,13 +1737,7 @@ export const en = {
     undoPick: "Undo last pick",
     duelOf: "Duel {n} of {total}",
     roundOf: "Round {n} of {total}",
-    refineOf: "Refine · {n} of {total}",
-    // A bracket's round by the cards still in it, {n} of them; the last three have names.
-    roundOfLast: "Round of {n}",
-    quarterFinals: "Quarter-finals",
-    semiFinals: "Semi-finals",
     final: "Final",
-    streak: { one: "{name} has won {n} in a row", other: "{name} has won {n} in a row" },
     pick: "Pick {name}",
     or: "or",
     skip: "Skip",
@@ -1776,24 +1750,63 @@ export const en = {
     signInToShow: "Sign in to show it in Rankings",
     playAgain: "Play again",
     nothingToApply: "Every duel was skipped, so there is nothing to apply.",
-    arranged: { one: "List arranged from {n} duel", other: "List arranged from {n} duels" },
-    // Over Start when the chosen cards already stand in tiers (artboards 15, 24).
-    placedWarning: {
-      one: "You’ve placed {n} card. The game rearranges it; Undo brings it back.",
-      other: "You’ve placed {n} cards. The game rearranges them; Undo brings them back.",
+    // The Play window, Paused and the end of a game, in the words the app says (Designer's brief of 22.12).
+    howItWorks: "Pick your favourite in each pair. The game fills the tiers for you.",
+    smartLine: {
+      one: "Fills every tier · {n} duel, never more",
+      other: "Fills every tier · {n} duels, never more",
     },
-    // A visitor's game over the author's placing (QA 19.11).
-    placedWarningAuthor: {
-      one: "The author placed {n} card. The game rearranges it in your version; Undo brings it back.",
-      other:
-        "The author placed {n} cards. The game rearranges them in your version; Undo brings them back.",
+    smartLineInto: {
+      one: "Fills {tier} · {n} duel",
+      other: "Fills {tier} · {n} duels",
     },
-    // The same over a house list's placing: the site's lists have no author.
-    placedWarningHouse: {
-      one: "{n} card is already placed. The game rearranges it in your version; Undo brings it back.",
-      other:
-        "{n} cards are already placed. The game rearranges them in your version; Undo brings them back.",
+    swissLine: "Everyone plays. Precise tiers.",
+    hillLine: "Winner stays. Rough tiers.",
+    bracketLine: "Knockout to a winner. Rough tiers.",
+    rearrangeAll: {
+      one: "Play will rearrange {n} card.",
+      other: "Play will rearrange all {n} cards.",
     },
+    rearrangePlaced: {
+      one: "Play will rearrange your {n} placed card.",
+      other: "Play will rearrange your {n} placed cards.",
+    },
+    rearrangeInto: {
+      one: "Play will rearrange {n} card into {tiers}.",
+      other: "Play will rearrange {n} cards into {tiers}.",
+    },
+    undoRestores: "Use Undo to restore your ranking.",
+    onlyYoursChanges: "Only your version changes.",
+    rearrangesUndo: {
+      one: "Play rearranges {n} card. Undo restores its place.",
+      other: "Play rearranges {n} cards. Undo restores their order.",
+    },
+    placeIntoRange: "Place into {from}–{to}",
+    progressSaved: "Progress is saved after your first pick.",
+    savedToday: "Your game · saved today",
+    savedYesterday: "Your game · saved yesterday",
+    savedDaysAgo: { one: "Your game · saved {n} day ago", other: "Your game · saved {n} days ago" },
+    savedRound: "{game} · round {round} of {rounds} · {asked} of {total}",
+    soFar: "So far:",
+    putNow: "Put on my list now",
+    startOver: "Start over",
+    newGame: "Or a new game",
+    lastDuel: "Last duel",
+    duelOfGame: "{game} · duel {n} of {total}",
+    paused: "Paused",
+    pausedProgress: "Duel {n} of {total} · your tiers so far",
+    pausedDashed: "Dashed cards are still unsure.",
+    putOnMyList: "Put on my list",
+    keepPlaying: "Keep playing",
+    continueLater: "Continue later",
+    pausedNote: "The game stays saved either way: you can sharpen it later.",
+    readySummaryPartial: {
+      one: "{n} card placed from {asked} of {total} duels",
+      other: "{n} cards placed from {asked} of {total} duels",
+    },
+    winner: "Winner",
+    roughTiers: "Rough tiers",
+    roughTiersBody: "Dashed cards had only one duel. For every tier, play Smart.",
   },
   boards: {
     // A guest's lists, after their count (Codex review 22.12, 3).

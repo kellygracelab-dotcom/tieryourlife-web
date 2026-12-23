@@ -1,0 +1,62 @@
+import { fill, strings } from "../../strings";
+import type { PlayBoard } from "./board";
+import { dashedIds, gameProgress, soFar, type Game } from "./game";
+import { duelNow } from "./labels";
+import { PlaySheet } from "./PlaySheet";
+import { TierPreview } from "./TierPreview";
+
+interface PausedProps {
+  game: Game;
+  /** The board its tiers are read on. */
+  board: PlayBoard;
+  /** The tiers so far onto the board; the game is kept and goes on from this duel. */
+  onPut: () => void;
+  /** Back to the duel: the button, Escape, a press outside, the handle pulled down. */
+  onKeepPlaying: () => void;
+  onLater: () => void;
+}
+
+/**
+ * ✕ in a duel, once something was answered (design brief of 22.12): the tiers
+ * as they stand, and what to do with them. A window over the duel, a sheet
+ * from the bottom on a phone.
+ */
+export function Paused({ game, board, onPut, onKeepPlaying, onLater }: PausedProps) {
+  const { n, total } = duelNow(gameProgress(game));
+  const { ids, rows } = soFar(game, board);
+  const dashed = dashedIds(game);
+  return (
+    <PlaySheet
+      title={strings.play.paused}
+      subtitle={fill(strings.play.pausedProgress, { n, total })}
+      className="play-paused"
+      focus=".play-paused__put"
+      onClose={onKeepPlaying}
+      actions={
+        <>
+          <button type="button" className="btn play-outlined" onClick={onLater}>
+            <span>{strings.play.continueLater}</span>
+          </button>
+          <button type="button" className="btn play-tonal" onClick={onKeepPlaying}>
+            <span>{strings.play.keepPlaying}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn--filled play-main play-paused__put"
+            onClick={onPut}
+          >
+            <span>{strings.play.putOnMyList}</span>
+          </button>
+        </>
+      }
+      after={<p className="play-kept">{strings.play.pausedNote}</p>}
+    >
+      <div>
+        <TierPreview rows={rows} board={board} dashed={dashed} />
+        {ids.some((id) => dashed.has(id)) && (
+          <p className="tier-preview__note">{strings.play.pausedDashed}</p>
+        )}
+      </div>
+    </PlaySheet>
+  );
+}

@@ -12,12 +12,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished,
 import {
   addToPool,
   arrangeItems,
+  editTier,
   itemsIn,
   liveItems,
   moveItem,
   newBoard,
   poolTier,
   rankedTiers,
+  removeTier,
   setDisplayMode,
   setPictureFocus,
   type Board,
@@ -2606,7 +2608,7 @@ describe("BoardPage: Play", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Start/ }));
 
     // Two duels for three cards; the left card wins each, once the pair has landed.
-    for (const duel of ["Duel 1 of 2", "Duel 2 of 2"]) {
+    for (const duel of ["Duel 1 of 2", "Last duel"]) {
       await screen.findByText(duel, { selector: "[aria-live] *, [aria-live]" });
       const [left] = await screen.findAllByRole("button", { name: /^Pick / });
       await userEvent.click(left!);
@@ -2638,6 +2640,155 @@ describe("BoardPage: Play", () => {
     expect(await screen.findByText("3 of 3 placed")).toBeInTheDocument();
     const again = repository.get("films")!;
     expect(itemsIn(again, poolTier(again)!.uid)).toHaveLength(0);
+  });
+
+  it("puts a stopped game's tiers on the board, takes them back, and goes on with the game", async () => {
+    localStorage.clear();
+    const repository = boardsRepository(memoryStore());
+    repository.save(filmBoard());
+    open(repository, "/b/films");
+    const rows = () => {
+      const board = repository.get("films")!;
+      return rankedTiers(board).map((tier) => itemsIn(board, tier.uid).map((item) => item.title));
+    };
+    const before = rows();
+    await userEvent.click(screen.getByRole("button", { name: /^Play/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start/ }));
+    await userEvent.click((await screen.findAllByRole("button", { name: /^Pick / }))[0]!);
+    await screen.findByText("Last duel", { selector: "[aria-live] *, [aria-live]" });
+    await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+    await userEvent.click(screen.getByRole("button", { name: "Put on my list" }));
+    const ready = screen.getByRole("dialog", { name: "Your ranking is ready" });
+    expect(within(ready).getByText("2 cards placed from 1 of 2 duels")).toBeInTheDocument();
+    await userEvent.click(within(ready).getByRole("button", { name: "See my list" }));
+    expect(rows()).not.toEqual(before);
+    expect(repository.get("films")!.play?.history).toHaveLength(1);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(rows()).toEqual(before);
+    // The game is none the worse for it.
+    await userEvent.click(screen.getByRole("button", { name: /^Play/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("heading", { name: "Last duel" })).toBeInTheDocument();
+  });
+
+  describe("Place into S–D on a board of one tier", () => {
+    const oneTier = () => {
+      const next = uids();
+      let board = addToPool(
+        newBoard("one", "One tier", 100, next),
+        ["A1", "B2", "C3", "D4", "E5", "F6"].map((title) => ({ title, imageUrl: null })),
+        100,
+        next,
+      );
+      for (const row of rankedTiers(board).slice(1)) board = removeTier(board, row.uid, 100);
+      const own = rankedTiers(board)[0]!;
+      board = editTier(board, own.uid, { ...own, label: "Films" }, 100);
+      return arrangeItems(board, [board.items.map((item) => item.uid)], 100);
+    };
+    const shape = (repository: BoardsRepository) => {
+      const board = repository.get("one")!;
+      return rankedTiers(board).map(
+        (row) =>
+          `${row.label}: ${itemsIn(board, row.uid)
+            .map((item) => item.title)
+            .join(" ")}`,
+      );
+    };
+    const EMPTY = ["S: ", "A: ", "B: ", "C: ", "D: "];
+    const setUp = () => {
+      localStorage.clear();
+      const repository = boardsRepository(memoryStore());
+      repository.save(oneTier());
+      return { repository, before: shape(repository) };
+    };
+    const start = async () => {
+      await userEvent.click(screen.getByRole("button", { name: /^Play/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Place into S–D" }));
+      await userEvent.click(screen.getByRole("radio", { name: /Bracket/ }));
+      await userEvent.click(screen.getByRole("button", { name: /^Start/ }));
+      await screen.findByRole("heading", { name: "Duel 1 of 5" });
+    };
+    const pickOne = async (then: string) => {
+      await userEvent.click((await screen.findAllByRole("button", { name: /^Pick / }))[0]!);
+      await screen.findByText(then, { selector: "[aria-live] *, [aria-live]" });
+    };
+
+    it("brings the tiers with the start, and one Undo of the result takes back both", async () => {
+      const { repository, before } = setUp();
+      open(repository, "/b/one");
+      await userEvent.click(screen.getByRole("button", { name: /^Play/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Place into S–D" }));
+      // Asked for, not started: the board is as it was.
+      expect(shape(repository)).toEqual(before);
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+      await start();
+      expect(shape(repository)).toEqual([...EMPTY, ...before]);
+      for (const then of ["Duel 2 of 5", "Duel 3 of 5", "Duel 4 of 5", "Final"]) {
+        await pickOne(then);
+      }
+      await userEvent.click((await screen.findAllByRole("button", { name: /^Pick / }))[0]!);
+      const ready = await screen.findByRole(
+        "dialog",
+        { name: "Your ranking is ready" },
+        { timeout: 3000 },
+      );
+      await userEvent.click(within(ready).getByRole("button", { name: "See my list" }));
+      const after = shape(repository);
+      expect(after).toHaveLength(6);
+      // All of them out of the board's own tier, which stays.
+      expect(after[5]).toBe("Films: ");
+
+      await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      expect(shape(repository)).toEqual(before);
+    });
+
+    it("takes the tiers back from a game closed with nothing answered", async () => {
+      const { repository, before } = setUp();
+      open(repository, "/b/one");
+      await start();
+      await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+      await waitFor(() => expect(shape(repository)).toEqual(before));
+    });
+
+    it("knows them after a reload: Undo of the result put on the list, then the game let go", async () => {
+      const { repository, before } = setUp();
+      open(repository, "/b/one");
+      await start();
+      await pickOne("Duel 2 of 5");
+      await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+      expect(shape(repository)).toEqual([...EMPTY, ...before]);
+      // Nothing of it in what the account gets.
+      expect(Object.keys(repository.get("one")!.play!).sort()).toEqual(
+        ["count", "history", "ids", "kind", "refine", "round", "seed", "startedAt"].sort(),
+      );
+      cleanup();
+
+      open(repository, "/b/one");
+      expect(shape(repository)).toEqual([...EMPTY, ...before]);
+      await userEvent.click(screen.getByRole("button", { name: /^Play/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Put on my list now" }));
+      await userEvent.click(screen.getByRole("button", { name: "See my list" }));
+      const put = shape(repository);
+      expect(put[5]!.split(" ")).toHaveLength(5);
+      await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      expect(shape(repository)).toEqual(before);
+
+      // The game goes on, its tiers with it…
+      await userEvent.click(screen.getByRole("button", { name: /^Play/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await screen.findByRole("heading", { name: "Duel 2 of 5" });
+      expect(shape(repository)).toEqual([...EMPTY, ...before]);
+      await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+      // …and go when it is let go.
+      await userEvent.click(await screen.findByRole("button", { name: "Discard" }));
+      await waitFor(() => expect(shape(repository)).toEqual(before));
+    });
   });
 
   it("keeps Play off a board of fewer than three cards", () => {
@@ -3680,7 +3831,9 @@ describe("BoardPage: usage statistics", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Start/ }));
     expect(count).toHaveBeenCalledWith("game.king.start");
     for (let duel = 1; duel <= 4; duel++) {
-      await screen.findByText(`Duel ${duel} of 4`, { selector: "[aria-live] *, [aria-live]" });
+      await screen.findByText(duel === 4 ? "Last duel" : `Duel ${duel} of 4`, {
+        selector: "[aria-live] *, [aria-live]",
+      });
       const [left] = await screen.findAllByRole("button", { name: /^Pick / });
       await userEvent.click(left!);
     }

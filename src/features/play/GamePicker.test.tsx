@@ -1,18 +1,21 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { boardOf } from "./board";
 import { EVERYTHING } from "./chosen";
-import { newGame, type Resume } from "./game";
-import { GamePicker } from "./GamePicker";
+import { currentPair, newGame, pick, skip, type Game } from "./game";
+import { GamePicker, type SavedOnBoard } from "./GamePicker";
 
 const NOW = new Date(2026, 9, 28, 12, 0).getTime();
-const YESTERDAY = new Date(2026, 9, 27, 20, 0).getTime();
+const day = (n: number) => new Date(2026, 9, n, 20, 0).getTime();
 
 function show(props: Partial<Parameters<typeof GamePicker>[0]> = {}) {
   const handlers = {
     onKind: vi.fn(),
     onChooseCards: vi.fn(),
     onResume: vi.fn(),
+    onPutSaved: vi.fn(),
+    onStartOver: vi.fn(),
     onStartAgain: vi.fn(),
     onDiscard: vi.fn(),
     onStart: vi.fn(),
@@ -26,7 +29,6 @@ function show(props: Partial<Parameters<typeof GamePicker>[0]> = {}) {
       saved={null}
       theirs={false}
       now={NOW}
-      canStartAgain
       {...handlers}
       {...props}
     />,
@@ -34,149 +36,176 @@ function show(props: Partial<Parameters<typeof GamePicker>[0]> = {}) {
   return handlers;
 }
 
-const savedGame = (kind: "swiss" | "hill") => ({
-  ...newGame(kind, ["a", "b", "c", "d"], EVERYTHING, 1, YESTERDAY),
-  history: [[0, 1, 0] as const],
-});
+const ids = ["a", "b", "c", "d", "e", "f"];
+const board = boardOf(
+  ids.map((id) => ({ id, name: `Card ${id}`, imageUrl: null })),
+  ["S", "A", "B"].map((label) => ({
+    id: label,
+    label,
+    caption: null,
+    colorLight: "#b03a32",
+    colorDark: "#f1948c",
+    cardIds: [],
+  })),
+);
+
+/** A game over six cards with `n` duels answered, kept on the board. */
+function kept(kind: "swiss" | "hill" | "bracket", n = 2, more: Partial<SavedOnBoard> = {}) {
+  let game: Game = newGame(kind, ids, EVERYTHING, 1, day(20));
+  for (let i = 0; i < n; i++) game = pick(game, currentPair(game)![0]);
+  return {
+    resume: { kind: "ready", game },
+    board,
+    savedAt: day(26),
+    canStartAgain: true,
+    ...more,
+  } satisfies SavedOnBoard;
+}
+
+const start = () => screen.getByRole("button", { name: /^Start (?!over|again)/ });
+const tile = (name: RegExp) => screen.getByRole("radio", { name }).closest("label")!;
 
 describe("the game picker", () => {
   it("says what the game is over on a chip that opens the choice of cards, and what Start starts", async () => {
     const { onChooseCards } = show();
     expect(screen.getByRole("dialog", { name: "Play" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Pick your favourite in each pair. The game fills the tiers for you."),
+    ).toBeInTheDocument();
     const chip = screen.getByRole("button", { name: /Choose cards/ });
     expect(chip).toHaveTextContent("34 cards from Sci-fi films");
-    expect(screen.getByRole("button", { name: "Start Losers stay · 9 min" })).toBeEnabled();
-    expect(
-      screen.getByText("After your first pick, leave any time — the game is kept."),
-    ).toBeInTheDocument();
+    // The number and its unit are one word to a line's end.
+    expect(start().textContent).toBe("Start Losers stay · 9\u00a0min");
+    expect(start()).toBeEnabled();
+    expect(screen.getByText("Progress is saved after your first pick.")).toBeInTheDocument();
     await userEvent.click(chip);
     expect(onChooseCards).toHaveBeenCalled();
   });
 
-  it("offers four games, smart first, with the design's estimates, the chosen one checked", async () => {
-    const { onKind } = show({ kind: "hill" });
-    const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(4);
-    expect(radios[0]).toHaveAccessibleName(expect.stringContaining("Smart"));
-    const said = (name: RegExp) => screen.getByRole("radio", { name }).closest("label")!;
-    expect(said(/Smart/)).toHaveTextContent(/6 min.*85 duels, never more/);
-    expect(screen.getByRole("radio", { name: /King of the hill/ })).toBeChecked();
-    expect(said(/Losers stay/)).toHaveTextContent(/9 min.*136 duels/);
-    expect(screen.queryByText(/about \d+ duels/)).toBeNull();
-    expect(said(/Bracket/)).toHaveTextContent(/2 min.*33 duels/);
+  it("offers four games in the design's order, each with its time and one line", async () => {
+    const { onKind } = show({ kind: "hill", count: 25 });
+    const names = screen
+      .getAllByRole("radio")
+      .map((radio) => radio.closest("label")!.querySelector(".play-tile__name")!.textContent);
+    expect(names).toEqual(["Smart", "Losers stay", "King of the hill", "Bracket"]);
+    expect(tile(/Smart/)).toHaveTextContent("Fills every tier · 63 duels, never more");
+    expect(tile(/Losers stay/)).toHaveTextContent("Everyone plays. Precise tiers.");
+    expect(tile(/King of the hill/)).toHaveTextContent("Winner stays. Rough tiers.");
+    expect(tile(/Bracket/)).toHaveTextContent("Knockout to a winner. Rough tiers.");
+    expect(screen.queryByText("Best tiers")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: /Bracket/ }));
     expect(onKind).toHaveBeenCalledWith("bracket");
   });
 
-  it("shows all four games at once as tiles, Smart chosen and marked best (Designer's variant B)", async () => {
-    const { onStart, onKind } = show({ kind: "smart", from: null });
-    expect(screen.getByRole("button", { name: /Choose cards/ })).toHaveTextContent("All 34 cards");
-    expect(screen.getAllByRole("radio")).toHaveLength(4);
-    expect(screen.getByRole("radio", { name: /Smart/ })).toBeChecked();
-    expect(screen.getByText("Best tiers")).toHaveClass("play-tile__badge");
-    expect(screen.queryByRole("button", { name: "Other ways to play" })).not.toBeInTheDocument();
-    const start = screen.getByRole("button", { name: "Start Smart · 6 min" });
-    expect(start).toHaveClass("play-start", "btn--filled");
-    await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    expect(onKind).toHaveBeenCalledWith("hill");
-    await userEvent.click(start);
+  it("ticks the chosen game in place of its icon", () => {
+    show({ kind: "bracket" });
+    expect(screen.getByRole("radio", { name: /Bracket/ })).toBeChecked();
+    expect(document.querySelectorAll(".play-tile__tick")).toHaveLength(1);
+    expect(tile(/Bracket/).querySelector(".play-tile__tick")).toHaveTextContent("check");
+    expect(tile(/Bracket/).querySelector(".play-tile__icon")).toBeNull();
+    expect(tile(/Smart/).querySelector(".play-tile__icon")).toHaveTextContent("auto_awesome");
+  });
+
+  it("starts, and cancels once the sheet has gone out", async () => {
+    const { onStart, onCancel } = show();
+    await userEvent.click(start());
     expect(onStart).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).not.toHaveBeenCalled();
+    await waitFor(() => expect(onCancel).toHaveBeenCalled());
   });
 
-  it("warns over Start that the game moves cards placed by hand (artboards 15, 24)", () => {
-    show({ kind: "smart", from: null, placed: 4 });
-    const warning = "You’ve placed 4 cards. The game rearranges them; Undo brings them back.";
-    expect(screen.getByText(warning)).toHaveClass("play-placed");
-    expect(screen.getByRole("button", { name: /^Start/ })).toHaveAccessibleDescription(warning);
-  });
+  describe("says what the game will move", () => {
+    const note = () => document.querySelector(".play-warning")?.textContent ?? null;
 
-  // QA 19.11: a visitor on somebody's list placed nothing; the author did.
-  it("says the author placed the cards on a visitor's game", () => {
-    show({ kind: "smart", from: null, placed: 3, theirs: true, placedByAuthor: true });
-    expect(
-      screen.getByText(
-        "The author placed 3 cards. The game rearranges them in your version; Undo brings them back.",
-      ),
-    ).toHaveClass("play-placed");
-    expect(screen.queryByText(/You’ve placed/)).not.toBeInTheDocument();
-  });
+    it("all the cards, only when every one of them is placed", () => {
+      show({ count: 25, placed: 25 });
+      expect(note()).toContain(
+        "Play will rearrange all 25 cards. Use Undo to restore your ranking.",
+      );
+      expect(start()).toHaveAccessibleDescription(/Play will rearrange all 25 cards\./);
+    });
 
-  // Walk 25.11: a house list is the site's own, so nothing names an author.
-  it("names no author on a house list's game", () => {
-    show({ kind: "smart", from: null, placed: 3, theirs: true, placedByAuthor: true, house: true });
-    expect(
-      screen.getByText(
-        "3 cards are already placed. The game rearranges them in your version; Undo brings them back.",
-      ),
-    ).toHaveClass("play-placed");
-    expect(screen.getByText("The result goes into your version.")).toHaveClass("play-footnote");
-    expect(screen.queryByText(/author/i)).not.toBeInTheDocument();
-  });
+    it("the placed ones otherwise, one of them too", () => {
+      show({ count: 34, placed: 12 });
+      expect(note()).toContain("Play will rearrange your 12 placed cards.");
+    });
 
-  it("says nothing of placed cards when none are", () => {
-    show({ placed: 0 });
-    expect(screen.queryByText(/You’ve placed/)).not.toBeInTheDocument();
+    it("one placed card of many", () => {
+      show({ count: 23, placed: 1 });
+      expect(note()).toContain("Play will rearrange your 1 placed card.");
+    });
+
+    it("nothing on one's own board with nothing placed", () => {
+      show({ placed: 0 });
+      expect(note()).toBeNull();
+      expect(start()).not.toHaveAttribute("aria-describedby");
+    });
+
+    it("whose version changes on somebody else's list, and never an author", () => {
+      show({ theirs: true, placed: 15 });
+      expect(note()).toContain(
+        "Only your version changes. Play rearranges 15 cards. Undo restores their order.",
+      );
+      expect(screen.queryByText(/author/i)).not.toBeInTheDocument();
+    });
+
+    it("only that much there with nothing placed", () => {
+      show({ theirs: true, placed: 0 });
+      expect(note()).toMatch(/Only your version changes\.$/);
+    });
   });
 
   it("says a game needs more cards, and Start cannot start", () => {
-    show({ count: 1 });
+    show({ count: 1, placed: 1 });
     // Two chosen cards are a game (MIN_CHOSEN): the words say so (QA 22.12, Д3).
     expect(screen.getByText("Play needs at least 2 cards.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
-    expect(
-      screen.queryByText("After your first pick, leave any time — the game is kept."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Progress is saved after your first pick.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/rearrange/)).not.toBeInTheDocument();
   });
 
   it("starts a game over two chosen cards, with no word of needing more", () => {
     show({ count: 2 });
     expect(screen.queryByText(/Play needs at least/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Start/ })).toBeEnabled();
+    expect(start()).toBeEnabled();
   });
 
-  it("starts, cancels, and cannot start over too many cards or too few", async () => {
-    const { onStart, onCancel } = show();
-    await userEvent.click(screen.getByRole("button", { name: /^Start/ }));
-    expect(onStart).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    // Once the sheet has gone out.
-    expect(onCancel).not.toHaveBeenCalled();
-    await waitFor(() => expect(onCancel).toHaveBeenCalled());
+  it("offers S–D to a board of one tier, and once it is asked for says where the cards go", async () => {
+    const onChange = vi.fn();
+    const at = { count: 500, placed: 500, kind: "smart" as const };
+    const offer = { from: "S", to: "D", onChange };
+    show({ ...at, placed: 0, keptIn: "Films", placeInto: { ...offer, on: false } });
+    const into = screen.getByRole("button", { name: "Place into S–D" });
+    expect(into).toHaveAttribute("aria-pressed", "false");
+    expect(tile(/Smart/)).toHaveTextContent(/Fills Films · [\d,]+ duels$/);
+    expect(screen.queryByText(/rearrange/)).not.toBeInTheDocument();
+    await userEvent.click(into);
+    expect(onChange).toHaveBeenCalledWith(true);
+    cleanup();
+    show({ ...at, placeInto: { ...offer, on: true } });
+    expect(screen.getByRole("button", { name: "Place into S–D", pressed: true })).toBeVisible();
+    expect(screen.getByText("Play will rearrange 500 cards into S–D.")).toBeInTheDocument();
+    expect(tile(/Smart/)).toHaveTextContent(/Fills every tier/);
   });
 
-  it("shows each game's icon and time on top of its tile, its duels under its line", () => {
-    show({ kind: "bracket" });
-    const tile = screen.getByRole("radio", { name: /Bracket/ }).closest("label")!;
-    expect(tile.querySelector(".play-tile__icon")).toHaveTextContent("account_tree");
-    expect(tile.querySelector(".play-tile__top > .play-tile__time")).toHaveTextContent("2 min");
-    expect(tile.querySelector(".play-tile__text > .play-tile__duels")).toHaveTextContent(
-      "33 duels",
+  it("names Cards left in words of its own on the chip", () => {
+    show({ count: 22, fromPool: true, from: null });
+    expect(screen.getByRole("button", { name: /Choose cards/ })).toHaveTextContent(
+      "22 cards from Cards left",
     );
   });
 
-  // Designer D05: the narrow rows take the phone's short lines; the wide tiles keep the long ones.
-  it("gives each game the phone's short line beside its long one", () => {
-    show({ kind: "smart" });
-    const line = (name: RegExp, kind: "short" | "long") =>
-      screen
-        .getByRole("radio", { name })
-        .closest("label")!
-        .querySelector(`.play-tile__line--${kind}`);
-    expect(line(/Smart/, "short")).toHaveTextContent("Best tiers, fewer duels");
-    expect(line(/Smart/, "long")).toHaveTextContent(/^Asks only about cards/);
-    // Agreed with the Android chat (audit WB34): the same lines as the phone's picker.
-    expect(line(/Losers stay/, "short")).toHaveTextContent("Round after round · fine tiers");
-    expect(line(/Losers stay/, "long")).toHaveTextContent(
-      "Round after round. Slower, best for filling tiers.",
-    );
-    expect(line(/King of the hill/, "short")).toHaveTextContent("Winner stays · rough tiers");
-    expect(line(/Bracket/, "short")).toHaveTextContent("Knockout · rough tiers");
-  });
-
-  it("offers all games and their estimates on a board of 91", () => {
-    show({ count: 91 });
-    expect(screen.getByRole("button", { name: /^Start/ })).toBeEnabled();
-    expect(document.querySelectorAll(".play-tile__time")).toHaveLength(4);
+  it("lets its foot scroll after the games beside a saved game or S–D, and only then", () => {
+    const flows = () => screen.getByRole("dialog").classList.contains("play-sheet--flow");
+    show();
+    expect(flows()).toBe(false);
+    cleanup();
+    show({ saved: kept("hill") });
+    expect(flows()).toBe(true);
+    cleanup();
+    show({ placeInto: { from: "S", to: "D", on: false, onChange: vi.fn() } });
+    expect(flows()).toBe(true);
   });
 
   it("goes when its handle is pulled down far enough, and comes back up otherwise", async () => {
@@ -197,56 +226,6 @@ describe("the game picker", () => {
     await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
   });
 
-  it("puts a saved game first as the main action, and Start then starts a new one", async () => {
-    const saved: Resume = { kind: "ready", game: savedGame("swiss") };
-    const { onResume } = show({ saved });
-    expect(screen.getByText(/^Losers stay · 1 of \d+$/)).toBeInTheDocument();
-    expect(screen.getByText("Your game · started yesterday")).toBeInTheDocument();
-    expect(document.querySelector(".play-saved__bar > span")).not.toBeNull();
-    // The games under it are the other way to go.
-    expect(screen.getByText("Or start a new game")).toBeInTheDocument();
-    const resume = screen.getByRole("button", { name: "Resume" });
-    expect(resume).toHaveClass("btn--filled");
-    expect(screen.getByRole("button", { name: "Start new · Losers stay · 9 min" })).toHaveClass(
-      "btn--outlined",
-    );
-    await userEvent.click(resume);
-    expect(onResume).toHaveBeenCalled();
-  });
-
-  it("starts again a hill or a bracket whose board changed under it", async () => {
-    const saved: Resume = { kind: "changed", game: savedGame("hill") };
-    const { onStartAgain } = show({ saved });
-    expect(screen.getByText("The list changed, so this game can’t go on")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
-    const again = screen.getByRole("button", { name: "Start again" });
-    expect(again).toHaveClass("play-outlined");
-    await userEvent.click(again);
-    expect(onStartAgain).toHaveBeenCalled();
-  });
-
-  it("only lets go of a game a tier of whose area is gone, as the app does", async () => {
-    const saved: Resume = { kind: "changed", game: savedGame("hill") };
-    const { onStartAgain, onDiscard } = show({ saved, canStartAgain: false });
-    expect(screen.getByText("The list changed, so this game can’t go on")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Start again" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
-    expect(onDiscard).toHaveBeenCalled();
-    expect(onStartAgain).not.toHaveBeenCalled();
-  });
-
-  it("has no new-game line without a saved game", () => {
-    show();
-    expect(screen.queryByText("Or start a new game")).not.toBeInTheDocument();
-  });
-
-  it("says where the result goes on somebody else's list", () => {
-    show({ theirs: true });
-    expect(
-      screen.getByText("The result goes into your version. The author’s ranking doesn’t change."),
-    ).toBeInTheDocument();
-  });
-
   it("closes on Escape, once, after its exit", async () => {
     const { onCancel } = show();
     await userEvent.keyboard("{Escape}");
@@ -258,5 +237,85 @@ describe("the game picker", () => {
   it("comes in as it opens", () => {
     show();
     expect(document.querySelector(".play-scrim--arriving")).not.toBeNull();
+  });
+});
+
+describe("a saved game in the picker", () => {
+  it("comes first: what it is, how far, its tiers so far, and the ways on", async () => {
+    const { onResume, onPutSaved, onStartOver } = show({ saved: kept("bracket", 4) });
+    const card = document.querySelector<HTMLElement>(".play-saved")!;
+    expect(within(card).getByText("Your game · saved 2 days ago")).toBeInTheDocument();
+    // Six cards: three duels, then three left, one duel.
+    expect(within(card).getByText("Bracket · round 3 of 3 · 0 of 1")).toBeInTheDocument();
+    expect(card.querySelector(".play-saved__bar > span")).toHaveStyle({ width: "80%" });
+    expect(card.querySelectorAll(".tier-preview__tier").length).toBeGreaterThan(0);
+    const said = card.querySelector(".play-saved__counts")!.textContent!;
+    expect(said).toMatch(/^So far: S \d/);
+    const counted = [...said.matchAll(/[SAB] (\d+)/g)].reduce((sum, [, n]) => sum + Number(n), 0);
+    expect(counted).toBe(6);
+
+    const resume = screen.getByRole("button", { name: "Continue" });
+    expect(resume).toHaveClass("btn--filled", "play-main");
+    await userEvent.click(resume);
+    expect(onResume).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Put on my list now" }));
+    expect(onPutSaved).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(onStartOver).toHaveBeenCalled();
+
+    // The games under it are the other way to go.
+    expect(screen.getByText("Or a new game")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Start new · Losers stay · 9\u00a0min" }),
+    ).toHaveClass("btn--outlined");
+  });
+
+  it("counts only the cards it has met", () => {
+    show({ saved: kept("hill", 1) });
+    expect(screen.getByText("King of the hill · 1 of 5")).toBeInTheDocument();
+    const said = document.querySelector(".play-saved__counts")!.textContent!;
+    expect(said.match(/\d+/g)!.map(Number)).toEqual([1, 1]);
+  });
+
+  it("says when it was started where another device answered it last", () => {
+    show({ saved: kept("swiss", 2, { savedAt: null }) });
+    expect(screen.getByText("Your game · started 8 days ago")).toBeInTheDocument();
+  });
+
+  it("has no tiers to put anywhere while every duel was skipped", () => {
+    const saved = kept("hill", 0);
+    const skipped = { ...saved, resume: { ...saved.resume, game: skip(saved.resume.game) } };
+    show({ saved: skipped });
+    expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Put on my list now" })).not.toBeInTheDocument();
+    expect(document.querySelector(".tier-preview")).toBeNull();
+  });
+
+  it("starts again a game whose board changed under it", async () => {
+    const saved = kept("hill");
+    const { onStartAgain } = show({
+      saved: { ...saved, resume: { ...saved.resume, kind: "changed" } },
+    });
+    expect(screen.getByText("The list changed, so this game can’t go on")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Put on my list now" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(onStartAgain).toHaveBeenCalled();
+  });
+
+  it("only lets go of a game a tier of whose area is gone, as the app does", async () => {
+    const saved = kept("hill", 2, { canStartAgain: false });
+    const { onStartAgain, onDiscard } = show({
+      saved: { ...saved, resume: { ...saved.resume, kind: "changed" } },
+    });
+    expect(screen.queryByRole("button", { name: "Start again" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onDiscard).toHaveBeenCalled();
+    expect(onStartAgain).not.toHaveBeenCalled();
+  });
+
+  it("has no new-game line without a saved game", () => {
+    show();
+    expect(screen.queryByText("Or a new game")).not.toBeInTheDocument();
   });
 });

@@ -163,7 +163,7 @@ test("the account carries all 91 participants and the next duel to a second devi
     await signIn(other, who);
     await (await boardsTitled(other, title, 1)).click();
     await other.getByRole("button", { name: "Play", exact: true }).click();
-    await other.getByRole("button", { name: "Resume" }).click();
+    await other.getByRole("button", { name: "Continue" }).click();
     await expect(other.getByRole("heading", { name: /Duel 2/ })).toBeVisible();
     expect(
       await other
