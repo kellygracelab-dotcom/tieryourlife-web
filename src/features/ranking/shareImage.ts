@@ -1,5 +1,10 @@
 import { privatePicturePath } from "../../lib/privatePictureRef";
-import { mediaSrc } from "../../../functions/src/publicMedia";
+import {
+  mediaSrc,
+  onPicturesSite,
+  publishedAt,
+  storedPublicMedia,
+} from "../../../functions/src/publicMedia";
 import {
   givenAuthorName,
   type PublishedItem,
@@ -10,10 +15,12 @@ import { isEditorial } from "../../lib/editorial";
 import { drawnLines, fitText, type Measure } from "../../lib/textFit";
 import { fill, plural, strings } from "../../strings";
 import { cardNamesOn } from "../../lib/cardNames";
+import { frameOf, shownFocus, type CoverFocus } from "../../lib/coverFocus";
 import { shownScheme } from "../../lib/theme";
 import { shownLight } from "../../lib/tierColour";
 import { shared } from "../../lib/usageEvents";
 import { PICTURE_WAIT_MS } from "../../lib/pictureWait";
+import { onPhone } from "./handing";
 
 /**
  * The picture a finished ranking is shared as. 4:5, the tallest ratio feeds
@@ -21,8 +28,8 @@ import { PICTURE_WAIT_MS } from "../../lib/pictureWait";
  * tier with a "+N" chip, as many tiers as fit, then "and N more tiers". One's
  * own board is drawn as the phone draws it instead (see BOARD_SHAPE). The
  * list's name takes up to two lines, the cards not placed one line under the
- * tiers, and the footer the mark with a pill that leads to the list itself
- * (artboard 40).
+ * tiers, and the footer the mark with a pill that names the site (artboard 40;
+ * its short address since the UX review of 23.12, item 3).
  */
 export const SHARE = {
   width: 1080,
@@ -159,9 +166,12 @@ export interface ShareData {
   rows: readonly (readonly number[])[];
   /**
    * The list's own link, or the site's where the list has none (one not
-   * published, or held for a moderator). Drawn without its scheme.
+   * published, or held for a moderator). The picture shows its host alone:
+   * nobody types a code read off a picture.
    */
   address: string;
+  /** The person's own arrangement: the line under the name says "My ranking". */
+  mine?: boolean;
   /** One's own board, drawn as the phone draws it (BOARD_SHAPE); a ranking's picture is 4:5. */
   board?: boolean;
   /** Each pictured card's name on its foot, as the board shows it while names are on (artboard 36). */
@@ -183,12 +193,14 @@ export function planOf(data: ShareData, nameLines = 1): SharePlan {
   });
 }
 
-/**
- * The address as the footer shows it, without its scheme. One with a path
- * is a list's own link, which only a list out in the world has.
- */
-export const shortAddress = (address: string): string =>
+const withoutScheme = (address: string): string =>
   address.replace(/^[a-z][a-z\d+.-]*:\/\//i, "").replace(/\/+$/, "");
+
+/** The address as the footer shows it: the site's alone, "tieryourlife.com", no list's code after it. */
+export const shortAddress = (address: string): string => withoutScheme(address).split("/")[0] ?? "";
+
+/** An address with a path is a list's own link, which only a list out in the world has. */
+const isOut = (address: string): boolean => withoutScheme(address).includes("/");
 
 /** The slice of a 2D context the drawing needs, so a test can hand in a recorder. */
 export interface Paint {
@@ -206,6 +218,18 @@ export interface Paint {
   restore(): void;
   clip(): void;
   drawImage(image: CanvasImageSource, x: number, y: number, w: number, h: number): void;
+  /** The part of the picture at sx, sy drawn into the box at x, y. */
+  drawImage(
+    image: CanvasImageSource,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): void;
   arc(
     x: number,
     y: number,
@@ -216,7 +240,8 @@ export interface Paint {
   ): void;
 }
 
-export type LoadImage = (url: string) => Promise<CanvasImageSource | null>;
+/** A picture ready to be drawn; `zoom` is how near its card frames it, so a small copy stays sharp. */
+export type LoadImage = (url: string, zoom?: number) => Promise<CanvasImageSource | null>;
 
 const FONT = "Roboto, system-ui, sans-serif";
 
@@ -418,6 +443,36 @@ function nameTile(paint: Paint, x: number, y: number, title: string, scheme: Sch
   });
 }
 
+/** A picture's own size in pixels; null for one that has none to say (a drawing without a size). */
+function sizeOf(picture: CanvasImageSource): { width: number; height: number } | null {
+  const { naturalWidth, naturalHeight, width, height } = picture as Partial<HTMLImageElement>;
+  const size = { width: naturalWidth ?? width ?? 0, height: naturalHeight ?? height ?? 0 };
+  return size.width > 0 && size.height > 0 ? size : null;
+}
+
+/**
+ * A card's picture filling its tile, cropped at the edges with its proportions
+ * kept, at the part the board shows (ui/FocusedPicture): where the card's own
+ * framing says, else where its shape does. Squeezed whole into the narrow
+ * tile, a round pizza came out oval (UX review of 23.12, item 3).
+ */
+function pictureTile(
+  paint: Paint,
+  x: number,
+  y: number,
+  picture: CanvasImageSource,
+  focus: CoverFocus | null | undefined,
+) {
+  const { width, height } = SHARE.tile;
+  const size = sizeOf(picture);
+  if (size === null) {
+    paint.drawImage(picture, x, y, width, height);
+    return;
+  }
+  const part = frameOf(size, width / height, shownFocus(focus, size));
+  paint.drawImage(picture, part.left, part.top, part.width, part.height, x, y, width, height);
+}
+
 /**
  * A pictured card's name along its foot, white on a shade, two lines at most,
  * as the board and the app draw it (17.11): broken between words only; a word
@@ -519,14 +574,14 @@ function drawMark(paint: Paint, x: number, y: number, size: number) {
   paint.fill();
 }
 
-/** The pill's type: from its size down to the floor before the invitation gives way to the link alone. */
+/** The pill's type: from its size down to the floor before the invitation gives way to the address alone. */
 const PILL = { size: 26, floor: 20, height: 54, inset: 27 } as const;
 
 /**
  * The footer: the mark and the name on the left; on the right the pill that
- * sends people to rank the list themselves, at its own link (the site's
- * where it has none). Too long for its room, the pill's type gets smaller;
- * still too long, the link stands alone, since it is what leads somewhere.
+ * sends people to rank the list themselves, at the site's short address. Too
+ * long for its room, the pill's type gets smaller; still too long, the
+ * address stands alone, since it is what leads somewhere.
  */
 function footer(paint: Paint, height: number, address: string, scheme: Scheme) {
   const { width, pad, mark } = SHARE;
@@ -588,16 +643,23 @@ export async function drawShare(
   });
   paint.fillStyle = scheme.dim;
   paint.font = `400 26px ${FONT}`;
-  // How long the list is, how much of it is placed, and whose it is: only a
-  // list out in the world, the one with a link of its own, names its author.
+  // One's own: "My ranking" and how long the list is, no author's name beside
+  // it, which would read as whose ranking it is; what is not placed is said
+  // under the tiers. Nothing placed is no ranking yet. Anybody else's: how much
+  // of it is placed, and whose the list is, for a list out in the world, the
+  // one with a link of its own.
   const author = data.authorName.trim();
-  const byline = [
-    plural(strings.card.items, data.itemCount),
-    plural(strings.shareCard.placed, data.itemCount - notPlacedOf(data)),
-    author.length > 0 && shortAddress(data.address).includes("/")
-      ? fill(strings.card.by, { name: author })
-      : "",
-  ]
+  const count = plural(strings.card.items, data.itemCount);
+  const placed = data.itemCount - notPlacedOf(data);
+  const byline = (
+    data.mine === true
+      ? [placed > 0 ? strings.shareCard.mine : "", count]
+      : [
+          count,
+          plural(strings.shareCard.placed, placed),
+          author.length > 0 && isOut(data.address) ? fill(strings.card.by, { name: author }) : "",
+        ]
+  )
     .filter((part) => part.length > 0)
     .join(" · ");
   paint.fillText(
@@ -609,8 +671,10 @@ export async function drawShare(
   const pictures = await Promise.all(
     plan.rows.flatMap((row) =>
       row.cards.map(async ({ item }) => {
-        const url = data.items[item]?.imageUrl ?? null;
-        return [item, url === null ? null : await loadImage(url)] as const;
+        const card = data.items[item];
+        const url = card?.imageUrl ?? null;
+        const picture = url === null ? null : await loadImage(url, card?.pictureFocus?.zoom);
+        return [item, picture] as const;
       }),
     ),
   );
@@ -639,7 +703,7 @@ export async function drawShare(
       paint.beginPath();
       paint.roundRect(card.x, y, tile.width, tile.height, SHARE.tileRadius);
       paint.clip();
-      paint.drawImage(picture, card.x, y, tile.width, tile.height);
+      pictureTile(paint, card.x, y, picture, item.pictureFocus);
       if (data.names === true) nameStrip(paint, card.x, y, item.title);
       paint.restore();
     }
@@ -692,13 +756,72 @@ const fetchImage = (url: string) =>
       clearTimeout(late);
       resolve(null);
     };
-    image.src = mediaSrc(url);
+    image.src = url;
   });
+
+/** A small copy is this many times its tile, so the last step down to the tile stays smooth. */
+const COPY_SCALE = 2;
+
+/**
+ * A small copy of a photo, whole and in its own proportions, large enough to
+ * fill a tile. The photos are a thousand pixels and more: read all at once,
+ * as the picture was put together, two hundred of them held the page still
+ * for four seconds. The browser reads one apart from the page (decode), and
+ * what goes on the picture is small.
+ */
+async function smallCopy(image: HTMLImageElement, zoom: number): Promise<CanvasImageSource> {
+  const size = sizeOf(image);
+  if (size === null || typeof createImageBitmap !== "function") return image;
+  const { width, height } = SHARE.tile;
+  const scale = Math.max(width / size.width, height / size.height) * zoom * COPY_SCALE;
+  if (scale >= 1) return image;
+  try {
+    await image.decode();
+    return await createImageBitmap(image, {
+      resizeWidth: Math.max(1, Math.round(size.width * scale)),
+      resizeHeight: Math.max(1, Math.round(size.height * scale)),
+      resizeQuality: "high",
+    });
+  } catch {
+    // Drawn from the photo itself, as large as it is.
+    return image;
+  }
+}
+
+/** A few copies at a time, each in a turn of its own, so the page answers between them. */
+const COPYING = 4;
+const turns: Promise<unknown>[] = Array.from({ length: COPYING }, () => Promise.resolve());
+let nextTurn = 0;
+function inTurn<T>(make: () => Promise<T>): Promise<T> {
+  const turn = nextTurn++ % COPYING;
+  const made = turns[turn]!.then(make);
+  turns[turn] = made.catch(() => undefined);
+  return made;
+}
 
 // A picture the page has already shown may sit in the cache without CORS
 // headers, which makes that same URL unusable on a canvas. A fresh URL goes
 // around the cached copy.
-export const loadCanvasImage: LoadImage = async (url) => {
+export const loadCanvasImage: LoadImage = async (url, zoom = 1) => {
+  const image = (await siteCopyOf(url, zoom)) ?? (await originalOf(url));
+  return image === null ? null : inTurn(() => smallCopy(image, zoom));
+};
+
+/** The width of a published picture's copy that is asked for: twice a tile's, however the photo lies. */
+const COPY_WIDTH = 400;
+
+/**
+ * A published card's own copy, the one the board draws on a sharp screen and
+ * so mostly here already, rather than the original of a megabyte. None for
+ * any other picture, or one framed so near that the copy would be soft.
+ */
+async function siteCopyOf(url: string, zoom: number): Promise<HTMLImageElement | null> {
+  const stored = storedPublicMedia(url);
+  if (stored === null || !stored.startsWith("published/") || zoom > COPY_SCALE) return null;
+  return fetchImage(onPicturesSite(publishedAt(stored, COPY_WIDTH)));
+}
+
+async function originalOf(url: string): Promise<HTMLImageElement | null> {
   const path = privatePicturePath(url);
   if (path) {
     const { privatePictureBytes } = await import("../../lib/privatePictureBytes");
@@ -711,8 +834,9 @@ export const loadCanvasImage: LoadImage = async (url) => {
       URL.revokeObjectURL(local);
     }
   }
-  return (await fetchImage(url)) ?? fetchImage(`${url}${url.includes("?") ? "&" : "?"}canvas=1`);
-};
+  const src = mediaSrc(url);
+  return (await fetchImage(src)) ?? fetchImage(`${src}${src.includes("?") ? "&" : "?"}canvas=1`);
+}
 
 export async function renderShare(
   data: ShareData,
@@ -759,31 +883,26 @@ export type Share = (
   list: PublishedList,
   rows: readonly (readonly number[])[],
   address: string,
+  /** The person's own arrangement, which the picture says. */
+  mine?: boolean,
 ) => Promise<"saved" | void>;
 
 /** The share sheet's part of a navigator: a test hands in its own. */
 export type ShareSheet = Partial<Pick<Navigator, "canShare" | "share">>;
 
-/** A phone hands a picture to its share sheet; a computer saves the file. */
-const onPhone = (): boolean =>
-  typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-
 /**
  * One's own board as a picture, as the phone shares it: every tier, the
- * cards not placed counted under them, handed to the share sheet with the
- * link beside it, or saved as a file where there is no sheet. A sheet
- * closed without sharing is no failure.
- * Says "saved" when the file was saved, so the page can say where it went.
+ * cards not placed counted under them. `mine` is false for a board of the
+ * house's, which is nobody's own ranking.
  */
-export async function shareBoardPicture(
+export const drawBoardPicture = (
   list: PublishedList,
   rows: readonly (readonly number[])[],
   address: string,
+  mine = true,
   render: typeof renderShare = renderShare,
-  save: typeof saveBlob = saveBlob,
-  sheet: ShareSheet | null = onPhone() ? navigator : null,
-): Promise<"saved" | void> {
-  const blob = await render({
+): Promise<Blob> =>
+  render({
     title: list.title,
     authorName: isEditorial(list) ? "" : givenAuthorName(list),
     itemCount: list.items.length,
@@ -791,19 +910,33 @@ export async function shareBoardPicture(
     items: list.items,
     rows,
     address,
+    mine,
     board: true,
     names: cardNamesOn(),
     dark: shownScheme() === "dark",
   });
-  const name = fileNameFor(list.title);
+
+/**
+ * A drawn picture handed on: to the share sheet with the link beside it, or
+ * saved as a file where there is no sheet. A sheet closed without sharing is
+ * no failure. Says "saved" when it went to a file, so the page can say where.
+ */
+export async function handPicture(
+  blob: Blob,
+  title: string,
+  address: string,
+  save: typeof saveBlob = saveBlob,
+  sheet: ShareSheet | null = onPhone() ? navigator : null,
+): Promise<"saved" | "sent" | "closed"> {
+  const name = fileNameFor(title);
   const files = [new File([blob], name, { type: "image/png" })];
   if (sheet?.share !== undefined && sheet.canShare?.({ files }) === true) {
     try {
-      await sheet.share({ files, title: list.title, text: `${list.title}\n${address}` });
+      await sheet.share({ files, title, text: `${title}\n${address}` });
       shared("image");
-      return;
+      return "sent";
     } catch (reason: unknown) {
-      if (reason instanceof DOMException && reason.name === "AbortError") return;
+      if (reason instanceof DOMException && reason.name === "AbortError") return "closed";
       // The sheet refused (the press too long ago, say): the file is saved instead.
     }
   }
@@ -813,10 +946,25 @@ export async function shareBoardPicture(
   return "saved";
 }
 
+/** The two at one press: "saved" when it went to a file. */
+export async function shareBoardPicture(
+  list: PublishedList,
+  rows: readonly (readonly number[])[],
+  address: string,
+  mine = true,
+  render: typeof renderShare = renderShare,
+  save: typeof saveBlob = saveBlob,
+  sheet: ShareSheet | null = onPhone() ? navigator : null,
+): Promise<"saved" | void> {
+  const blob = await drawBoardPicture(list, rows, address, mine, render);
+  if ((await handPicture(blob, list.title, address, save, sheet)) === "saved") return "saved";
+}
+
 export async function downloadShare(
   list: PublishedList,
   rows: readonly (readonly number[])[],
   address: string,
+  mine = false,
   render: typeof renderShare = renderShare,
   save: typeof saveBlob = saveBlob,
 ): Promise<void> {
@@ -828,6 +976,7 @@ export async function downloadShare(
     items: list.items,
     rows,
     address,
+    mine,
     names: cardNamesOn(),
     dark: shownScheme() === "dark",
   });

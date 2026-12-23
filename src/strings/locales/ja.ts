@@ -658,6 +658,7 @@ const ja: Translation = {
     allPlacedNoteEdit: "カードをドラッグして並べ直すか、このまま保存しましょう。",
     allPlacedNoteLive: "気が変わったらカードをドラッグ。すべてその場で保存されます。",
     allPlacedHint: "気が変わったらカードをドラッグ",
+    pickedUp: "前回の続きから再開しました",
     noCards: "カードはまだありません",
     placeIn: "{name} を {tier} に置く",
     cardIn: "「{name}」を{tier}に",
@@ -690,6 +691,7 @@ const ja: Translation = {
     loadAgain: "読み込み直す",
   },
   shareCard: {
+    mine: "マイランキング",
     placed: { other: "{n} 枚を配置済み" },
     notPlaced: { other: "未配置のカードがあと {n} 枚" },
     rankIt: "自分でランク付け",
@@ -2386,6 +2388,12 @@ const ja: Translation = {
     address: "リストのアドレス",
     openInCommunity: "コミュニティで開く",
     settings: "公開設定",
+    rankingTitle: "自分のランキングを共有",
+    savePicture: "画像を保存",
+    copyPicture: "画像をコピー",
+    pictureCopied: "画像をコピーしました",
+    pictureNote: "あなたのティアをそのまま投稿できます。",
+    linkNote: "あなたのランキングなしでリストを開きます",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

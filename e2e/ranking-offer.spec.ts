@@ -42,7 +42,7 @@ async function visit(page: Page, placed: number, signedIn = false) {
   await expect(page.getByRole("heading", { name: source.title })).toBeVisible();
 }
 
-test("keeps the last placement within this visit and reopens the previous saved draft", async ({
+test("keeps the last placement for the next visit, over the draft it was begun from", async ({
   page,
 }) => {
   await visit(page, 19);
@@ -58,7 +58,8 @@ test("keeps the last placement within this visit and reopens the previous saved 
   await expect(page.locator(".board-card", { hasText: source.title })).toHaveCount(0);
 
   await page.goto("/l/abc");
-  await expect(page.getByText("19 of 20 placed")).toBeVisible();
+  await expect(page.getByText("20 of 20 placed")).toBeVisible();
+  await expect(page.getByText("Picked up where you left off")).toBeVisible();
   await expect(offer(page)).toHaveCount(0);
 });
 

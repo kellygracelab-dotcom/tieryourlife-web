@@ -166,7 +166,8 @@ test("the ringed card can be dragged, and Play opens over the board with nothing
   // A drag picks nothing, as ever.
   await expect(page.locator(".pool .tile[aria-pressed='true']")).toHaveCount(0);
 
-  await page.evaluate(() => localStorage.removeItem("tyl.tips"));
+  // The card placed waits for the next visit (item 13): the list is as nobody touched it again.
+  await page.evaluate(() => localStorage.clear());
   await openUnranked(page);
   await page.locator(".play-button").click();
   await expect(page.getByRole("dialog")).toBeVisible();

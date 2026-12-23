@@ -655,6 +655,7 @@ const tr: Translation = {
       "Fikrinizi değiştirdiyseniz bir kartı sürükleyin ya da elinizdekini kaydedin.",
     allPlacedNoteLive: "Fikriniz mi değişti? Bir kartı sürükleyin. Her şey anında kaydedilir.",
     allPlacedHint: "Fikriniz değişirse bir kartı sürükleyin",
+    pickedUp: "Kaldığınız yerden devam",
     noCards: "Henüz kart yok",
     placeIn: "{name} kartını {tier} seviyesine yerleştir",
     cardIn: "“{name}” {tier} katmanında",
@@ -686,6 +687,7 @@ const tr: Translation = {
     loadAgain: "Yeniden yükle",
   },
   shareCard: {
+    mine: "Sıralamam",
     placed: { one: "{n} sıralandı", other: "{n} sıralandı" },
     notPlaced: {
       one: "{n} kart daha henüz sıralanmadı",
@@ -2398,6 +2400,12 @@ const tr: Translation = {
     address: "Listenin adresi",
     openInCommunity: "Toplulukta aç",
     settings: "Yayın ayarları",
+    rankingTitle: "Sıralamanızı paylaşın",
+    savePicture: "Görseli kaydet",
+    copyPicture: "Görseli kopyala",
+    pictureCopied: "Görsel kopyalandı",
+    pictureNote: "Seviyeleriniz paylaşıma hazır.",
+    linkNote: "Listeyi sıralamanız olmadan açar",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

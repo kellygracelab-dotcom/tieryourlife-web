@@ -672,6 +672,7 @@ const de: Translation = {
       "Überleg es dir anders, indem du eine Karte ziehst, oder speichere, was du hast.",
     allPlacedNoteLive: "Anders überlegt? Zieh eine Karte. Alles wird laufend gespeichert.",
     allPlacedHint: "Zieh eine Karte, wenn du es dir anders überlegst",
+    pickedUp: "Weiter, wo du aufgehört hast",
     noCards: "Noch keine Karten",
     placeIn: "{name} in {tier} platzieren",
     cardIn: "„{name}“ in {tier}",
@@ -705,6 +706,7 @@ const de: Translation = {
     loadAgain: "Neu laden",
   },
   shareCard: {
+    mine: "Meine Rangliste",
     placed: { one: "{n} eingeordnet", other: "{n} eingeordnet" },
     notPlaced: {
       one: "{n} weitere Karte noch nicht eingeordnet",
@@ -2505,6 +2507,12 @@ const de: Translation = {
     address: "Adresse der Liste",
     openInCommunity: "In der Community öffnen",
     settings: "Veröffentlichung",
+    rankingTitle: "Deine Rangliste teilen",
+    savePicture: "Bild speichern",
+    copyPicture: "Bild kopieren",
+    pictureCopied: "Bild kopiert",
+    pictureNote: "Deine Stufen, bereit zum Posten.",
+    linkNote: "Öffnet die Liste ohne deine Einordnung",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

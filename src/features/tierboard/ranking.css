@@ -512,6 +512,34 @@ html:has(.top--away:not(:focus-within)) .ranking__bar {
   color: var(--ink-dim);
 }
 
+/*
+ * Back to a board left unsaved: in the hint's place until its first change
+ * (item 13 of the review of 23.12). The words may take two lines, "Start over" one.
+ */
+.pool__picked-up {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.pool__picked-up-text {
+  min-width: 0;
+  margin: 0;
+  font: 400 13px/18px var(--font);
+  color: var(--ink);
+}
+
+.pool__picked-up .btn,
+.pool__picked-up .btn:hover:not(:disabled) {
+  flex: none;
+  margin-inline-end: -12px;
+  /* The theme's own colour, as Skip and Follow: in grey it read as spent beside a dimmed Undo. */
+  color: var(--link);
+}
+
 /* The owner's empty pool says what to do, on a line of its own under its head. */
 .pool__empty {
   flex-basis: 100%;
@@ -758,6 +786,16 @@ body:has(> .tip) .pool__hint {
 
   .pool--picked .pool__hint--touch {
     color: var(--link);
+  }
+
+  /* On a phone it is the tray's first line, over the count, as on the app. */
+  .pool__picked-up {
+    order: -1;
+    align-self: stretch;
+  }
+
+  .pool__done .pool__picked-up .btn {
+    align-self: auto;
   }
 
   /* One row that scrolls sideways; the room around it is for the picked card's ring. */
@@ -1473,6 +1511,12 @@ body:has(> .tip) .pool__hint {
     margin-top: -8px;
   }
 
+  .ranking:not(.ranking--under) .pool__picked-up {
+    order: 1;
+    flex-basis: auto;
+    margin-top: -8px;
+  }
+
   .ranking:not(.ranking--under) .pool__done {
     padding: 0;
   }
@@ -1624,6 +1668,12 @@ body:has(> .tip) .pool__hint {
   .ranking--under .pool__hint--keys,
   .ranking--under .pool__hint--touch {
     order: 3;
+    margin-inline-start: auto;
+  }
+
+  .ranking--under .pool__picked-up {
+    order: 3;
+    flex-basis: auto;
     margin-inline-start: auto;
   }
 

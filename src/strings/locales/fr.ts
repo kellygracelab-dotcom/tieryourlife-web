@@ -699,6 +699,7 @@ const fr: Translation = {
     allPlacedNoteLive:
       "Vous changez d’avis ? Glissez une carte. Tout est enregistré au fur et à mesure.",
     allPlacedHint: "Faites glisser une carte si vous changez d’avis",
+    pickedUp: "Vous reprenez là où vous en étiez",
     noCards: "Aucune carte pour l’instant",
     placeIn: "Placer {name} dans {tier}",
     cardIn: "« {name} » dans {tier}",
@@ -731,6 +732,7 @@ const fr: Translation = {
     loadAgain: "La recharger",
   },
   shareCard: {
+    mine: "Mon classement",
     placed: { one: "{n} classée", many: "{n} classées", other: "{n} classées" },
     notPlaced: {
       one: "Encore {n} carte à classer",
@@ -2612,6 +2614,12 @@ const fr: Translation = {
     address: "Adresse de la liste",
     openInCommunity: "Ouvrir dans la communauté",
     settings: "Réglages de publication",
+    rankingTitle: "Partager votre classement",
+    savePicture: "Enregistrer l’image",
+    copyPicture: "Copier l’image",
+    pictureCopied: "Image copiée",
+    pictureNote: "Vos rangs, prêts à publier.",
+    linkNote: "Ouvre la liste sans votre classement",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

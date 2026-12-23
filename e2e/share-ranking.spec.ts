@@ -1,0 +1,416 @@
+import { expect, test, type Page } from "@playwright/test";
+import { CODE, LIST_ID, list, mockBackend } from "./fixtures";
+
+/*
+ * Share on somebody else's list (UX review of 23.12, items 2 and 3): one
+ * press for the link while the board shows the author's ranking; with one's
+ * own on it, a window with the ranking's picture first and the link under it.
+ * And the picture itself: photos keep their proportions in the upright cards.
+ */
+
+/** A photo of any shape with a round plate in its middle, as much across as down. */
+const plate = (width: number, height: number) => {
+  const r = Math.min(width, height) / 4;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#204060"/><circle cx="${width / 2}" cy="${height / 2}" r="${r}" fill="#ff00ff"/></svg>`;
+};
+const SHAPES: Record<string, string> = {
+  square: plate(1200, 1200),
+  wide: plate(1600, 900),
+  tall: plate(900, 1600),
+};
+const TITLES = ["Square", "Wide", "Tall"];
+const pizza = {
+  ...list,
+  title: "Pizza styles",
+  items: Object.keys(SHAPES).map((shape, at) => ({
+    title: TITLES[at]!,
+    imageUrl: `https://img.test/${shape}.svg`,
+    tierIndex: at === 2 ? null : 0,
+  })),
+};
+
+interface Taken {
+  links: string[];
+  pictures: { type: string; size: number }[];
+  sent: { files: string[]; text: string }[];
+}
+
+/**
+ * Every request answered here. The clipboard and the share sheet are the
+ * page's own stand-ins, which write down what they were given: a browser's
+ * real ones ask the person, each in its own way.
+ */
+async function openList(
+  page: Page,
+  baseURL: string | undefined,
+  { sheet = false, locale = "en", copies = true, served = pizza } = {},
+) {
+  const origin = new URL(baseURL ?? "http://127.0.0.1").origin;
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin && !/^\/(api|lists)\//.test(url.pathname)) return route.fallback();
+    return route.abort();
+  });
+  await mockBackend(page);
+  await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: served }));
+  await page.route("https://img.test/**", (route) => {
+    const shape = /(square|wide|tall)/.exec(route.request().url())?.[1] ?? "square";
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      headers: { "access-control-allow-origin": "*" },
+      body: SHAPES[shape]!,
+    });
+  });
+  await page.addInitScript(
+    ({ sheet, locale, copies }) => {
+      if (locale !== "en") localStorage.setItem("tyl:locale", locale);
+      const taken: Taken = { links: [], pictures: [], sent: [] };
+      Object.assign(window, { taken });
+      class Item {
+        data: Record<string, Promise<Blob>>;
+        constructor(data: Record<string, Promise<Blob>>) {
+          this.data = data;
+        }
+      }
+      Object.defineProperty(window, "ClipboardItem", {
+        value: copies ? Item : undefined,
+        configurable: true,
+      });
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => void taken.links.push(text),
+          write: async (items: Item[]) => {
+            const picture = await items[0]!.data["image/png"]!;
+            taken.pictures.push({ type: picture.type, size: picture.size });
+          },
+        },
+      });
+      Object.defineProperty(navigator, "canShare", {
+        value: sheet ? () => true : undefined,
+        configurable: true,
+      });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: sheet
+          ? async (data: ShareData) =>
+              void taken.sent.push({
+                files: (data.files ?? []).map((file) => file.name),
+                text: data.text ?? data.url ?? "",
+              })
+          : undefined,
+      });
+    },
+    { sheet, locale, copies },
+  );
+  await page.goto(`/l/${LIST_ID}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(served.title);
+}
+
+const taken = (page: Page) => page.evaluate(() => (window as unknown as { taken: Taken }).taken);
+const share = (page: Page) => page.locator(".list-head__share");
+const sheetOf = (page: Page) => page.getByRole("dialog", { name: "Share your ranking" });
+const picture = (page: Page) => page.locator(".share-ranking__picture");
+
+/** The card still in the deck goes to the first tier: the board is one's own from here on. */
+async function placeTall(page: Page) {
+  await page.getByRole("button", { name: "Tall", exact: true }).click();
+  await page.keyboard.press("1");
+  await expect(page.getByRole("tab", { name: /Unsaved/ })).toHaveAttribute("aria-selected", "true");
+}
+
+test("the author's ranking is a link in one press; one's own opens the window with its picture", async ({
+  page,
+  baseURL,
+}) => {
+  await openList(page, baseURL);
+  const link = `${new URL(baseURL!).origin}/l/${LIST_ID}`;
+  await share(page).click();
+  await expect(page.locator(".snackbar")).toContainText("Link copied");
+  await expect(sheetOf(page)).toHaveCount(0);
+  expect((await taken(page)).links).toEqual([link]);
+
+  await placeTall(page);
+  await share(page).click();
+  const sheet = sheetOf(page);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Save picture" })).toBeFocused();
+  // The frame holds the picture's room from the start: nothing moves when it comes.
+  const frame = await page.locator(".share-ranking__frame").boundingBox();
+  await expect(picture(page)).toBeVisible();
+  expect(await page.locator(".share-ranking__frame").boundingBox()).toEqual(frame);
+  await expect(picture(page)).toHaveAttribute("alt", "My ranking · Pizza styles");
+
+  const download = page.waitForEvent("download");
+  await sheet.getByRole("button", { name: "Save picture" }).click();
+  expect((await download).suggestedFilename()).toBe("pizza-styles-tieryourlife.png");
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".snackbar")).toContainText("Picture saved to your downloads");
+  await expect(share(page)).toBeFocused();
+
+  await share(page).click();
+  await sheet.getByRole("button", { name: "Copy picture" }).click();
+  await expect(page.locator(".snackbar")).toContainText("Picture copied");
+  await expect(sheet).toHaveCount(0);
+  const [copied] = (await taken(page)).pictures;
+  expect(copied?.type).toBe("image/png");
+  expect(copied?.size).toBeGreaterThan(1000);
+
+  await share(page).click();
+  await sheet.getByRole("button", { name: /Copy link/ }).click();
+  await expect(page.locator(".snackbar")).toContainText("Link copied");
+  expect((await taken(page)).links).toEqual([link, link]);
+
+  // The author's tab: the board shows their ranking, and Share is the link again.
+  await page.getByRole("tab", { name: "Author’s ranking" }).click();
+  await share(page).click();
+  await expect.poll(async () => (await taken(page)).links.length).toBe(3);
+  await expect(sheet).toHaveCount(0);
+
+  // One's own, saved: the window still.
+  await page.getByRole("tab", { name: "Yours · Unsaved" }).click();
+  await page.locator(".list-head__save").click();
+  await expect(page.locator(".snackbar")).toContainText("Saved to your lists.");
+  await share(page).click();
+  await expect(sheet).toBeVisible();
+});
+
+test("nothing left in the tiers: one press copies the link", async ({ page, baseURL }) => {
+  await openList(page, baseURL);
+  await page.locator(".ranking__stand-in").click();
+  await expect(page.getByText("0 of 3 placed")).toBeVisible();
+  await share(page).click();
+  await expect(sheetOf(page)).toHaveCount(0);
+  await expect.poll(async () => (await taken(page)).links.length).toBe(1);
+});
+
+test("Escape and a press outside close the window, and nothing else", async ({ page, baseURL }) => {
+  await openList(page, baseURL);
+  await placeTall(page);
+  const sheet = sheetOf(page);
+  await share(page).click();
+  await expect(sheet).toBeVisible();
+  // The board's keys wait while the window is open.
+  await page.keyboard.press("2");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(share(page)).toBeFocused();
+  await expect(page.getByText("3 of 3 placed").first()).toBeAttached();
+
+  await share(page).click();
+  await expect(sheet).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(sheet).toHaveCount(0);
+  await expect(share(page)).toBeFocused();
+
+  // Tab goes round inside it.
+  await share(page).click();
+  for (let step = 0; step < 6; step++) {
+    await page.keyboard.press("Tab");
+    expect(await sheet.evaluate((box) => box.contains(document.activeElement))).toBe(true);
+  }
+});
+
+test("Back closes the window and stays on the list, then leaves it", async ({ page, baseURL }) => {
+  await openList(page, baseURL);
+  // Come to the list from another page of the site: a ranking of it, by its title.
+  await page.route(`**/api/rank/${CODE}`, (route) =>
+    route.fulfill({
+      json: {
+        code: CODE,
+        listId: LIST_ID,
+        listAvailable: true,
+        createdAt: 0,
+        rows: [[1], [0]],
+        snapshot: pizza,
+      },
+    }),
+  );
+  await page.goto(`/r/${CODE}`);
+  await page.getByRole("link", { name: "Pizza styles" }).click();
+  await placeTall(page);
+  await share(page).click();
+  await expect(sheetOf(page)).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(sheetOf(page)).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/l/${LIST_ID}$`));
+  await expect(share(page)).toBeFocused();
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(new RegExp(`/r/${CODE}$`));
+});
+
+test("a phone hands the picture to its share sheet, with the list's link beside it", async ({
+  page,
+  baseURL,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "a computer saves the file");
+  await openList(page, baseURL, { sheet: true, copies: false });
+  await placeTall(page);
+  await share(page).click();
+  const sheet = sheetOf(page);
+  await expect(picture(page)).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Copy picture" })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  const { sent } = await taken(page);
+  expect(sent).toEqual([
+    {
+      files: ["pizza-styles-tieryourlife.png"],
+      text: `Pizza styles\n${new URL(baseURL!).origin}/l/${LIST_ID}`,
+    },
+  ]);
+});
+
+test("a picture that could not be made says so, and the next press makes it", async ({
+  page,
+  baseURL,
+}) => {
+  await openList(page, baseURL);
+  await placeTall(page);
+  await page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = (done) => done(null);
+    Object.assign(window, { mend: () => (HTMLCanvasElement.prototype.toBlob = real) });
+  });
+  await share(page).click();
+  const sheet = sheetOf(page);
+  await expect(sheet.getByRole("alert")).toHaveText("Could not make the image. Try again.");
+  await page.evaluate(() => void (window as unknown as { mend: () => void }).mend());
+  const download = page.waitForEvent("download");
+  await sheet.getByRole("button", { name: "Save picture" }).click();
+  await download;
+  await expect(sheet).toHaveCount(0);
+});
+
+test("round stays round in the picture: a square, a wide and a tall photo", async ({
+  page,
+  baseURL,
+}) => {
+  await openList(page, baseURL);
+  await placeTall(page);
+  await share(page).click();
+  await expect(picture(page)).toBeVisible();
+  const plates = await picture(page).evaluate(async (element) => {
+    const image = element as HTMLImageElement;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    // The first tier's first three cards (SHARE in shareImage.ts): 96 × 136, 106 apart.
+    return [0, 1, 2].map((at) => {
+      const { data } = context.getImageData(178 + at * 106, 190, 96, 136);
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (let y = 0; y < 136; y++) {
+        for (let x = 0; x < 96; x++) {
+          const i = (y * 96 + x) * 4;
+          if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! > 200) {
+            xs.push(x);
+            ys.push(y);
+          }
+        }
+      }
+      return {
+        width: Math.max(...xs) - Math.min(...xs) + 1,
+        height: Math.max(...ys) - Math.min(...ys) + 1,
+      };
+    });
+  });
+  for (const { width, height } of plates) {
+    expect(width).toBeGreaterThan(30);
+    expect(Math.abs(width - height)).toBeLessThanOrEqual(2);
+  }
+});
+
+const TITLE: Record<string, string> = {
+  en: "Share your ranking",
+  ru: "Поделиться своим рейтингом",
+  de: "Deine Rangliste teilen",
+  ar: "شارك ترتيبك",
+};
+for (const locale of Object.keys(TITLE)) {
+  test(`the window stands whole in the screen at every width: ${locale}`, async ({
+    page,
+    baseURL,
+    hasTouch,
+  }) => {
+    await openList(page, baseURL, { locale });
+    await placeAny(page);
+    for (const width of hasTouch ? [320, 360, 390] : [320, 360, 390, 800, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      await share(page).click();
+      const sheet = page.getByRole("dialog", { name: TITLE[locale]! });
+      await expect(picture(page)).toBeVisible();
+      const box = (await sheet.boundingBox())!;
+      const at = `${locale} at ${width}`;
+      expect(box.x, at).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, at).toBeLessThanOrEqual(width);
+      expect(box.y, at).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, at).toBeLessThanOrEqual(700);
+      // No word cut and nothing past an edge.
+      const spill = await sheet.evaluate((element) =>
+        [element, ...element.querySelectorAll<HTMLElement>("button, p, h2")]
+          .filter((one) => one.scrollWidth > one.clientWidth + 1)
+          .map((one) => one.textContent),
+      );
+      expect(spill, at).toEqual([]);
+      if (width >= 600) {
+        // Under its button, its end at the button's end.
+        const button = (await share(page).boundingBox())!;
+        expect(box.y, at).toBeGreaterThanOrEqual(button.y + button.height);
+        const off =
+          locale === "ar" ? box.x - button.x : box.x + box.width - (button.x + button.width);
+        expect(Math.abs(off), at).toBeLessThanOrEqual(1);
+      } else {
+        expect(box.y + box.height, at).toBe(700);
+        expect(box.width, at).toBe(width);
+      }
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+    }
+  });
+}
+
+/** One's own board in any language: the card in the deck to the first tier. */
+async function placeAny(page: Page) {
+  await page.getByRole("button", { name: "Tall", exact: true }).click();
+  await page.keyboard.press("1");
+  await expect(page.locator(".version-tabs [role=tab]")).toHaveCount(2);
+}
+
+test("a list of 150 pictured cards: the window comes at once, and the page is not held up", async ({
+  page,
+  baseURL,
+  browserName,
+}) => {
+  const shapes = Object.keys(SHAPES);
+  const items = Array.from({ length: 150 }, (_, at) => ({
+    title: at === 149 ? "Tall" : `Card ${at}`,
+    imageUrl: `https://img.test/${shapes[at % 3]!}-${at}.svg`,
+    tierIndex: at === 149 ? null : at % 2,
+  }));
+  await openList(page, baseURL, {
+    served: { ...pizza, itemCount: 150, items },
+  });
+  await placeTall(page);
+  if (browserName === "chromium") {
+    await page.evaluate(() => {
+      const long: number[] = [];
+      Object.assign(window, { long });
+      new PerformanceObserver((seen) => {
+        for (const entry of seen.getEntries()) long.push(entry.duration);
+      }).observe({ type: "longtask" });
+    });
+  }
+  await share(page).click();
+  await expect(sheetOf(page)).toBeVisible();
+  await expect(picture(page)).toBeVisible({ timeout: 20_000 });
+  if (browserName === "chromium") {
+    const long = await page.evaluate(() => (window as unknown as { long: number[] }).long);
+    // Generous for a busy machine: drawn from full-size photos it was one task of four seconds.
+    expect(Math.max(0, ...long), `long tasks, ms: ${long.join(", ")}`).toBeLessThan(1000);
+  }
+});

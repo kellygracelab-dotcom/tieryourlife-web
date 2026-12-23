@@ -743,6 +743,7 @@ const ar: Translation = {
     allPlacedNoteEdit: "غيّر رأيك بسحب بطاقة، أو احفظ ما لديك.",
     allPlacedNoteLive: "غيّرت رأيك؟ اسحب بطاقة. كل شيء يُحفظ أثناء العمل.",
     allPlacedHint: "اسحب بطاقة إن غيّرت رأيك",
+    pickedUp: "نتابع من حيث توقفت",
     noCards: "لا بطاقات بعد",
     placeIn: "وضع {name} في {tier}",
     cardIn: "«{name}» في {tier}",
@@ -773,6 +774,7 @@ const ar: Translation = {
     loadAgain: "تحميلها من جديد",
   },
   shareCard: {
+    mine: "ترتيبي",
     placed: {
       zero: "لا شيء مرتّب",
       one: "واحدة مرتّبة",
@@ -3035,6 +3037,12 @@ const ar: Translation = {
     address: "عنوان القائمة",
     openInCommunity: "افتح في المجتمع",
     settings: "إعدادات النشر",
+    rankingTitle: "شارك ترتيبك",
+    savePicture: "حفظ الصورة",
+    copyPicture: "نسخ الصورة",
+    pictureCopied: "تم نسخ الصورة",
+    pictureNote: "مستوياتك جاهزة للنشر.",
+    linkNote: "يفتح القائمة من دون ترتيبك",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {
