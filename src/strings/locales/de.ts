@@ -668,10 +668,10 @@ const de: Translation = {
     dockRows: "Kartenreihen unter den Stufen",
     dockRowsHint: "Zieh oder klick, um die Zahl der Kartenreihen zu ändern",
     allPlaced: { one: "Die Karte ist platziert", other: "Alle {n} platziert" },
-    allPlacedNoteEdit:
-      "Überleg es dir anders, indem du eine Karte ziehst, oder speichere, was du hast.",
-    allPlacedNoteLive: "Anders überlegt? Zieh eine Karte. Alles wird laufend gespeichert.",
     allPlacedHint: "Zieh eine Karte, wenn du es dir anders überlegst",
+    trayAllPlaced: "Alle platziert",
+    trayRankIt: "Selbst ordnen",
+    trayDragAny: "Zieh eine Karte",
     noCards: "Noch keine Karten",
     placeIn: "{name} in {tier} platzieren",
     cardIn: "„{name}“ in {tier}",

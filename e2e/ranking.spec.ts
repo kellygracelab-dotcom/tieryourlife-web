@@ -432,7 +432,7 @@ test.describe("ranking a list on a phone", () => {
       .toEqual([rowHeight, rowHeight]);
     await page.getByRole("button", { name: "Place The Witch in A · Great" }).tap();
     await page.getByRole("button", { name: "Place Climax in A · Great" }).tap();
-    await expect(page.getByText("All 3 placed")).toBeVisible();
+    await expect(page.locator(".tray-line").getByText("All placed")).toBeVisible();
     await expect(page.getByText("3 of 3 placed")).toBeVisible();
 
     // The board's own Undo: Start from scratch's snackbar may still offer one of its own.

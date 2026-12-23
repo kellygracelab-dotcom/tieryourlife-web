@@ -47,6 +47,10 @@ test("one card at a time: a tier places it, Skip comes back round, a card from t
     press(
       page.locator(".one").getByRole("button", { name: `Place ${name} in ${label}`, exact: true }),
     );
+  // A phone's tray with every card placed is the one line, whichever way it shows them.
+  const done = hasTouch
+    ? page.locator(".tray-line").getByText("All placed")
+    : page.getByText("Every card is in place");
   const [a, b, c, d] = await newBoard(page, hasTouch);
 
   // The switch stays where it was pressed (Content, 15.11.2026: it ran off from under the pointer).
@@ -73,7 +77,7 @@ test("one card at a time: a tier places it, Skip comes back round, a card from t
   await expect(up(page)).toHaveText(b!);
   await expect(page.getByRole("button", { name: "Skip" })).toBeDisabled();
   await place(b!, "B");
-  await expect(page.getByText("Every card is in place")).toBeVisible();
+  await expect(done).toBeVisible();
 
   // A card on the board, tapped: it comes up, its tier ringed; another tier moves it last there.
   await press(tier(page, "S").getByRole("button", { name: a, exact: true }));
@@ -83,7 +87,7 @@ test("one card at a time: a tier places it, Skip comes back round, a card from t
   ).toHaveAttribute("aria-current", "true");
   await place(a!, "B");
   await expect.poll(() => names(tier(page, "B").locator("[data-item]"))).toEqual([b, a]);
-  await expect(page.getByText("Every card is in place")).toBeVisible();
+  await expect(done).toBeVisible();
 
   // To the pool: it waits there, up again.
   await press(tier(page, "A").getByRole("button", { name: c, exact: true }));

@@ -651,10 +651,10 @@ const tr: Translation = {
     dockRows: "Seviyelerin altındaki kart sıraları",
     dockRowsHint: "Kart sırası sayısını değiştirmek için sürükleyin ya da tıklayın",
     allPlaced: { one: "Kart yerleştirildi", other: "{n} kartın hepsi yerleştirildi" },
-    allPlacedNoteEdit:
-      "Fikrinizi değiştirdiyseniz bir kartı sürükleyin ya da elinizdekini kaydedin.",
-    allPlacedNoteLive: "Fikriniz mi değişti? Bir kartı sürükleyin. Her şey anında kaydedilir.",
     allPlacedHint: "Fikriniz değişirse bir kartı sürükleyin",
+    trayAllPlaced: "Hepsi yerleştirildi",
+    trayRankIt: "Kendiniz sıralayın",
+    trayDragAny: "Bir kartı sürükleyin",
     noCards: "Henüz kart yok",
     placeIn: "{name} kartını {tier} seviyesine yerleştir",
     cardIn: "“{name}” {tier} katmanında",
