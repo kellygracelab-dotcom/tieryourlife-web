@@ -235,3 +235,32 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+test("beside Start from scratch in a narrow window + Add is an icon with a hint and the name Add cards", async ({
+  page,
+  baseURL,
+  hasTouch,
+}) => {
+  test.skip(hasTouch, "a phone's tray at the window's foot has its own Add");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openLongList(page, baseURL);
+  const bar = page.locator(".ranking__bar");
+  const icon = bar.getByRole("button", { name: "Add cards", exact: true });
+  await expect(icon).toBeVisible();
+  await expect(icon).toHaveAttribute("title", "Add cards");
+  expect((await icon.boundingBox())!.width).toBe(36);
+  await icon.click();
+  const sheet = page.getByRole("dialog", { name: "Add cards" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: /^Done/ }).click();
+
+  // With a version of one's own Undo is back, and + Add says its word itself.
+  await page.getByRole("button", { name: "Climax", exact: true }).click();
+  await page.keyboard.press("2");
+  await expect(bar.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
+  // The card pressed is at the board's foot, the pool's own Add beside it: back up, away from both.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const add = bar.getByRole("button", { name: "Add", exact: true });
+  await expect(add).toBeVisible();
+  await expect(add).not.toHaveAttribute("title");
+});

@@ -1409,6 +1409,8 @@ export function RankingBoard({
     field?.focus({ preventScroll: true });
   };
   const placedText = fill(strings.rank.placed, { n: placedCount(state), total: list.items.length });
+  // Start from scratch in Undo's place, while there is nothing to undo.
+  const standIn = undoStandIn !== null && !locked && !canUndo(state) && undoPast === null;
   const bar = (
     <div
       ref={barBox}
@@ -1458,7 +1460,7 @@ export function RankingBoard({
         )}
       </p>
       <div className="ranking__actions">
-        {undoStandIn !== null && !locked && !canUndo(state) && undoPast === null ? (
+        {standIn ? (
           <Button className="ranking__stand-in" onClick={undoStandIn}>
             {strings.list.startFromScratch}
           </Button>
@@ -1472,7 +1474,15 @@ export function RankingBoard({
           </Button>
         )}
         {barAdd && (
-          <Button variant="outlined" icon="add" className="ranking__add" onClick={addFromBar}>
+          // An icon alone beside Start from scratch in a narrow window (ranking.css): named and hinted in full.
+          <Button
+            variant="outlined"
+            icon="add"
+            className="ranking__add"
+            title={standIn ? strings.new.sheetTitle : undefined}
+            aria-label={standIn ? strings.new.sheetTitle : undefined}
+            onClick={addFromBar}
+          >
             {strings.new.add}
           </Button>
         )}
