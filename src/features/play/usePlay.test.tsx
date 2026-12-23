@@ -1097,41 +1097,39 @@ describe("Play on a page", () => {
       expect(screen.getByRole("switch")).not.toBeChecked();
     });
 
-    it("says how many of its cards stay in Cards left: paused, at the end and on the saved game", async () => {
+    it("says how many cards Cards left holds: paused, on the saved game, once put on the list and at the end", async () => {
       const store = memoryStore();
       const onApply = vi.fn<PlayOptions["onApply"]>();
       render(<Page store={store} cards={TEN} tiers={FIVE} onApply={onApply} />);
       await userEvent.click(playButton());
       await press("S");
       await start();
-      // Some have played and not made S, others have not played: only the first are counted.
-      let left = 0;
-      for (let i = 0; i < 12 && left === 0; i++) {
-        await pickLeft(1);
-        await userEvent.keyboard("{Escape}");
-        const paused = screen.getByRole("dialog", { name: "Paused" });
-        const { ids, history } = keptIn(store)!;
-        const met = new Set(history.flatMap(([a, b]) => [ids[a!], ids[b!]]));
-        expect(met.size).toBeLessThan(10);
-        left = met.size - paused.querySelectorAll(".tier-preview__card").length;
-        const words = within(paused).queryByText(/in Cards left\.$/)?.textContent ?? null;
-        expect(words).toBe(
-          left === 0 ? null : `${left} card${left === 1 ? " stays" : "s stay"} in Cards left.`,
-        );
-        if (left === 0) await userEvent.click(screen.getByRole("button", { name: "Keep playing" }));
-      }
-      expect(left).toBeGreaterThan(0);
+      // Some cards have not played yet: they are in Cards left just the same (QA, 23.12).
+      await pickLeft(3);
+      await userEvent.keyboard("{Escape}");
+      const paused = screen.getByRole("dialog", { name: "Paused" });
+      const { ids, history } = keptIn(store)!;
+      expect(new Set(history.flatMap(([a, b]) => [ids[a!], ids[b!]])).size).toBeLessThan(10);
+      let left = 10 - paused.querySelectorAll(".tier-preview__card").length;
+      expect(within(paused).getByText(`${left} cards stay in Cards left.`)).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
       await userEvent.click(playButton());
       expect(document.querySelector(".play-saved__counts")).toHaveTextContent(
         new RegExp(`^So far: .* · Cards left ${left}$`),
       );
 
+      await userEvent.click(screen.getByRole("button", { name: "Put on my list now" }));
+      const part = await screen.findByRole("dialog", { name: "Your ranking is ready" });
+      expect(10 - onApply.mock.lastCall![0].flat().length).toBe(left);
+      expect(within(part).getByText(`${left} cards stay in Cards left.`)).toBeInTheDocument();
+      await userEvent.click(within(part).getByRole("button", { name: "See my list" }));
+
+      onApply.mockClear();
+      await userEvent.click(playButton());
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
       for (let i = 0; i < 40 && onApply.mock.calls.length === 0; i++) await pickLeft(1);
       const ready = await screen.findByRole("dialog", { name: "Your ranking is ready" });
-      const [rows] = onApply.mock.lastCall!;
-      left = 10 - rows.flat().length;
+      left = 10 - onApply.mock.lastCall![0].flat().length;
       expect(left).toBeGreaterThan(0);
       const words = left === 1 ? "1 card stays" : `${left} cards stay`;
       expect(within(ready).getByText(`${words} in Cards left.`)).toBeInTheDocument();

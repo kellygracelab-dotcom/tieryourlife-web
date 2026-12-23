@@ -714,21 +714,24 @@ describe("full-board games", () => {
 });
 
 describe("what a game that leaves the rest says of Cards left", () => {
-  it("counts only cards that have played, at every duel, and all that missed the tiers at the end", () => {
+  it("counts what Cards left holds once the tiers are on the list, at every duel and at the end", () => {
     const ids = Array.from({ length: 10 }, (_, i) => `c${i}`);
-    const board = boardOf(cardsNamed(...ids), [tier("s", ["c0", "c1"]), tier("a"), tier("b")]);
+    // c0 and c1 stand in S until they have played, p0 and p1 wait in Cards left and are not in the game.
+    const cards = cardsNamed(...ids, "p0", "p1");
+    const board = boardOf(cards, [tier("s", ["c0", "c1"]), tier("a"), tier("b")]);
+    const pooled = (rows: string[][]) => 12 - new Set(rows.flat()).size;
     let both = 0;
     for (const kind of ["smart", "swiss", "hill", "bracket"] as const) {
       let game = newGame(kind, ids, EVERYTHING, 12345, 1_000, 2, { into: ["s"], leaveRest: true });
       while (!isOver(game)) {
         const { ids: met, rows, left } = soFar(game, board);
-        expect(left).toBe(met.length - rows.flat().length);
-        if (left > 0 && met.length < ids.length) both++;
+        expect(left).toBe(pooled(applied(board, rows, { ids: met, chosen: EVERYTHING })));
+        if (rows.flat().length < met.length && met.length < ids.length) both++;
         game = pick(game, Math.min(...currentPair(game)!));
       }
       const placed = resultOf(game, board);
-      expect(leftOut(game, game.ids, placed)).toBe(10 - placed.flat().length);
-      expect(leftOut(game, game.ids, placed)).toBeGreaterThan(0);
+      expect(leftOut(game, board, game.ids, placed)).toBe(12 - placed.flat().length);
+      expect(leftOut(game, board, game.ids, placed)).toBeGreaterThan(2);
       const { leaveRest: _, ...whole } = game;
       expect(soFar(whole, board).left).toBe(0);
     }

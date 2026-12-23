@@ -26,7 +26,7 @@ interface TierPreviewProps {
   dashed: ReadonlySet<string>;
   /** The saved game's card draws it small. */
   mini?: boolean;
-  /** How many of the game's cards stay in Cards left, said under the tiers. */
+  /** How many cards stay in Cards left, said under the tiers. */
   left?: number;
   /** What a dashed card means: said only while one is in sight, not behind a "+N". */
   unsure?: string;
