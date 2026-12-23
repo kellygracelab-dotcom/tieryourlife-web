@@ -113,7 +113,7 @@ async function drawPictures(page: Page) {
 
 const pool = (page: Page) => page.locator(".pool");
 const offered = (page: Page, name: string) =>
-  page.getByRole("button", { name: `Add: ${name}`, exact: true });
+  page.getByRole("button", { name: `Add ${name}`, exact: true });
 const card = (page: Page, name: string) => pool(page).getByRole("button", { name, exact: true });
 
 /** A list begun at Films with these offered cards on it, called `title`, its last state in the account. */

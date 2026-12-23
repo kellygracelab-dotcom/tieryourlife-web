@@ -10,10 +10,19 @@ import { OFFERED, POPULAR, popularBackend, popularList } from "./suggestedLists"
 
 const row = (page: Page) => page.getByRole("list", { name: /^Popular / });
 const offered = (page: Page, name: string) =>
-  page.getByRole("button", { name: `Add: ${name}`, exact: true });
+  page.getByRole("button", { name: `Add ${name}`, exact: true });
 /** The person's own card of that name in the pool. */
 const inPool = (page: Page, name: string) =>
   page.locator(".pool").getByRole("button", { name, exact: true });
+/**
+ * A chosen card is one of the board: a computer shows it in the pool too, a
+ * phone in the row alone, with its check (Designer, 23.12).
+ */
+async function expectChosen(page: Page, name: string, phone: boolean) {
+  await expect(offered(page, name)).toHaveAttribute("aria-pressed", "true");
+  await expect(inPool(page, name)).toHaveCount(phone ? 0 : 1);
+}
+const oneByOne = (page: Page) => page.locator(".pool .one-toggle");
 const waiting = (page: Page) => page.locator(".suggested--waiting");
 /** A new list with no card as it is without the row: the phone's first cards, the wider pool's own head. */
 const emptyAsEver = (page: Page) => page.locator(".first-cards, .pool__head--empty");
@@ -64,7 +73,7 @@ test("Films offers twelve popular cards in the pool, read as the site's own and 
   const names = await row(page)
     .getByRole("button")
     .evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")));
-  expect(names).toEqual(OFFERED.map((name) => `Add: ${name}`));
+  expect(names).toEqual(OFFERED.map((name) => `Add ${name}`));
   await expect(row(page).locator("[aria-pressed='true']")).toHaveCount(0);
 
   // The one thing to do: no block of first cards over the board, no tip, no words of an empty pool.
@@ -79,8 +88,7 @@ test("Films offers twelve popular cards in the pool, read as the site's own and 
 
   // Chosen, it is a card of the person's: its name and picture, no other card's and no list's.
   await press(offered(page, "Heat"), hasTouch);
-  await expect(offered(page, "Heat")).toHaveAttribute("aria-pressed", "true");
-  await expect(inPool(page, "Heat")).toHaveCount(1);
+  await expectChosen(page, "Heat", hasTouch);
   const held = await heldHere(page);
   expect(held).toContain("https://pictures.example.test/Heat.svg");
   expect(held).toContain("https://commons.example.test/3");
@@ -141,6 +149,8 @@ test("a press adds a card and the next takes it off; the others and the pool sta
   await press(offered(page, "Casablanca"), hasTouch);
   await expect(page.locator(".pool__title")).toHaveText(/^(Cards left · 2|2 cards left)$/);
   await expect(row(page).locator("[aria-pressed='true']")).toHaveCount(2);
+  await expectChosen(page, "Alien", hasTouch);
+  await expectChosen(page, "Casablanca", hasTouch);
   expect(await places()).toEqual(before);
   expect(await height(pool(page))).toBeCloseTo(tall, 0);
   await expect(page.getByText("0 of 2 placed")).toBeVisible();
@@ -148,7 +158,7 @@ test("a press adds a card and the next takes it off; the others and the pool sta
   await press(offered(page, "Alien"), hasTouch);
   await expect(offered(page, "Alien")).toHaveAttribute("aria-pressed", "false");
   await expect(inPool(page, "Alien")).toHaveCount(0);
-  await expect(inPool(page, "Casablanca")).toHaveCount(1);
+  await expectChosen(page, "Casablanca", hasTouch);
   await expect(page.locator(".snackbar")).toHaveCount(0);
   expect(await places()).toEqual(before);
 
@@ -248,7 +258,7 @@ test("the row goes for good with a card of the person's own, and the chosen ones
   const tall = await height(pool(page));
   await addOwn(page, "My film");
   await expect(page.locator(".suggested")).toHaveCount(0);
-  await expect(inPool(page, "Heat")).toBeVisible();
+  await expect(inPool(page, "Heat")).toHaveCount(1);
   expect(await height(pool(page))).toBeCloseTo(tall, 0);
 });
 
@@ -256,6 +266,7 @@ test("a chosen card is picked in the pool and put in a tier with a press; the ro
   page,
   hasTouch,
 }) => {
+  test.skip(hasTouch, "on a phone a chosen card is in the row alone, where a press takes it off");
   await popularBackend(page);
   await start(page, "Films");
   await press(offered(page, "Heat"), hasTouch);
@@ -283,9 +294,9 @@ test("a chosen card is carried to a tier from the row; the row goes, and Undo do
     return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
   };
   const cdp = hasTouch ? await page.context().newCDPSession(page) : null;
-  const carry = async (of: Locator) => {
+  const carry = async (of: Locator, over: Locator) => {
     const from = await middle(of);
-    const to = await middle(tier);
+    const to = await middle(over);
     if (cdp === null) {
       await page.mouse.move(from.x, from.y);
       await page.mouse.down();
@@ -308,17 +319,133 @@ test("a chosen card is carried to a tier from the row; the row goes, and Undo do
   };
 
   // A card only offered cannot be carried.
-  await carry(offered(page, "Alien"));
+  await carry(offered(page, "Alien"), tier);
   await expect(tier.getByRole("button", { name: "Alien", exact: true })).toHaveCount(0);
   await expect(row(page)).toBeVisible();
 
-  await carry(offered(page, "Heat"));
+  // Let go over the pool, a chosen one is where it was: in the row, and the list has no step to undo.
+  if (hasTouch) {
+    await carry(offered(page, "Heat"), page.locator(".pool__title"));
+    await expectChosen(page, "Heat", hasTouch);
+    await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  }
+
+  await carry(offered(page, "Heat"), tier);
   await expect(tier.getByRole("button", { name: "Heat", exact: true })).toBeVisible();
   await expect(page.locator(".suggested")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(inPool(page, "Heat")).toBeVisible();
   await expect(inPool(page, "The Godfather")).toBeVisible();
   await expect(page.locator(".suggested")).toHaveCount(0);
+});
+
+test("on a phone One by one comes with the first card chosen, and starts the placing", async ({
+  page,
+  hasTouch,
+}) => {
+  await popularBackend(page);
+  await start(page, "Films");
+  await expect(row(page)).toBeVisible();
+  await expect(oneByOne(page)).toHaveCount(0);
+  const tall = await height(pool(page));
+  const add = async () => (await page.locator(".pool__add").boundingBox())!.x;
+  const addAt = hasTouch ? await add() : 0;
+  await press(offered(page, "Heat"), hasTouch);
+  if (!hasTouch) {
+    // A computer's switch waits for the row to go, as before.
+    await expect(offered(page, "Heat")).toHaveAttribute("aria-pressed", "true");
+    await expect(oneByOne(page)).toHaveCount(0);
+    return;
+  }
+  await expect(oneByOne(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".pool__expand")).toHaveCount(0);
+  expect(await height(pool(page))).toBe(tall);
+  // + Add stays under the finger, a digit's width aside: the switch does not come where it was.
+  expect(Math.abs((await add()) - addAt)).toBeLessThan(4);
+  // Gone with the last check, and back.
+  await press(offered(page, "Heat"), hasTouch);
+  await expect(oneByOne(page)).toHaveCount(0);
+  expect(await height(pool(page))).toBe(tall);
+  await press(offered(page, "Heat"), hasTouch);
+  await press(offered(page, "Alien"), hasTouch);
+
+  await press(oneByOne(page), hasTouch);
+  await expect(page.locator(".suggested")).toHaveCount(0);
+  await expect(oneByOne(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".one__name")).toHaveText(/^(Alien|Heat)$/);
+  // Every card at once again: the chosen ones are ordinary cards, and the row stays away.
+  await press(oneByOne(page), hasTouch);
+  await expect(inPool(page, "Alien")).toHaveCount(1);
+  await expect(inPool(page, "Heat")).toHaveCount(1);
+  await expect(page.locator(".suggested")).toHaveCount(0);
+});
+
+test("a device that keeps One by one is offered the cards first", async ({ page, hasTouch }) => {
+  await popularBackend(page);
+  await page.addInitScript(() => localStorage.setItem("tyl.board.oneByOne", "1"));
+  await start(page, "Films");
+  await expect(row(page)).toBeVisible();
+  await expect(oneByOne(page)).toHaveCount(0);
+  await press(offered(page, "Heat"), hasTouch);
+  await expect(row(page)).toBeVisible();
+  if (hasTouch) await expect(oneByOne(page)).toHaveAttribute("aria-pressed", "false");
+  // Gone on by themselves, they have the pool as they keep it.
+  const field = await openPoolSearch(page);
+  await field.fill("My film");
+  await field.press("Enter");
+  const done = page.locator(".add-sheet__done");
+  if (await done.isVisible()) await done.click();
+  await expect(page.locator(".one__name")).toBeVisible();
+  await expect(oneByOne(page)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the tray's head holds its count, Add and One by one in every language at 320", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "the phone's tray");
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await popularBackend(page);
+  await page.goto("/b");
+  for (const locale of ["en", "ru", "uk", "de", "es", "fr", "ja", "pl", "pt-BR", "tr", "ar"]) {
+    await page.evaluate((to) => localStorage.setItem("tyl:locale", to), locale);
+    // Your lists has one by now, and no Start with: the address it leads to.
+    await page.goto("/b/new?title=Films&category=film_tv&start=1");
+    await expect(page.locator(".suggested__card")).toHaveCount(12);
+    const tall = await height(pool(page));
+    // The longest count there is: all twelve.
+    for (const card of await page.locator(".suggested__card").all()) await press(card, hasTouch);
+    await expect(page.locator(".suggested__card[aria-pressed='true']")).toHaveCount(12);
+    expect(await height(pool(page)), locale).toBe(tall);
+    const fits = await page.evaluate(() => {
+      const tray = document.querySelector(".pool")!.getBoundingClientRect();
+      const parts = [".pool__title", ".pool__add", ".one-toggle"].map((part) => {
+        const element = document.querySelector<HTMLElement>(`.pool ${part}`)!;
+        const { left, right, top, bottom, height } = element.getBoundingClientRect();
+        return { part, left, right, middle: (top + bottom) / 2, height, element };
+      });
+      parts.sort((a, b) => a.left - b.left);
+      return {
+        cut: parts.flatMap(({ part, element, height }) =>
+          (part !== ".one-toggle" && element.scrollWidth > element.clientWidth) || height > 40
+            ? [part]
+            : [],
+        ),
+        inside: parts[0]!.left >= tray.left + 14 && parts[2]!.right <= tray.right - 14,
+        apart: Math.min(parts[1]!.left - parts[0]!.right, parts[2]!.left - parts[1]!.right) >= 6,
+        oneLine: parts.every(({ middle }) => Math.abs(middle - parts[0]!.middle) < 10),
+        sideways: document.documentElement.scrollWidth <= window.innerWidth,
+      };
+    });
+    expect(fits, locale).toEqual({
+      cut: [],
+      inside: true,
+      apart: true,
+      oneLine: true,
+      sideways: true,
+    });
+  }
 });
 
 test("Play has the chosen cards alone, and the row is gone after it", async ({
@@ -398,10 +525,16 @@ test.describe("in Russian", () => {
     await page.goto("/b");
     await page.locator('a[href*="category=film_tv"]').click();
     const alien = page.locator(".suggested__card").first();
-    await expect(alien).toHaveAccessibleName(/Чужой$/);
+    await expect(alien).toHaveAccessibleName("Добавить «Чужой»");
     // One the list has no Russian name for keeps its own.
-    await expect(page.locator(".suggested__card").nth(3)).toHaveAccessibleName(/Heat$/);
+    await expect(page.locator(".suggested__card").nth(3)).toHaveAccessibleName("Добавить «Heat»");
     await press(alien, hasTouch);
+    await expect(alien).toHaveAttribute("aria-pressed", "true");
+    if (hasTouch) {
+      // One by one ends the row; off again, the chosen card is an ordinary one.
+      await press(oneByOne(page), hasTouch);
+      await press(oneByOne(page), hasTouch);
+    }
     await expect(inPool(page, "Чужой")).toHaveCount(1);
   });
 });

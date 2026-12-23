@@ -94,6 +94,8 @@ export interface SuggestedCards {
    * `hold` takes hold of a card of the board by its number, to carry it.
    */
   row: (at: { titled: boolean; hold: PointerDownFor }) => ReactNode;
+  /** The person goes on to placing: the row goes for good, and what they chose stays. */
+  leave: () => void;
 }
 
 /** The board as the owner's editor: it starts from what is saved, and Save writes it back. */
@@ -694,13 +696,18 @@ export function RankingBoard({
   // While the pool's search hides cards, a placement picks the next one among
   // those in sight: a hidden pick took the next number key unseen.
   const inSight = useRef<readonly number[] | null>(null);
+  // While a narrow window's tray shows its cards in the offered row alone, one
+  // let go over the tray goes back to its place: there is no other to see.
+  const keptOrder = useRef(false);
   const dispatch = useCallback(
     (action: BoardAction) =>
-      dispatchBoard(
-        (action.type === "place" || action.type === "unplace") && inSight.current !== null
-          ? { ...action, among: inSight.current }
-          : action,
-      ),
+      action.type === "unplace" && keptOrder.current
+        ? undefined
+        : dispatchBoard(
+            (action.type === "place" || action.type === "unplace") && inSight.current !== null
+              ? { ...action, among: inSight.current }
+              : action,
+          ),
     [dispatchBoard],
   );
   const boardSize = useBoardSize();
@@ -806,6 +813,12 @@ export function RankingBoard({
   // (mobile BRIEF 25.11, 1).
   const noCards = personalTools && list.items.length === 0;
   const noTray = noCards && !wide && suggested === undefined;
+  // On a phone a card chosen from the offer stands once, in its row with the
+  // check (Designer, 23.12); a computer has room for the pool's own beside it.
+  const inOffer = !wide && suggested !== undefined;
+  useEffect(() => {
+    keptOrder.current = inOffer;
+  }, [inOffer]);
   // On a phone the tools are a sheet of the window's height (mobile BRIEF
   // 25.11, 2), kept in the page while closed so that Upload images and Paste
   // a list open it from the tap that asked, as the browser wants.
@@ -1858,9 +1871,21 @@ export function RankingBoard({
                         <Icon name="expand_more" />
                       </button>
                     )}
-                    {!plainSeed && suggested === undefined && (!emptyPool || oneByOne) && (
-                      <OneByOneToggle on={oneByOne} onChange={chooseOneByOne} />
-                    )}
+                    {/* Off while cards are offered, though the device may keep it on: the offer
+                        comes first. On a phone it is there from the first one chosen, and a
+                        press is where the placing begins. */}
+                    {!plainSeed &&
+                      (suggested === undefined
+                        ? !emptyPool || oneByOne
+                        : inOffer && left.length > 0) && (
+                        <OneByOneToggle
+                          on={single}
+                          onChange={(on) => {
+                            suggested?.leave();
+                            chooseOneByOne(on);
+                          }}
+                        />
+                      )}
                     {wide && canDock && <DockToggle dock={dock} onChoose={choose} />}
                   </div>
                   {pickedUp}
@@ -1953,7 +1978,7 @@ export function RankingBoard({
                     <>
                       <ul className="pool__items" ref={tray} onScroll={readPage}>
                         {suggested?.row({ titled: wide, hold: drag.onPointerDown })}
-                        {poolTiles}
+                        {!inOffer && poolTiles}
                       </ul>
                       {shown.length === 0 && suggested === undefined && (
                         <p className="pool__none">{strings.rank.searchNone}</p>

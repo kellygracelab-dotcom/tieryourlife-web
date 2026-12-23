@@ -2162,6 +2162,7 @@ const fr: Translation = {
     popularGamesMouse: "Jeux populaires · cliquez pour ajouter",
     popularBooks: "Livres populaires · touchez pour ajouter",
     popularBooksMouse: "Livres populaires · cliquez pour ajouter",
+    suggestedAdd: "Ajouter « {name} »",
     newTier: "Nouveau rang",
     tierCount: { one: "{n} rang", many: "{n} rangs", other: "{n} rangs" },
     topic: "Thème",

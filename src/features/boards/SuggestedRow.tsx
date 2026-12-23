@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import type { CoverFocus } from "../../lib/coverFocus";
 import { cardLabel } from "../../lib/cardText";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
-import { strings } from "../../strings";
+import { fill, strings } from "../../strings";
 import { FocusedPicture } from "../../ui/FocusedPicture";
 import { Icon } from "../../ui/Icon";
 import { TileCaption } from "../tierboard/CardName";
@@ -64,7 +64,7 @@ export function SuggestedRow({ title, titled, cards, onPress, onNone, hold }: Su
               className="tile suggested__card"
               data-name={cardLabel(name)}
               // One name in both states: whether it is pressed says the rest.
-              aria-label={`${strings.new.add}: ${cardLabel(name)}`}
+              aria-label={fill(strings.boards.suggestedAdd, { name: cardLabel(name) })}
               aria-pressed={item !== null}
               onPointerDown={item === null ? undefined : hold(item)}
               onClick={() => onPress(index)}

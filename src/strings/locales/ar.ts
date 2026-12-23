@@ -2517,6 +2517,7 @@ const ar: Translation = {
     popularGamesMouse: "ألعاب رائجة · انقر للإضافة",
     popularBooks: "كتب رائجة · انقر للإضافة",
     popularBooksMouse: "كتب رائجة · انقر للإضافة",
+    suggestedAdd: "إضافة «{name}»",
     newTier: "مستوى جديد",
     tierCount: {
       zero: "لا مستويات",

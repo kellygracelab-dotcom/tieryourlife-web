@@ -55,7 +55,7 @@ const open = (
 };
 
 const row = () => screen.queryByRole("list", { name: /^Popular / });
-const offered = (name: string) => screen.getByRole("button", { name: `Add: ${name}` });
+const offered = (name: string) => screen.getByRole("button", { name: `Add ${name}` });
 const titles = (repository: BoardsRepository) => {
   const board = repository.get("new1");
   return board === null ? null : liveItems(board).map((item) => item.title);
@@ -119,6 +119,9 @@ describe("popular cards on a new list", () => {
     await screen.findByRole("list", { name: /^Popular films/ });
     await userEvent.click(offered("Heat"));
     expect(offered("Heat")).toHaveAttribute("aria-pressed", "true");
+    // A computer has the card in the pool as well, and its One by one waits for the row to go.
+    expect(screen.getByRole("button", { name: "Heat" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "One by one" })).toBeNull();
     await userEvent.click(offered("Alien"));
     expect(titles(repository)?.toSorted()).toEqual(["Alien", "Heat"]);
     expect(repository.get("new1")!.takenFrom).toBeNull();
@@ -126,7 +129,7 @@ describe("popular cards on a new list", () => {
       within(row()!)
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label"));
-    expect(names()).toEqual(["Add: Alien", "Add: Heat", "Add: Jaws"]);
+    expect(names()).toEqual(["Add Alien", "Add Heat", "Add Jaws"]);
 
     const first = liveItems(repository.get("new1")!).find((item) => item.title === "Heat")!.uid;
     await userEvent.click(offered("Heat"));
@@ -201,7 +204,7 @@ describe("popular cards on a new list", () => {
     await screen.findByRole("list", { name: /^Popular films/ });
     const lose = (name: string) => fireEvent.error(offered(name).querySelector("img")!);
     lose("Alien");
-    expect(screen.queryByRole("button", { name: "Add: Alien" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add Alien" })).toBeNull();
     lose("Heat");
     lose("Jaws");
     await waitFor(() => expect(document.querySelector(".suggested")).toBeNull());
@@ -216,5 +219,56 @@ describe("popular cards on a new list", () => {
       repository.save(addToPool(board, [{ title: "Other", imageUrl: null }], 7000, () => "other"));
     });
     await waitFor(() => expect(row()).toBeNull());
+  });
+});
+
+describe("on a phone", () => {
+  const was = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = was;
+  });
+  const tray = () => within(document.querySelector<HTMLElement>(".pool")!);
+  const oneByOne = () => tray().queryByRole("button", { name: "One by one" });
+
+  it("a chosen card stands once, in the row; One by one ends the row and keeps it", async () => {
+    const repository = open();
+    await screen.findByRole("list", { name: /^Popular films/ });
+    expect(oneByOne()).toBeNull();
+    await userEvent.click(offered("Heat"));
+    await userEvent.click(offered("Alien"));
+    expect(tray().getByRole("heading")).toHaveTextContent("Cards left · 2");
+    expect(tray().queryByRole("button", { name: "Heat" })).toBeNull();
+    expect(oneByOne()).toHaveAttribute("aria-pressed", "false");
+
+    // With the last check taken off there is nothing to place.
+    await userEvent.click(offered("Heat"));
+    await userEvent.click(offered("Alien"));
+    expect(oneByOne()).toBeNull();
+    await userEvent.click(offered("Heat"));
+
+    await userEvent.click(oneByOne()!);
+    expect(row()).toBeNull();
+    expect(oneByOne()).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(".one__name")).toHaveTextContent("Heat");
+    await userEvent.click(oneByOne()!);
+    expect(row()).toBeNull();
+    expect(tray().getByRole("button", { name: "Heat" })).toBeVisible();
+    expect(titles(repository)).toEqual(["Heat"]);
+  });
+
+  it("a device that keeps One by one is offered the cards first, and has it after them", async () => {
+    localStorage.setItem("tyl.board.oneByOne", "1");
+    open();
+    await screen.findByRole("list", { name: /^Popular films/ });
+    await userEvent.click(offered("Heat"));
+    expect(row()).toBeVisible();
+    expect(oneByOne()).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(oneByOne()!);
+    expect(row()).toBeNull();
+    expect(document.querySelector(".one__name")).toHaveTextContent("Heat");
+    expect(localStorage.getItem("tyl.board.oneByOne")).toBe("1");
   });
 });

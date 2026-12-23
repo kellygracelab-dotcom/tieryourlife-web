@@ -2016,6 +2016,8 @@ export const en = {
     popularGamesMouse: "Popular games · click to add",
     popularBooks: "Popular books · tap to add",
     popularBooksMouse: "Popular books · click to add",
+    // What a press on one of them does, read out; whether it is on the list the button says itself.
+    suggestedAdd: "Add {name}",
     newTier: "New tier",
     tierCount: { one: "{n} tier", other: "{n} tiers" },
     topic: "Topic",

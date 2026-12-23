@@ -2298,6 +2298,7 @@ const ru: Translation = {
     popularGamesMouse: "Популярные игры · нажмите, чтобы добавить",
     popularBooks: "Популярные книги · коснитесь, чтобы добавить",
     popularBooksMouse: "Популярные книги · нажмите, чтобы добавить",
+    suggestedAdd: "Добавить «{name}»",
     newTier: "Новый уровень",
     tierCount: { one: "{n} уровень", few: "{n} уровня", many: "{n} уровней", other: "{n} уровня" },
     topic: "Тема",

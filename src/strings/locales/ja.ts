@@ -1953,6 +1953,7 @@ const ja: Translation = {
     popularGamesMouse: "人気のゲーム · クリックして追加",
     popularBooks: "人気の本 · タップして追加",
     popularBooksMouse: "人気の本 · クリックして追加",
+    suggestedAdd: "「{name}」を追加",
     newTier: "新しいティア",
     tierCount: { other: "{n}個のティア" },
     topic: "トピック",

@@ -2148,6 +2148,7 @@ const es: Translation = {
     popularGamesMouse: "Juegos populares · haz clic para añadir",
     popularBooks: "Libros populares · toca para añadir",
     popularBooksMouse: "Libros populares · haz clic para añadir",
+    suggestedAdd: "Añadir «{name}»",
     newTier: "Nuevo nivel",
     tierCount: { one: "{n} nivel", many: "{n} niveles", other: "{n} niveles" },
     topic: "Tema",

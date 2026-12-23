@@ -600,9 +600,14 @@ html:has(.top--away:not(:focus-within)) .ranking__bar {
   font: 500 12px/15px var(--font);
 }
 
-/* As high as with the one-at-a-time switch, which comes once the offer has gone: the tray keeps its height. */
+/*
+ * As high as with the one-at-a-time switch, and beside the count from the
+ * start: the switch comes with the first card chosen, at the line's end, where
+ * a finger going back to + Add would press it instead and end the offer.
+ */
 .pool:has(.suggested) .pool__add {
   margin-block: 2px;
+  margin-inline-end: auto;
 }
 
 /*

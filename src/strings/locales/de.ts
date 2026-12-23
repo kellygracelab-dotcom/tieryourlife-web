@@ -2060,6 +2060,7 @@ const de: Translation = {
     popularGamesMouse: "Beliebte Spiele · zum Hinzufügen klicken",
     popularBooks: "Beliebte Bücher · zum Hinzufügen tippen",
     popularBooksMouse: "Beliebte Bücher · zum Hinzufügen klicken",
+    suggestedAdd: "„{name}“ hinzufügen",
     newTier: "Neue Stufe",
     tierCount: { one: "{n} Stufe", other: "{n} Stufen" },
     topic: "Thema",

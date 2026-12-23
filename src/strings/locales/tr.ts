@@ -1963,6 +1963,7 @@ const tr: Translation = {
     popularGamesMouse: "Popüler oyunlar · eklemek için tıklayın",
     popularBooks: "Popüler kitaplar · eklemek için dokunun",
     popularBooksMouse: "Popüler kitaplar · eklemek için tıklayın",
+    suggestedAdd: "“{name}” ekle",
     newTier: "Yeni seviye",
     tierCount: { one: "{n} seviye", other: "{n} seviye" },
     topic: "Konu",

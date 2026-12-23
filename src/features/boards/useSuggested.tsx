@@ -111,8 +111,9 @@ export function useSuggested({
     };
   }, [section, uid]);
 
+  const leave = () => setGone(true);
   if (section === null || board === null) return undefined;
-  if (ready === null) return () => ({ title: "", row: () => <Waiting /> });
+  if (ready === null) return () => ({ title: "", row: () => <Waiting />, leave });
 
   const { parts, cards } = ready;
   const locale = currentLocale();
@@ -151,10 +152,11 @@ export function useSuggested({
             cardAdded();
           }
         }}
-        onNone={() => setGone(true)}
+        onNone={leave}
         hold={hold}
       />
     ),
+    leave,
   });
 }
 

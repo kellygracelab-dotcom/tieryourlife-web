@@ -2134,6 +2134,7 @@ const ptBR: Translation = {
     popularGamesMouse: "Jogos populares · clique para adicionar",
     popularBooks: "Livros populares · toque para adicionar",
     popularBooksMouse: "Livros populares · clique para adicionar",
+    suggestedAdd: "Adicionar “{name}”",
     newTier: "Novo nível",
     tierCount: { one: "{n} nível", many: "{n} níveis", other: "{n} níveis" },
     topic: "Tema",

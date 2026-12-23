@@ -2285,6 +2285,7 @@ const uk: Translation = {
     popularGamesMouse: "Популярні ігри · натисніть, щоб додати",
     popularBooks: "Популярні книги · торкніться, щоб додати",
     popularBooksMouse: "Популярні книги · натисніть, щоб додати",
+    suggestedAdd: "Додати «{name}»",
     newTier: "Новий рівень",
     tierCount: { one: "{n} рівень", few: "{n} рівні", many: "{n} рівнів", other: "{n} рівня" },
     topic: "Тема",
