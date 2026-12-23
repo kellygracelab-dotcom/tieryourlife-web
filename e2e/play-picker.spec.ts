@@ -145,3 +145,54 @@ test("saveHintMatchesFirstAnsweredTurn", async ({ page }) => {
   await resume.click();
   await expect(page.getByRole("heading", { name: /Duel 2/ })).toBeVisible();
 });
+
+// Design brief of 22.12 (the app's #575): the count is exact and never grows.
+test("smartShowsOneExactCount", async ({ page }) => {
+  await openBoard(page);
+  await play(page).click();
+  const tile = (name: string) => picker(page).locator("label.play-tile", { hasText: name });
+  await expect(tile("Smart")).toContainText("63 duels, never more");
+  await expect(tile("Losers stay")).toContainText("84 duels");
+  await expect(tile("Bracket")).toContainText("24 duels");
+  await expect(picker(page)).not.toContainText(/about \d/);
+  await page.locator(".play-start").click();
+  await expect(page.getByRole("heading", { name: "Duel 1 of 63" })).toBeVisible();
+  await page.locator(".duel-card").first().click();
+  await expect(page.getByRole("heading", { name: "Duel 2 of 63" })).toBeVisible();
+});
+
+test("olderSmartGamePastItsCountEndsWithItsResult", async ({ page }) => {
+  await openBoard(page);
+  // Seventy answers: kept when smart could still ask 84 over 25 cards; it stops at 63 now.
+  await page.evaluate((k) => {
+    const saved = JSON.parse(localStorage.getItem(k)!);
+    saved.play = {
+      kind: "smart",
+      count: 25,
+      seed: 7,
+      refine: false,
+      ids: Array.from({ length: 25 }, (_, i) => "c" + i),
+      history: Array.from({ length: 70 }, (_, i) => {
+        const pair = [i % 25, (i + 1 + Math.floor(i / 25)) % 25];
+        return [...pair, Math.min(...pair)];
+      }),
+      round: 0,
+      startedAt: Date.now(),
+      tiers: 3,
+    };
+    localStorage.setItem(k, JSON.stringify(saved));
+  }, key);
+  await page.reload();
+  await play(page).click();
+  await expect(picker(page).locator(".play-saved__line")).toHaveText("Smart · 70 of 70");
+  await picker(page).getByRole("button", { name: "Resume" }).click();
+  // No more duels: the result is on the board at once, from all seventy.
+  await expect(page.getByText("25 cards placed from 70 duels")).toBeVisible();
+  await expect(duel(page)).toHaveCount(0);
+  expect(
+    await page.evaluate((k) => {
+      const { items } = JSON.parse(localStorage.getItem(k)!);
+      return items.filter((item: { tierUid: string }) => item.tierUid === "Pool").length;
+    }, key),
+  ).toBe(0);
+});

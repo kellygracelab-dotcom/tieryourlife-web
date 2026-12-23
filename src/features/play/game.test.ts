@@ -133,7 +133,6 @@ describe("its progress", () => {
       total: 3,
       round: null,
       overall: { asked: 0, total: 3 },
-      about: false,
     });
     expect(gameProgress(pick(game, currentPair(game)![0])).asked).toBe(1);
   });
@@ -163,8 +162,48 @@ describe("its progress", () => {
       total: pairs.length,
       round: null,
       overall: { asked: over.history.length, total: over.history.length + pairs.length },
-      about: false,
     });
+  });
+
+  // Design brief of 22.12 (the app's #575): the count never grows, and smart stops at it.
+  it("keeps the Play window's count from the first duel to the last, smart stopping there", () => {
+    const ids = Array.from({ length: 25 }, (_, card) => `c${card}`);
+    for (const kind of ["smart", "swiss", "hill", "bracket"] as const) {
+      let game = newGame(kind, ids, EVERYTHING, 7, 1_000, kind === "smart" ? 25 : 1);
+      const said = estimate(kind, 25).duels;
+      while (currentPair(game) !== null) {
+        expect(gameProgress(game).total).toBe(said);
+        const [first, second] = currentPair(game)!;
+        game = pick(game, game.history.length % 3 === 0 ? Math.max(first, second) : first);
+      }
+      expect(game.history.length).toBeLessThanOrEqual(said);
+      expect(gameProgress(game).total).toBe(game.history.length);
+    }
+    expect(estimate("smart", 25).duels).toBe(63);
+    expect(estimate("smart", 34).duels).toBe(85);
+  });
+
+  it("ends an older smart game saved past the new count at once, with the result of all its answers", () => {
+    // Every pair of seven, 21 duels: past smart's count of 15, as a game
+    // played under the older ceiling (Losers stay's rounds) could be.
+    const ids = ["a", "b", "c", "d", "e", "f", "g"];
+    const history = ids.flatMap((_, a) =>
+      ids.slice(a + 1).map((__, i) => [a, a + 1 + i, a + 1 + i] as const),
+    );
+    const saved: Game = { ...newGame("smart", ids, EVERYTHING, 7, 1_000, 7), history };
+    // As stored here and in the account, in the same form as before: it loads, then it is over.
+    const loaded = decodeGame(encodeGame(saved, 2_000))!.game;
+    expect(loaded).toEqual(saved);
+    const synced = JSON.parse(JSON.stringify(toSynced(saved, "pool", 2_000)));
+    expect(fromSynced(playOf(synced)!, "pool")).toEqual(saved);
+    expect(currentPair(loaded)).toBeNull();
+    expect(isOver(loaded)).toBe(true);
+    expect(gameProgress(loaded)).toMatchObject({ asked: 21, total: 21 });
+    const board = boardOf(
+      cardsNamed(...ids),
+      ["s", "a", "b", "c", "d", "e", "f"].map((id) => tier(id)),
+    );
+    expect(resultOf(loaded, board).flat()).toEqual(["g", "f", "e", "d", "c", "b", "a"]);
   });
 
   it("tells a bracket's round by the cards still in it, byes counted", () => {
@@ -260,9 +299,9 @@ describe("the result", () => {
 
 describe("the estimate", () => {
   it("says the numbers for 34 cards, at 4 s a duel as the app counts", () => {
-    expect(estimate("swiss", 34)).toEqual({ duels: 136, minutes: 9, rough: true });
-    expect(estimate("hill", 34)).toEqual({ duels: 33, minutes: 2, rough: false });
-    expect(estimate("bracket", 34)).toEqual({ duels: 33, minutes: 2, rough: false });
+    expect(estimate("swiss", 34)).toEqual({ duels: 136, minutes: 9 });
+    expect(estimate("hill", 34)).toEqual({ duels: 33, minutes: 2 });
+    expect(estimate("bracket", 34)).toEqual({ duels: 33, minutes: 2 });
   });
 
   it("never says less than a minute", () => {
