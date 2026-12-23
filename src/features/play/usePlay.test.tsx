@@ -846,7 +846,7 @@ describe("Play on a page", () => {
       expect(rows.map((row) => row.length)).toEqual([3, 3, 0]);
       expect(played).toMatchObject({ kind: "quick", cards: 6, startedAt: NOW });
       expect(played).not.toHaveProperty("keepsTiers");
-      expect(within(await shownReady()).getByText(/^6 cards placed from \d duels?$/)).toBeVisible();
+      expect(within(await shownReady()).getByText(/^6 cards · \d duels?$/)).toBeVisible();
       expect(count.mock.calls).toEqual([["game.quick.start"], ["game.quick.done"]]);
       expect(store.read(playKey("b1"))).toBeNull();
     });
@@ -943,8 +943,33 @@ describe("Play on a page", () => {
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
       await sortAll(["{ArrowDown}"], 48);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(notify.mock.lastCall![0].text).toBe("You skipped every card, so nothing changes.");
       expect(onApply).not.toHaveBeenCalled();
       expect(store.read(playKey("b1"))).toBeNull();
+    });
+
+    it("counts the cards placed, not the skipped, and the duels answered so far when put on the list", async () => {
+      render(<Page store={memoryStore()} cards={fifty} />);
+      await start();
+      await sortAll(["1"], 4);
+      await sortAll(["{ArrowDown}"], 46);
+      expect(await screen.findByRole("heading", { name: /^Duel 1 of / })).toHaveFocus();
+      await pickLeft(2);
+      await userEvent.keyboard("{Escape}");
+      const paused = screen.getByRole("dialog", { name: "Paused" });
+      await userEvent.click(within(paused).getByRole("button", { name: "Put on my list" }));
+      expect(within(await shownReady()).getByText("4 cards · 2 duels")).toBeVisible();
+    });
+
+    it("says the cards alone when the first tier had too few for duels", async () => {
+      render(<Page store={memoryStore()} cards={fifty} />);
+      await start();
+      await sortAll(["1"], 2);
+      await sortAll(["2"], 47);
+      await sortAll(["{ArrowDown}"], 1);
+      const ready = await shownReady();
+      expect(within(ready).getByText("49 cards sorted into tiers")).toBeVisible();
+      expect(within(ready).queryByText(/duel/)).toBeNull();
     });
 
     it("is offered by the cards and the tiers there are, each time the window opens", async () => {

@@ -137,7 +137,7 @@ test("a big board opens on Quick sort: a tap a card, duels inside S, and the res
   await expect(heading(page)).toHaveText(/^Duel 1 of \d$/);
   await expect(page.locator(".duel__line")).toHaveText("Quick sort · Duels inside S");
   const duels = await duelsToTheEnd(page);
-  await expect(ready(page)).toContainText(`59 cards placed from ${duels} duels`);
+  await expect(ready(page)).toContainText(`59 cards · ${duels} duels`);
   expect(await counts(page)).toEqual({ S: 4, B: 48, D: 7, Pool: 1 });
   expect((await stored(page)).play).toBeNull();
 
@@ -331,6 +331,7 @@ for (const { locale, width, height } of [
       await expect(sorting(page)).toBeVisible();
       const parts = [
         ".duel__title",
+        ".duel__line",
         ".sort-card",
         ".duel--sort .duel__skip",
         ".duel--sort .duel__help",
@@ -345,6 +346,10 @@ for (const { locale, width, height } of [
         expect(box.y + box.height).toBeLessThanOrEqual(height + 0.5);
       }
       for (const button of buttons) expect((await boxOf(button)).height).toBeGreaterThanOrEqual(48);
+      // The tiers it sorts into are said whole, on a second line where they need one.
+      const line = page.locator(".duel__line");
+      expect(await line.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+      expect(await line.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(4);
       // No name is cut on its button: it fits, or its first letter stands for it. Fonts differ by a
       // pixel or three in the height of one line, which cuts nothing.
       const cut = await page

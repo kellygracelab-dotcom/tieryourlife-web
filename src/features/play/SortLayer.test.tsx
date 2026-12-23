@@ -72,7 +72,7 @@ describe("sorting cards", () => {
     // A card with no name is said as one.
     expect(title).toHaveAccessibleDescription(first === "" ? "Card" : first);
     expect(button(/^Undo last pick$/)).toBeDisabled();
-    expect(screen.getByText("Not sure? Skip — it stays in Cards left.")).toBeInTheDocument();
+    expect(screen.getByText("Not sure? Skip — it stays where it is.")).toBeInTheDocument();
 
     await userEvent.click(button(/^S, Masterpiece, 0 cards$/));
     expect(last()).toEqual([0]);
@@ -110,6 +110,22 @@ describe("sorting cards", () => {
     press("z", { code: "KeyZ" });
     expect(seen).toHaveLength(4);
   });
+
+  it.each(["U", "u", "Z", "z"])(
+    "sorts into a tier named %s by that letter, small or capital, and Backspace takes back",
+    (label) => {
+      const { last } = show([tier("s", "S"), tier("own", label)]);
+      const code = `Key${label.toUpperCase()}`;
+      press(label.toLowerCase(), { code });
+      press(label.toUpperCase(), { code, shiftKey: true });
+      expect(last()).toEqual([1, 1]);
+      press("Backspace");
+      expect(last()).toEqual([1]);
+      // With Ctrl it is the browser's own Undo, whatever the tiers are named.
+      press("z", { code: "KeyZ", ctrlKey: true });
+      expect(last()).toEqual([]);
+    },
+  );
 
   it("takes U back where no tier is named so", () => {
     const { last } = show(TIERS.slice(0, 2));

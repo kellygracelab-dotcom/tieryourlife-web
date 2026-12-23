@@ -72,14 +72,19 @@ export function GameReady({
     onClose();
     action();
   };
+  const cards = plural(strings.card.items, ready.cards);
+  const duels = plural(strings.play.duels, ready.duels);
   const summary =
-    // Quick sort before its first duel, or with none to ask: cards sorted, from no duels.
-    ready.kind === "quick" && ready.duels === 0
-      ? plural(strings.play.readySorted, ready.cards)
+    // Quick sort's cards are placed by taps, and only the first tier's by duels: two counts
+    // side by side, or the cards alone when no duel was answered (Designer, 23.12).
+    ready.kind === "quick"
+      ? ready.duels === 0
+        ? plural(strings.play.readySorted, ready.cards)
+        : `${cards} · ${duels}`
       : ready.of === null
         ? fill(strings.play.readySummary, {
-            cards: plural(strings.card.items, ready.cards),
-            duels: plural(strings.play.duels, ready.duels),
+            cards,
+            duels,
           })
         : fill(plural(strings.play.readySummaryPartial, ready.cards), {
             asked: ready.duels,

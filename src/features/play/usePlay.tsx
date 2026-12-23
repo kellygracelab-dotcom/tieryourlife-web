@@ -613,7 +613,8 @@ export function usePlay(
     if (!rules.hasResult(finished)) {
       forget();
       close();
-      notify({ text: strings.play.nothingToApply });
+      const { nothingToApply, quickAllSkipped } = strings.play;
+      notify({ text: finished.spec.kind === "quick" ? quickAllSkipped : nothingToApply });
       return;
     }
     apply(rules, finished, rules.resultOf(finished, boardFor(finished)));
