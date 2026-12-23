@@ -69,15 +69,18 @@ function useListLink(list: PublishedList) {
  * window instead, the ranking's picture first and the link under it (UX
  * review of 23.12, item 2): the link opens the list without that ranking.
  */
-function ShareButton({
+export function ShareButton({
   list,
   notify,
   ranking = null,
+  inTray = false,
 }: {
   list: PublishedList;
   notify: Notify;
   /** One's own arrangement, while it is what the board shows. */
   ranking?: OwnRanking | null;
+  /** The same Share in a phone's folded tray, there while the head's is out of sight. */
+  inTray?: boolean;
 }) {
   const { link, copy, refused, canShare, share } = useListLink(list);
   // As it stood at the press: the window's picture does not change under it.
@@ -92,7 +95,9 @@ function ShareButton({
     <>
       <button
         type="button"
-        className="btn btn--outlined list-head__share"
+        {...(inTray
+          ? { className: "btn btn--text tray-line__icon" }
+          : { className: "btn btn--outlined list-head__share", "data-share": true })}
         aria-label={strings.list.share}
         title={strings.list.share}
         {...(ranking !== null && { "aria-haspopup": "dialog", "aria-expanded": sharing !== null })}

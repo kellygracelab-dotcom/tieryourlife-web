@@ -694,9 +694,12 @@ export const en = {
     dockRows: "Rows of cards under the tiers",
     dockRowsHint: "Drag or click to change the rows of cards",
     allPlaced: { one: "The card is placed", other: "All {n} placed" },
-    allPlacedNoteEdit: "Change your mind by dragging a card, or save what you have.",
-    allPlacedNoteLive: "Change your mind by dragging a card. Everything is kept as you go.",
     allPlacedHint: "Drag a card to change your mind",
+    // A phone's tray folded to one line, the app's words; the last two on somebody
+    // else's ranking not touched yet.
+    trayAllPlaced: "All placed",
+    trayRankIt: "Rank it yourself",
+    trayDragAny: "Drag any card",
     // The unsaved version kept from an earlier visit; "Start over" (new.startOver) stands beside it.
     pickedUp: "Picked up where you left off",
     // A list with no card yet, where "All placed" would be: no check mark (Designer D03).

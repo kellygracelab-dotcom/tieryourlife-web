@@ -45,6 +45,8 @@ interface ShareButtonProps {
   filled: boolean;
   onShareImage: () => void;
   onSettings: () => void;
+  /** The same Share in a phone's folded tray, there while the head's is out of sight. */
+  inTray?: boolean;
 }
 
 /**
@@ -54,7 +56,14 @@ interface ShareButtonProps {
  * with the address, Share as image, Open in Community and Publishing
  * settings. Escape or a press elsewhere closes the card.
  */
-export function ShareButton({ board, listId, filled, onShareImage, onSettings }: ShareButtonProps) {
+export function ShareButton({
+  board,
+  listId,
+  filled,
+  onShareImage,
+  onSettings,
+  inTray = false,
+}: ShareButtonProps) {
   const [open, setOpen] = useState<"copied" | "refused" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const address = listAddressOf(listId);
@@ -110,7 +119,12 @@ export function ShareButton({ board, listId, filled, onShareImage, onSettings }:
     <div className="share-anchor" ref={box}>
       <button
         type="button"
-        className={`btn share-button ${filled ? "btn--filled" : "btn--outlined"}`}
+        {...(inTray
+          ? { className: "btn btn--text share-button tray-line__icon", title: strings.share.button }
+          : {
+              className: `btn share-button ${filled ? "btn--filled" : "btn--outlined"}`,
+              "data-share": true,
+            })}
         aria-expanded={open !== null}
         aria-haspopup="dialog"
         onClick={press}

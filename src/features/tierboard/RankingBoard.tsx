@@ -72,6 +72,8 @@ import { useHeadHeight } from "./useHeadHeight";
 import { usePoolBelow } from "./usePoolBelow";
 import { barOffersAdd, useInSight, useTierWithoutLetter } from "./stickyBar";
 import { useFixedDock } from "./useFixedDock";
+import { TrayLine } from "./TrayLine";
+import { useFoldSaid, useTrayFocus, useTrayMotion } from "./trayFold";
 import { TRAY_DOTS, useTray } from "./useTray";
 import { CardName, TileCaption } from "./CardName";
 import { TierCaption, TierLabel } from "./TierLabel";
@@ -209,6 +211,8 @@ interface RankingBoardProps {
    * 22.12, point 4; Designer).
    */
   undoStandIn?: (() => void) | null;
+  /** The head's Share once more, for a phone's folded tray while the head's own is out of sight. */
+  trayShare?: ReactNode;
 }
 
 type SaveState = { status: "idle" } | { status: "saving" } | { status: "failed"; error: ApiError };
@@ -669,6 +673,7 @@ export function RankingBoard({
   undoToggles = false,
   undoPast = null,
   undoStandIn = null,
+  trayShare,
 }: RankingBoardProps) {
   const entryHint = seed?.hint ?? arrangement?.hint;
   const seeded = seed !== undefined;
@@ -826,7 +831,12 @@ export function RankingBoard({
     if (adding || wide) return;
     const back = openedBy.current;
     openedBy.current = null;
-    if (back?.isConnected === true) back.focus({ preventScroll: true });
+    if (back === null) return;
+    // The first card added opened the folded tray behind the sheet: its Add is another button now.
+    const to = back.isConnected
+      ? back
+      : poolBox.current?.querySelector<HTMLElement>(".pool__add, .pool__add-chip");
+    to?.focus({ preventScroll: true });
   }, [adding, wide]);
   // From the first cards' card: the sheet opens at once, then the field takes
   // the cursor or the picker or the paste box opens, in the same tap.
@@ -1019,6 +1029,7 @@ export function RankingBoard({
   // Nothing to place yet and nobody typing elsewhere (the new board's name is
   // asked for first): the cursor waits in the field that brings cards in.
   const askForCards = wide && emptyPool && tools !== undefined;
+  const trayFocus = useTrayFocus();
   // Unless the field that brings cards in takes the cursor: then the board lets it.
   const { announcer, onFocus: followFocus } = useMoveFollowing(
     section,
@@ -1365,10 +1376,12 @@ export function RankingBoard({
       <Button
         onClick={() => {
           flushSync(startOver);
-          // The button went with the line: the focus goes to Undo, which brings both back.
-          barBox.current
-            ?.querySelector<HTMLElement>(".ranking__actions button")
-            ?.focus({ preventScroll: true });
+          // The button went with the line: the focus goes to Undo, which brings both
+          // back, in the bar or in a phone's folded tray.
+          const to =
+            barBox.current?.querySelector<HTMLElement>(".ranking__actions button") ??
+            poolBox.current?.querySelector<HTMLElement>(".ranking__undo");
+          to?.focus({ preventScroll: true });
         }}
       >
         {strings.new.startOver}
@@ -1416,6 +1429,24 @@ export function RankingBoard({
       />
     ) : null;
 
+  // On a phone a tray with no card left in it folds to one line (UX review of
+  // 23.12, item 7); a card carried over the board finds the place to drop it there.
+  const folded = allPlaced && !wide && panel === null && !returningToEmpty;
+  // Somebody else's ranking as it came: nothing on it was placed by the reader yet.
+  const untouched = entryHint !== undefined;
+  const undoOffered = !locked && (canUndo(state) || undoPast !== null);
+  // One Undo on the screen: the line's while the tray is folded, the bar's otherwise. A
+  // narrow window with a mouse has the tray in the page, under the board, where Undo
+  // would be out of sight: there it stays in the bar, which sticks to the window's top.
+  const undoInLine = folded && !noneToPlace && undoOffered && coarse;
+  const trayHeight = useRef(0);
+  // The place to drop a carried card stands still from the first: nothing moves for it.
+  useTrayMotion(poolBox, folded || (returningToEmpty && !wide), trayHeight);
+  const foldVoice = useFoldSaid(
+    allPlaced && !wide && !noneToPlace && !untouched,
+    strings.rank.trayAllPlaced,
+  );
+
   // The dock is fixed to the window's foot; the page leaves room under the
   // board for it, its shadow says a row is underneath, and a card dragged
   // toward a covered row scrolls the page.
@@ -1435,9 +1466,10 @@ export function RankingBoard({
     const box = poolBox.current;
     if (box === null || wide || typeof ResizeObserver === "undefined") return;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() =>
-      root.style.setProperty("--tray-h", `${Math.ceil(box.getBoundingClientRect().height)}px`),
-    );
+    const observer = new ResizeObserver(() => {
+      trayHeight.current = Math.ceil(box.getBoundingClientRect().height);
+      root.style.setProperty("--tray-h", `${trayHeight.current}px`);
+    });
     observer.observe(box);
     return () => {
       observer.disconnect();
@@ -1453,6 +1485,7 @@ export function RankingBoard({
     lifted !== null && left.includes(lifted) && dropTarget?.kind !== "pool" && "pool--dragging",
     over && "pool--over",
     returningToEmpty && "pool--return",
+    folded && "pool--folded",
     dropping && "pool--drop",
   ]
     .filter(Boolean)
@@ -1543,11 +1576,17 @@ export function RankingBoard({
           <Button className="ranking__stand-in" onClick={undoStandIn}>
             {strings.list.startFromScratch}
           </Button>
+        ) : undoInLine ? (
+          // Its room stays while Undo is in the tray's line: the head keeps its height, the board its place.
+          <span className="btn btn--text ranking__undo-room" aria-hidden="true">
+            <Icon name="undo" className="btn__icon" />
+          </span>
         ) : (
           <Button
             icon="undo"
+            className="ranking__undo"
             onClick={() => undo(canUndo(state))}
-            disabled={locked || (!canUndo(state) && undoPast === null)}
+            disabled={!undoOffered}
           >
             {strings.rank.undo}
           </Button>
@@ -1597,12 +1636,17 @@ export function RankingBoard({
         .join(" ")}
       aria-label={arrangement?.label ?? seed?.label ?? strings.rank.yours}
       ref={section}
-      onFocus={followFocus}
+      onFocus={(event) => {
+        trayFocus.onFocus(event);
+        followFocus(event);
+      }}
+      onBlur={trayFocus.onBlur}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
       <p className="visually-hidden" aria-live="polite" ref={announcer} />
+      <p className="visually-hidden" aria-live="polite" ref={foldVoice} />
       <div className="ranking__main">
         {save.status === "failed" && (
           <p className="ranking__error" role="alert">
@@ -1761,42 +1805,16 @@ export function RankingBoard({
               />
             )}
             {/* On a phone a tray with every card placed says so, never "Cards left · 0" (mobile BRIEF 25.11). */}
-            {returningToEmpty ? null : allPlaced && !wide && panel === null ? (
+            {returningToEmpty ? null : folded ? (
               <div className="pool__done">
                 {pickedUp}
-                {noneToPlace ? (
-                  <p className="pool__done-title">{strings.rank.noCards}</p>
-                ) : (
-                  <>
-                    <p className="pool__done-title">
-                      <Icon name="check_circle" className="pool__done-icon" />
-                      {single
-                        ? strings.rank.oneByOneDone
-                        : plural(strings.rank.allPlaced, list.items.length)}
-                    </p>
-                    <p className="pool__done-note">
-                      {edit === undefined || edit.owner?.live
-                        ? strings.rank.allPlacedNoteLive
-                        : strings.rank.allPlacedNoteEdit}
-                    </p>
-                  </>
-                )}
-                {edit !== undefined && !edit.owner?.live && (
-                  <Button
-                    variant="filled"
-                    icon="check"
-                    onClick={onSave}
-                    disabled={locked || (edit.owner !== undefined && !edit.owner.canSave)}
-                  >
-                    {saveLabel(edit, false)}
-                  </Button>
-                )}
-                {single && (
-                  <Button variant="tonal" onClick={() => chooseOneByOne(false)}>
-                    {strings.rank.oneByOneLeave}
-                  </Button>
-                )}
-                {addButton}
+                <TrayLine
+                  says={noneToPlace ? "noCards" : untouched ? "untouched" : "allPlaced"}
+                  onUndo={undoInLine ? () => undo(canUndo(state)) : null}
+                  share={noneToPlace ? undefined : trayShare}
+                  tray={poolBox}
+                  add={tools === undefined ? null : { open: adding, onClick: toggleAdding }}
+                />
               </div>
             ) : (
               <>

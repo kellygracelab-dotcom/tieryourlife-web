@@ -119,7 +119,13 @@ import {
 } from "../features/started/started";
 import { usePlay } from "../features/play/usePlay";
 import type { PlayCard, PlayTier } from "../features/play/board";
-import { AuthorTools, VisitorTools, type Report, type Unpublish } from "./ListPageMenus";
+import {
+  AuthorTools,
+  ShareButton,
+  VisitorTools,
+  type Report,
+  type Unpublish,
+} from "./ListPageMenus";
 import { VersionTabs } from "./ListPageVersionTabs";
 import { useReporting, type ReportSubject } from "../features/community/useReporting";
 import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
@@ -1024,6 +1030,8 @@ function OpenList({
       onClose={() => setCopyEdit(null)}
     />
   );
+  // What Share hands on, in the head and in a phone's folded tray alike.
+  const sharedRanking = shown === "mine" && !peeking && arranged ? drawing : null;
   const poolTools = canEditCopy ? (inSheet: boolean) => copyEditor("add", inSheet) : undefined;
   // View updated list: the board as it is now takes the focus, and comes into sight.
   useEffect(() => {
@@ -1183,7 +1191,7 @@ function OpenList({
                 showMine={showMine}
                 startFromScratch={startFromScratch}
                 backToAuthors={backToAuthors}
-                ranking={shown === "mine" && !peeking && arranged ? drawing : null}
+                ranking={sharedRanking}
               />
             </>
           )}
@@ -1244,6 +1252,9 @@ function OpenList({
               {...(editableTiers && { editableTiers })}
               undoPast={trial.canUndo ? undo : null}
               undoStandIn={seeding ? startFromScratch : null}
+              trayShare={
+                <ShareButton inTray list={list} notify={setNotice} ranking={sharedRanking} />
+              }
             />
           </BoardFrameContext.Provider>
         ))}

@@ -91,7 +91,7 @@ describe("an empty board in French, Portuguese, Russian and Ukrainian", () => {
           expect(screen.queryByText(plural(strings.rank.allPlaced, n))).toBeNull();
         }
         expect(screen.queryByText(strings.rank.allPlacedHint)).toBeNull();
-        expect(screen.queryByText(strings.rank.allPlacedNoteLive)).toBeNull();
+        expect(screen.queryByText(strings.rank.trayAllPlaced)).toBeNull();
         unmount();
       });
     }
@@ -103,7 +103,10 @@ describe("an empty board in French, Portuguese, Russian and Ukrainian", () => {
       for (const n of [1, 2, 21]) {
         for (const width of [390, 1280]) {
           const { unmount } = renderAt(width, n);
-          expect(screen.getByText(plural(strings.rank.allPlaced, n))).toBeInTheDocument();
+          // A phone's tray is one line, with no number (UX review of 23.12, item 7).
+          const said =
+            width === 390 ? strings.rank.trayAllPlaced : plural(strings.rank.allPlaced, n);
+          expect(document.querySelector(".pool__done-title")).toHaveTextContent(said);
           expect(document.querySelector(".pool__done-icon")).not.toBeNull();
           expect(screen.queryByText(strings.rank.noCards)).toBeNull();
           unmount();
