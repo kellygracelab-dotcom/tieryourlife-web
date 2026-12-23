@@ -149,6 +149,13 @@ describe("NewBoardPage: making a list is making a board", () => {
     expect(await arrivedAt()).toMatch(/^\/b\/[^?]+\?new=5000$/);
   });
 
+  it("passes on that it was begun at a Start with that offers popular cards", async () => {
+    open({ path: "/b/new?title=Films&category=film_tv&start=1" });
+    expect(await arrivedAt()).toMatch(
+      /^\/b\/[^?]+\?new=5000&title=Films&category=film_tv&start=1$/,
+    );
+  });
+
   it("files a new board under the section it was asked for, and ignores one that is not a section", async () => {
     const { repository } = open({ path: "/b/new?category=film_tv&title=Ex%20Machina%20%26%20co" });
     expect(await arrivedAt()).toMatch(

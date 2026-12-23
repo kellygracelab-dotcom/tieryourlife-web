@@ -2511,6 +2511,12 @@ const ar: Translation = {
     suggestRestaurants: "مطاعم",
     suggestAlbums: "ألبومات",
     suggestBooks: "كتب",
+    popularFilms: "أفلام رائجة · انقر للإضافة",
+    popularFilmsMouse: "أفلام رائجة · انقر للإضافة",
+    popularGames: "ألعاب رائجة · انقر للإضافة",
+    popularGamesMouse: "ألعاب رائجة · انقر للإضافة",
+    popularBooks: "كتب رائجة · انقر للإضافة",
+    popularBooksMouse: "كتب رائجة · انقر للإضافة",
     newTier: "مستوى جديد",
     tierCount: {
       zero: "لا مستويات",

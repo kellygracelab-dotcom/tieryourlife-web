@@ -2009,6 +2009,13 @@ export const en = {
     suggestRestaurants: "Restaurants",
     suggestAlbums: "Albums",
     suggestBooks: "Books",
+    // The row of popular cards on a new list from "Start with": a finger taps, a mouse clicks.
+    popularFilms: "Popular films · tap to add",
+    popularFilmsMouse: "Popular films · click to add",
+    popularGames: "Popular games · tap to add",
+    popularGamesMouse: "Popular games · click to add",
+    popularBooks: "Popular books · tap to add",
+    popularBooksMouse: "Popular books · click to add",
     newTier: "New tier",
     tierCount: { one: "{n} tier", other: "{n} tiers" },
     topic: "Topic",

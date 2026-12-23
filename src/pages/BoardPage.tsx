@@ -110,6 +110,8 @@ import {
   type RemovedTier,
 } from "../features/boards/tierEditing";
 import { nextUid, useBoard } from "../features/boards/useBoards";
+import { START_PARAM } from "../features/boards/suggested";
+import { useSuggested } from "../features/boards/useSuggested";
 import { freshen, useBoardSync } from "../features/boards/boardSync";
 import {
   arrangementOf,
@@ -923,6 +925,17 @@ function OpenBoard({
     },
   });
   usePlayBack(play);
+  // Popular cards in the pool of a list just begun at "Start with" (UX review 23.12, 6).
+  const suggested = useSuggested({
+    uid,
+    begun: params.get(START_PARAM) !== null && house === null,
+    stored: stored !== null,
+    board,
+    uids: view?.uids ?? [],
+    playing: play.playing,
+    now,
+    nextUid,
+  });
   const location = useLocation();
   const announceRemoval = (removed: RemovedTier, after: Board) => {
     setTierStep({ ...removed, tiers: tiersKeyOf(after) });
@@ -1817,6 +1830,7 @@ function OpenBoard({
                   tiers: tierEditing,
                   pictures: takePictures,
                   fresh: freshAt === -1 ? null : freshAt,
+                  suggested: suggested?.(latest, keep),
                   toolsOpen,
                   ...(creditCard === undefined
                     ? {}

@@ -330,11 +330,11 @@ describe("BoardsPage", () => {
       screen.getByRole("link", { name }).getAttribute("href"),
     );
     expect(starts).toEqual([
-      "/b/new?title=Films&category=film_tv",
-      "/b/new?title=Games&category=games",
+      "/b/new?title=Films&category=film_tv&start=1",
+      "/b/new?title=Games&category=games&start=1",
       "/b/new?title=Restaurants&category=food",
       "/b/new?title=Albums&category=music",
-      "/b/new?title=Books&category=books",
+      "/b/new?title=Books&category=books&start=1",
     ]);
     // Nothing to filter, order or summarise yet.
     expect(screen.queryByRole("group", { name: "Which lists to show" })).toBeNull();

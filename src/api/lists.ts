@@ -41,6 +41,26 @@ export async function loadList(
   );
 }
 
+/**
+ * A house list read for the popular cards a new list is offered, not opened by
+ * anybody: the header says so, and the server counts no opening (Proxy,
+ * serviceRead). Read as `loadList` reads, but given up sooner: without an
+ * answer the new list simply offers nothing.
+ */
+export async function loadStarterList(client: ApiClient, id: string): Promise<PublishedList> {
+  return publishedListOf(
+    await client.request<PublishedList>("GET", `/lists/${encodeURIComponent(id)}`, {
+      headers: { "X-TYL-Service": "starter" },
+      auth: "reader",
+      appCheckWaitMs: FEED_CHECK_WAIT_MS,
+      timeoutMs: STARTER_WAIT_MS,
+    }),
+  );
+}
+
+/** How long the popular cards are waited for once asked. */
+const STARTER_WAIT_MS = 8_000;
+
 /** One list as the site draws it, however it arrived: asked for, or already in the page. */
 export const publishedListOf = (list: PublishedList): PublishedList => {
   const { coverAttribution, revision, updateRefused, ...rest } = list;

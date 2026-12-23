@@ -2263,6 +2263,12 @@ const pl: Translation = {
     suggestRestaurants: "Restauracje",
     suggestAlbums: "Albumy",
     suggestBooks: "Książki",
+    popularFilms: "Popularne filmy · dotknij, aby dodać",
+    popularFilmsMouse: "Popularne filmy · kliknij, aby dodać",
+    popularGames: "Popularne gry · dotknij, aby dodać",
+    popularGamesMouse: "Popularne gry · kliknij, aby dodać",
+    popularBooks: "Popularne książki · dotknij, aby dodać",
+    popularBooksMouse: "Popularne książki · kliknij, aby dodać",
     newTier: "Nowy poziom",
     tierCount: {
       one: "{n} poziom",

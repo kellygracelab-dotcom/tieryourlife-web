@@ -29,7 +29,8 @@ export function NameTip() {
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
     const show = (card: HTMLElement) => {
-      const name = card.getAttribute("aria-label") ?? "";
+      // A button that does something with the card says that; the tip says the card's name alone.
+      const name = card.dataset.name ?? card.getAttribute("aria-label") ?? "";
       setShown(name === "" ? null : { name, card: card.getBoundingClientRect() });
     };
     const hide = () => setShown(null);

@@ -46,6 +46,8 @@ export interface RequestOptions {
    * statistics sent as a tab goes out of sight or closes.
    */
   keepalive?: boolean;
+  /** Headers of this request's own, over those every request carries. */
+  headers?: Readonly<Record<string, string>>;
   /** The caller no longer wants the answer: the request is given up (a search typed past). */
   signal?: AbortSignal;
 }
@@ -117,7 +119,11 @@ export function createApiClient({
     options: RequestOptions,
     forceRefresh: boolean,
   ): Promise<Record<string, string>> {
-    const headers: Record<string, string> = { ...clientHeaders(), Accept: "application/json" };
+    const headers: Record<string, string> = {
+      ...clientHeaders(),
+      ...options.headers,
+      Accept: "application/json",
+    };
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     // Both tokens at once: on a first request each can cost a round trip or
     // more (reCAPTCHA and the App Check exchange; a guest's sign-in), and

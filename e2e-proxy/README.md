@@ -23,6 +23,10 @@ and the outside catalogues only there (the proxy's `CONTRACT.md`, E2E).
 - `sync.spec.ts`:
   - a board made on one device opens on a second, and a change made there comes back;
   - two devices that changed one board while apart end with both versions as two boards.
+- `suggested.spec.ts`: popular cards offered to a list begun at "Start with":
+  - one added is on the account's second device with its picture and source;
+  - the list goes out as a new list, not a ranking of the one the cards came from,
+    each picture's source kept, and offering them counted no opening of that list.
 
 People sign in through the Auth emulator's own Google page, and each test
 makes new accounts. `emulated.ts` holds the shared steps and reads Firestore
