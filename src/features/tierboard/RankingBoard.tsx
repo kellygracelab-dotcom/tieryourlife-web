@@ -43,6 +43,7 @@ import { DragGhost } from "./DragGhost";
 import { AboutPicture, hasAbout, openPage, pageOf, type Anchor } from "./AboutPicture";
 import { CardCredit, CardFocusing } from "./cardCredit";
 import { SheetNamesContext, type SheetNames } from "./sheetNames";
+import { KeysHint } from "./KeysHint";
 import { flyIn } from "./flight";
 import { carried, DOUBLE_TAP_MS, type DragState } from "./drag";
 import { draftKey, loadDraft, loadPoolOrder, saveDraft, scopeOf } from "./draft";
@@ -1908,13 +1909,7 @@ export function RankingBoard({
                     // three at once; the keys line stayed, the menu has its
                     // right-click (walkthrough of 25.11, item 4, Danylo).
                     <>
-                      <p className="pool__hint pool__hint--keys">
-                        {selectedTitle === null
-                          ? fill(strings.rank.hintPick, { keys: `1–${keyboardTiers}` })
-                          : picked
-                            ? fill(strings.rank.hintPlace, { name: selectedTitle })
-                            : fill(strings.rank.hintMove, { name: selectedTitle })}
-                      </p>
+                      <KeysHint keys={`1–${keyboardTiers}`} name={selectedTitle} waiting={picked} />
                       {/* No card's name in the touch line: on a phone the tray is one
                           line wide and a name cut it to "Tap a tier to place Toy St…";
                           the picked card is already marked in the tray (Danylo, 25.11). */}
