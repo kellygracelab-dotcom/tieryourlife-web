@@ -6,6 +6,7 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import type { LinkQuota } from "../../api/linkQuota";
 import { scopeFor, type FoundPicture, type LinkAsk, type PictureScope } from "../../api/pictures";
@@ -25,7 +26,8 @@ import {
   type UploadedPicture,
 } from "../../lib/pictures";
 import { fill, plural, strings } from "../../strings";
-import { carryPickedPicture } from "../../lib/pickedPictures";
+import { fillNodes } from "../../strings/fillNodes";
+import { carryPickedPicture, rememberTile } from "../../lib/pickedPictures";
 import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
 import { ClearButton } from "../../ui/ClearButton";
@@ -38,6 +40,8 @@ import {
   takeDraftForSignIn,
   type DraftToResume,
 } from "./draftAfterSignIn";
+import { enterFind } from "./enterFind";
+import { useEnteredNames } from "./useEnteredNames";
 import { nameOfFile, type Incoming } from "../../lib/incoming";
 import { busyText, refusedText, waitingText } from "./linkText";
 import { LIMITS, type EditorAction, type EditorItem } from "./model";
@@ -45,7 +49,7 @@ import { LOOKUP_DEBOUNCE_MS, usePictures, type FindPictures } from "./usePicture
 import { moreLimitText, searchLimitText } from "../../lib/searchLimit";
 import { PasteBox, PasteNote, type PasteOutcome } from "./PasteBox";
 import type { FindPictureBatch } from "./pasteBatch";
-import { scopeName, scopesFrom, sourcesOf } from "./pictureNames";
+import { captionOf, scopeName, scopesFrom, sourcesOf } from "./pictureNames";
 import { WebPictureSignIn } from "../tierboard/WebPictureSignIn";
 import { useUploadSignIn } from "../tierboard/useUploadSignIn";
 import { PictureTile } from "./PictureTile";
@@ -85,6 +89,8 @@ function limited<T, R>(items: readonly T[], limit: number, work: (item: T) => Pr
 
 interface AddCardBoxProps {
   inSheet?: boolean;
+  /** Whose names wait for their answers here (useEnteredNames): they outlive the box while the board's page is open. */
+  board?: string;
   items: readonly EditorItem[];
   /** What the list is about: it says whose picture a pasted name takes. */
   category?: string | null;
@@ -161,6 +167,15 @@ export function draftFailureOf(failure: unknown): DraftPicture & { status: "fail
 /** Refusals of a web picture's own copy that its smaller copy may not meet. */
 const RETRY_SMALLER: readonly string[] = ["tooBig", "notAnImage", "upload"];
 
+/** What Enter takes: a find by its id, or with none the name alone. */
+interface Marked {
+  /** The words, the place and the reach it was marked in: other answers are marked anew. */
+  for: string;
+  id: string | null;
+  /** Moved to with an arrow key, rather than where the answers put it. */
+  byHand: boolean;
+}
+
 /** Whether a paste has anything to say once it is done. */
 const worthSaying = (outcome: PasteOutcome): boolean =>
   outcome.missing.length > 0 || outcome.pageless.length > 0;
@@ -182,6 +197,7 @@ const uploaded = ({ pictureId, previewUrl }: UploadedPicture): LinkedPicture => 
  * names at once. The owner's own board shares it with the pool.
  */
 export function AddCardBox({
+  board,
   items,
   category = null,
   inSheet = false,
@@ -239,7 +255,8 @@ export function AddCardBox({
   } = useUploadSignIn(() => picker.current?.click());
   const field = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLDivElement>(null);
-  const searchFormId = useId();
+  const boxId = useId();
+  const tileId = (id: string) => `${boxId}-${id}`;
 
   // One address in the field is a picture's link, not words to search for:
   // the catalogues are not asked, and a draft card stands in the answers' place.
@@ -270,10 +287,57 @@ export function AddCardBox({
   // reads Added on its picture, and a card the list had before reads In the list (audit D04).
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   if (name === "" && picked.size > 0) setPicked(new Set());
+  // Finds whose picture would not load: their tiles are gone, so Enter passes them by.
+  const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
+  if (name === "" && broken.size > 0) setBroken(new Set());
   const words = linkTyped === null ? typed : "";
   const web = scope === "all" && everywhere === name;
   const { state: found, more, retry } = usePictures(words, scope, web, find);
   const showing = open && (draft !== null || name.length > 0);
+  // What Enter adds (UX review 23.12, 4): a find of these very words, never of
+  // the words before them, whose answers stay on screen until the next come.
+  const onList = new Set(items.map((item) => item.key));
+  const answered = found.status === "ready" && found.query === name;
+  const free = answered
+    ? found.items.filter((item) => !onList.has(item.id) && !broken.has(item.id))
+    : [];
+  const markFor = JSON.stringify([name, scope, web]);
+  const [marked, setMarked] = useState<Marked | null>(null);
+  const stillMarked =
+    marked?.for === markFor &&
+    (marked.id === null ? marked.byHand : free.some((item) => item.id === marked.id));
+  let mark = stillMarked ? marked : null;
+  if (mark === null) {
+    // Marked once, and kept as slower catalogues add theirs below: what Enter
+    // takes does not change under the finger.
+    const best = enterFind(free, name, category);
+    if (best !== null) {
+      mark = { for: markFor, id: best.id, byHand: false };
+      setMarked(mark);
+    }
+  }
+  const markedId = mark?.id ?? null;
+  const markedFind = free.find((item) => item.id === markedId);
+  const markedLine = markedFind === undefined ? "" : captionOf(markedFind);
+  const furtherOnly = answered && found.filling;
+  // No answer to these words yet, and nothing marked: Enter waits for it.
+  const looking =
+    mark === null &&
+    (found.status === "searching" ||
+      furtherOnly ||
+      ((found.status === "ready" || found.status === "failed") && found.query !== name));
+  const markedTile = markedFind === undefined ? null : tileId(markedFind.id);
+  const markedByHand = mark?.byHand === true;
+  useEffect(() => {
+    if (markedTile === null) return;
+    const tile = document.getElementById(markedTile);
+    const row = tile?.parentElement;
+    // Moved to by a key it comes into view; by itself only along the dock's
+    // one row, so the page does not jump while somebody types.
+    if (markedByHand || (row && row.scrollWidth > row.clientWidth))
+      tile?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [markedTile, markedByHand]);
+
   // A prompt over the answers is not a press elsewhere: they stay for its dismissal.
   const prompting = webTrigger !== null || askingToSignIn;
   useEffect(() => {
@@ -357,8 +421,29 @@ export function AddCardBox({
     if (kept !== null && isLink(kept.url)) resume.current(kept);
   }, [signedIn]);
 
-  // A full board says so, and nothing goes up or is copied for a card it would drop.
-  const room = LIMITS.items - items.length;
+  // A catalogue's find goes on a card at its address.
+  const addCatalogueFind = (picture: FoundPicture, at: number) => {
+    dispatch({
+      type: "addItem",
+      title: picture.title,
+      imageUrl: picture.imageUrl,
+      key: picture.id,
+      ...(picture.credit === null ? {} : { credit: picture.credit }),
+      // Kept on the card, and sent back when it publishes (CONTRACT, PictureHit).
+      ...(picture.attribution === null ? {} : { attribution: picture.attribution }),
+    });
+    picturePicked(picture.source, at);
+  };
+  const { waiting: entered, enter } = useEnteredNames(board ?? boxId, {
+    find,
+    category,
+    has: onList,
+    addFind: addCatalogueFind,
+    addName: (title) => dispatch({ type: "addItem", title, imageUrl: null }),
+  });
+  // A full board says so, and nothing goes up or is copied for a card it would
+  // drop. Names on their way have their place on it already.
+  const room = LIMITS.items - items.length - entered.length;
   const full = () => {
     if (room > 0) return false;
     setNote(strings.new.tooManyCards);
@@ -532,31 +617,26 @@ export function AddCardBox({
     });
   };
 
+  const nextName = () => {
+    setTyped("");
+    setNote(null);
+    field.current?.focus();
+  };
   const addName = () => {
     if (name.length === 0 || full()) return;
     dispatch({ type: "addItem", title: name, imageUrl: null });
-    setTyped("");
-    setNote(null);
+    nextName();
   };
   // A catalogue's picture stays at its address, as the phone keeps it; one
   // from the web is copied into the person's own pictures. The search stays
   // open, its tile ticked, so several can be chosen in a row.
-  // `at` is its place in the answers, from 0.
-  const addFound = (picture: FoundPicture, at: number, trigger: HTMLButtonElement) => {
-    if (full()) return;
+  // `at` is its place in the answers, from 0. Tells whether a card went in.
+  const addFound = (picture: FoundPicture, at: number, trigger: HTMLButtonElement): boolean => {
+    if (full()) return false;
     if (picture.source !== "web") {
-      dispatch({
-        type: "addItem",
-        title: picture.title,
-        imageUrl: picture.imageUrl,
-        key: picture.id,
-        ...(picture.credit === null ? {} : { credit: picture.credit }),
-        // Kept on the card, and sent back when it publishes (CONTRACT, PictureHit).
-        ...(picture.attribution === null ? {} : { attribution: picture.attribution }),
-      });
+      addCatalogueFind(picture, at);
       setPicked((now) => new Set(now).add(picture.id));
-      picturePicked(picture.source, at);
-      return;
+      return true;
     }
     // A copy from the web lives in the person's own pictures: a guest has none,
     // so nothing goes to the backend and the answers say so (QA 19.11, D5).
@@ -564,7 +644,7 @@ export function AddCardBox({
       // Safari does not focus buttons on a tap. Return to this exact result on dismissal.
       trigger.focus({ preventScroll: true });
       setWebTrigger(trigger);
-      return;
+      return false;
     }
     setNote(null);
     // On the card at once, as the answers showed it, the browser holding it
@@ -599,11 +679,50 @@ export function AddCardBox({
         },
         () => setNote(fill(strings.new.pictureNotKept, { name: picture.title })),
       );
+    return true;
+  };
+  // Enter in the field: the find marked, or the name where the box says so.
+  // Before the answer to these words has come, the name leaves the field for
+  // the next one and its card goes in when the answer does (useEnteredNames).
+  const onEnter = () => {
+    if (name === "") return;
+    // Put away, the answers do not show what would be added: they come back first.
+    if (!open) {
+      setOpen(true);
+      return;
+    }
+    const tile = markedTile === null ? null : document.getElementById(markedTile);
+    if (markedFind !== undefined && found.status === "ready") {
+      if (!(tile instanceof HTMLButtonElement)) return;
+      if (signedIn || markedFind.source !== "web") rememberTile(markedFind, tile);
+      if (addFound(markedFind, found.items.indexOf(markedFind), tile)) nextName();
+      return;
+    }
+    if (!looking) {
+      addName();
+      return;
+    }
+    if (full()) return;
+    enter(name, scope, web);
+    nextName();
+  };
+  // Down and Up go through the finds that can be added and the name's own row,
+  // round and round; Left and Right stay the words' own.
+  const onArrow = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (step === 0 || name === "" || draft !== null) return;
+    if (!open) return;
+    event.preventDefault();
+    const rows = [...free.map((item) => item.id), null];
+    const at = mark === null ? (step === 1 ? -1 : 0) : rows.indexOf(mark.id);
+    const id = rows[(at + step + rows.length) % rows.length] ?? null;
+    setMarked({ for: markFor, id, byHand: true });
   };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (draft === null) {
-      addName();
+      onEnter();
       return;
     }
     // Enter in the field with a link in it goes on to the draft's name.
@@ -615,7 +734,6 @@ export function AddCardBox({
     setEverywhere(name);
   };
 
-  const added = new Set(items.map((item) => item.key));
   const sources = found.status === "ready" ? sourcesOf(found.items) : null;
   // In the phone's sheet the other ways in are two whole rows under an empty
   // field, and give its answers the room once it is in use: an icon each
@@ -669,8 +787,65 @@ export function AddCardBox({
       house={house}
       loadQuota={loadQuota}
       onNote={setNote}
-      onDone={(outcome) => setPasted(worthSaying(outcome) ? outcome : null)}
+      onDone={(outcome) => {
+        const more = worthSaying(outcome);
+        setPasted(more ? outcome : null);
+        return more;
+      }}
     />
+  );
+  // What Enter does, said before it is pressed, and the name alone as a row of
+  // its own. Over the answers in the phone's sheet, where they scroll under
+  // the keyboard; elsewhere at their foot, which stays in sight.
+  const enterRow = (
+    <div className="cards__enter">
+      <p
+        className="cards__note cards__enter-line"
+        role="status"
+        // Moved by hand, the field's active row is read out already.
+        aria-live={markedByHand ? "off" : "polite"}
+      >
+        {markedFind !== undefined
+          ? fillNodes(strings.new.enterAdds, {
+              what: (
+                // Each part its own way: a Latin name and "لعبة · 2020" in one line.
+                <>
+                  <bdi>{markedFind.title}</bdi>
+                  {markedLine !== "" && " · "}
+                  <bdi>{markedLine}</bdi>
+                </>
+              ),
+            })
+          : looking
+            ? furtherOnly
+              ? strings.new.lookingFurther
+              : strings.new.searching
+            : fillNodes(strings.new.enterAddsText, { name: <bdi>{name}</bdi> })}
+      </p>
+      <button
+        type="button"
+        id={`${boxId}-name`}
+        className="cards__result cards__result--name"
+        aria-current={markedFind === undefined && !looking ? true : undefined}
+        onClick={addName}
+      >
+        <Icon name="add" />
+        <span className="cards__result-text">
+          <span>{fillNodes(strings.new.addAsName, { name: <bdi>{name}</bdi> })}</span>
+        </span>
+      </button>
+    </div>
+  );
+  // Names entered before their answers came, on their way to their cards.
+  const enteredLine = entered.length > 0 && (
+    <p className="cards__entered" role="status" data-tip-hold="">
+      {entered.map((one) => (
+        <bdi key={one.id} className="cards__pill">
+          {one.name}
+        </bdi>
+      ))}
+      <span>{strings.new.searching}</span>
+    </p>
   );
   return (
     <>
@@ -701,10 +876,11 @@ export function AddCardBox({
         <div className={inSheet ? `cards__entry cards__entry--${wayLook}` : "cards__entry"}>
           {/* A first empty list's field: the newcomer's third tip points here (ui/Tips). */}
           <form
-            id={searchFormId}
             onSubmit={onSubmit}
             className="editor__field"
-            data-tip={items.length === 0 ? "add" : undefined}
+            // Its strip would lie over what Enter does, and in the phone's
+            // sheet over the answers: it is for the field nobody is typing in.
+            data-tip={items.length === 0 && !inSheet && !showing ? "add" : undefined}
           >
             <Icon name={linkTyped === null ? "search" : "link"} />
             <input
@@ -718,6 +894,13 @@ export function AddCardBox({
               // A link is longer than any name.
               maxLength={linkTyped === null && !typed.includes("://") ? 80 : 2000}
               aria-expanded={showing}
+              aria-autocomplete="list"
+              aria-controls={showing && draft === null ? `${boxId}-found` : undefined}
+              aria-activedescendant={
+                showing && draft === null && markedByHand
+                  ? (markedTile ?? `${boxId}-name`)
+                  : undefined
+              }
               onClick={() => setOpen(true)}
               onChange={(event) => {
                 const value = event.target.value;
@@ -729,6 +912,13 @@ export function AddCardBox({
                 setOpen(true);
               }}
               onKeyDown={(event) => {
+                // An Enter that ends a composition chose a word, not a card;
+                // Safari ends it first and tells by the key's code alone.
+                if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                  if (event.key === "Enter") event.preventDefault();
+                  return;
+                }
+                onArrow(event);
                 if (event.key === "ArrowDown") setOpen(true);
               }}
             />
@@ -757,8 +947,9 @@ export function AddCardBox({
           )}
         </div>
         {inSheet && noteLine}
+        {enteredLine}
         {showing && draft !== null && (
-          <div className="cards__found cards__found--draft">
+          <div className="cards__found cards__found--draft" data-tip-hold="">
             <DraftCard
               key={
                 draft.source.kind === "link"
@@ -781,7 +972,15 @@ export function AddCardBox({
           </div>
         )}
         {showing && draft === null && (
-          <div className="cards__found" role="group" aria-label={strings.new.suggestions}>
+          <div
+            id={`${boxId}-found`}
+            className="cards__found"
+            role="group"
+            aria-label={strings.new.suggestions}
+            // A newcomer's tip waits: its strip would lie over what Enter does (ui/Tips).
+            data-tip-hold=""
+          >
+            {inSheet && enterRow}
             <div className="cards__scopes" role="group" aria-label={strings.new.whereToLook}>
               {scopesFrom(own).map((one) => (
                 <Chip
@@ -796,7 +995,6 @@ export function AddCardBox({
                 </Chip>
               ))}
             </div>
-            {found.status === "searching" && <p className="cards__note">{strings.new.searching}</p>}
             {/* A busy catalogue is waited for, quietly: the same words go again by themselves. */}
             {found.status === "waiting" && (
               <p className="cards__note" role="status">
@@ -867,13 +1065,16 @@ export function AddCardBox({
                   {found.items.map((picture, at) => (
                     <PictureTile
                       key={picture.id}
+                      id={tileId(picture.id)}
+                      marked={picture.id === markedId}
+                      onBroken={() => setBroken((now) => new Set(now).add(picture.id))}
                       found={picture}
                       added={
-                        added.has(picture.id) ? (picked.has(picture.id) ? "now" : "before") : null
+                        onList.has(picture.id) ? (picked.has(picture.id) ? "now" : "before") : null
                       }
                       busy={false}
                       opensDialog={!signedIn && picture.source === "web"}
-                      onPick={(trigger) => addFound(picture, at, trigger)}
+                      onPick={(trigger) => void addFound(picture, at, trigger)}
                     />
                   ))}
                 </div>
@@ -892,7 +1093,7 @@ export function AddCardBox({
                 )}
               </>
             )}
-            {found.status === "ready" && found.filling && (
+            {found.status === "ready" && found.filling && !looking && (
               <p className="cards__note" role="status">
                 {strings.new.lookingFurther}
               </p>
@@ -916,12 +1117,7 @@ export function AddCardBox({
                 )}
               </div>
             )}
-            {/* A mouse in the dock's wide panel reads this instead of the button (artboard 23). */}
-            <p className="cards__note cards__pick-hint">{fill(strings.new.pickHint, { name })}</p>
-            <button type="submit" form={searchFormId} className="cards__result cards__result--name">
-              <Icon name="add" />
-              <span className="cards__result-text">{fill(strings.new.addAsName, { name })}</span>
-            </button>
+            {!inSheet && enterRow}
           </div>
         )}
       </div>

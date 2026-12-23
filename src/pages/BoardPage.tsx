@@ -132,6 +132,7 @@ import { refusedText } from "../features/editor/linkText";
 import type { EditorAction, EditorItem, EditorTier } from "../features/editor/model";
 import { TierDialog } from "../features/editor/TierDialog";
 import type { FindPictureBatch } from "../features/editor/pasteBatch";
+import { namesOfBoard, useNamesWait } from "../features/editor/useEnteredNames";
 import type { FindPictures } from "../features/editor/usePictures";
 import {
   keepWebPicture,
@@ -627,6 +628,8 @@ function OpenBoard({
     // The notice is the page's own, the same function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sendingSince]);
+  // Names entered in Add cards wait for their finds as long as the board is open.
+  useNamesWait(namesOfBoard(uid));
   // A paste or a drop for a new card, on its way to the add box.
   const [incoming, setIncoming] = useState<Incoming | null>(null);
   const incomingTaken = useCallback(() => setIncoming(null), []);
@@ -1475,6 +1478,7 @@ function OpenBoard({
   const tools = (inSheet: boolean) => (
     <AddCardBox
       inSheet={inSheet}
+      board={namesOfBoard(uid)}
       items={editorItems}
       category={board.category}
       dispatch={dispatch}

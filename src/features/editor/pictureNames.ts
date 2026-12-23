@@ -46,3 +46,13 @@ export function sourcesOf(items: readonly FoundPicture[]): string | null {
     .filter((name): name is string => name !== null);
   return names.length === 0 ? null : fill(strings.new.fromSources, { sources: names.join(", ") });
 }
+
+/** What a tile says under its find's name: "Game · 2020". */
+export function captionOf(found: FoundPicture): string {
+  // Another site's picture says so: nobody vouches for it as a catalogue does (stage 1b).
+  const from =
+    found.source === "web"
+      ? fill(strings.new.fromSources, { sources: strings.new.webSource })
+      : null;
+  return [from, kindName(found.kind), found.subtitle].filter(Boolean).join(" · ");
+}

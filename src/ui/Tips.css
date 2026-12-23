@@ -26,7 +26,8 @@
   box-sizing: border-box;
   max-width: 640px;
   margin-inline: auto;
-  padding: 0 2px 0 14px;
+  padding-block: 0;
+  padding-inline: 14px 2px;
   border-radius: 12px;
   background: var(--tip-bg);
   color: var(--tip-ink);

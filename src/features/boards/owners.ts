@@ -2,6 +2,7 @@ import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { BOARD_PREFIX, boardsRepository, type BoardsRepository } from "./repository";
 import { BACKUP_KEY, backUpKey, SYNC_PREFIX, syncKey } from "./syncRecords";
 import { forgetStartedOf, moveStartedIn, settleStartedOwners } from "../../lib/startedKeys";
+import { forgetUnsavedOf } from "../../lib/unsavedKeys";
 
 /**
  * Whose boards this browser shows, the way the phone has done since its
@@ -241,6 +242,7 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
       store.remove(syncKey(gone));
       store.remove(backUpKey(gone));
       forgetStartedOf(store, gone);
+      forgetUnsavedOf(store, gone);
       of(gone).reread();
     },
   };

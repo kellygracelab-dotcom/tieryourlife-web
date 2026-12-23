@@ -34,6 +34,7 @@ import {
   liveItems,
   isBehind,
   MAX_RANKED_TIERS,
+  rankedTiers,
   sentAsItIs,
 } from "../features/boards/model";
 import { sameAsPublished } from "../features/boards/publishedChanges";
@@ -43,6 +44,9 @@ import { isAuthorHidden, isOutOfSight } from "../features/community/hidden";
 import { keepingReader, placedBy, readerKeptIn, readerName } from "../features/community/rankings";
 import { captureAccountAction } from "../lib/accountAction";
 import { listGameBoardKey, startedOwner } from "../lib/startedKeys";
+import { unsavedGameKey } from "../lib/unsavedKeys";
+import { findVersion, keepVersion, listOpen } from "../features/boards/openVersion";
+import { sameStamp, stampOf, withoutCopy } from "../features/boards/unsavedVersion";
 import { useCommunityTrial } from "../features/boards/useCommunityTrial";
 import { boardFromList } from "../features/boards/publish";
 import { boardView } from "../features/boards/view";
@@ -103,6 +107,7 @@ import { Snackbar, useBoardNotice } from "../ui/Snackbar";
 import { useBackCloses } from "../ui/useBackCloses";
 import { PlayButton } from "../features/play/PlayButton";
 import { localGames, playKey } from "../features/play/savedGames";
+import { unsavedGames } from "../features/play/unsavedGames";
 import { ListChanged } from "../features/started/ListChanged";
 import {
   changedNoted,
@@ -310,6 +315,7 @@ export function ListPage(props: ListPageProps) {
     return loadList(id, asAccount, from);
   }, [id, asAccount]);
   const visit = useVisit();
+  useEffect(() => listOpen(id), [id]);
   // The list in the page's own HTML is drawn in the first frame, and stays
   // drawn while the account arrives and the list is asked again for it: a
   // reload never shows the skeleton in place of a board already there.
@@ -349,10 +355,11 @@ export function ListPage(props: ListPageProps) {
   if (state.status === "error") {
     return <ListPageTrouble error={state.error} retry={retry} words={strings.list} />;
   }
-  // A list of its own: what was chosen on another one does not carry over.
+  // A list of its own: what was chosen on another one does not carry over. A
+  // newer version of it is drawn anew too, one's own cards placed on it again.
   return (
     <OpenList
-      key={JSON.stringify([state.value.id, reader])}
+      key={JSON.stringify([state.value.id, reader, state.value.updatedAt])}
       list={state.value}
       onListChanged={reread}
       {...props}
@@ -433,6 +440,9 @@ function OpenList({
     const kept = readerKeptIn(location.state, list);
     return kept === null ? null : named(kept);
   });
+  // One's own version left here unsaved, on this visit's owner's account or as a guest: it opens first.
+  const [owner] = useState(startedOwner);
+  const [found] = useState(() => findVersion({ list, owner, now: Date.now(), nextUid }));
   const [view, setView] = useState<View>(() => {
     // New here?'s ready list opens on one's own board, where the first tip waits.
     if (
@@ -445,7 +455,9 @@ function OpenList({
     return author.known || chosen !== null ? "theirs" : "mine";
   });
   // One's own version stays where it is while somebody else's is looked at, read-only.
-  const [peek, setPeek] = useState(() => view === "mine" && chosen !== null);
+  const [peek, setPeek] = useState(
+    () => (view === "mine" || (found?.trial.board ?? null) !== null) && chosen !== null,
+  );
   // Cards placed here on an older version of the list, which this one cannot
   // take (Codex review 22.12, 1): said over the board the first time it is
   // found, and whenever one comes from Continue to go on with it, rather than
@@ -533,10 +545,19 @@ function OpenList({
       oldRows ? loadPoolOrder(localStorageStore, scopeOf(list)) : undefined,
     );
   }, [list, author, theirs, view, savedCopy, openedAt]);
-  const trial = useCommunityTrial(sourceBoard);
-  const savedAtStart = useRef<typeof savedCopy>(null);
+  // The copy one's own version was begun over, on this visit or an earlier one.
+  const begunOver = useRef(found?.copy ?? null);
+  const trial = useCommunityTrial(
+    sourceBoard,
+    () => found?.trial ?? null,
+    (next) => keepVersion(list, owner, next, begunOver.current),
+  );
+  const savedAtStart = useRef(savedCopy);
   const change = (edit: (current: typeof sourceBoard) => typeof sourceBoard) => {
-    if (!trial.dirty) savedAtStart.current = savedCopy;
+    if (!trial.dirty) {
+      savedAtStart.current = savedCopy;
+      begunOver.current = stampOf(savedCopy);
+    }
     const changed = trial.change(edit);
     if (changed) acted();
     return changed;
@@ -564,6 +585,11 @@ function OpenList({
     return returned.length === 1
       ? liveItems(restored).findIndex((card) => card.uid === returned[0]?.uid)
       : null;
+  };
+  // Back to the list as it opens without this version: nothing is asked, Undo brings it back.
+  const startOver = () => {
+    acted();
+    trial.startOver();
   };
   const shown: View =
     !own && (view === "mine" || trial.dirty || (!chosen && !author.known)) ? "mine" : "theirs";
@@ -617,9 +643,16 @@ function OpenList({
     if (old !== null) memory.write(key, old);
     return memory;
   }, [list.id]);
+  // A game begun here waits on this device whether or not a card was moved, and outlives Save.
   const games = useMemo(
-    () => localGames(store, Date.now, `${list.updatedAt}:${list.items.length}`),
-    [store, list.updatedAt, list.items.length],
+    () =>
+      unsavedGames(
+        localStorageStore,
+        unsavedGameKey(list.id, owner),
+        { version: list.updatedAt, cards: liveItems(board), tiers: rankedTiers(board) },
+        localGames(store, Date.now, `${list.updatedAt}:${list.items.length}`),
+      ),
+    [store, list.id, list.updatedAt, list.items.length, owner, board],
   );
   const playCards = useMemo<PlayCard[]>(
     () =>
@@ -645,7 +678,6 @@ function OpenList({
   const placedByMe = trial.dirty || (view === "mine" && (savedCopy !== null || begun));
   const play = usePlay(listGameBoardKey(list.id, startedOwner()), playCards, playTiers, store, {
     title: list.title,
-    visitOnly: true,
     theirs: true,
     offersPlaced: placedByMe,
     games,
@@ -754,10 +786,19 @@ function OpenList({
         return;
       }
       const now = Date.now();
-      const next =
-        existing && existing.uid !== current.uid
-          ? { ...existing, tiers: current.tiers, items: current.items, editedAt: now }
-          : { ...current, editedAt: now };
+      const { tiers, items, origin } = current;
+      // Over the copy as it is now: its name, its star and its own game are not this page's.
+      const next = existing
+        ? { ...existing, tiers, items, ...(origin && { origin }), editedAt: now }
+        : {
+            ...(begunOver.current === null ? current : withoutCopy(current, list, now, nextUid)),
+            editedAt: now,
+          };
+      // A copy changed since this version was begun gives way to it with a way back.
+      const replaced =
+        existing && trial.dirty && !sameStamp(begunOver.current, stampOf(existing))
+          ? { copy: existing, trial: trial.now(), over: begunOver.current }
+          : null;
       if (!boards.save(next)) {
         setNotice({ text: strings.nav.storageRefused });
         return;
@@ -776,10 +817,24 @@ function OpenList({
           account?.kind === "guest" && !existing
             ? strings.list.savedToMineHere
             : strings.list.savedToMine,
-        action: {
-          text: strings.list.open,
-          onClick: () => void navigate(`/b/${encodeURIComponent(next.uid)}`),
-        },
+        action: replaced
+          ? {
+              text: strings.list.undo,
+              onClick: () => {
+                acted();
+                const back = { ...replaced.copy, editedAt: Date.now() };
+                if (!boards.save(back)) return;
+                savedHere.current = null;
+                savedAtStart.current = back;
+                begunOver.current = replaced.over;
+                trial.restore(replaced.trial);
+              },
+            }
+          : {
+              text: strings.list.open,
+              onClick: () => void navigate(`/b/${encodeURIComponent(next.uid)}`),
+            },
+        ...(replaced && { long: true }),
       });
     },
   };
@@ -949,8 +1004,10 @@ function OpenList({
         boards.save(updated) &&
         savedAtStart.current?.uid === saved.uid &&
         savedAtStart.current.editedAt === saved.editedAt
-      )
+      ) {
         savedAtStart.current = updated;
+        begunOver.current = stampOf(updated);
+      }
     }
   };
   const copyEditor = (edit: number | "add", inSheet = false) => (
@@ -1189,10 +1246,11 @@ function OpenList({
                 rows: drawing.rows,
                 pool: drawing.pool,
                 move,
+                startOver: trial.pickedUp ? startOver : undefined,
               }}
               communityTools={poolTools}
               {...(editableTiers && { editableTiers })}
-              undoPast={trial.dirty ? undo : null}
+              undoPast={trial.canUndo ? undo : null}
               undoStandIn={seeding ? startFromScratch : null}
               trayShare={
                 <ShareButton inTray list={list} notify={setNotice} ranking={sharedRanking} />

@@ -52,7 +52,8 @@ async function makeBoard(page: Page, touch: boolean) {
     await expect(page.getByRole("button", { name: `${name} 11` })).toBeAttached();
     const chip = (await places.getByRole("button", { name: "All" }).boundingBox())!;
     expect((await places.boundingBox())!.height).toBeGreaterThanOrEqual(chip.height);
-    await add.press("Enter");
+    // The name alone, by its own row: Enter takes the find it marks (UX review 23.12, 4).
+    await press(page.getByRole("button", { name: `Add “${name}” as text` }), touch);
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }
   // On a phone the cards were added in a sheet of the window's height: Done closes it.
@@ -510,17 +511,15 @@ test("a wide window's catalogue answers in a panel as wide as the board, one row
     .locator(".cards__pick")
     .evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
-  await expect(page.locator(".cards__pick-hint")).toHaveText(
-    "Click a result to add it. Enter adds “dune” as a card with just a name.",
-  );
-  // Enter still adds the name alone.
+  await expect(page.locator(".cards__enter-line")).toHaveText("Enter adds dune 0 · Film");
+  // Enter adds the find marked, with its picture (UX review 23.12, 4).
   await page.getByRole("textbox", { name: "Add a card" }).press("Enter");
-  await expect(page.getByRole("button", { name: "dune", exact: true })).toBeVisible();
+  await expect(page.locator(".pool__items").getByRole("button", { name: "dune 0" })).toBeVisible();
 });
 
 // Artboard 32: on a laptop, with the cards beside the board, the catalogue's
 // answers stand in the column under the field, three to a row, in place of
-// the cards, with the hint under them; the field's words are whole.
+// the cards, with what Enter adds over them; the field's words are whole.
 test("a laptop's column shows the catalogue's answers under the field in place of the cards", async ({
   page,
   hasTouch,
@@ -582,11 +581,9 @@ test("a laptop's column shows the catalogue's answers under the field in place o
     .evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
   expect(tops.filter((top) => top === tops[0])).toHaveLength(3);
   await expect(page.locator(".pool__items")).toBeHidden();
-  await expect(page.locator(".cards__pick-hint")).toHaveText(
-    "Click a result to add it. Enter adds “dune” as a card with just a name.",
-  );
+  await expect(page.locator(".cards__enter-line")).toHaveText("Enter adds dune 0 · Film");
   await add.press("Enter");
-  await expect(page.getByRole("button", { name: "dune", exact: true })).toBeVisible();
+  await expect(page.locator(".pool__items").getByRole("button", { name: "dune 0" })).toBeVisible();
 });
 
 test("a tier's band has no pencil: the band opens the tier at a press, and the keyboard finds it by Tab and Enter", async ({

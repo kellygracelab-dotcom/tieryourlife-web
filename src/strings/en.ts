@@ -388,8 +388,10 @@ export const en = {
       book: "Book",
       animal: "Animal",
     },
-    addAsName: "Add “{name}” as a card",
-    pickHint: "Click a result to add it. Enter adds “{name}” as a card with just a name.",
+    // The name as a row of its own beside the finds, and what Enter does, said before it is pressed.
+    addAsName: "Add “{name}” as text",
+    enterAdds: "Enter adds {what}",
+    enterAddsText: "Enter adds “{name}” as text",
     add: "Add",
     firstTitle: "Add your first cards",
     firstCaption: "Search films, games, anime, music — the picture comes with the name.",
@@ -698,6 +700,8 @@ export const en = {
     trayAllPlaced: "All placed",
     trayRankIt: "Rank it yourself",
     trayDragAny: "Drag any card",
+    // The unsaved version kept from an earlier visit; "Start over" (new.startOver) stands beside it.
+    pickedUp: "Picked up where you left off",
     // A list with no card yet, where "All placed" would be: no check mark (Designer D03).
     noCards: "No cards yet",
     placeIn: "Place {name} in {tier}",

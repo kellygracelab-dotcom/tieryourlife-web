@@ -42,6 +42,7 @@ import { RenameCard } from "./RenameCard";
 import { DragGhost } from "./DragGhost";
 import { AboutPicture, hasAbout, openPage, pageOf, type Anchor } from "./AboutPicture";
 import { CardCredit, CardFocusing } from "./cardCredit";
+import { SheetNamesContext, type SheetNames } from "./sheetNames";
 import { flyIn } from "./flight";
 import { carried, DOUBLE_TAP_MS, type DragState } from "./drag";
 import { draftKey, loadDraft, loadPoolOrder, saveDraft, scopeOf } from "./draft";
@@ -60,6 +61,7 @@ import {
 } from "./model";
 import { useTileDrag, type HitTest } from "./useTileDrag";
 import { useTierMove, type TierEditing } from "./useTierMove";
+import { useTipPick } from "./useTipPick";
 import { BoardFrameContext } from "./boardFrame";
 import { DockToggle } from "./DockToggle";
 import { ONE_BY_ONE_KEY, OneByOne, OneByOneToggle } from "./OneByOne";
@@ -153,6 +155,11 @@ interface VisitingArrangement {
   rows: Rows;
   pool: readonly number[];
   move: (rows: Rows, pool: readonly number[]) => void;
+  /**
+   * The rows were kept from an earlier visit and not changed since: the pool
+   * says so, with the way back to the list as it opens without them.
+   */
+  startOver?: (() => void) | undefined;
 }
 
 interface RankingBoardProps {
@@ -223,8 +230,8 @@ const NO_ROW: readonly number[] = [];
 interface TileProps {
   card: PublishedItem | undefined;
   /**
-   * The first card while nothing is placed: the newcomer's first tip points
-   * at it (ui/Tips), naming the tiers' number keys.
+   * The first card while nothing is placed or picked: the newcomer's first
+   * tip points at it (ui/Tips), naming the tiers' number keys.
    */
   tip?: string;
   /** The list's tiers, for the card's menu. */
@@ -318,7 +325,8 @@ const Tile = memo(function Tile({
   const classes = [
     "tile",
     !pictured && "tile--name",
-    selected && "tile--selected",
+    // Picked by the tip alone, it wears the tip's ring and no second one.
+    selected && tip === undefined && "tile--selected",
     lifted && "tile--lifted",
   ]
     .filter(Boolean)
@@ -752,13 +760,18 @@ export function RankingBoard({
   const selected = state.selected;
   const selectedTitle = selected === null ? null : (list.items[selected]?.title ?? null);
   const section = useRef<HTMLElement>(null);
+  // What a tier's press and its number key place: the card picked, or with
+  // none the one the newcomer's first tip rings. The tip's card is nobody's
+  // pick for the rest: arrows do not move it, a pasted picture is not for it.
+  const tipPick = useTipPick(section);
+  const toPlace =
+    selected ?? (tipPick !== null && !locked && tierOf(state, tipPick) === null ? tipPick : null);
   const poolBox = useRef<HTMLDivElement>(null);
   const boardEnd = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
   // On a phone the cards fill each row's width (Designer, 28.11); a strip scrolls instead.
   useRowFill(boardBox, !strip);
   const tierEditing = edit?.owner?.tiers;
-  const tierMove = useTierMove(boardBox, poolBox, tierEditing);
 
   // The pool's place on a wide screen, and what the page lends the board: a
   // slot in its header for the bar while the pool is docked under the board.
@@ -853,6 +866,7 @@ export function RankingBoard({
     </button>
   );
   const added = list.items.length - addedFrom;
+  const [pastedNames, setPastedNames] = useState<SheetNames | null>(null);
   const toolsPanel =
     tools === undefined ? null : wide ? (
       <div className="pool__tools">{tools}</div>
@@ -877,11 +891,30 @@ export function RankingBoard({
             <h2 id="add-sheet-title" className="add-sheet__title">
               {strings.new.sheetTitle}
             </h2>
-            <button type="button" className="add-sheet__done" onClick={() => setAdding(false)}>
-              {added > 0 ? fill(strings.new.sheetDoneAdded, { n: added }) : strings.new.sheetDone}
+            {/* Names pasted and not added yet: the button that ends it adds them (UX review 23.12, 16). */}
+            <button
+              type="button"
+              className={
+                pastedNames !== null && !pastedNames.review
+                  ? "add-sheet__done add-sheet__done--add"
+                  : "add-sheet__done"
+              }
+              disabled={pastedNames?.busy === true}
+              onClick={() => {
+                if (pastedNames === null) setAdding(false);
+                else pastedNames.add(() => setAdding(false));
+              }}
+            >
+              {pastedNames !== null
+                ? plural(strings.new.pasteAdd, pastedNames.count)
+                : added > 0
+                  ? fill(strings.new.sheetDoneAdded, { n: added })
+                  : strings.new.sheetDone}
             </button>
           </div>
-          <div className="pool__tools pool__tools--sheet">{tools}</div>
+          <div className="pool__tools pool__tools--sheet">
+            <SheetNamesContext.Provider value={setPastedNames}>{tools}</SheetNamesContext.Provider>
+          </div>
         </div>,
         document.body,
       )
@@ -1034,15 +1067,28 @@ export function RankingBoard({
   const flight = useRef<{ item: number; from: DOMRect } | null>(null);
   const placeSelected = useCallback(
     (tier: number) => {
-      if (selected === null) return;
+      if (toPlace === null) return;
       const from = section.current
-        ?.querySelector(`.pool [data-item="${selected}"]`)
+        ?.querySelector(`.pool [data-item="${toPlace}"]`)
         ?.getBoundingClientRect();
-      if (from !== undefined) flight.current = { item: selected, from };
-      dispatch({ type: "place", item: selected, tier });
+      if (from !== undefined) flight.current = { item: toPlace, from };
+      // The tip's card is picked as it is placed, so the pool's next comes up after it.
+      if (selected === null) dispatch({ type: "select", item: toPlace });
+      dispatch({ type: "place", item: toPlace, tier });
     },
-    [dispatch, selected],
+    [dispatch, selected, toPlace],
   );
+  // A band's press opens its tier, a card picked or not (audit C1); while the
+  // newcomer's tip asks for that very press, it places the tip's card.
+  const tipPicked = selected === null && toPlace !== null;
+  const bands = useMemo(
+    () =>
+      tierEditing === undefined || !tipPicked
+        ? tierEditing
+        : { ...tierEditing, open: placeSelected },
+    [tierEditing, tipPicked, placeSelected],
+  );
+  const tierMove = useTierMove(boardBox, poolBox, bands);
   useLayoutEffect(() => {
     const planned = flight.current;
     if (planned === null) return;
@@ -1271,7 +1317,9 @@ export function RankingBoard({
     if (placed > placedBefore.current) tipSeen("place");
     placedBefore.current = placed;
   }, [placed]);
-  const placeTip = placed === 0 && !locked ? `1–${Math.min(list.tiers.length, 9)}` : null;
+  // A card picked by hand ends it too: the ring would name another one.
+  const placeTip =
+    placed === 0 && !locked && selected === null ? `1–${Math.min(list.tiers.length, 9)}` : null;
   const poolTiles = useMemo(
     () =>
       carried(shown, lifted, poolDropAt, poolLanding).map((item, index) => (
@@ -1283,7 +1331,7 @@ export function RankingBoard({
           item={item}
           board={boardSize}
           coarse={coarse}
-          selected={selected === item}
+          selected={toPlace === item}
           lifted={lifted === item}
           locked={locked}
           dispatch={dispatch}
@@ -1303,7 +1351,7 @@ export function RankingBoard({
       list.items,
       list.tiers,
       boardSize,
-      selected,
+      toPlace,
       lifted,
       locked,
       dispatch,
@@ -1314,6 +1362,26 @@ export function RankingBoard({
     ],
   );
   const keyboardTiers = Math.min(list.tiers.length, 9);
+  // Back to a board left unsaved: said until its first change, in the hint's place.
+  const startOver = arrangement?.startOver;
+  const pickedUp = startOver !== undefined && (
+    <div className="pool__picked-up">
+      <p className="pool__picked-up-text">{strings.rank.pickedUp}</p>
+      <Button
+        onClick={() => {
+          flushSync(startOver);
+          // The button went with the line: the focus goes to Undo, which brings both
+          // back, in the bar or in a phone's folded tray.
+          const to =
+            barBox.current?.querySelector<HTMLElement>(".ranking__actions button") ??
+            poolBox.current?.querySelector<HTMLElement>(".ranking__undo");
+          to?.focus({ preventScroll: true });
+        }}
+      >
+        {strings.new.startOver}
+      </Button>
+    </div>
+  );
   // On a phone the pool is one scrolling row with dots under it; picking a card leaves it where it is.
   const { tray, page, pages, readPage } = useTray(
     !wide && rows > 1 ? Math.ceil(shown.length / 2) : shown.length,
@@ -1593,11 +1661,11 @@ export function RankingBoard({
               tiers={list.tiers}
               items={list.items}
               row={state.rows[index] ?? NO_ROW}
-              selected={selected}
+              selected={toPlace}
               tier={index}
               board={boardSize}
               coarse={coarse}
-              selectedTitle={selectedTitle}
+              selectedTitle={toPlace === null ? null : (list.items[toPlace]?.title ?? null)}
               dispatch={dispatch}
               dropAt={
                 dropTarget?.kind === "tier" && dropTarget.tier === index ? dropTarget.index : null
@@ -1733,6 +1801,7 @@ export function RankingBoard({
             {/* On a phone a tray with every card placed says so, never "Cards left · 0" (mobile BRIEF 25.11). */}
             {returningToEmpty ? null : folded ? (
               <div className="pool__done">
+                {pickedUp}
                 <TrayLine
                   says={noneToPlace ? "noCards" : untouched ? "untouched" : "allPlaced"}
                   onUndo={undoInLine ? () => undo(canUndo(state)) : null}
@@ -1792,6 +1861,7 @@ export function RankingBoard({
                     )}
                     {wide && canDock && <DockToggle dock={dock} onChoose={choose} />}
                   </div>
+                  {pickedUp}
                   {wide && toolsPanel}
                   {emptyPool &&
                     (single && list.items.length > 0 ? (
@@ -1819,7 +1889,7 @@ export function RankingBoard({
                       }}
                     />
                   )}
-                  {single && panel !== null && selected !== null ? (
+                  {pickedUp && !single ? null : single && panel !== null && selected !== null ? (
                     // The hints stand where they stood: switching does not move the head's buttons.
                     <>
                       <p className="pool__hint pool__hint--keys">
@@ -2054,7 +2124,9 @@ const TierRow = memo(function TierRow({
         {held === undefined && onEditTier !== undefined && (
           <button
             type="button"
-            className="tier__edit tier__edit--visitor"
+            // While the newcomer's tip has its card picked a press places it, and this
+            // stays under it for the keyboard, with the focus it may have.
+            className={armed ? "tier__edit" : "tier__edit tier__edit--visitor"}
             aria-label={fill(strings.boards.editTierOf, { name: meta.label })}
             onClick={() => onEditTier(tier)}
           />

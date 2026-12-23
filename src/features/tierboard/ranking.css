@@ -516,6 +516,34 @@ html:has(.top--away:not(:focus-within)) .ranking__bar {
   color: var(--ink-dim);
 }
 
+/*
+ * Back to a board left unsaved: in the hint's place until its first change
+ * (item 13 of the review of 23.12). The words may take two lines, "Start over" one.
+ */
+.pool__picked-up {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.pool__picked-up-text {
+  min-width: 0;
+  margin: 0;
+  font: 400 13px/18px var(--font);
+  color: var(--ink);
+}
+
+.pool__picked-up .btn,
+.pool__picked-up .btn:hover:not(:disabled) {
+  flex: none;
+  margin-inline-end: -12px;
+  /* The theme's own colour, as Skip and Follow: in grey it read as spent beside a dimmed Undo. */
+  color: var(--link);
+}
+
 /* The owner's empty pool says what to do, on a line of its own under its head. */
 .pool__empty {
   flex-basis: 100%;
@@ -712,6 +740,11 @@ body:has(> .tip) .pool__hint {
 }
 
 @media (max-width: 359px) {
+  /* Three rows at most beside Share and Undo, in the line's own height. */
+  .tray-line__hint > strong {
+    font: 500 14px/16px var(--font);
+  }
+
   .tray-line .tray-line__undo {
     width: 40px;
     padding: 0;
@@ -883,6 +916,16 @@ body:has(> .tip) .pool__hint {
 
   .pool--picked .pool__hint--touch {
     color: var(--link);
+  }
+
+  /* On a phone it is the tray's first line, over the count, as on the app. */
+  .pool__picked-up {
+    order: -1;
+    align-self: stretch;
+  }
+
+  .pool__done .pool__picked-up .btn {
+    align-self: auto;
   }
 
   /* One row that scrolls sideways; the room around it is for the picked card's ring. */
@@ -1402,6 +1445,22 @@ body:has(> .tip) .pool__hint {
     bottom: calc(100% + 4px);
   }
 
+  /* Names on their way to their cards stand over the field, as its answers do. */
+  .ranking--under .pool__tools .cards__entered:not(:has(~ .cards__found)) {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    z-index: 5;
+    max-width: 480px;
+    padding: 8px 12px;
+    border-radius: var(--radius-card);
+    background: var(--paper);
+    box-shadow: var(--shadow-up);
+  }
+
+  .ranking--under .pool__tools .cards__entered:has(~ .cards__found) {
+    display: none;
+  }
+
   /*
    * A wide dock has room (Codex review 22.12, 6): Upload images and Paste a
    * list of names say their names beside the field, outlined, and the line
@@ -1606,6 +1665,12 @@ body:has(> .tip) .pool__hint {
     margin-top: -8px;
   }
 
+  .ranking:not(.ranking--under) .pool__picked-up {
+    order: 1;
+    flex-basis: auto;
+    margin-top: -8px;
+  }
+
   /*
    * Under: the board takes the width, capped at 1760 and centred, and the
    * pool is a dock at the foot of the window — sticky, full width, two rows
@@ -1753,6 +1818,12 @@ body:has(> .tip) .pool__hint {
   .ranking--under .pool__hint--keys,
   .ranking--under .pool__hint--touch {
     order: 3;
+    margin-inline-start: auto;
+  }
+
+  .ranking--under .pool__picked-up {
+    order: 3;
+    flex-basis: auto;
     margin-inline-start: auto;
   }
 
@@ -2127,8 +2198,10 @@ body:has(> .tip) .pool__hint {
 }
 
 .add-sheet__title {
+  min-width: 0;
   margin: 0;
-  font: 500 20px/28px var(--font);
+  /* Beside a long "Add 14 cards" it takes two lines, and the head keeps its height. */
+  font: 500 18px/20px var(--font);
 }
 
 .add-sheet__done {
@@ -2141,6 +2214,17 @@ body:has(> .tip) .pool__hint {
   color: var(--on-primary-container);
   font: var(--text-label);
   cursor: pointer;
+}
+
+/* Pasted names wait for it: the one filled button in the window. */
+.add-sheet__done--add {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.add-sheet__done:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .add-sheet__done:focus-visible {
@@ -2251,7 +2335,11 @@ body:has(> .tip) .pool__hint {
 
 .pool__tools--sheet .cards__result--name {
   padding-inline: 0;
-  border-top: 0;
+  border-radius: 12px;
+}
+
+.pool__tools--sheet .cards__enter-line {
+  padding: 2px 0;
 }
 
 .pool__tools--sheet .cards__paste--open {
@@ -2779,11 +2867,6 @@ body:has(> .tip) .pool__hint {
   }
 }
 
-/* The catalogue's hint for a mouse: only the dock's wide panel shows it (artboard 23). */
-.cards__pick-hint {
-  display: none;
-}
-
 /*
  * In the dock (artboard 23) the catalogue's answers are a panel as wide as
  * the board, over the row of cards: one row of results, as many as fit, the
@@ -2818,27 +2901,21 @@ body:has(> .tip) .pool__hint {
     overscroll-behavior-inline: contain;
   }
 
-  /* With a mouse the hint says what a click and Enter do; the button stays for Enter and a reader. */
-  @media (hover: hover) and (pointer: fine) {
-    .ranking--under .pool__tools .cards__pick-hint {
-      display: block;
-    }
-
-    .ranking--under .pool__tools .cards__result--name {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+  /* What Enter does stays in sight at the panel's foot, however far the finds go. */
+  .ranking--under .pool__tools .cards__enter {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: auto;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
   }
 }
 
 /*
  * Beside the board, the catalogue's answers are the column's own (artboard
  * 32): while a search is open they stand under the field in place of the
- * pool's cards, three to a row, with the hint for a mouse under them. They
+ * pool's cards, three to a row, with what Enter does over them. They
  * hung in a box 440 wide over the board's edge. The form steps aside so the
  * answers can take a row of their own under the field and its two buttons.
  */
@@ -2877,9 +2954,18 @@ body:has(> .tip) .pool__hint {
     font-size: 20px;
   }
 
-  /* The hint right under the field, before the places to look (artboard 32). */
-  .ranking:not(.ranking--under) .pool__tools .cards__pick-hint {
+  /* What Enter does right under the field, before the places to look (artboard 32). */
+  .ranking:not(.ranking--under) .pool__tools .cards__enter {
     order: -1;
+  }
+
+  .ranking:not(.ranking--under) .pool__tools .cards__enter .cards__result--name {
+    padding-inline: 0;
+  }
+
+  .ranking:not(.ranking--under) .pool__tools .cards__entered {
+    flex: 1 1 100%;
+    order: 3;
   }
 
   .ranking:not(.ranking--under) .pool__tools .cards__upload {
@@ -2917,22 +3003,6 @@ body:has(> .tip) .pool__hint {
   /* "25 cards left", "1 card left": one line, as the app has it. */
   .ranking:not(.ranking--under) .pool__title {
     white-space: nowrap;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .ranking:not(.ranking--under) .pool__tools .cards__pick-hint {
-      display: block;
-      padding-inline: 0;
-    }
-
-    .ranking:not(.ranking--under) .pool__tools .cards__result--name {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
   }
 }
 

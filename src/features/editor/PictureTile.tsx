@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import type { FoundPicture } from "../../api/pictures";
 import { sizedFor } from "../../lib/pictureSize";
 import { PICTURE_WAIT_MS } from "../../lib/pictureWait";
-import { fill, strings } from "../../strings";
+import { strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
-import { rememberPickedPicture } from "../../lib/pickedPictures";
-import { kindName } from "./pictureNames";
+import { rememberTile } from "../../lib/pickedPictures";
+import { captionOf } from "./pictureNames";
 import { shortCredit } from "./shortCredit";
 
 /**
@@ -28,12 +28,21 @@ export function PictureTile({
   added,
   busy,
   opensDialog = false,
+  id,
+  marked = false,
+  onBroken,
   onPick,
 }: {
   found: FoundPicture;
   added: Added;
   busy: boolean;
   opensDialog?: boolean;
+  /** The element's id, for a field that points at its marked tile. */
+  id?: string;
+  /** The one Enter in the field adds. */
+  marked?: boolean;
+  /** Its picture would not load, and the tile is gone. */
+  onBroken?: () => void;
   onPick: (trigger: HTMLButtonElement) => void;
 }) {
   const [broken, setBroken] = useState(false);
@@ -55,13 +64,15 @@ export function PictureTile({
       clearTimeout(timer);
     };
   }, [loaded, broken]);
-  // Another site's picture says so: nobody vouches for it as a catalogue does (stage 1b).
-  const from =
-    found.source === "web"
-      ? fill(strings.new.fromSources, { sources: strings.new.webSource })
-      : null;
-  const line = [from, kindName(found.kind), found.subtitle].filter(Boolean).join(" · ");
+  const line = captionOf(found);
   const credit = shortCredit(found);
+  const gone = useRef(onBroken);
+  useEffect(() => {
+    gone.current = onBroken;
+  });
+  useEffect(() => {
+    if (broken) gone.current?.();
+  }, [broken]);
   // A picture that will not load leaves no empty tile behind.
   if (broken) return null;
   return (
@@ -69,14 +80,12 @@ export function PictureTile({
     // the page, and the person picking several would have to find the grid again.
     <button
       type="button"
-      className="cards__pick"
+      id={id}
+      className={marked ? "cards__pick cards__pick--marked" : "cards__pick"}
+      aria-current={marked || undefined}
       onClick={(event) => {
         if (added !== null || busy) return;
-        if (picture.current && !opensDialog) {
-          const shown =
-            found.source === "web" ? (found.thumbUrl ?? found.imageUrl) : found.imageUrl;
-          rememberPickedPicture(shown, picture.current);
-        }
+        if (!opensDialog) rememberTile(found, event.currentTarget);
         onPick(event.currentTarget);
       }}
       aria-disabled={added !== null || busy}
@@ -100,6 +109,11 @@ export function PictureTile({
           onLoad={() => setLoaded(true)}
           onError={() => setBroken(true)}
         />
+        {marked && (
+          <span className="cards__pick-enter" aria-hidden="true">
+            ↵
+          </span>
+        )}
         {added !== null && (
           <span className={`cards__pick-mark cards__pick-mark--${added}`}>
             <Icon name="check" />

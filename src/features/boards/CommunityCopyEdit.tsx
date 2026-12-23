@@ -1,10 +1,12 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { useSession } from "../../app/session";
-import { findPictureBatch } from "../../lib/api";
+import { findPictureBatch, findPictures } from "../../lib/api";
 import { PictureRefused, uploadPicture } from "../../lib/pictures";
 import { cardAdded } from "../../lib/usageEvents";
 import { AddCardBox } from "../editor/AddCardBox";
 import type { EditorTier } from "../editor/model";
+import { namesOnList } from "../editor/useEnteredNames";
+import type { FindPictures } from "../editor/usePictures";
 import { TierDialog } from "../editor/TierDialog";
 import { addEditorCard } from "./addEditorCard";
 import { editTier, liveItems, pictureOf, rankedTiers, setPicture, type Board } from "./model";
@@ -41,6 +43,23 @@ export function CommunityCopyEdit({
     };
   }, []);
 
+  // The answers come in the order this list wants, its section's kind first,
+  // as on a list of one's own: Enter takes the first (editor/enterFind).
+  const section = board.category;
+  const topic = board.topic?.id ?? null;
+  const find = useMemo<FindPictures>(
+    () => (ask, signal) =>
+      findPictures(
+        {
+          ...ask,
+          ...(section === null || section === "" ? {} : { section }),
+          ...(topic === null || topic === "" ? {} : { topic }),
+        },
+        signal,
+      ),
+    [section, topic],
+  );
+
   if (edit !== "add") {
     const opened = rankedTiers(board)[edit];
     if (!opened) return null;
@@ -67,6 +86,7 @@ export function CommunityCopyEdit({
   return (
     <AddCardBox
       inSheet={inSheet}
+      {...(board.takenFrom === null ? {} : { board: namesOnList(board.takenFrom) })}
       items={liveItems(board).map((item) => ({
         key: item.uid,
         title: item.title,
@@ -74,6 +94,7 @@ export function CommunityCopyEdit({
         pictureId: item.pictureId,
       }))}
       category={board.category}
+      find={find}
       findMany={findPictureBatch}
       upload={async (file) => {
         if (account?.kind !== "signedIn" && (await signIn()).kind !== "signedIn")

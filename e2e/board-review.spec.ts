@@ -441,8 +441,8 @@ test.describe("Add cards (Codex review 22.12, 6)", () => {
     expect((await box(upload)).width).toBeLessThan(60);
     const f = await box(field);
     expect(Math.abs((await box(upload)).y - f.y)).toBeLessThan(f.height);
-    // The name alone still has its explicit button, below the answers.
-    await expect(sheet.getByRole("button", { name: "Add “Monster” as a card" })).toBeVisible();
+    // The name alone has its own row, over the answers.
+    await expect(sheet.getByRole("button", { name: "Add “Monster” as text" })).toBeVisible();
 
     // Escape empties the field, a second closes the sheet, and the focus goes back to Add.
     await field.press("Escape");

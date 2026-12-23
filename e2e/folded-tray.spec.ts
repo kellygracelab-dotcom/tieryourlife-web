@@ -468,6 +468,19 @@ test.describe("on a phone", () => {
       await place(page, "Pizza 1", "2");
       await expect(page.locator(".tray-line__undo")).toBeVisible();
       await whole("all placed");
+      // Back to it later: the line that says so stands over this one, and Start over
+      // leaves the author's ranking with an Undo.
+      await page.reload();
+      await expect(page.locator(".pool__picked-up")).toBeVisible();
+      await expect(page.locator(".tray-line__add")).toBeVisible();
+      await whole("picked up");
+      const above = (await page.locator(".pool__picked-up").boundingBox())!;
+      expect(above.y + above.height).toBeLessThanOrEqual((await line(page).boundingBox())!.y);
+      await page.locator(".pool__picked-up button").click();
+      await expect(page.locator(".pool__picked-up")).toHaveCount(0);
+      await expect(page.locator(".tray-line__undo")).toBeFocused();
+      await expect(page.locator(".tray-line__hint")).toBeVisible();
+      await whole("untouched, with Undo");
     });
   }
 });
