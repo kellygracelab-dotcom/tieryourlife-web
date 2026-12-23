@@ -701,6 +701,7 @@ const uk: Translation = {
     allPlacedNoteEdit: "Передумали — перетягніть картку. Або збережіть як є.",
     allPlacedNoteLive: "Передумали — перетягніть картку. Усе зберігається по ходу.",
     allPlacedHint: "Перетягніть картку, якщо передумали",
+    pickedUp: "Продовжуємо з того самого місця",
     noCards: "Карток поки немає",
     placeIn: "Покласти «{name}» в {tier}",
     cardIn: "«{name}» у {tier}",

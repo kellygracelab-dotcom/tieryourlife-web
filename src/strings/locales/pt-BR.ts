@@ -681,6 +681,7 @@ const ptBR: Translation = {
     allPlacedNoteEdit: "Mudou de ideia? Arraste um cartão, ou salve o que tem.",
     allPlacedNoteLive: "Mudou de ideia? Arraste um cartão. Tudo é guardado conforme você faz.",
     allPlacedHint: "Arraste um cartão se mudar de ideia",
+    pickedUp: "Continuando de onde você parou",
     noCards: "Nenhum cartão ainda",
     placeIn: "Colocar {name} em {tier}",
     cardIn: "“{name}” em {tier}",

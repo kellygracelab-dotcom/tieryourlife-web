@@ -672,6 +672,7 @@ const de: Translation = {
       "Überleg es dir anders, indem du eine Karte ziehst, oder speichere, was du hast.",
     allPlacedNoteLive: "Anders überlegt? Zieh eine Karte. Alles wird laufend gespeichert.",
     allPlacedHint: "Zieh eine Karte, wenn du es dir anders überlegst",
+    pickedUp: "Weiter, wo du aufgehört hast",
     noCards: "Noch keine Karten",
     placeIn: "{name} in {tier} platzieren",
     cardIn: "„{name}“ in {tier}",

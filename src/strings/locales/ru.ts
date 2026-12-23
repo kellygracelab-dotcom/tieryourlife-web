@@ -706,6 +706,7 @@ const ru: Translation = {
     allPlacedNoteEdit: "Передумали — перетащите карточку. Или сохраните как есть.",
     allPlacedNoteLive: "Передумали — перетащите карточку. Всё сохраняется по ходу.",
     allPlacedHint: "Перетащите карточку, если передумали",
+    pickedUp: "Продолжаем с того же места",
     noCards: "Карточек пока нет",
     placeIn: "Положить «{name}» в {tier}",
     cardIn: "«{name}» в {tier}",

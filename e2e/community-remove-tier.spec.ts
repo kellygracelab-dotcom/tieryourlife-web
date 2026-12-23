@@ -115,8 +115,10 @@ test("CT-004 a refused write never announces a removal or leaves the public list
   await page.locator(".list-head__save").evaluate((button: HTMLElement) => button.click());
   await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeVisible();
   await expect(page.locator(".tier__label")).toHaveText(["A"]);
+  // Not saved, and not lost either: one's own version waits here (23.12.2026).
   await page.reload();
-  await expect(page.locator(".tier__label")).toHaveText(["S", "A"]);
+  await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeVisible();
+  await expect(page.locator(".tier__label")).toHaveText(["A"]);
   expect(
     await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("tyl:board:"))),
   ).toEqual([]);

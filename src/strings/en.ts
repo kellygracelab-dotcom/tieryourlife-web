@@ -695,6 +695,8 @@ export const en = {
     allPlacedNoteEdit: "Change your mind by dragging a card, or save what you have.",
     allPlacedNoteLive: "Change your mind by dragging a card. Everything is kept as you go.",
     allPlacedHint: "Drag a card to change your mind",
+    // The unsaved version kept from an earlier visit; "Start over" (new.startOver) stands beside it.
+    pickedUp: "Picked up where you left off",
     // A list with no card yet, where "All placed" would be: no check mark (Designer D03).
     noCards: "No cards yet",
     placeIn: "Place {name} in {tier}",

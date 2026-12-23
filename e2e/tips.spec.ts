@@ -94,9 +94,12 @@ test("a newcomer's first tip comes alone, as a strip over the tray on every devi
   await expect(page.locator(".pool__hint:visible")).toHaveCount(1);
   await expect(page.getByText(/right-click a card/)).toHaveCount(0);
   await page.reload();
-  // The visit ended, but the dismissed onboarding tip stays dismissed.
-  await expect(page.getByRole("region", { name: "Their ranking" })).toBeVisible();
+  // The version begun is there again, and the dismissed onboarding tip stays dismissed.
+  // Where the hint stood, the pool says whose board it is until its first change.
+  await expect(page.getByText("Picked up where you left off")).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.locator(".tip")).toHaveCount(0);
+  await expect(page.locator(".pool__hint:visible")).toHaveCount(0);
+  await page.getByRole("button", { name: "Start over", exact: true }).click();
   await expect(page.locator(".pool__hint:visible")).toHaveCount(1);
 });
