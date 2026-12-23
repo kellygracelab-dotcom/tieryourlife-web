@@ -242,6 +242,7 @@ function ForAccount({
   // deleted went up again as a new board (e2e account, 1 in 30, 25.11.2026).
   const backUpNow = useRef(backUp);
   const [status, setStatus] = useState<SyncStatus>("idle");
+  const [settled, setSettled] = useState(false);
   const records = useMemo<SyncRecords | null>(
     () => (uid === null ? null : syncRecords(store, uid)),
     [store, uid],
@@ -326,11 +327,14 @@ function ForAccount({
         (report) => {
           if (!stillWanted()) return;
           setStatus(report.refused > 0 ? "stuck" : "idle");
+          setSettled(true);
           // A run that saw every board says which the account still refuses; one stopped midway does not know.
           if (!report.cancelled) setRefusals(report.refusals);
         },
         () => {
-          if (stillWanted()) setStatus("stuck");
+          if (!stillWanted()) return;
+          setStatus("stuck");
+          setSettled(true);
         },
       )
       .finally(() => {
@@ -487,11 +491,12 @@ function ForAccount({
       backUp,
       setBackUp,
       status,
+      settled,
       lastSyncedAt,
       refusals,
       syncNow: run,
     }),
-    [uid, backUp, setBackUp, status, lastSyncedAt, refusals, run],
+    [uid, backUp, setBackUp, status, settled, lastSyncedAt, refusals, run],
   );
 
   // Only the sync engine remounts during auth restoration. Its controls reach the

@@ -23,6 +23,11 @@ export interface BoardSyncControls {
   backUp: boolean;
   setBackUp: (on: boolean) => Promise<void>;
   status: SyncStatus;
+  /**
+   * Whether a run of this visit has ended, whatever it brought. Before that a
+   * board this browser does not hold may still be on its way from the account.
+   */
+  settled: boolean;
   lastSyncedAt: number | null;
   /** The boards the last finished run could not keep in the account for good reason. */
   refusals: readonly SyncRefusal[];
@@ -35,6 +40,7 @@ export const NOBODY: BoardSyncControls = {
   backUp: true,
   setBackUp: () => Promise.resolve(),
   status: "idle",
+  settled: true,
   lastSyncedAt: null,
   refusals: [],
   syncNow: () => Promise.resolve(),
