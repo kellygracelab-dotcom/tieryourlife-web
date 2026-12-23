@@ -1964,7 +1964,8 @@ export function RankingBoard({
                     // The row's own words, the one thing said while it is there.
                     !wide && (
                       <p className="pool__hint pool__hint--suggested" aria-hidden="true">
-                        {suggested.title}
+                        {/* The dot stays with the words before it. */}
+                        {suggested.title.replace(" ·", "\u00a0·")}
                       </p>
                     )
                   ) : allPlaced ? (

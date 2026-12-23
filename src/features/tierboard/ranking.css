@@ -1853,6 +1853,8 @@ body:has(> .tip) .pool__hint {
 
   .ranking--under .pool__title {
     order: 1;
+    /* Said here too: board.css's own comes before this file or after it, as the build has them. */
+    padding: 0 8px;
     font: 500 15px/21px var(--font);
   }
 
@@ -1893,6 +1895,8 @@ body:has(> .tip) .pool__hint {
 
   .ranking--under .pool__items {
     gap: var(--tile-gap);
+    /* As with the count over it (.pool__title), whichever file the build puts last. */
+    padding-inline: 12px;
     max-height: calc(
       var(--dock-rows, 1) * var(--tile-h) + (var(--dock-rows, 1) - 1) * var(--tile-gap) + 6px
     );
@@ -2547,9 +2551,12 @@ body:has(> .tip) .pool__hint {
 
 @media (max-width: 839px) {
   .pool__expand {
+    display: grid;
     flex: none;
+    place-items: center;
     align-self: center;
     border: 0;
+    padding: 0;
     border-radius: 50%;
     width: 36px;
     height: 36px;
@@ -2862,6 +2869,114 @@ body:has(> .tip) .pool__hint {
 
   .pool:has(.one) .pool__hint--touch {
     display: none;
+  }
+
+  /*
+   * The count, + Add, the arrow and the switch hold one line on the
+   * narrowest phone in every language (QA 23.12, M1): the switch went under
+   * them, and the tray stood 38 px taller. What gives way is Add's word: with
+   * no room beside the plus it wraps to a line the button does not show.
+   */
+  .pool__lead:has(> .pool__add) {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .pool__lead > .pool__title,
+  .pool__lead > .pool__expand {
+    flex: none;
+  }
+
+  /* As the phone's own rule above has it: in the built site board.css comes after that one. */
+  .pool__lead > .pool__title {
+    padding: 0;
+    font: 500 14px/20px var(--font);
+  }
+
+  /*
+   * The button's own edge is a circle round the plus; the word brings the
+   * pill that covers it, and takes it along when it wraps out of sight. So
+   * without its word the button is round, as in the folded tray, and a press
+   * beside the circle still counts (Designer, 23.12).
+   */
+  .pool .pool__lead > .pool__add.btn {
+    position: relative;
+    isolation: isolate;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0;
+    min-width: 48px;
+    height: 36px;
+    min-height: 0;
+    margin-block: 0;
+    padding: 0;
+    padding-inline-end: 12px;
+    overflow: hidden;
+    background: none;
+    box-shadow: none;
+  }
+
+  .pool__lead > .pool__add::before,
+  .pool__lead > .pool__add > :last-child::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    border-radius: 18px;
+    /* Over the tray's own colour: the theme's is seen through, and the circle with it. */
+    background: linear-gradient(var(--surface-soft), var(--surface-soft)) var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+
+  .pool__lead > .pool__add::before {
+    z-index: -2;
+    inset-inline-start: 0;
+    width: 36px;
+  }
+
+  .pool__lead > .pool__add > :last-child::before {
+    z-index: -1;
+    inset-inline: -32px -12px;
+  }
+
+  .pool__lead > .pool__add > * {
+    height: 36px;
+    line-height: 36px;
+    white-space: nowrap;
+  }
+
+  .pool__lead > .pool__add > .btn__icon {
+    width: 36px;
+    text-align: center;
+  }
+
+  .pool__lead > .pool__add > :last-child {
+    position: relative;
+    margin-inline-start: -4px;
+  }
+}
+
+@media (max-width: 389px) and (min-height: 421px) and (hover: none) and (pointer: coarse) {
+  .pool__lead:has(> .pool__add) {
+    gap: 8px;
+  }
+}
+
+/* German's "Hinzufügen" keeps its place at 320 too. */
+@media (max-width: 339px) and (min-height: 421px) and (hover: none) and (pointer: coarse) {
+  .pool__lead:has(> .pool__add) {
+    gap: 6px;
+  }
+
+  .pool .pool__lead > .pool__add.btn {
+    padding-inline-end: 8px;
+  }
+
+  .pool__lead > .pool__add > :last-child::before {
+    inset-inline-end: -8px;
   }
 }
 

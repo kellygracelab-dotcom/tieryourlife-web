@@ -27,6 +27,11 @@
   color: var(--ink-dim);
 }
 
+/* Broken after the dot, never before it (QA 23.12, M2). */
+.suggested__what {
+  white-space: nowrap;
+}
+
 .suggested__card.tile {
   display: block;
   cursor: pointer;
@@ -67,8 +72,13 @@
     gap: 16px;
   }
 
+  /* As wide as what is offered, "Popular films ·", and how to take it under that. */
   .ranking--under .suggested__title {
-    width: 88px;
+    flex: none;
+    width: min-content;
+    /* From the count's edge: the cards stand 4 px in, for a picked card's ring. */
+    margin-inline-start: -4px;
+    word-break: keep-all;
   }
 
   .ranking--under .suggested__cards {
