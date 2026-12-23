@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { resetRunsForTests } from "../features/boards/publicationRuns";
 import { forgetEveryRevisionToGoOver } from "../features/boards/publishedRevision";
+import { forgetBoardSizeForTests } from "../features/tierboard/useBoardSize";
 import { resetStorageTroubleForTests } from "../lib/storage";
 import { forgetPicturesCome } from "../lib/picturesCome";
 
@@ -35,3 +36,6 @@ afterEach(() => forgetEveryRevisionToGoOver());
 
 // The pictures that came are remembered for the visit, and a test is a visit.
 afterEach(() => forgetPicturesCome());
+
+// The window's size is read once and kept until it is resized; tests set it without saying so.
+afterEach(() => forgetBoardSizeForTests());

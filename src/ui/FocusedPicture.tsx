@@ -72,12 +72,22 @@ function Placed({
   );
   // Drawn again at an address that has come, it is in the browser already.
   const [cameBefore] = useState(came);
+  // Its size is read once for each address: a copy picked by `sizes` reports
+  // it divided by the density `sizes` gave it, and a read again after
+  // `sizes` moved placed the picture a rounding elsewhere, which moved
+  // `sizes` again (Pizza styles, 29.11; coverSizes.ts).
+  const sizeRead = useRef<string | null>(size === null ? null : src);
+  // The box's shape places nothing before the picture's own is known: kept
+  // aside until then, or a board of 2,000 cards drew every picture a second
+  // time as it opened, to no change (23.12).
+  const boxAspect = useRef<number | null>(null);
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null) return;
     const measure = () => {
       const { width, height } = element.getBoundingClientRect();
-      setAspect(width > 0 && height > 0 ? width / height : null);
+      boxAspect.current = width > 0 && height > 0 ? width / height : null;
+      if (sizeRead.current !== null) setAspect(boxAspect.current);
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -85,16 +95,12 @@ function Placed({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  // Its size is read once for each address: a copy picked by `sizes` reports
-  // it divided by the density `sizes` gave it, and a read again after
-  // `sizes` moved placed the picture a rounding elsewhere, which moved
-  // `sizes` again (Pizza styles, 29.11; coverSizes.ts).
-  const sizeRead = useRef<string | null>(size === null ? null : src);
   const loaded = (image: HTMLImageElement) => {
     const { naturalWidth: width, naturalHeight: height } = image;
     if (width > 0 && height > 0 && sizeRead.current !== src) {
       sizeRead.current = src;
       setSize({ width, height });
+      setAspect(boxAspect.current);
       pictureCame(src, { width, height });
     }
     setCame(src);

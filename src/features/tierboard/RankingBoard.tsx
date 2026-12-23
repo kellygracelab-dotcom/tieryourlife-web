@@ -1064,9 +1064,16 @@ export function RankingBoard({
     report.current = edit?.owner?.onChange;
     follow.current = onRows;
   });
+  // Not as the board opens: nothing was moved, and a board whose places count
+  // on through its tiers was written again, and sent to the account, for
+  // being looked at.
+  const reported = useRef({ rows: state.rows, poolOrder: state.poolOrder });
   useEffect(() => {
-    report.current?.(state.rows, pool(state));
     follow.current?.(state.rows);
+    const { rows: before, poolOrder } = reported.current;
+    if (before === state.rows && poolOrder === state.poolOrder) return;
+    reported.current = { rows: state.rows, poolOrder: state.poolOrder };
+    report.current?.(state.rows, pool(state));
     // The pool's order is a move of its own; the rest of the state is not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.rows, state.poolOrder]);
