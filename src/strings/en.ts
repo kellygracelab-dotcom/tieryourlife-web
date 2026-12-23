@@ -2508,6 +2508,13 @@ export const en = {
     address: "The list’s address",
     openInCommunity: "Open in Community",
     settings: "Publishing settings",
+    // The window under Share once one's own ranking is on somebody else's list (UX review of 23.12, item 2; Marketing).
+    rankingTitle: "Share your ranking",
+    savePicture: "Save picture",
+    copyPicture: "Copy picture",
+    pictureCopied: "Picture copied",
+    pictureNote: "Your rows, ready to post.",
+    linkNote: "Opens the list without your ranking",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

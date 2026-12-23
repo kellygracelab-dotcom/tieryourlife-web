@@ -2787,6 +2787,12 @@ const ru: Translation = {
     address: "Адрес списка",
     openInCommunity: "Открыть в сообществе",
     settings: "Настройки публикации",
+    rankingTitle: "Поделиться своим рейтингом",
+    savePicture: "Сохранить картинку",
+    copyPicture: "Копировать картинку",
+    pictureCopied: "Картинка скопирована",
+    pictureNote: "Ваши уровни на картинке, можно выкладывать.",
+    linkNote: "Откроет список без вашего рейтинга",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

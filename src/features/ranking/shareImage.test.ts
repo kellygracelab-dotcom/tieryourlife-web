@@ -613,6 +613,53 @@ describe("loadCanvasImage", () => {
     ]);
   });
 
+  it("asks for a published card's small copy, and for the original only without one or for a near framing", async () => {
+    const asked: string[] = [];
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(url: string) {
+        asked.push(url);
+        queueMicrotask(() => (url.includes("/400/published/L2/") ? this.onerror : this.onload)?.());
+      }
+    }
+    vi.stubGlobal("Image", FakeImage);
+    const at = (list: string) => `https://tieryourlife.com/img/original/published/${list}/p1`;
+    expect(await loadCanvasImage(at("L1"))).toBeInstanceOf(FakeImage);
+    expect(await loadCanvasImage(at("L2"))).toBeInstanceOf(FakeImage);
+    expect(await loadCanvasImage(at("L1"), 3)).toBeInstanceOf(FakeImage);
+    expect(asked).toEqual([
+      "/img/400/published/L1/p1?v=3",
+      "/img/400/published/L2/p1?v=3",
+      "/img/original/published/L2/p1",
+      "/img/original/published/L1/p1",
+    ]);
+  });
+
+  it("hands over a small copy of a large photo, in its own proportions, larger for a near framing", async () => {
+    class Photo {
+      naturalWidth = 1600;
+      naturalHeight = 1000;
+      onload: (() => void) | null = null;
+      decode = async () => undefined;
+      set src(_url: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", Photo);
+    const copy = vi.fn(async (_image: unknown, _options: ImageBitmapOptions) => "a small copy");
+    vi.stubGlobal("createImageBitmap", copy);
+    expect(await loadCanvasImage("https://img/large.jpg")).toBe("a small copy");
+    // Twice the tile's height, 136, and as wide as the photo's shape makes it.
+    expect(copy.mock.calls[0]![1]).toMatchObject({ resizeWidth: 435, resizeHeight: 272 });
+    await loadCanvasImage("https://img/large.jpg", 2);
+    expect(copy.mock.calls[1]![1]).toMatchObject({ resizeWidth: 870, resizeHeight: 544 });
+
+    // Refused by the browser: the photo itself.
+    copy.mockRejectedValueOnce(new Error("no"));
+    expect(await loadCanvasImage("https://img/large.jpg")).toBeInstanceOf(Photo);
+  });
+
   it("leaves out a picture that never answers rather than wait for it (designer 17.11)", async () => {
     vi.useFakeTimers();
     try {

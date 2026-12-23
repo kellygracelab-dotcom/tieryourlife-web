@@ -1,5 +1,10 @@
 import { privatePicturePath } from "../../lib/privatePictureRef";
-import { mediaSrc } from "../../../functions/src/publicMedia";
+import {
+  mediaSrc,
+  onPicturesSite,
+  publishedAt,
+  storedPublicMedia,
+} from "../../../functions/src/publicMedia";
 import {
   givenAuthorName,
   type PublishedItem,
@@ -15,6 +20,7 @@ import { shownScheme } from "../../lib/theme";
 import { shownLight } from "../../lib/tierColour";
 import { shared } from "../../lib/usageEvents";
 import { PICTURE_WAIT_MS } from "../../lib/pictureWait";
+import { onPhone } from "./handing";
 
 /**
  * The picture a finished ranking is shared as. 4:5, the tallest ratio feeds
@@ -234,7 +240,8 @@ export interface Paint {
   ): void;
 }
 
-export type LoadImage = (url: string) => Promise<CanvasImageSource | null>;
+/** A picture ready to be drawn; `zoom` is how near its card frames it, so a small copy stays sharp. */
+export type LoadImage = (url: string, zoom?: number) => Promise<CanvasImageSource | null>;
 
 const FONT = "Roboto, system-ui, sans-serif";
 
@@ -664,8 +671,10 @@ export async function drawShare(
   const pictures = await Promise.all(
     plan.rows.flatMap((row) =>
       row.cards.map(async ({ item }) => {
-        const url = data.items[item]?.imageUrl ?? null;
-        return [item, url === null ? null : await loadImage(url)] as const;
+        const card = data.items[item];
+        const url = card?.imageUrl ?? null;
+        const picture = url === null ? null : await loadImage(url, card?.pictureFocus?.zoom);
+        return [item, picture] as const;
       }),
     ),
   );
@@ -747,13 +756,72 @@ const fetchImage = (url: string) =>
       clearTimeout(late);
       resolve(null);
     };
-    image.src = mediaSrc(url);
+    image.src = url;
   });
+
+/** A small copy is this many times its tile, so the last step down to the tile stays smooth. */
+const COPY_SCALE = 2;
+
+/**
+ * A small copy of a photo, whole and in its own proportions, large enough to
+ * fill a tile. The photos are a thousand pixels and more: read all at once,
+ * as the picture was put together, two hundred of them held the page still
+ * for four seconds. The browser reads one apart from the page (decode), and
+ * what goes on the picture is small.
+ */
+async function smallCopy(image: HTMLImageElement, zoom: number): Promise<CanvasImageSource> {
+  const size = sizeOf(image);
+  if (size === null || typeof createImageBitmap !== "function") return image;
+  const { width, height } = SHARE.tile;
+  const scale = Math.max(width / size.width, height / size.height) * zoom * COPY_SCALE;
+  if (scale >= 1) return image;
+  try {
+    await image.decode();
+    return await createImageBitmap(image, {
+      resizeWidth: Math.max(1, Math.round(size.width * scale)),
+      resizeHeight: Math.max(1, Math.round(size.height * scale)),
+      resizeQuality: "high",
+    });
+  } catch {
+    // Drawn from the photo itself, as large as it is.
+    return image;
+  }
+}
+
+/** A few copies at a time, each in a turn of its own, so the page answers between them. */
+const COPYING = 4;
+const turns: Promise<unknown>[] = Array.from({ length: COPYING }, () => Promise.resolve());
+let nextTurn = 0;
+function inTurn<T>(make: () => Promise<T>): Promise<T> {
+  const turn = nextTurn++ % COPYING;
+  const made = turns[turn]!.then(make);
+  turns[turn] = made.catch(() => undefined);
+  return made;
+}
 
 // A picture the page has already shown may sit in the cache without CORS
 // headers, which makes that same URL unusable on a canvas. A fresh URL goes
 // around the cached copy.
-export const loadCanvasImage: LoadImage = async (url) => {
+export const loadCanvasImage: LoadImage = async (url, zoom = 1) => {
+  const image = (await siteCopyOf(url, zoom)) ?? (await originalOf(url));
+  return image === null ? null : inTurn(() => smallCopy(image, zoom));
+};
+
+/** The width of a published picture's copy that is asked for: twice a tile's, however the photo lies. */
+const COPY_WIDTH = 400;
+
+/**
+ * A published card's own copy, the one the board draws on a sharp screen and
+ * so mostly here already, rather than the original of a megabyte. None for
+ * any other picture, or one framed so near that the copy would be soft.
+ */
+async function siteCopyOf(url: string, zoom: number): Promise<HTMLImageElement | null> {
+  const stored = storedPublicMedia(url);
+  if (stored === null || !stored.startsWith("published/") || zoom > COPY_SCALE) return null;
+  return fetchImage(onPicturesSite(publishedAt(stored, COPY_WIDTH)));
+}
+
+async function originalOf(url: string): Promise<HTMLImageElement | null> {
   const path = privatePicturePath(url);
   if (path) {
     const { privatePictureBytes } = await import("../../lib/privatePictureBytes");
@@ -766,8 +834,9 @@ export const loadCanvasImage: LoadImage = async (url) => {
       URL.revokeObjectURL(local);
     }
   }
-  return (await fetchImage(url)) ?? fetchImage(`${url}${url.includes("?") ? "&" : "?"}canvas=1`);
-};
+  const src = mediaSrc(url);
+  return (await fetchImage(src)) ?? fetchImage(`${src}${src.includes("?") ? "&" : "?"}canvas=1`);
+}
 
 export async function renderShare(
   data: ShareData,
@@ -821,28 +890,19 @@ export type Share = (
 /** The share sheet's part of a navigator: a test hands in its own. */
 export type ShareSheet = Partial<Pick<Navigator, "canShare" | "share">>;
 
-/** A phone hands a picture to its share sheet; a computer saves the file. */
-const onPhone = (): boolean =>
-  typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-
 /**
  * One's own board as a picture, as the phone shares it: every tier, the
- * cards not placed counted under them, handed to the share sheet with the
- * link beside it, or saved as a file where there is no sheet. A sheet
- * closed without sharing is no failure.
- * Says "saved" when the file was saved, so the page can say where it went.
- * `mine` is false for a board of the house's, which is nobody's own ranking.
+ * cards not placed counted under them. `mine` is false for a board of the
+ * house's, which is nobody's own ranking.
  */
-export async function shareBoardPicture(
+export const drawBoardPicture = (
   list: PublishedList,
   rows: readonly (readonly number[])[],
   address: string,
   mine = true,
   render: typeof renderShare = renderShare,
-  save: typeof saveBlob = saveBlob,
-  sheet: ShareSheet | null = onPhone() ? navigator : null,
-): Promise<"saved" | void> {
-  const blob = await render({
+): Promise<Blob> =>
+  render({
     title: list.title,
     authorName: isEditorial(list) ? "" : givenAuthorName(list),
     itemCount: list.items.length,
@@ -855,15 +915,28 @@ export async function shareBoardPicture(
     names: cardNamesOn(),
     dark: shownScheme() === "dark",
   });
-  const name = fileNameFor(list.title);
+
+/**
+ * A drawn picture handed on: to the share sheet with the link beside it, or
+ * saved as a file where there is no sheet. A sheet closed without sharing is
+ * no failure. Says "saved" when it went to a file, so the page can say where.
+ */
+export async function handPicture(
+  blob: Blob,
+  title: string,
+  address: string,
+  save: typeof saveBlob = saveBlob,
+  sheet: ShareSheet | null = onPhone() ? navigator : null,
+): Promise<"saved" | "sent" | "closed"> {
+  const name = fileNameFor(title);
   const files = [new File([blob], name, { type: "image/png" })];
   if (sheet?.share !== undefined && sheet.canShare?.({ files }) === true) {
     try {
-      await sheet.share({ files, title: list.title, text: `${list.title}\n${address}` });
+      await sheet.share({ files, title, text: `${title}\n${address}` });
       shared("image");
-      return;
+      return "sent";
     } catch (reason: unknown) {
-      if (reason instanceof DOMException && reason.name === "AbortError") return;
+      if (reason instanceof DOMException && reason.name === "AbortError") return "closed";
       // The sheet refused (the press too long ago, say): the file is saved instead.
     }
   }
@@ -871,6 +944,20 @@ export async function shareBoardPicture(
   // Saved as a file, to be sent on from there: an image shared all the same.
   shared("image");
   return "saved";
+}
+
+/** The two at one press: "saved" when it went to a file. */
+export async function shareBoardPicture(
+  list: PublishedList,
+  rows: readonly (readonly number[])[],
+  address: string,
+  mine = true,
+  render: typeof renderShare = renderShare,
+  save: typeof saveBlob = saveBlob,
+  sheet: ShareSheet | null = onPhone() ? navigator : null,
+): Promise<"saved" | void> {
+  const blob = await drawBoardPicture(list, rows, address, mine, render);
+  if ((await handPicture(blob, list.title, address, save, sheet)) === "saved") return "saved";
 }
 
 export async function downloadShare(

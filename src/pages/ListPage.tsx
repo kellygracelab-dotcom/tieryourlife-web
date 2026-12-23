@@ -1126,6 +1126,7 @@ function OpenList({
                 showMine={showMine}
                 startFromScratch={startFromScratch}
                 backToAuthors={backToAuthors}
+                ranking={shown === "mine" && !peeking && arranged ? drawing : null}
               />
             </>
           )}
