@@ -837,6 +837,7 @@ describe("Play on a page", () => {
             add: (at) => {
               add(at);
               setGame(at);
+              return letters.map((tier) => tier.id);
             },
             takeBack: () => {
               takeBack();

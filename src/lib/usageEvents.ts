@@ -8,8 +8,8 @@ import { pickedAt, pickedFrom, type GameMode } from "./usageLedger";
  * one per call, so it goes where the thing went through, never in a render.
  */
 
-/** The site's games by its engine's names (features/play/engine's GameKind). */
-export type SiteGame = "smart" | "hill" | "bracket" | "swiss";
+/** The site's games by its own names (features/play's PlayKind). */
+export type SiteGame = "smart" | "hill" | "bracket" | "swiss" | "quick";
 
 /** As the server and the phone name them: Hill is King of the hill, Swiss is Losers stay. */
 export const GAME_MODES: Readonly<Record<SiteGame, GameMode>> = {
@@ -17,6 +17,7 @@ export const GAME_MODES: Readonly<Record<SiteGame, GameMode>> = {
   hill: "king",
   bracket: "bracket",
   swiss: "losers",
+  quick: "quick",
 };
 
 /** A list is finished with this many cards and more, none left unplaced. */

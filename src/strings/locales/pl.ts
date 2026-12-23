@@ -1998,6 +1998,21 @@ const pl: Translation = {
     roughTiers: "Poziomy przybliżone",
     roughTiersBody:
       "Karty z przerywaną ramką miały tylko jeden pojedynek. Aby wypełnić wszystkie poziomy, zagraj w „Sprytny wybór”.",
+    quick: "Szybkie sortowanie",
+    quickLine: "Jedno dotknięcie na kartę: jej poziom. Potem „Sprytny wybór” w {tier}.",
+    cardOf: "Karta {n} z {total}",
+    quickInto: "Szybkie sortowanie · na poziomy {from}–{to}",
+    quickSkipHint: "Nie masz pewności? Pomiń — karta zostanie w talii.",
+    tierToo: "Zagraj też {tier}",
+    stageSort: "Sortowanie na poziomy",
+    stageDuels: "Pojedynki w {tier}",
+    pausedCard: "Karta {n} z {total} · Twoje poziomy do tej pory",
+    readySorted: {
+      one: "Rozłożono {n} kartę na poziomy",
+      few: "Rozłożono {n} karty na poziomy",
+      many: "Rozłożono {n} kart na poziomy",
+      other: "Rozłożono {n} karty na poziomy",
+    },
   },
   boards: {
     onlyHere: "Tylko w tej przeglądarce",

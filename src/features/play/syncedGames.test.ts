@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SyncedPlay } from "../../api/boards";
 import { canonicalPlay } from "../boards/fingerprint";
 import { playOf } from "../boards/repository";
-import { nextPair, type Outcome } from "./engine";
+import { nextPair, type GameSpec, type Outcome } from "./engine";
 import { newGame, reconcile, type Game } from "./game";
 import { withCloseCalls } from "./closeCalls.fixture";
 import {
@@ -18,9 +18,9 @@ import {
 function played(game: Game): Game {
   const history: Outcome[] = [...game.history];
   for (
-    let pair = nextPair(game.spec, history);
+    let pair = nextPair(game.spec as GameSpec, history);
     pair !== null;
-    pair = nextPair(game.spec, history)
+    pair = nextPair(game.spec as GameSpec, history)
   ) {
     history.push([pair[0], pair[1], pair[0]]);
   }
@@ -109,7 +109,7 @@ describe("a game kept in the board", () => {
     const refining = withCloseCalls(main);
     const back = fromSynced(toSynced(refining, null, 2), null);
     expect(back.refineFixed).toEqual(refining.refineFixed);
-    expect(back.spec.refine).toBe(true);
+    expect(back.spec).toMatchObject({ refine: true });
   });
 
   it("says the Swiss round being asked, as the app does, and 0 for the other games and once over", () => {

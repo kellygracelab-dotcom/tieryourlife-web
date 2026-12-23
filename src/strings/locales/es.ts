@@ -1900,6 +1900,20 @@ const es: Translation = {
     roughTiers: "Niveles aproximados",
     roughTiersBody:
       "Las tarjetas con borde discontinuo solo tuvieron un duelo. Para todos los niveles, juega a «Elección inteligente».",
+    quick: "Reparto rápido",
+    quickLine: "Un toque por tarjeta: su nivel. Luego, «Elección inteligente» dentro de {tier}.",
+    cardOf: "Tarjeta {n} de {total}",
+    quickInto: "Reparto rápido · en {from}–{to}",
+    quickSkipHint: "¿Dudas? Sáltala: se queda en el mazo.",
+    tierToo: "Jugar también {tier}",
+    stageSort: "Reparto en niveles",
+    stageDuels: "Duelos dentro de {tier}",
+    pausedCard: "Tarjeta {n} de {total} · tus niveles hasta ahora",
+    readySorted: {
+      one: "{n} tarjeta repartida en niveles",
+      many: "{n} tarjetas repartidas en niveles",
+      other: "{n} tarjetas repartidas en niveles",
+    },
   },
   boards: {
     onlyHere: "Solo en este navegador",

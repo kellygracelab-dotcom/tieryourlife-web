@@ -3,7 +3,8 @@ import type { SyncedPlay } from "../../api/boards";
 import type { Chosen } from "./chosen";
 import { mainGame, refinePairs, type GameSpec, type Outcome } from "./engine";
 import type { Game } from "./game";
-import { EXPIRES_AFTER, type SavedGames } from "./savedGames";
+import { EXPIRES_AFTER } from "./lasting";
+import type { SavedGames } from "./savedGames";
 
 /**
  * A game of one's own board kept in the board itself, and only there, so the
@@ -20,16 +21,19 @@ export function toSynced(game: Game, poolId: string | null, now: number): Synced
   const chosen = game.chosen.kind === "sample" ? game.chosen.source : game.chosen;
   const scope = scopeOf(chosen, poolId);
   const keepTier = chosen.kind !== "all" && chosen.keepTier && scope?.length === 1;
+  const quick = game.spec.kind === "quick";
   return {
     kind: game.spec.kind,
     count: game.spec.count,
     seed: game.spec.seed,
+    // False for Quick sort, which never had close calls.
     refine: game.refineFixed !== undefined,
     ids: [...game.ids],
     history: game.history.map(([first, second, winner]) => [first, second, winner]),
+    ...(quick ? { sorted: [...(game.sorted ?? [])] } : {}),
     round: roundOf(game),
     startedAt: Math.min(game.startedAt, now),
-    ...(game.spec.kind === "smart" ? { tiers: game.spec.tiers ?? 1 } : {}),
+    ...(quick || game.spec.kind === "smart" ? { tiers: game.spec.tiers ?? 1 } : {}),
     ...(scope === null ? {} : { scope }),
     ...(keepTier ? { keepTier: true as const } : {}),
     // Never both: the account refuses such a game.
@@ -44,12 +48,24 @@ const targetOf = ({ into, leaveRest }: Pick<Game, "into" | "leaveRest">) =>
     : { into: [...into], ...(leaveRest === true ? { leaveRest: true as const } : {}) };
 
 export function fromSynced(play: SyncedPlay, poolId: string | null): Game {
+  const { kind } = play;
+  if (kind === "quick") {
+    return {
+      spec: { kind, count: play.count, seed: play.seed, tiers: play.into?.length ?? 0 },
+      ids: [...play.ids],
+      history: play.history.map(([first, second, winner]) => [first, second, winner]),
+      sorted: [...(play.sorted ?? [])],
+      startedAt: play.startedAt,
+      chosen: chosenOfScope(play, poolId),
+      ...targetOf(play),
+    };
+  }
   const spec: GameSpec = {
-    kind: play.kind,
+    kind,
     count: play.count,
     seed: play.seed,
     refine: false,
-    ...(play.kind === "smart" ? { tiers: play.tiers ?? 1 } : {}),
+    ...(kind === "smart" ? { tiers: play.tiers ?? 1 } : {}),
   };
   const history: Outcome[] = play.history.map(([first, second, winner]) => [first, second, winner]);
   const game: Game = {
@@ -57,7 +73,7 @@ export function fromSynced(play: SyncedPlay, poolId: string | null): Game {
     ids: [...play.ids],
     history,
     startedAt: play.startedAt,
-    chosen: chosenOf(play, poolId),
+    chosen: chosenOfScope(play, poolId),
     ...targetOf(play),
   };
   if (!play.refine) return game;
@@ -88,7 +104,10 @@ function scopeOf(
  * joined the game; a game over a whole row was all of its cards anyway, and
  * only a card added to that row since is left out of it.
  */
-function chosenOf(play: SyncedPlay, poolId: string | null): Chosen {
+export function chosenOfScope(
+  play: Pick<SyncedPlay, "ids" | "scope" | "keepTier">,
+  poolId: string | null,
+): Chosen {
   if (play.scope === undefined || play.scope.length === 0) return { kind: "all" };
   const [row] = play.scope;
   if (play.scope.length === 1 && row !== undefined) {
@@ -138,6 +157,8 @@ export function stampOf(play: SyncedPlay): string {
       play.ids,
       play.history,
       play.scope ?? null,
+      // Quick sort's alone, so every other game keeps the stamp it had.
+      ...(play.sorted === undefined ? [] : [play.sorted]),
     ]),
   );
 }

@@ -5,7 +5,15 @@ import { fromSynced, toSynced } from "./syncedGames";
 import { playOf } from "../boards/repository";
 import { withCloseCalls } from "./closeCalls.fixture";
 import { areaName, areaOf, EVERYTHING, type Chosen } from "./chosen";
-import { refinePairs, result, swissRound, swissRounds, type GameKind } from "./engine";
+import {
+  refinePairs,
+  result,
+  swissRound,
+  swissRounds,
+  type GameKind,
+  type GameSpec,
+  type Outcome,
+} from "./engine";
 import {
   answered,
   applied,
@@ -242,7 +250,7 @@ describe("a kept game with close calls", () => {
     expect(undo(first)).toEqual(refining);
     const back = undo(refining);
     expect(back.refineFixed).toBeUndefined();
-    expect(back.spec.refine).toBe(false);
+    expect(back.spec).toMatchObject({ refine: false });
     expect(back.history).toEqual(over.history.slice(0, -1));
     expect(isOver(back)).toBe(false);
   });
@@ -449,7 +457,9 @@ describe("a game that names its tiers (Place into)", () => {
 
   it("cuts the result into one group a tier, the engine's own cut, each to its tier", () => {
     const game = over(["s1", "s2", "a1", "p1", "p2", "p3"], ["a", "c"]);
-    const groups = result(game.spec, game.history, 2).map((row) => row.map((i) => game.ids[i]));
+    const groups = result(game.spec as GameSpec, game.history, 2).map((row) =>
+      row.map((i) => game.ids[i]),
+    );
     const rows = resultOf(game, board);
     expect(rows).toEqual([[], groups[0], [], groups[1]]);
     // A played card leaves its old place; the ones that sat out stay in theirs.
@@ -463,7 +473,9 @@ describe("a game that names its tiers (Place into)", () => {
 
   it("leaves the last group in Cards left, a card that stood in a tier too", () => {
     const game = over(["s1", "p1", "s2", "a1", "b1", "p2"], ["s", "a"], true);
-    const groups = result(game.spec, game.history, 3).map((row) => row.map((i) => game.ids[i]!));
+    const groups = result(game.spec as GameSpec, game.history, 3).map((row) =>
+      row.map((i) => game.ids[i]!),
+    );
     const rows = resultOf(game, board);
     expect(rows).toEqual([groups[0], groups[1], [], []]);
     expect(groups[2]).not.toEqual([]);
@@ -483,7 +495,9 @@ describe("a game that names its tiers (Place into)", () => {
 
   it("has no rule of its own for fewer cards than tiers, nor for a last group with nothing in it", () => {
     const two = over(["p1", "p2"], ["s", "a", "b", "c"]);
-    const groups = result(two.spec, two.history, 4).map((row) => row.map((i) => two.ids[i]));
+    const groups = result(two.spec as GameSpec, two.history, 4).map((row) =>
+      row.map((i) => two.ids[i]),
+    );
     expect(resultOf(two, board)).toEqual(groups);
     // Nobody won a duel: one group, so nothing is left over.
     const drawn = playOut(
@@ -682,10 +696,11 @@ describe("full-board games", () => {
 
   it("recovers the last Swiss round and the fixed refinement on a 2,000-card board", () => {
     const board = poolBoard(2000);
-    const game = start("swiss", [...board.order]);
+    const history: Outcome[] = [];
     for (let round = 0; round < swissRounds(2000); round++) {
-      for (const [a, b] of swissRound(2000, game.history)) game.history.push([a, b, a]);
+      for (const [a, b] of swissRound(2000, history)) history.push([a, b, a]);
     }
+    const game = { ...start("swiss", [...board.order]), history };
     expect(game.history.length).toBeGreaterThan(12_000);
     const from = game.history.length;
     const refining = withCloseCalls(game);

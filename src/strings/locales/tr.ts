@@ -1784,6 +1784,16 @@ const tr: Translation = {
     roughTiers: "Kaba seviyeler",
     roughTiersBody:
       "Kesik çizgili kartlar yalnızca bir düello oynadı. Tüm seviyeler için “Akıllı seçim” oynayın.",
+    quick: "Hızlı ayırma",
+    quickLine: "Kart başına tek dokunuş: seviyesi. Sonra {tier} içinde “Akıllı seçim”.",
+    cardOf: "Kart {n}/{total}",
+    quickInto: "Hızlı ayırma · {from}–{to} arasına",
+    quickSkipHint: "Emin değil misiniz? Atlayın, kart destede kalır.",
+    tierToo: "{tier} seviyesini de oyna",
+    stageSort: "Seviyelere ayırma",
+    stageDuels: "{tier} içinde düellolar",
+    pausedCard: "Kart {n}/{total} · şimdilik seviyeleriniz",
+    readySorted: { other: "{n} kart seviyelere ayrıldı" },
   },
   boards: {
     onlyHere: "Yalnızca bu tarayıcıda",

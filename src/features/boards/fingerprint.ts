@@ -111,6 +111,7 @@ export function fingerprintText(board: Board): string {
  * true, a skip's winner as null. Smart's tiers stay out, as on the phones
  * already out there, whose list of keys has none: it is fixed when the game
  * starts, with the seed and startedAt that are in. So are into and leaveRest.
+ * Quick sort's answers follow the duels, an empty list of them too.
  */
 export function canonicalPlay(play: SyncedPlay): string {
   return JSON.stringify({
@@ -120,6 +121,7 @@ export function canonicalPlay(play: SyncedPlay): string {
     refine: play.refine,
     ids: play.ids,
     history: play.history,
+    ...(play.sorted === undefined ? {} : { sorted: play.sorted }),
     round: play.round,
     startedAt: play.startedAt,
     ...(play.scope === undefined || play.scope.length === 0 ? {} : { scope: play.scope }),
@@ -140,7 +142,7 @@ const PLAY_KEYS = [
 ];
 
 /**
- * A game of a kind this site does not know, as the phone writes it: the same
+ * A game this site cannot play, as the phone writes it: the same
  * keys in the same order taken from what came, one absent or null left out,
  * sorted (Quick sort's answers) only as a list, an empty one too, scope only
  * as a list with something in it, keepTier only when true. A value
@@ -166,7 +168,12 @@ const hex = (bytes: ArrayBuffer): string =>
  * fingerprint, without `sorted`; null when that is the fingerprint it has now.
  */
 export function withoutSorted(board: Board): Board | null {
-  if (board.play !== null || !Array.isArray(board.otherPlay?.sorted)) return null;
+  if (board.play !== null) {
+    if (board.play.sorted === undefined) return null;
+    const { sorted: _answers, ...play } = board.play;
+    return { ...board, play };
+  }
+  if (!Array.isArray(board.otherPlay?.sorted)) return null;
   const { sorted: _sorted, ...otherPlay } = board.otherPlay;
   return { ...board, otherPlay };
 }
@@ -190,7 +197,7 @@ function withoutGame(board: Board): Board {
 export const onlyTheGameDiffers = (here: Board, there: Board): boolean =>
   fingerprintText(withoutGame(here)) === fingerprintText(withoutGame(there));
 
-/** When a game began, read from a game of a kind this site does not know too. */
+/** When a game began, read from a game this site cannot play too. */
 function startedAtOf(board: Board): number | null {
   if (board.play !== null) return board.play.startedAt;
   const started = board.otherPlay?.startedAt;
@@ -200,8 +207,10 @@ function startedAtOf(board: Board): number | null {
 const lengthOf = (value: unknown): number => (Array.isArray(value) ? value.length : 0);
 
 /** Every answer counts, Quick sort's tiers for its cards too (agreed with Android and Backend, 23.12). */
-const answeredIn = (board: Board): number =>
-  lengthOf((board.play ?? board.otherPlay)?.history) + lengthOf(board.otherPlay?.sorted);
+const answeredIn = (board: Board): number => {
+  const game = board.play ?? board.otherPlay;
+  return lengthOf(game?.history) + lengthOf(game?.sorted);
+};
 
 /**
  * Which of two versions' games stays: the one begun later; of one game, the

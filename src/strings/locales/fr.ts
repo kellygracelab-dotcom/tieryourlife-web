@@ -1922,6 +1922,20 @@ const fr: Translation = {
     roughTiers: "Rangs approximatifs",
     roughTiersBody:
       "Les cartes en pointillés n’ont eu qu’un duel. Pour tous les rangs, jouez à « Choix malin ».",
+    quick: "Tri rapide",
+    quickLine: "Un appui par carte : son rang. Puis « Choix malin » dans {tier}.",
+    cardOf: "Carte {n} sur {total}",
+    quickInto: "Tri rapide · dans {from}–{to}",
+    quickSkipHint: "Un doute ? Passez — elle reste dans la pioche.",
+    tierToo: "Jouer aussi {tier}",
+    stageSort: "Tri par rangs",
+    stageDuels: "Duels dans {tier}",
+    pausedCard: "Carte {n} sur {total} · vos rangs pour l’instant",
+    readySorted: {
+      one: "{n} carte répartie dans les rangs",
+      many: "{n} cartes réparties dans les rangs",
+      other: "{n} cartes réparties dans les rangs",
+    },
   },
   boards: {
     onlyHere: "Uniquement dans ce navigateur",

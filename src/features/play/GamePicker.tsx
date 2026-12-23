@@ -5,19 +5,23 @@ import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import type { PlayBoard } from "./board";
 import { MIN_CHOSEN, playable } from "./chosen";
-import type { GameKind } from "./engine";
-import { answered, dashedIds, gameProgress, soFar, type Resume } from "./game";
+import { dashedIds, gameProgress, hasResult, soFar, type PlayKind, type Resume } from "./game";
 import { gameName, minutesText, savedLine, savedNote, tileLine } from "./labels";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
+import type { QuickOffer } from "./quickGame";
+import { QuickIcon, QuickStages } from "./QuickParts";
 import { TierPreview } from "./TierPreview";
 
-/** The games in the window's order, smart first, with the app's icons. */
-const GAMES: readonly { kind: GameKind; icon: IconName }[] = [
+/** The games in the window's order, smart first, with the app's icons; Quick sort's is drawn here. */
+const GAMES: readonly { kind: PlayKind; icon: IconName | "quick" }[] = [
   { kind: "smart", icon: "auto_awesome" },
   { kind: "swiss", icon: "autorenew" },
   { kind: "hill", icon: "crown" },
   { kind: "bracket", icon: "account_tree" },
 ];
+
+/** On a big board Quick sort comes first and the knockout gives way: four tiles either way, as on the app. */
+const BIG_BOARD_GAMES: typeof GAMES = [{ kind: "quick", icon: "quick" }, ...GAMES.slice(0, 3)];
 
 /** "Place into S–D": the standard tiers offered to a board whose cards all stand in one. */
 export interface PlaceInto {
@@ -52,8 +56,10 @@ interface GamePickerProps {
   /** The one tier the cards stay in, by its name, when the game would only order it. */
   keptIn?: string | null;
   placeInto?: PlaceInto | null;
-  kind: GameKind;
-  onKind: (kind: GameKind) => void;
+  /** Quick sort is among the games, first, and what it would sort into; null where it is not. */
+  quick?: QuickOffer | null;
+  kind: PlayKind;
+  onKind: (kind: PlayKind) => void;
   /** The game saved for this board; null when none is. */
   saved: SavedOnBoard | null;
   /** Start would begin the saved game again: the same kind over the same cards. */
@@ -89,6 +95,7 @@ export function GamePicker({
   placed = 0,
   keptIn = null,
   placeInto = null,
+  quick = null,
   kind,
   onKind,
   saved,
@@ -117,7 +124,7 @@ export function GamePicker({
       ? strings.play.startOverGame
       : strings.play.startNew;
   const start = fits
-    ? fill(words, { game: gameName(kind), time: minutesText(kind, count) })
+    ? fill(words, { game: gameName(kind), time: minutesText(kind, count, quick) })
     : strings.play.start;
   const warning = fits ? warningOf({ theirs, placed, count, placeInto }) : null;
   return (
@@ -208,7 +215,7 @@ export function GamePicker({
           </button>
         )}
         <div className="play-tiles" role="radiogroup" aria-label={strings.play.game}>
-          {GAMES.map((game) => (
+          {(quick === null ? GAMES : BIG_BOARD_GAMES).map((game) => (
             <label key={game.kind} className="play-tile">
               <input
                 type="radio"
@@ -222,15 +229,21 @@ export function GamePicker({
                   <span className="play-tile__tick" aria-hidden="true">
                     <Icon name="check" />
                   </span>
+                ) : game.icon === "quick" ? (
+                  <QuickIcon />
                 ) : (
                   <Icon name={game.icon} className="play-tile__icon" />
                 )}
-                {fits && <span className="play-tile__time">{minutesText(game.kind, count)}</span>}
+                {fits && (
+                  <span className="play-tile__time">{minutesText(game.kind, count, quick)}</span>
+                )}
               </span>
               <span className="play-tile__text">
                 <span className="play-tile__name">{gameName(game.kind)}</span>
                 {fits && (
-                  <span className="play-tile__line">{tileLine(game.kind, count, keptIn)}</span>
+                  <span className="play-tile__line">
+                    {tileLine(game.kind, count, keptIn, quick)}
+                  </span>
                 )}
               </span>
             </label>
@@ -320,7 +333,7 @@ function SavedGame({
   const { overall } = gameProgress(game);
   const share = overall.total > 0 ? Math.min(1, overall.asked / overall.total) : 0;
   // Only skips so far: no tiers to show, nothing to put anywhere.
-  const met = answered(game) > 0;
+  const met = hasResult(game);
   const { rows } = soFar(game, saved.board);
   const counts = saved.board.tiers.flatMap((tier, index) => {
     const cards = rows[index]?.length ?? 0;
@@ -335,6 +348,7 @@ function SavedGame({
         <span className="play-saved__bar" aria-hidden="true">
           <span style={{ width: `${Math.round(share * 100)}%` }} />
         </span>
+        <QuickStages game={game} board={saved.board} />
         {met && (
           <div className="play-saved__tiers">
             <TierPreview rows={rows} board={saved.board} dashed={dashedIds(game)} mini />

@@ -11,24 +11,28 @@ interface PausedProps {
   board: PlayBoard;
   /** The tiers so far onto the board; the game is kept and goes on from this duel. */
   onPut: () => void;
-  /** Back to the duel: the button, Escape, a press outside, the handle pulled down. */
+  /** Back to the duel or the card: the button, Escape, a press outside, the handle pulled down. */
   onKeepPlaying: () => void;
   onLater: () => void;
 }
 
 /**
- * ✕ in a duel, once something was answered (design brief of 22.12): the tiers
+ * ✕ in a duel or while cards are sorted, once something was answered (design brief of 22.12): the tiers
  * as they stand, and what to do with them. A window over the duel, a sheet
  * from the bottom on a phone.
  */
 export function Paused({ game, board, onPut, onKeepPlaying, onLater }: PausedProps) {
-  const { n, total } = duelNow(gameProgress(game));
+  const progress = gameProgress(game);
+  const { n, total } = duelNow(progress);
   const { ids, rows } = soFar(game, board);
   const dashed = dashedIds(game);
   return (
     <PlaySheet
       title={strings.play.paused}
-      subtitle={fill(strings.play.pausedProgress, { n, total })}
+      subtitle={fill(
+        progress.phase === "sort" ? strings.play.pausedCard : strings.play.pausedProgress,
+        { n, total },
+      )}
       className="play-paused"
       focus=".play-paused__put"
       onClose={onKeepPlaying}

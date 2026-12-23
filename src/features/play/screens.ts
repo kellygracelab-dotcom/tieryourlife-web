@@ -10,6 +10,7 @@ export {
   applied,
   dashedIds,
   gameProgress,
+  hasResult,
   isOver,
   newGame,
   reconcile,
@@ -20,3 +21,5 @@ export {
 } from "./game";
 export { GamePicker } from "./GamePicker";
 export { Paused } from "./Paused";
+export { cardToSort, newQuickGame } from "./quickGame";
+export { SortLayer } from "./SortLayer";

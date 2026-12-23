@@ -7,15 +7,24 @@ import {
   nextPair,
   outcomeOf,
   mainGame,
+  quickPair,
+  quickProgress,
   result,
   SOLID_DUELS,
   standing,
   swissRounds,
+  undoQuick,
   type GameKind,
   type GameSpec,
   type Outcome,
   type Pair,
+  type QuickSpec,
 } from "./engine";
+import { answersOf, quickRows } from "./quickGame";
+import { answersGiven } from "./savedGames";
+
+/** Every game the site plays: the duel games, and Quick sort, which sorts cards before its duels. */
+export type PlayKind = GameKind | "quick";
 
 /**
  * A game as the site keeps it: the engine's spec and answers, and the cards
@@ -23,9 +32,11 @@ import {
  * from this, so a saved game is this and nothing else.
  */
 export interface Game {
-  spec: GameSpec;
+  spec: GameSpec | QuickSpec;
   ids: string[];
-  history: Outcome[];
+  history: readonly Outcome[];
+  /** Quick sort only, and always there: an answer a card shown, in the order the seed shuffles them. */
+  sorted?: readonly number[];
   startedAt: number;
   /**
    * The close calls asked after the game, fixed when they began at duel
@@ -36,7 +47,7 @@ export interface Game {
   chosen: Chosen;
   /**
    * The tiers the result goes into, by id from the top; absent for the whole
-   * board. Read from a game another device began, never begun here yet.
+   * board. A duel game's come from another device; Quick sort's always there.
    */
   into?: readonly string[];
   /** With `into` only: one group more is cut below its tiers, and goes to the pool. */
@@ -73,12 +84,16 @@ export const seedOf = (random: () => number): number => Math.floor(random() * 0x
 
 /** The pair to ask now, first on the left, or null when the game is over. */
 export function currentPair(game: Game): Pair | null {
+  if (game.spec.kind === "quick") return quickPair(game.spec, answersOf(game));
   const fixed = game.refineFixed;
   if (fixed !== undefined) return fixed.pairs[game.history.length - fixed.from] ?? null;
   return nextPair({ ...game.spec, refine: false }, game.history);
 }
 
-export const isOver = (game: Game): boolean => currentPair(game) === null;
+export const isOver = (game: Game): boolean =>
+  game.spec.kind === "quick"
+    ? quickProgress(game.spec, answersOf(game)).over
+    : currentPair(game) === null;
 
 function answer(game: Game, winner: number | null): Game {
   const pair = currentPair(game);
@@ -91,14 +106,16 @@ export const pick = (game: Game, winner: number): Game => answer(game, winner);
 /** No answer: the pair is asked, nothing is learnt, the game moves on. */
 export const skip = (game: Game): Game => answer(game, null);
 
-export const canUndo = (game: Game): boolean => game.history.length > 0;
+export const canUndo = (game: Game): boolean => answersGiven(game) > 0;
 
 /**
  * The last answer taken back. Taken back past the first close call, the game
  * is no longer over and has no close calls: their pairs would be other ones.
+ * Quick sort goes back from its first duel into the card sorted last.
  */
 export function undo(game: Game): Game {
-  if (game.history.length === 0) return game;
+  if (!canUndo(game)) return game;
+  if (game.spec.kind === "quick") return { ...game, ...undoQuick(answersOf(game)) };
   const history = game.history.slice(0, -1);
   const fixed = game.refineFixed;
   if (fixed === undefined || history.length >= fixed.from) return { ...game, history };
@@ -108,17 +125,22 @@ export function undo(game: Game): Game {
 
 /** Where a game stands, for its header, its bar and its saved line. */
 export interface GameProgress {
-  phase: "main" | "refine";
+  /** Quick sort's: cards being sorted, then the duels inside the first tier. */
+  phase: "main" | "refine" | "sort" | "duels";
   /** Answered so far in this phase, and how many it should take. */
   asked: number;
   total: number;
   /** Losers stay: the round being asked, of how many; null for the other games and once over. */
   round: { n: number; of: number } | null;
-  /** The whole game: every answer so far, of every duel it should take. */
+  /** The whole game: every answer so far, of every duel it should take. Quick sort counts its phase alone. */
   overall: { asked: number; total: number };
 }
 
 export function gameProgress(game: Game): GameProgress {
+  if (game.spec.kind === "quick") {
+    const { phase, asked, total } = quickProgress(game.spec, answersOf(game));
+    return { phase, asked, total, round: null, overall: { asked, total } };
+  }
   const fixed = game.refineFixed;
   if (fixed !== undefined) {
     const asked = game.history.length - fixed.from;
@@ -191,6 +213,10 @@ export function winnerOf(game: Game): string | null {
 /** Duels actually answered: skips asked nothing of anybody. */
 export const answered = (game: Game): number => duels(game.history).length;
 
+/** The game gives some card a place by now: a duel answered, or a card sorted into a tier. */
+export const hasResult = (game: Game): boolean =>
+  answered(game) > 0 || (game.sorted?.some((tier) => tier >= 0) ?? false);
+
 /**
  * Where the game leaves its cards: one row of ids per tier of the board, best
  * first, each best on the left. Cards kept in their tier fill that tier alone,
@@ -202,6 +228,7 @@ export function resultOf(game: Game, board: PlayBoard): string[][] {
   const idOf = (card: number): string => game.ids[card] ?? "";
   // A game drawn from a tier that is gone places nothing: never the whole board instead.
   if (lostTier(board, game.chosen, game.into)) return Array.from({ length: tierCount }, () => []);
+  if (game.spec.kind === "quick") return quickRows(game.spec, game, board);
   const kept = keptTier(board, game.chosen);
   if (kept !== null) {
     const rows: string[][] = Array.from({ length: tierCount }, () => []);
@@ -216,15 +243,19 @@ export function resultOf(game: Game, board: PlayBoard): string[][] {
   return result(game.spec, game.history, tierCount).map((row) => row.map(idOf));
 }
 
-/** The cards that played fewer than SOLID_DUELS real duels: drawn dashed, and a guess. */
+/**
+ * The cards that played fewer than SOLID_DUELS real duels: drawn dashed, and
+ * a guess. None in Quick sort: a person named each card's tier.
+ */
 export function dashedIds(game: Game): Set<string> {
+  if (game.spec.kind === "quick") return new Set();
   const played = duelsPlayed(game.spec.count, game.history);
   return new Set(game.ids.filter((_, card) => (played[card] ?? 0) < SOLID_DUELS));
 }
 
 /** Where a game stopped part way leaves the cards it has met. */
 export interface SoFar {
-  /** The cards with a real duel behind them, in the game's order. */
+  /** The cards with a real duel behind them, in the game's order; Quick sort's, those given a tier. */
   ids: string[];
   /** Those cards alone, a row per tier of the board. */
   rows: string[][];
@@ -237,6 +268,10 @@ export interface SoFar {
  * instead, in its tier or in Cards left (design brief of 22.12).
  */
 export function soFar(game: Game, board: PlayBoard): SoFar {
+  if (game.spec.kind === "quick") {
+    const rows = resultOf(game, board);
+    return { ids: rows.flat(), rows };
+  }
   const played = duelsPlayed(game.spec.count, game.history);
   const ids = game.ids.filter((_, card) => (played[card] ?? 0) > 0);
   const met = new Set(ids);

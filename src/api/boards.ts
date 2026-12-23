@@ -86,19 +86,26 @@ export interface KeptBoardEntry {
  * answers by card index, and which tiers the cards came from.
  */
 export interface SyncedPlay {
-  kind: "swiss" | "hill" | "bracket" | "smart";
+  kind: "swiss" | "hill" | "bracket" | "smart" | "quick";
   count: number;
   seed: number;
   refine: boolean;
   /** The cards' uids in game order: engine index i is ids[i]. */
   ids: string[];
   history: [number, number, number | null][];
+  /**
+   * Quick sort only, and always there (Proxy #272): an answer a card shown,
+   * in the order the seed shuffles them, its place in `into` or -1 for a
+   * skip. `history` holds the duels after them, inside the first tier.
+   */
+  sorted?: number[];
   /** The Swiss round reached; 0 for the other games. */
   round: number;
   startedAt: number;
   /**
-   * Smart only, and always there: the tiers it sorts the cards into, 1 to
-   * count, fixed when it starts as the seed is (Proxy #154).
+   * Smart, and always there: the tiers it sorts the cards into, 1 to count,
+   * fixed when it starts as the seed is (Proxy #154). Quick sort: as many as
+   * `into` names.
    */
   tiers?: number;
   /** The tiers the cards came from, the pool's uid among them; absent for the whole board. */
@@ -107,7 +114,8 @@ export interface SyncedPlay {
   keepTier?: true;
   /**
    * "Place into" (Proxy #272): the tiers the result goes into, by uid from
-   * the top, never the pool; absent for all of them. Never with `keepTier`.
+   * the top, never the pool; absent for all of them. Never with `keepTier`,
+   * always with Quick sort, 2 to 6 of them.
    */
   into?: string[];
   /** Present, and true, only with `into`: one group more is cut below them, and stays in the pool. */

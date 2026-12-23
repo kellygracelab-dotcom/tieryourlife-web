@@ -17,13 +17,13 @@ import {
   playable,
   type Chosen,
 } from "./chosen";
-import type { GameKind } from "./engine";
-import type { Game } from "./game";
+import type { Game, PlayKind } from "./game";
 import type { PlayButtonProps } from "./PlayButton";
 import { GameReady, type Ready, type ReadyRankings } from "./GameReady";
 import { OnEnd } from "./OnEnd";
 import { SheetArrival } from "./sheet";
-import { lastGame, localGames, rememberGame, type SavedGames } from "./savedGames";
+import { offersQuick, type QuickOffer } from "./quickGame";
+import { answersGiven, lastGame, localGames, rememberGame, type SavedGames } from "./savedGames";
 
 type Screens = typeof import("./screens");
 
@@ -70,13 +70,18 @@ export function areaTitle(board: PlayBoard, chosen: Chosen, title: string): stri
 
 /** What a page learns of a game it applies: for its history line and its own receipt. */
 export interface Played {
-  kind: GameKind;
+  kind: PlayKind;
   /** Cards the game was over. */
   cards: number;
   /** Duels answered, skips not counted. */
   duels: number;
   /** When it began, which tells one game of a board from another. */
   startedAt: number;
+  /**
+   * Put on the list part way, and the game goes on sorting into tiers it
+   * names (Quick sort): those it brought stay with it, not with this step.
+   */
+  keepsTiers?: true;
 }
 
 /**
@@ -94,8 +99,8 @@ export interface StandardTiers {
   offered: boolean;
   /** When the game that sorts into them began; null while there is none. */
   game: number | null;
-  /** The missing tiers onto the board, for the game begun then. */
-  add: (startedAt: number) => void;
+  /** The missing tiers onto the board, for the game begun then: the ones it sorts into, by id from the top. */
+  add: (startedAt: number) => readonly string[];
   /** Off it again, those still empty and as they were made. */
   takeBack: () => void;
 }
@@ -153,6 +158,9 @@ const sameIds = (a: readonly string[], b: readonly string[]): boolean => {
   const has = new Set(a);
   return a.length === b.length && b.every((id) => has.has(id));
 };
+
+/** With fewer cards than this in a tier there is nothing for duels to put in order there. */
+const TIER_TOO_CARDS = 3;
 
 type Screen = "none" | "picker" | "cards" | "layer" | "ready";
 
@@ -222,10 +230,18 @@ export function usePlay(
   /** Whether the game sorts into S–D out of the board's one tier. */
   const sortsOut = (played: Game): boolean =>
     played.chosen.kind === "all" &&
-    played.into === undefined &&
+    // Quick sort names the tiers it sorts into, S–D too.
+    (played.into === undefined || played.spec.kind === "quick") &&
     standardTiers?.game === played.startedAt;
   /** The tiers a game's result goes into: all the board has, or S–D alone. */
   const boardFor = (played: Game): PlayBoard => (sortsOut(played) ? letters : board);
+  /** S–D on the board for a game that sorts into them, named as they are there now. */
+  const withLetters = (played: Game, startedAt = played.startedAt): Game => {
+    const into = standardTiers?.add(startedAt);
+    return played.spec.kind === "quick" && into !== undefined && into.length > 0
+      ? { ...played, into }
+      : played;
+  };
 
   // Where Play is, and where it came from: a sheet that opens from nothing or
   // from the layer comes in; one page of it after another does not.
@@ -245,8 +261,15 @@ export function usePlay(
   // "Paused" over the duel.
   const [paused, setPaused] = useState(false);
   // What the last game put on the board, and over which tiers, for the end window while it is open.
-  const [ready, setReady] = useState<{ ready: Ready; board: PlayBoard } | null>(null);
-  const [kind, setKind] = useState<GameKind>(() => lastGame(store));
+  const [ready, setReady] = useState<{
+    ready: Ready;
+    board: PlayBoard;
+    /** Quick sort's next tier, which can be played too. */
+    next?: string;
+  } | null>(null);
+  const [kind, setKind] = useState<PlayKind>(() => lastGame(store));
+  // Chosen by a tap since the window opened: a big board starts on Quick sort each time otherwise, as on the app.
+  const [tapped, setTapped] = useState(false);
   const readSaved = () => {
     const kept = games.load(boardKey);
     return { key: boardKey, game: kept, at: kept === null ? null : games.savedAt(boardKey) };
@@ -283,7 +306,7 @@ export function usePlay(
   const keep = useCallback(
     (next: Game) => {
       // A game with nothing answered is not worth keeping, as on the app.
-      if (next.history.length === 0) {
+      if (answersGiven(next) === 0) {
         forget();
         return;
       }
@@ -345,23 +368,35 @@ export function usePlay(
   const open = () => {
     if (board.order.length < MIN_CARDS) return;
     beforePlay?.();
+    pickAgain();
+  };
+
+  /** The window, as it opens: nothing tapped in it yet. */
+  const pickAgain = () => {
     setPlacing(null);
+    setTapped(false);
     setScreen("picker");
   };
 
   /**
    * A new game over the chosen cards, or over `members`, the ones a game
-   * before it had; `out` sorts them into S–D out of the board's one tier. The
-   * game saved before it goes, with a way back for a few seconds.
+   * before it had; `out` sorts them into S–D out of the board's one tier.
+   * Quick sort goes into every tier of the board, or `into`, the ones a game
+   * before it had. The game saved before it goes, with a way back for a few
+   * seconds.
    */
   const begin = (
     rules: Screens,
-    gameKind: GameKind,
+    gameKind: PlayKind,
     from: Chosen,
-    { members, out = false }: { members?: readonly string[]; out?: boolean } = {},
+    {
+      members,
+      out = false,
+      into: given,
+    }: { members?: readonly string[]; out?: boolean; into?: readonly string[] } = {},
   ) => {
     // Never a new game in an area a tier of which is gone (WIRE-SPEC rule 6, QA W-GS2).
-    if (lostTier(board, from)) return;
+    if (lostTier(board, from, given)) return;
     const ids = members ?? chosenIds(board, from);
     if (!playable(ids.length)) return;
     // Read again: a game kept since in another tab goes with a way back too.
@@ -374,9 +409,20 @@ export function usePlay(
     const into = out ? letters : board;
     const levels = keptTier(board, from) === null ? into.tiers.length : ids.length;
     const startedAt = now();
-    show(rules.newGame(gameKind, ids, from, rules.seedOf(random), startedAt, levels));
-    if (out) standardTiers?.add(startedAt);
-    else standardTiers?.takeBack();
+    const added = out ? standardTiers?.add(startedAt) : undefined;
+    if (!out) standardTiers?.takeBack();
+    const seed = rules.seedOf(random);
+    show(
+      gameKind === "quick"
+        ? rules.newQuickGame(
+            ids,
+            from,
+            added ?? given ?? board.tiers.map((tier) => tier.id),
+            seed,
+            startedAt,
+          )
+        : rules.newGame(gameKind, ids, from, seed, startedAt, levels),
+    );
     gameStarted(gameKind);
     if (before === null) return;
     notify({
@@ -384,10 +430,10 @@ export function usePlay(
       action: {
         text: strings.play.undo,
         onClick: () => {
-          keep(before);
-          if (beforeOut) standardTiers?.add(before.startedAt);
-          else standardTiers?.takeBack();
+          keep(beforeOut ? withLetters(before) : before);
+          if (!beforeOut) standardTiers?.takeBack();
           setGame(null);
+          setTapped(false);
           // Still playing the new game: back to the picker, where the old one waits.
           setScreen((current) => (current === "layer" ? "picker" : current));
         },
@@ -401,8 +447,7 @@ export function usePlay(
     if (resumed.kind !== "ready") return;
     setKind(resumed.game.spec.kind);
     // Undo took its tiers away with its result: they come back with it.
-    if (sortsOut(resumed.game)) standardTiers?.add(resumed.game.startedAt);
-    show(resumed.game);
+    show(sortsOut(resumed.game) ? withLetters(resumed.game) : resumed.game);
   };
 
   // Resume game from elsewhere (audit B1): straight into the saved game once the screens are here.
@@ -427,7 +472,7 @@ export function usePlay(
     }
     // Nothing answered: nothing was kept, and nothing is said. (A game is on
     // screen only once the screens are here.)
-    if (game !== null && game.history.length > 0 && shown !== null) {
+    if (game !== null && answersGiven(game) > 0 && shown !== null) {
       keep(game);
       if (options.visitOnly) {
         close();
@@ -447,7 +492,7 @@ export function usePlay(
   // is on its way.
   const pause = (rules: Screens, playing: Game) => {
     if (rules.isOver(playing)) return;
-    if (rules.answered(playing) === 0) quit();
+    if (!rules.hasResult(playing)) quit();
     else setPaused(true);
   };
 
@@ -460,6 +505,7 @@ export function usePlay(
     played: Game,
     ids: readonly string[],
     rows: readonly string[][],
+    kept = false,
   ) => {
     const out = sortsOut(played);
     if (out) standardTiers?.add(played.startedAt);
@@ -473,6 +519,7 @@ export function usePlay(
       cards: ids.length,
       duels: rules.answered(played),
       startedAt: played.startedAt,
+      ...(kept && played.spec.kind === "quick" ? { keepsTiers: true as const } : {}),
     };
     onApply(rules.applied(onto, placed, { ids: [...ids], chosen: played.chosen }), said);
     return said;
@@ -490,7 +537,9 @@ export function usePlay(
       notify({ text: strings.play.changed });
       return;
     }
-    const played = place(rules, finished, finished.ids, result);
+    // Quick sort's skipped cards stay where they stand; every other game places all of its own.
+    const moved = finished.spec.kind === "quick" ? result.flat() : finished.ids;
+    const played = place(rules, finished, moved, result);
     // Played to its result, which is on the board now: once, as OnEnd runs it once.
     gameFinished(played.kind);
     forget();
@@ -502,8 +551,10 @@ export function usePlay(
     setGame(null);
     // The result in a window over the board, where a corner's notice used to
     // say it for four seconds (artboard 35).
+    const next = finished.spec.kind === "quick" ? finished.into?.[1] : undefined;
     setReady({
       board: boardFor(finished),
+      ...(next === undefined ? {} : { next }),
       ready: {
         kind: played.kind,
         cards: result.flat().length,
@@ -534,7 +585,7 @@ export function usePlay(
     }
     const ground = boardFor(stopped);
     const { ids, rows } = rules.soFar(stopped, ground);
-    const played = place(rules, stopped, ids, rows);
+    const played = place(rules, stopped, ids, rows, true);
     setChosen(EVERYTHING);
     setByHand(false);
     setPlacing(null);
@@ -559,7 +610,7 @@ export function usePlay(
   // Over: the result is on the board, with nothing to confirm. A game whose
   // every duel was skipped has nothing to put anywhere, and says so.
   const end = (rules: Screens, finished: Game) => {
-    if (rules.answered(finished) === 0) {
+    if (!rules.hasResult(finished)) {
       forget();
       close();
       notify({ text: strings.play.nothingToApply });
@@ -572,41 +623,64 @@ export function usePlay(
   // starts from the whole board again, never "0 cards" with Start off.
   const current = lostTier(board, chosen) ? EVERYTHING : chosen;
   const savedLost = savedGame !== null && lostTier(board, savedGame.chosen, savedGame.into);
-  // The saved game's kind is chosen, and it can go on: Start is that game over.
-  const again =
-    savedGame !== null &&
-    !savedLost &&
-    kind === savedGame.spec.kind &&
-    savedGame.ids.every((id) => board.cards.has(id))
-      ? savedGame
-      : null;
   // Everything in one tier: ordered inside it, as ever, or sorted into S–D once that is asked for.
   const [firstLetter] = letters.tiers;
   const offered = standardTiers?.offered === true && current.kind === "all";
-  const sorting = placing ?? (again !== null && !byHand && sortsOut(again));
   const own = offered ? board.tiers.find((tier) => tier.cardIds.length > 0) : undefined;
-  const starting: Chosen =
-    own !== undefined && !sorting
-      ? { kind: "rows", tiers: [own.id], pool: false, keepTier: true }
-      : current;
-  // Over its own cards, a card added since not among them, into the same tiers:
-  // others chosen by hand, or S–D switched, make it a new game.
-  const restart =
-    again !== null &&
-    (!offered || sorting === sortsOut(again)) &&
-    (!byHand ||
-      (keptTier(board, starting) === keptTier(board, again.chosen) &&
-        sameIds(again.ids, chosenIds(board, starting))))
-      ? again
-      : null;
-  // What Start plays, and so what the window counts and warns of.
-  const source = restart?.chosen ?? starting;
-  const ids = restart?.ids ?? chosenIds(board, starting);
-  const kept = keptTier(board, source);
+
+  /** What Start plays with a kind of game chosen, and so what the window counts and warns of. */
+  const startOf = (one: PlayKind) => {
+    // The saved game's kind is chosen, and it can go on: Start is that game over.
+    const again =
+      savedGame !== null &&
+      !savedLost &&
+      one === savedGame.spec.kind &&
+      savedGame.ids.every((id) => board.cards.has(id))
+        ? savedGame
+        : null;
+    const sorting = placing ?? (again !== null && !byHand && sortsOut(again));
+    const starting: Chosen =
+      own !== undefined && !sorting
+        ? { kind: "rows", tiers: [own.id], pool: false, keepTier: true }
+        : current;
+    // Over its own cards, a card added since not among them, into the same tiers:
+    // others chosen by hand, or S–D switched, make it a new game.
+    const restart =
+      again !== null &&
+      (!offered || sorting === sortsOut(again)) &&
+      (!byHand ||
+        (keptTier(board, starting) === keptTier(board, again.chosen) &&
+          sameIds(again.ids, chosenIds(board, starting))))
+        ? again
+        : null;
+    const source = restart?.chosen ?? starting;
+    const ids = restart?.ids ?? chosenIds(board, starting);
+    const kept = keptTier(board, source);
+    // Quick sort's tiers: every one of the board, S–D alone, or those of the game started over.
+    const named =
+      restart !== null && !sortsOut(restart) && restart.into !== undefined
+        ? restart.into.flatMap((id) => board.tiers.find((tier) => tier.id === id) ?? [])
+        : (offered && sorting ? letters : board).tiers;
+    const quick: QuickOffer | null =
+      kept === null && offersQuick(ids.length, named.length)
+        ? { tiers: named.length, first: named[0]?.label ?? "" }
+        : null;
+    return { sorting, starting, restart, source, ids, kept, quick };
+  };
+  // On a big board Quick sort is among the games, in the knockout's place, and
+  // chosen until another is tapped (design brief of 22.12, as on the app).
+  const { quick } = startOf("quick");
+  const fallback = kind === "quick" ? "smart" : kind;
+  const picked = quick === null ? fallback : !tapped || kind === "bracket" ? "quick" : kind;
+  const { sorting, starting, restart, source, ids, kept } = startOf(picked);
   // Every card of a board's one tier is the whole board.
   const named =
     restart !== null && !(offered && ids.length === board.order.length) ? source : current;
   const area = areaName(board, named).kind;
+  // The next tier after a Quick sort, once its cards are on the board: the same duels inside it.
+  const nextTier = board.tiers.find(
+    (tier) => tier.id === ready?.next && tier.cardIds.length >= TIER_TOO_CARDS,
+  );
   // Until the screens are here, nothing: the button keeps the focus.
   const view =
     shown === null ? null : (
@@ -628,8 +702,12 @@ export function usePlay(
                   }
                 : null
             }
-            kind={kind}
-            onKind={setKind}
+            quick={quick}
+            kind={picked}
+            onKind={(next) => {
+              setKind(next);
+              setTapped(true);
+            }}
             saved={
               savedGame === null
                 ? null
@@ -651,13 +729,18 @@ export function usePlay(
               savedGame !== null &&
               begin(shown, savedGame.spec.kind, savedGame.chosen, {
                 out: sortsOut(savedGame),
+                into: savedGame.into,
               })
             }
             onDiscard={forget}
             onStart={() =>
               restart !== null
-                ? begin(shown, kind, source, { members: restart.ids, out: sortsOut(restart) })
-                : begin(shown, kind, starting, { out: offered && sorting })
+                ? begin(shown, picked, source, {
+                    members: restart.ids,
+                    out: sortsOut(restart),
+                    into: restart.into,
+                  })
+                : begin(shown, picked, starting, { out: offered && sorting })
             }
             onCancel={close}
           />
@@ -683,10 +766,34 @@ export function usePlay(
             onShare={share}
             rankings={rankings}
             onClose={close}
-            onAgain={() => setScreen("picker")}
+            tierToo={
+              nextTier === undefined || shown === null
+                ? null
+                : {
+                    label: nextTier.label,
+                    play: () =>
+                      begin(shown, "smart", {
+                        kind: "rows",
+                        tiers: [nextTier.id],
+                        pool: false,
+                        keepTier: true,
+                      }),
+                  }
+            }
+            onAgain={pickAgain}
           />
         )}
-        {screen === "layer" && game !== null && (
+        {screen === "layer" && game !== null && shown.cardToSort(game) !== null && (
+          <shown.SortLayer
+            game={game}
+            board={board}
+            onChange={change}
+            onPause={() => pause(shown, game)}
+            onQuit={quit}
+            paused={paused}
+          />
+        )}
+        {screen === "layer" && game !== null && shown.cardToSort(game) === null && (
           <shown.DuelLayer
             game={game}
             board={board}

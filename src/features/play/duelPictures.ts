@@ -4,6 +4,7 @@ import { longerSide, sizedFor, type Box } from "../../lib/pictureSize";
 import { privatePicturePath } from "../../lib/privatePictureRef";
 import { cardOf, type PlayBoard } from "./board";
 import { currentPair, pick, skip, type Game } from "./game";
+import { cardToSort, comingToSort } from "./quickGame";
 
 /**
  * The one address a duel card's picture is asked by: the copy that covers the
@@ -67,33 +68,61 @@ export function upcomingCards(game: Game, depth = AHEAD, limit = AHEAD_CARDS): s
   return found.slice(0, limit);
 }
 
+/** Which cards a screen shows of a game, and which come next, nearest first, by id. */
+export interface CardsAhead {
+  onScreen: (game: Game) => string[];
+  coming: (game: Game) => string[];
+}
+
+export const DUEL_CARDS: CardsAhead = {
+  onScreen: (game) => (currentPair(game) ?? []).flatMap((card) => game.ids[card] ?? []),
+  coming: (game) => upcomingCards(game),
+};
+
+/** How many cards ahead Quick sort fetches: a tap takes a second, a picture may take one too. */
+const SORT_AHEAD = 4;
+
+export const SORT_CARDS: CardsAhead = {
+  onScreen: (game) => {
+    const card = cardToSort(game);
+    return card === null ? [] : [game.ids[card] ?? ""];
+  },
+  coming: (game) => comingToSort(game, SORT_AHEAD),
+};
+
 /**
  * Fetches the coming cards' pictures, at the address their card will ask for,
  * and decodes them, so a card that rises shows its picture at once. They are
- * asked for once the pair on the screen has come (or PAIR_FIRST_MS has
- * passed), not beside it. Kept while they may still come; a private picture
+ * asked for once the cards on the screen have come (or PAIR_FIRST_MS has
+ * passed), not beside them. Kept while they may still come; a private picture
  * is read by its card, as before.
  */
-export function useDuelAhead(board: PlayBoard, game: Game, box: Box | null, density: number): void {
+export function usePicturesAhead(
+  board: PlayBoard,
+  game: Game,
+  box: Box | null,
+  density: number,
+  cards: CardsAhead,
+): void {
   const kept = useRef(new Map<string, HTMLImageElement>());
   useEffect(() => {
     if (box === null || typeof Image === "undefined") return;
-    const addressOf = (id: string | undefined): string | null => {
-      const url = id === undefined ? null : cardOf(board, id).imageUrl;
+    const addressOf = (id: string): string | null => {
+      const url = cardOf(board, id).imageUrl;
       return url === null || privatePicturePath(url) !== null
         ? null
         : duelPictureUrl(url, box, density);
     };
-    // The pair on the screen, by the same addresses its cards ask: one request each.
-    const pair = currentPair(game) ?? [];
-    const onScreen = pair
-      .map((card) => addressOf(game.ids[card]))
+    // The cards on the screen, by the same addresses they ask themselves: one request each.
+    const onScreen = cards
+      .onScreen(game)
+      .map(addressOf)
       .filter((src): src is string => src !== null);
     let active = true;
     const fetchAhead = () => {
       if (!active) return;
       const wanted = new Set<string>(onScreen);
-      for (const id of upcomingCards(game)) {
+      for (const id of cards.coming(game)) {
         const src = addressOf(id);
         if (src === null) continue;
         wanted.add(src);
@@ -104,7 +133,7 @@ export function useDuelAhead(board: PlayBoard, game: Game, box: Box | null, dens
         void image.decode().catch(() => undefined);
         kept.current.set(src, image);
       }
-      // The ones no pair can bring any more are let go: the browser's cache keeps them.
+      // The ones no answer can bring any more are let go: the browser's cache keeps them.
       for (const src of [...kept.current.keys()]) if (!wanted.has(src)) kept.current.delete(src);
     };
     const came = onScreen.map((src) => {
@@ -127,5 +156,5 @@ export function useDuelAhead(board: PlayBoard, game: Game, box: Box | null, dens
       active = false;
       clearTimeout(timer);
     };
-  }, [board, game, box, density]);
+  }, [board, game, box, density, cards]);
 }

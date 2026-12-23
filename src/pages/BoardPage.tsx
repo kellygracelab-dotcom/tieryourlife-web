@@ -765,6 +765,8 @@ function OpenBoard({
       setOwnArrangement(arrangementOf(next));
       repository.save(next);
     };
+    const into = (on: Board, left: string | null) =>
+      rankedTiers(on).flatMap((tier) => (tier.uid === left ? [] : [tier.uid]));
     const standard = standardRows(board);
     // The game's own tiers, still empty, don't make it a board of several.
     const offered =
@@ -784,17 +786,18 @@ function OpenBoard({
       game: gameTiers?.startedAt ?? null,
       add: (startedAt) => {
         const before = repository.get(uid);
-        if (before === null) return;
+        if (before === null) return [];
         const missing = standardRows(before);
         if (missing === null) {
           // On the board already: they are the next game's now.
           const had = loadGameTiers(localStorageStore, uid);
           if (had !== null) keepGameTiers({ ...had, startedAt });
-          return;
+          return into(before, had?.left ?? null);
         }
         const { board: next, added } = addStandardTiers(before, now(), nextUid);
         keepGameTiers({ startedAt, added, left: missing.left });
         saveTiers(next);
+        return into(next, missing.left);
       },
       takeBack: () => {
         const had = loadGameTiers(localStorageStore, uid);
@@ -834,7 +837,9 @@ function OpenBoard({
       setGameStep({ round, rows: was });
       // The tiers the game came with are the list's now, and go with this step's Undo.
       const brought = loadGameTiers(localStorageStore, uid);
-      const added = brought?.startedAt === played.startedAt ? brought.added : [];
+      // A Quick sort put on the list part way still names them: they stay until it is over.
+      const mine = brought?.startedAt === played.startedAt && played.keepsTiers !== true;
+      const added = mine ? brought.added : [];
       if (brought !== null && added.length > 0) keepGameTiers({ ...brought, added: [] });
       // The game's step is the one Undo turns over now.
       setTierStep(added.length === 0 ? null : { rows: was, added, tiers: tiersKeyOf(after) });

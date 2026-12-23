@@ -1890,6 +1890,20 @@ const ptBR: Translation = {
     roughTiers: "Níveis aproximados",
     roughTiersBody:
       "Os cartões tracejados tiveram só um duelo. Para todos os níveis, jogue “Escolha inteligente”.",
+    quick: "Triagem rápida",
+    quickLine: "Um toque por cartão: o nível dele. Depois, “Escolha inteligente” dentro de {tier}.",
+    cardOf: "Cartão {n} de {total}",
+    quickInto: "Triagem rápida · em {from}–{to}",
+    quickSkipHint: "Na dúvida? Pule: ele fica no monte.",
+    tierToo: "Jogar {tier} também",
+    stageSort: "Triagem em níveis",
+    stageDuels: "Duelos dentro de {tier}",
+    pausedCard: "Cartão {n} de {total} · seus níveis até agora",
+    readySorted: {
+      one: "{n} cartão distribuído em níveis",
+      many: "{n} cartões distribuídos em níveis",
+      other: "{n} cartões distribuídos em níveis",
+    },
   },
   boards: {
     onlyHere: "Só neste navegador",

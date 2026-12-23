@@ -15,6 +15,7 @@ import {
   encodeGame,
   encodeOtherGame,
   EXPIRES_AFTER,
+  LIST_POOL,
   playKey,
 } from "../play/savedGames";
 import { fromSynced, toSynced } from "../play/syncedGames";
@@ -37,8 +38,6 @@ import {
  * lost is said so, never dropped quietly.
  */
 
-/** A game's tiers are their places in the list, its pool this. */
-const POOL = "pool";
 /** A list's game, as `uid` keeps it here. */
 const gameKey = (listId: string, uid: string) => playKey(listGameBoardKey(listId, uid));
 /** This device's copy is the account's: taken in or sent up from here, not taken away or put aside. */
@@ -142,13 +141,14 @@ function localOf(
   let play: StartedContent["play"] = null;
   let gameAt = 0;
   const text = store.read(gameKey(listId, uid));
-  const game = text === null ? null : (decodeGame(text) ?? decodeOtherGame(text));
+  // One kept whole goes back whole, Quick sort too, which is played on the list's page all the same.
+  const game = text === null ? null : (decodeOtherGame(text) ?? decodeGame(text));
   if (
     game !== null &&
     now - game.savedAt <= EXPIRES_AFTER &&
     (game.snapshot === null || game.snapshot === `${updatedAt}:${itemCount}`)
   ) {
-    play = "other" in game ? game.other : toSynced(game.game, POOL, now);
+    play = "other" in game ? game.other : toSynced(game.game, LIST_POOL, now);
     gameAt = game.savedAt;
   }
   const content: StartedContent = {
@@ -172,8 +172,9 @@ function localOf(
   const reason = saved.has(listId) ? "saved" : kept || placed >= itemCount ? "done" : "discard";
   return {
     content,
-    // A game this site does not know never changes here, and a tab from before
-    // it was kept reads none: told apart by it, that tab would send none.
+    // A game kept whole never changes here (a list's page plays its own copy),
+    // and a tab from before it was kept reads none: told apart by it, that tab
+    // would send none.
     print: printOf(game !== null && "other" in game ? { ...content, play: null } : content),
     shown: placed > 0 && placed < itemCount && !saved.has(listId) && !kept,
     reason,
@@ -182,19 +183,19 @@ function localOf(
 
 /**
  * The text the account's game over a list is kept as here, whole when this
- * site does not know its kind; null for none. Tiers to place into are places
- * in the list, never the pool: the account refuses anything else.
+ * site cannot play it, and when it is Quick sort; null for none. Tiers to
+ * place into are places in the list, never the pool: the account refuses
+ * anything else.
  */
 function gameTextOf(list: StartedList): string | null {
   const snapshot = `${list.listVersion}:${list.itemCount}`;
   const play = playOf(list.play);
-  if (play === null) {
-    const other = otherPlayOf(list.play);
-    return other === null ? null : encodeOtherGame(other, list.changedAt, snapshot);
-  }
+  const whole = play?.kind === "quick" ? { ...list.play } : otherPlayOf(list.play);
+  if (whole !== null) return encodeOtherGame(whole, list.changedAt, snapshot);
+  if (play === null) return null;
   const isPlace = (tier: string) => String(Number(tier)) === tier && Number(tier) < list.tierCount;
   if (play.into?.every(isPlace) === false) return null;
-  return encodeGame(fromSynced(play, POOL), list.changedAt, snapshot);
+  return encodeGame(fromSynced(play, LIST_POOL), list.changedAt, snapshot);
 }
 
 /** The account's begun list put here: the draft and the game, as the list's page reads them. */
