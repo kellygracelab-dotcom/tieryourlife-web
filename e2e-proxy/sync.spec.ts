@@ -142,8 +142,11 @@ test("the account carries all 91 participants and the next duel to a second devi
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator(".play-cards")).toContainText("All 91 cards");
   // From 50 cards Quick sort is the one chosen, and its cards come one at a time; this is about duels.
-  await page.locator(".play-tile__name").getByText("Smart", { exact: true }).click();
-  await expect(page.getByRole("radio", { name: /^Smart/ })).toBeChecked();
+  const smart = page
+    .locator(".play-tile")
+    .filter({ has: page.locator(".play-tile__name").getByText("Smart", { exact: true }) });
+  await smart.click();
+  await expect(smart.getByRole("radio")).toBeChecked();
   await page.getByRole("button", { name: /^Start/ }).click();
   const pick = page.getByRole("button", { name: /^Pick / });
   const upload = page.waitForResponse(
