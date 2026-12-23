@@ -42,8 +42,7 @@ describe("CardName", () => {
 
 describe("a pictured card's caption", () => {
   it("tells the board how wide its longest word is, so the type can keep it whole (QA 36)", () => {
-    const widest = (title: string) => Math.max(...title.split(" ").map((word) => word.length * 5));
-    const { container } = render(<TileCaption title="Interstellar" widest={widest} />);
+    const { container } = render(<TileCaption title="Interstellar" fit={() => 9 / 60} />);
     const caption = container.querySelector<HTMLElement>(".tile__caption")!;
     expect(caption).toHaveTextContent("Interstellar");
     // 9 px of type over a 60 px word.
@@ -51,11 +50,11 @@ describe("a pictured card's caption", () => {
   });
 
   it("keeps the stylesheet's size without a canvas, and says nothing for a blank name", () => {
-    const { container } = render(<TileCaption title="Dune" widest={() => null} />);
+    const { container } = render(<TileCaption title="Dune" fit={() => null} />);
     expect(
       container.querySelector<HTMLElement>(".tile__caption")!.getAttribute("style"),
     ).toBeNull();
-    const blank = render(<TileCaption title="  " widest={() => 10} />);
+    const blank = render(<TileCaption title="  " fit={() => 0.9} />);
     expect(blank.container.querySelector(".tile__caption")).toBeNull();
   });
 });

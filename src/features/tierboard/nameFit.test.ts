@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { boardSizeOf, canvasMeasure, fitName, nameFitter, type Measure } from "./nameFit";
+import {
+  boardSizeOf,
+  canvasMeasure,
+  CAPTION_FLOOR,
+  CAPTION_SIZE,
+  captionFit,
+  captionFitter,
+  fitName,
+  growsEvenly,
+  nameFitter,
+  type Measure,
+} from "./nameFit";
 
 /** Every letter half as wide as the type is tall: "Machina" at 10 px is 35 px. */
 const halfEm: Measure = (word, size) => word.length * size * 0.5;
@@ -41,6 +52,52 @@ describe("fitName", () => {
       size: 8,
       hyphenate: true,
     });
+  });
+});
+
+describe("captionFit", () => {
+  // Roboto 500, em over 2048: the letters of "Midsommar" and what is left of other names.
+  const ems: Record<string, number> = { M: 1788, i: 510, d: 1154, s: 1056, o: 1166, m: 1784 };
+  const em = (letter: string) => (ems[letter] ?? 1100) / 2048;
+  const sum = (word: string, wide: (letter: string) => number) =>
+    [...word].reduce((all, letter) => all + wide(letter), 0);
+  /** Linux at one pixel to one: letters of whole pixels, drawn as at the nearest whole size. */
+  const asWholeSize: Measure = (word, size) =>
+    sum(word, (letter) => Math.round(em(letter) * Math.round(size)));
+  /** The same, each letter jumping at a size of its own. */
+  const eachItsOwn: Measure = (word, size) => sum(word, (letter) => Math.round(em(letter) * size));
+  const smooth: Measure = (word, size) => sum(word, (letter) => em(letter) * size);
+
+  it("is the type over the longest word where a word grows evenly with it", () => {
+    expect(growsEvenly(smooth)).toBe(true);
+    expect(captionFit("Ex Machina", halfEm, true)).toBeCloseTo(9 / 31.5);
+    expect(captionFit("", halfEm, true)).toBeNull();
+  });
+
+  it.each([
+    ["as at the nearest whole size", asWholeSize],
+    ["each at its own size", eachItsOwn],
+  ])("keeps the word whole at every width where letters jump, %s", (_, measure) => {
+    expect(growsEvenly(measure)).toBe(false);
+    for (const name of ["Midsommar", "Interstellar", "Ex Machina", "Amsterdam", "Millennium"]) {
+      const fit = captionFit(name, measure, false)!;
+      const widest = (size: number) =>
+        Math.max(...name.split(" ").map((word) => measure(word, size)));
+      // A phone's cards are 44 to 56 px, less the caption's pixel on both sides (board.css).
+      for (let room = 42; room <= 54; room += 0.1) {
+        const size = Math.min(CAPTION_SIZE, Math.max(CAPTION_FLOOR, room * fit));
+        if (size > CAPTION_FLOOR) expect(widest(size)).toBeLessThanOrEqual(room);
+      }
+    }
+  });
+
+  it("asks again how letters grow once the page's own face has come", () => {
+    let measure = halfEm;
+    const fit = captionFitter((word, size) => measure(word, size));
+    expect(fit("Midsommar")).toBeCloseTo(9 / 40.5);
+    measure = asWholeSize;
+    expect(fit("Midsommar")).toBe(captionFit("Midsommar", asWholeSize, false));
+    expect(fit("Midsommar")).toBeLessThan(9 / asWholeSize("Midsommar", 9));
   });
 });
 

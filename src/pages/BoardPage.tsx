@@ -637,6 +637,7 @@ function OpenBoard({
               id: item.uid,
               name: item.title,
               imageUrl: item.imageUrl,
+              focus: item.pictureFocus,
             })),
     [board],
   );
