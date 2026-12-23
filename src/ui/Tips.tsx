@@ -11,6 +11,7 @@ import {
   tipWanted,
   type TipId,
 } from "./tipMemory";
+import { setShownTip } from "./tipShown";
 import "./Tips.css";
 
 /** A tip comes this long after its place appears: the page settles first. */
@@ -114,6 +115,12 @@ export function Tips() {
       clearTimeout(waiting.current);
       waiting.current = undefined;
     };
+  }, [shown]);
+
+  // The page under it knows which tip stands, and on what.
+  useEffect(() => {
+    setShownTip(shown);
+    return () => setShownTip(null);
   }, [shown]);
 
   // Turned off elsewhere (Settings): the tip on screen goes as well.

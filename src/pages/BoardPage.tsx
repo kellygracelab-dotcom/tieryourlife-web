@@ -1347,6 +1347,7 @@ function OpenBoard({
       view.list,
       view.rows,
       listId === null ? siteOrigin() : `${siteOrigin()}/l/${encodeURIComponent(listId)}`,
+      house === null,
     ).then(
       // A computer's download shows next to nothing: the page says the picture is saved.
       (how) =>

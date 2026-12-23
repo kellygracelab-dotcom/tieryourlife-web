@@ -688,6 +688,8 @@ describe("ListPage: showing one's ranking to others", () => {
     expect(mocks.keepListRanking).not.toHaveBeenCalled();
     expect(screen.queryByText("Your ranking is in the list’s rankings")).toBeNull();
     cleanup();
+    // As owners.arrived notes it: the first reader's unsaved version is not this one's.
+    localStorage.setItem("tyl:owner", "new-reader");
     openAs({ kind: "signedIn", uid: "new-reader", displayName: null, photoUrl: null });
     expect(await screen.findByRole("region", { name: "Their ranking" })).toBeVisible();
     expect(mocks.keepListRanking).not.toHaveBeenCalled();
@@ -758,7 +760,9 @@ describe("ListPage: showing one's ranking to others", () => {
     );
     cleanup();
     openAs();
-    await screen.findByRole("region", { name: "Their ranking" });
+    // Shown to others is not saved: it waits here, unsaved, and in no list of one's own.
+    await screen.findByRole("region", { name: "Your ranking" });
+    expect(screen.getByRole("tab", { name: "Yours · Unsaved" })).toBeInTheDocument();
     expect(boards.all()).toHaveLength(0);
     expect(
       screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),

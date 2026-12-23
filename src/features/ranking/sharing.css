@@ -1,0 +1,204 @@
+/*
+ * Share on somebody else's list with one's own ranking on the board (UX
+ * review of 23.12, item 2): a small window under the button, which places it
+ * (ShareRanking.tsx); below 600 a sheet from the bottom, as the site's others.
+ */
+.scrim.share-ranking-scrim {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+  background: transparent;
+}
+
+.share-ranking {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 20px 12px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.34);
+}
+
+.share-ranking__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-ranking__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 400 22px/28px var(--font);
+  color: var(--ink);
+}
+
+.share-ranking__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-block: -6px;
+  margin-inline-end: -10px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.share-ranking__close:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.share-ranking__body {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* 4:5, the picture's own shape; a taller one, of many rows, stands whole inside it. */
+.share-ranking__frame {
+  flex: none;
+  width: 160px;
+  height: 200px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface-container);
+}
+
+.share-ranking__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.share-ranking__side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Two lines rather than a word cut, in the languages that need them. */
+.share-ranking__side > .btn {
+  justify-content: center;
+  min-height: 40px;
+  padding-inline: 12px;
+  text-align: center;
+  white-space: normal;
+}
+
+.share-ranking__side > .btn.share-ranking__copy {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.share-ranking__side > .btn.share-ranking__copy:hover {
+  background: color-mix(in srgb, var(--on-primary-container) 8%, var(--primary-container));
+}
+
+.share-ranking__note {
+  margin: 4px 0 0;
+  font: var(--text-small);
+  color: var(--ink-dim);
+}
+
+.share-ranking__note--failed {
+  color: var(--error);
+}
+
+/* Under a line across the window; the row itself is as wide as the padding lets a finger be sure of. */
+.share-ranking__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  margin: 25px -8px 0;
+  padding: 8px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.share-ranking__link::before {
+  content: "";
+  position: absolute;
+  inset-inline: 8px;
+  top: -9px;
+  height: 1px;
+  background: var(--line);
+}
+
+.share-ranking__link:hover {
+  background: var(--hover);
+}
+
+.share-ranking__link .ms {
+  color: var(--ink-dim);
+}
+
+.share-ranking__link-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.share-ranking__link-title {
+  font: 500 14px/20px var(--font);
+}
+
+.share-ranking__link-note {
+  font: var(--text-small);
+  color: var(--ink-dim);
+}
+
+@media (max-width: 599px) {
+  .scrim.share-ranking-scrim {
+    align-items: flex-end;
+    background: rgba(0, 0, 0, 0.42);
+  }
+
+  .share-ranking {
+    position: static;
+    width: 100%;
+    max-height: 92vh;
+    max-height: 92dvh;
+    padding: 24px 24px calc(12px + env(safe-area-inset-bottom));
+    border-radius: 28px 28px 0 0;
+  }
+
+  .share-ranking__side > .btn {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 359px) {
+  .share-ranking {
+    padding-inline: 16px;
+  }
+
+  .share-ranking__body {
+    gap: 12px;
+  }
+
+  .share-ranking__frame {
+    width: 136px;
+    height: 170px;
+  }
+}

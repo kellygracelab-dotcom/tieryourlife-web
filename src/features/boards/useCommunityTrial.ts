@@ -3,66 +3,94 @@ import { namesOnList, useNamesWait } from "../editor/useEnteredNames";
 import type { Board } from "./model";
 import { MAX_HISTORY } from "../tierboard/model";
 
-interface Trial {
-  base: Board;
-  current: Board;
-  previous: Board[];
+/** One's own version of a public list at one moment. */
+interface Step {
+  /** Null while there is none: the list, or one's saved copy of it, as it opened. */
+  board: Board | null;
+  /** It is the version kept from an earlier visit, not changed on this one yet. */
+  pickedUp: boolean;
 }
 
-/** A visit to a public list owns this history. Leaving the page drops it. */
-export function useCommunityTrial(source: Board) {
+/** One's own version of a public list, and the steps Undo takes back. */
+export interface Trial extends Step {
+  previous: readonly Step[];
+}
+
+const UNTOUCHED: Trial = { board: null, pickedUp: false, previous: [] };
+
+/** A version kept from an earlier visit, as it is found again: nothing to undo yet. */
+export const pickedUp = (board: Board): Trial => ({ board, pickedUp: true, previous: [] });
+
+/**
+ * One's own version of a public list. Every change of it is handed to `keep`,
+ * which holds it for the next visit; a page only opened hands over nothing.
+ */
+export function useCommunityTrial(
+  source: Board,
+  start: () => Trial | null,
+  keep: (trial: Trial) => void,
+) {
   // Names entered in Add cards wait for their finds as long as the visit lasts.
   useNamesWait(namesOnList(source.takenFrom ?? source.uid));
-  const [trial, render] = useState<Trial | null>(null);
+  const [trial, render] = useState<Trial>(() => start() ?? UNTOUCHED);
   const latest = useRef(trial);
-  const update = (next: Trial | null) => {
+  const update = (next: Trial) => {
     latest.current = next;
     render(next);
+    keep(next);
   };
-  const read = () => latest.current?.current ?? source;
+  const read = () => latest.current.board ?? source;
+  /** A new step after the one shown; a long history lets its oldest steps go, not where it began. */
+  const step = (next: Step) => {
+    const { previous, ...was } = latest.current;
+    update({
+      ...next,
+      previous:
+        previous.length >= MAX_HISTORY
+          ? [previous[0]!, ...previous.slice(2), was]
+          : [...previous, was],
+    });
+  };
   const change = (edit: (board: Board) => Board) => {
     const was = read();
     const board = edit(was);
     if (was === board) return false;
-    const active = latest.current;
-    const previous = active?.previous ?? [];
-    update({
-      base: active?.base ?? source,
-      current: board,
-      previous:
-        active && previous.length >= MAX_HISTORY
-          ? [active.base, ...previous.slice(2), was]
-          : [...previous, was],
-    });
+    step({ board, pickedUp: false });
     return true;
   };
   const finish = (edit: (board: Board) => Board) => {
-    const active = latest.current;
-    if (!active) return;
-    const current = edit(active.current);
-    const previous = active.previous.map(edit);
-    if (current !== active.current || previous.some((one, i) => one !== active.previous[i]))
-      update({ ...active, current, previous });
+    const finished = <T extends Step>(one: T): T => {
+      const board = one.board && edit(one.board);
+      return board === one.board ? one : { ...one, board };
+    };
+    const { previous } = latest.current;
+    const steps = previous.map(finished);
+    const current = finished(latest.current);
+    if (current !== latest.current || steps.some((one, i) => one !== previous[i]))
+      update({ ...current, previous: steps });
   };
   const undo = () => {
-    const active = latest.current;
-    if (!active) return;
-    const last = active.previous.at(-1);
+    const { previous } = latest.current;
+    const last = previous.at(-1);
     if (!last) return;
-    update(
-      active.previous.length === 1
-        ? null
-        : { ...active, current: last, previous: active.previous.slice(0, -1) },
-    );
-    return last;
+    update({ ...last, previous: previous.slice(0, -1) });
+    return read();
   };
   return {
-    board: trial?.current ?? source,
-    dirty: trial !== null,
+    board: trial.board ?? source,
+    /** There is a version of one's own that is not saved. */
+    dirty: trial.board !== null,
+    canUndo: trial.previous.length > 0,
+    pickedUp: trial.pickedUp,
     read,
     change,
     finish,
     undo,
-    reset: () => update(null),
+    /** Start over: the list as it opens without a version of one's own; Undo brings that back. */
+    startOver: () => step({ board: null, pickedUp: false }),
+    /** All of it as it stands now, for `restore`. */
+    now: () => latest.current,
+    restore: update,
+    reset: () => update(UNTOUCHED),
   };
 }
