@@ -51,7 +51,7 @@ test("keeps the last placement within this visit and reopens the previous saved 
   await page.getByRole("button", { name: "Film 19", exact: true }).click();
   await page.keyboard.press("1");
   await expect(offer(page)).toHaveCount(0);
-  await expect(page.getByText("Your version · not saved")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeVisible();
   await page.goto("/b");
   await expect(page.getByRole("heading", { level: 1, name: "Your lists" })).toBeVisible();
   // No list of one's own was made; a list with every card placed is not offered to Continue (designer 17.11).
@@ -73,9 +73,9 @@ test("the author's arrangement starts no offer; placing every card of a saved co
 }) => {
   await visit(page, 0);
   await expect(page.getByRole("region", { name: "Their ranking" })).toBeVisible();
-  await expect(page.locator(".list-head__version")).toHaveCount(0);
+  await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(offer(page)).toHaveCount(0);
-  const save = page.getByRole("button", { name: "Save author’s list" }).first();
+  const save = page.getByRole("button", { name: "Save a copy" }).first();
   if (!(await save.isVisible())) await page.getByLabel("More about this list").click();
   await save.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

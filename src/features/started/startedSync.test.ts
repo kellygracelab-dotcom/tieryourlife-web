@@ -208,6 +208,30 @@ describe("the account's Continue", () => {
     expect(server.records.get("got")).toMatchObject({ placed: 4, play });
   });
 
+  it("sends where a game begun here puts its cards once, to an account that keeps it or not", async () => {
+    for (const keeps of [true, false]) {
+      const server = account();
+      const site = memoryStore();
+      begin(site, "got", 3, NOW);
+      const target = { into: ["0", "1"], leaveRest: true as const };
+      const game = newGame("smart", ["3", "4", "5"], EVERYTHING, 1, NOW, 3, target);
+      site.write(
+        playKey(listGameBoardKey("got", UID)),
+        encodeGame({ ...game, history: [[0, 1, 0]] }, NOW, "7:10"),
+      );
+      await run(site, server.api);
+      const kept = server.records.get("got") as StartedList;
+      expect(kept.play).toMatchObject({ tiers: 3, ...target });
+      if (!keeps) {
+        const { into: _, leaveRest: __, ...play } = kept.play!;
+        server.records.set("got", { ...kept, play });
+      }
+      for (let round = 0; round < 3; round++) await run(site, server.api);
+      expect(server.calls.filter((call) => call.startsWith("PUT"))).toHaveLength(1);
+      expect(decodeGame(gameAt(site)!)?.game).toMatchObject(target);
+    }
+  });
+
   it("reads no game that goes into Cards left or a tier the list has not", async () => {
     for (const into of [["0", "pool"], ["3"], ["00"], ["0", "0"]]) {
       const site = memoryStore();

@@ -20,6 +20,8 @@ export interface Ready {
   of: number | null;
   /** Every tier's cards the game placed, the board's tiers in order. */
   rows: readonly (readonly string[])[];
+  /** The game's cards that are in Cards left, outside the tiers it went into. */
+  left: number;
   /** The placed cards that had fewer than two duels. */
   dashed: ReadonlySet<string>;
   /** A bracket's winner, by its final. */
@@ -91,8 +93,7 @@ export function GameReady({
             total: ready.of,
           });
   const winner = ready.winner === null ? null : cardOf(board, ready.winner);
-  const unsure = ready.dashed.size > 0;
-  const rough = unsure && ready.of === null && ROUGH.includes(ready.kind);
+  const rough = ready.dashed.size > 0 && ready.of === null && ROUGH.includes(ready.kind);
 
   return createPortal(
     <div className="scrim" onClick={onClose}>
@@ -122,8 +123,13 @@ export function GameReady({
           </p>
         )}
         <div className="game-ready__tiers">
-          <TierPreview rows={ready.rows} board={board} dashed={ready.dashed} />
-          {unsure && !rough && <p className="tier-preview__note">{strings.play.pausedDashed}</p>}
+          <TierPreview
+            rows={ready.rows}
+            board={board}
+            dashed={ready.dashed}
+            left={ready.left}
+            unsure={rough ? undefined : strings.play.pausedDashed}
+          />
         </div>
         {rough && (
           <div className="game-ready__rough">

@@ -20,10 +20,10 @@ import {
   setPicture,
   type CardPicture,
   poolTier,
-  hasOneFullTier,
   standardRows,
   addStandardTiers,
   withoutAddedTiers,
+  DEFAULT_TIER_DRAFTS,
   rankedTiers,
   reorderTiers,
   rename,
@@ -765,39 +765,50 @@ function OpenBoard({
       setOwnArrangement(arrangementOf(next));
       repository.save(next);
     };
-    const into = (on: Board, left: string | null) =>
-      rankedTiers(on).flatMap((tier) => (tier.uid === left ? [] : [tier.uid]));
     const standard = standardRows(board);
     // The game's own tiers, still empty, don't make it a board of several.
-    const offered =
-      standard !== null || hasOneFullTier(withoutAddedTiers(board, gameTiers?.added ?? [], 0));
-    if (!offered && gameTiers === null) return null;
+    const bare = standard ?? standardRows(withoutAddedTiers(board, gameTiers?.added ?? [], 0));
+    if (bare === null && gameTiers === null) return null;
+    // The letters' ids, those a game knows them by where it brought them before.
+    const uids = DEFAULT_TIER_DRAFTS.map(({ label }, at) => {
+      const known =
+        gameTiers?.uids?.[at] ??
+        board.tiers.find((tier) => tier.label === label && gameTiers?.added.includes(tier.uid))
+          ?.uid;
+      // One of them may be the board's own tier by now, under another name.
+      const taken = standard !== null && board.tiers.some((tier) => tier.uid === known);
+      return known === undefined || taken ? nextUid() : known;
+    });
+    const uidOf = (letter: string) =>
+      uids[DEFAULT_TIER_DRAFTS.findIndex((draft) => draft.label === letter)] ?? nextUid();
     return {
       tiers:
         standard === null
           ? playTiers
-          : standard.rows.map((row, index) =>
+          : standard.rows.map((row) =>
               "uid" in row
                 ? playTiers.find((tier) => tier.id === row.uid)!
-                : { ...row, id: `standard-${index}`, cardIds: [] },
+                : { ...row, id: uidOf(row.label), cardIds: [] },
             ),
-      left: standard === null ? (gameTiers?.left ?? null) : standard.left,
-      offered,
+      left: bare?.left ?? null,
+      outOf: gameTiers?.left ?? null,
+      here: board.tiers.some((tier) => gameTiers?.added.includes(tier.uid)),
+      offered: bare !== null,
       game: gameTiers?.startedAt ?? null,
       add: (startedAt) => {
         const before = repository.get(uid);
-        if (before === null) return [];
-        const missing = standardRows(before);
-        if (missing === null) {
+        if (before === null) return;
+        const had = loadGameTiers(localStorageStore, uid);
+        // Only the game that came with it goes on without saying where its cards go.
+        const outOf = had?.startedAt === startedAt ? had.left : null;
+        if (standardRows(before) === null) {
           // On the board already: they are the next game's now.
-          const had = loadGameTiers(localStorageStore, uid);
-          if (had !== null) keepGameTiers({ ...had, startedAt });
-          return into(before, had?.left ?? null);
+          if (had !== null) keepGameTiers({ uids, ...had, startedAt, left: outOf });
+          return;
         }
-        const { board: next, added } = addStandardTiers(before, now(), nextUid);
-        keepGameTiers({ startedAt, added, left: missing.left });
+        const { board: next, added } = addStandardTiers(before, now(), uidOf);
+        keepGameTiers({ startedAt, added, left: outOf, uids });
         saveTiers(next);
-        return into(next, missing.left);
       },
       takeBack: () => {
         const had = loadGameTiers(localStorageStore, uid);

@@ -24,8 +24,7 @@ interface PausedProps {
 export function Paused({ game, board, onPut, onKeepPlaying, onLater }: PausedProps) {
   const progress = gameProgress(game);
   const { n, total } = duelNow(progress);
-  const { ids, rows } = soFar(game, board);
-  const dashed = dashedIds(game);
+  const { rows, left } = soFar(game, board);
   return (
     <PlaySheet
       title={strings.play.paused}
@@ -56,10 +55,13 @@ export function Paused({ game, board, onPut, onKeepPlaying, onLater }: PausedPro
       after={<p className="play-kept">{strings.play.pausedNote}</p>}
     >
       <div>
-        <TierPreview rows={rows} board={board} dashed={dashed} />
-        {ids.some((id) => dashed.has(id)) && (
-          <p className="tier-preview__note">{strings.play.pausedDashed}</p>
-        )}
+        <TierPreview
+          rows={rows}
+          board={board}
+          dashed={dashedIds(game)}
+          left={left}
+          unsure={strings.play.pausedDashed}
+        />
       </div>
     </PlaySheet>
   );

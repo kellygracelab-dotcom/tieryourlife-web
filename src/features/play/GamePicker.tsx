@@ -6,7 +6,16 @@ import type { IconName } from "../../ui/icons";
 import type { PlayBoard } from "./board";
 import { MIN_CHOSEN, playable } from "./chosen";
 import { dashedIds, gameProgress, hasResult, soFar, type PlayKind, type Resume } from "./game";
-import { gameName, minutesText, savedLine, savedNote, tileLine } from "./labels";
+import {
+  gameName,
+  minutesText,
+  savedLine,
+  savedNote,
+  tierInText,
+  tierNames,
+  tileLine,
+} from "./labels";
+import { PlaceIntoRow, type PlaceInto } from "./PlaceIntoRow";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
 import type { QuickOffer } from "./quickGame";
 import { QuickIcon, QuickStages } from "./QuickParts";
@@ -23,13 +32,15 @@ const GAMES: readonly { kind: PlayKind; icon: IconName | "quick" }[] = [
 /** On a big board Quick sort comes first and the knockout gives way: four tiles either way, as on the app. */
 const BIG_BOARD_GAMES: typeof GAMES = [{ kind: "quick", icon: "quick" }, ...GAMES.slice(0, 3)];
 
-/** "Place into S–D": the standard tiers offered to a board whose cards all stand in one. */
-export interface PlaceInto {
+/**
+ * "Place into S–D": the standard tiers offered to a board whose cards all
+ * stand in one. Pressed, it gives its place to the row of those tiers.
+ */
+export interface StandardOffer {
   /** The first and the last tier's letters. */
   from: string;
   to: string;
-  on: boolean;
-  onChange: (on: boolean) => void;
+  onChoose: () => void;
 }
 
 /** What the window knows of the board's saved game. */
@@ -53,9 +64,13 @@ interface GamePickerProps {
   count: number;
   /** How many of them already stand in a tier, which a game would move. */
   placed?: number;
-  /** The one tier the cards stay in, by its name, when the game would only order it. */
-  keptIn?: string | null;
+  /** The tiers the cards go into, by their letters, when they are not all the board has. */
+  into?: readonly string[] | null;
+  /** That is the one tier they stand in already: the game would only order it. */
+  keeps?: boolean;
+  /** The board's letters to choose from; null for a board of one tier. */
   placeInto?: PlaceInto | null;
+  standard?: StandardOffer | null;
   /** Quick sort is among the games, first, and what it would sort into; null where it is not. */
   quick?: QuickOffer | null;
   kind: PlayKind;
@@ -82,9 +97,9 @@ interface GamePickerProps {
  * "Play" with its four games side by side (Designer's brief of 22.12): each a
  * tile with its time largest, its name and one line, the chosen one outlined
  * and ticked. The cards a game is over are a chip by the title, which opens
- * Choose cards. Under the tiles, always in sight while the four games
- * are all there is, what the game will move,
- * that it is kept, and Start, which says what it starts. A saved game comes
+ * Choose cards. Under the tiles, that it is kept; then, always in sight while
+ * the four games are all there is, what the game will move and Start, which
+ * says what it starts. A saved game comes
  * first, as the window's main action; Start is then outlined and starts that
  * one over, or a new one.
  */
@@ -93,8 +108,10 @@ export function GamePicker({
   fromPool = false,
   count,
   placed = 0,
-  keptIn = null,
+  into = null,
+  keeps = false,
   placeInto = null,
+  standard = null,
   quick = null,
   kind,
   onKind,
@@ -126,14 +143,19 @@ export function GamePicker({
   const start = fits
     ? fill(words, { game: gameName(kind), time: minutesText(kind, count, quick) })
     : strings.play.start;
-  const warning = fits ? warningOf({ theirs, placed, count, placeInto }) : null;
+  const tiers = into === null ? null : tierNames(into);
+  const warning = fits ? warningOf({ theirs, placed, count, into: keeps ? null : tiers }) : null;
   return (
     <PlaySheet
       title={strings.play.play}
       subtitle={strings.play.howItWorks}
       wide
       // More than the four games: where it is too tall, all of it scrolls, the warning and Start after the tiles.
-      className={resumable || placeInto !== null ? "play-sheet--flow" : undefined}
+      className={
+        resumable || standard !== null || placeInto?.focused === true
+          ? "play-sheet--flow"
+          : undefined
+      }
       onClose={onCancel}
       aside={
         <button
@@ -168,8 +190,6 @@ export function GamePicker({
               </span>
             </p>
           )}
-          {/* A game is kept from its first answer on: one left before it is not (usePlay's keep, audit WU13). */}
-          {fits && <p className="play-kept">{strings.play.progressSaved}</p>}
         </div>
       }
       actions={
@@ -201,19 +221,18 @@ export function GamePicker({
             <p className="play-choice__label">{strings.play.newGame}</p>
           </>
         )}
-        {placeInto !== null && (
+        {standard !== null && (
           <button
             type="button"
-            className="btn play-outlined play-into"
-            aria-pressed={placeInto.on}
-            onClick={() => placeInto.onChange(!placeInto.on)}
+            className="btn play-outlined play-standard"
+            onClick={standard.onChoose}
           >
-            {placeInto.on && <Icon name="check" />}
             <span>
-              {fill(strings.play.placeIntoRange, { from: placeInto.from, to: placeInto.to })}
+              {fill(strings.play.placeIntoRange, { from: standard.from, to: standard.to })}
             </span>
           </button>
         )}
+        {placeInto !== null && <PlaceIntoRow {...placeInto} />}
         <div className="play-tiles" role="radiogroup" aria-label={strings.play.game}>
           {(quick === null ? GAMES : BIG_BOARD_GAMES).map((game) => (
             <label key={game.kind} className="play-tile">
@@ -242,13 +261,15 @@ export function GamePicker({
                 <span className="play-tile__name">{gameName(game.kind)}</span>
                 {fits && (
                   <span className="play-tile__line">
-                    {tileLine(game.kind, count, keptIn, quick)}
+                    {tileLine(game.kind, count, tiers, quick)}
                   </span>
                 )}
               </span>
             </label>
           ))}
         </div>
+        {/* A game is kept from its first answer on: one left before it is not (usePlay's keep, audit WU13). */}
+        {fits && <p className="play-kept">{strings.play.progressSaved}</p>}
       </div>
     </PlaySheet>
   );
@@ -264,12 +285,12 @@ function warningOf({
   theirs,
   placed,
   count,
-  placeInto,
+  into,
 }: {
   theirs: boolean;
   placed: number;
   count: number;
-  placeInto: PlaceInto | null;
+  into: string | null;
 }): { first: string; second: string | null } | null {
   if (theirs) {
     return {
@@ -277,15 +298,13 @@ function warningOf({
       second: placed === 0 ? null : plural(strings.play.rearrangesUndo, placed),
     };
   }
-  if (placeInto?.on === true) {
+  if (placed === 0) return null;
+  if (into !== null) {
     return {
-      first: fill(plural(strings.play.rearrangeInto, count), {
-        tiers: `${placeInto.from}–${placeInto.to}`,
-      }),
+      first: fill(plural(strings.play.rearrangeInto, count), { tiers: into }),
       second: strings.play.undoRestores,
     };
   }
-  if (placed === 0) return null;
   return {
     first: plural(
       placed === count ? strings.play.rearrangeAll : strings.play.rearrangePlaced,
@@ -334,11 +353,12 @@ function SavedGame({
   const share = overall.total > 0 ? Math.min(1, overall.asked / overall.total) : 0;
   // Only skips so far: no tiers to show, nothing to put anywhere.
   const met = hasResult(game);
-  const { rows } = soFar(game, saved.board);
+  const { rows, left } = soFar(game, saved.board);
   const counts = saved.board.tiers.flatMap((tier, index) => {
     const cards = rows[index]?.length ?? 0;
-    return cards === 0 ? [] : [`${tier.label} ${formatCount(cards)}`];
+    return cards === 0 ? [] : [tierInText(`${tier.label} ${formatCount(cards)}`)];
   });
+  if (left > 0) counts.push(`${strings.boards.cardsLeft} ${formatCount(left)}`);
   return (
     <>
       <SavedCard note={savedNote(saved.savedAt, game.startedAt, now)} line={savedLine(game)}>

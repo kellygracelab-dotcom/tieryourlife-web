@@ -150,6 +150,11 @@
   margin-inline-start: auto;
 }
 
+/* The board's bar lent to the head only on a wide window: empty, it takes no row after the version tabs. */
+.list-head__bar:empty {
+  display: none;
+}
+
 /* A word longer than the column breaks inside it, rather than spilling over the tools beside it. */
 .list-head__title {
   font: var(--text-headline);
@@ -255,31 +260,124 @@
 }
 
 /*
- * "Your version · see danylo’s" under the title, grey as the meta line: the
- * board is one's own, and the author's arrangement is a press away.
+ * "Author’s ranking · Move a card to start your version." before the first
+ * move, grey, in the row the version tabs take after it and exactly as tall
+ * (48 and the tabs' 1 px line): the head does not grow at the first move, so
+ * the board stays under the finger (as the app, where the line and the tabs
+ * share the slot).
  */
-/* "Move a card to start your version." takes the place the version's line will have. */
-.list-head__version,
+.version-tabs--start {
+  display: flex;
+  align-items: center;
+  min-height: 49px;
+}
+
 .list-head__start {
-  margin-top: 2px;
+  max-width: 560px;
+  margin: 0;
   font: var(--text-small);
   color: var(--ink-dim);
 }
 
-/* The way to the author's: a link in the sentence, a button since it stays on the page. */
-.list-head__see {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: start;
+/*
+ * Save's words: the label over the other one of its pair, unseen, so the
+ * button keeps the width of the longer at the first change and Share beside
+ * it does not move (as in the app); a guest's "On this device" under them.
+ */
+.save-label {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
 }
 
-.list-head__see:hover {
-  text-decoration: underline;
+.save-label__words {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.save-label__room {
+  visibility: hidden;
+}
+
+.save-label__where {
+  grid-area: 2 / 1;
+  font: 500 11px/12px var(--font);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* Two lines in the room of one: the button is no taller for a guest, so the head does not move. */
+.list-head__save:has(.save-label__where) {
+  padding-block: 4px;
+}
+
+.save-label:has(.save-label__where) > .save-label__words {
+  line-height: 18px;
+}
+
+/*
+ * Whose arrangement is on the board once there is a version of one's own:
+ * two halves of a row of their own under the buttons, as in the app, a line
+ * as wide as the open tab's label under it (Coordinator 22.12, Codex 4).
+ */
+.version-tabs {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.version-tabs__list {
+  display: flex;
+  max-width: 560px;
+  border-block-end: 1px solid var(--line);
+}
+
+.version-tabs__tab {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font: 500 14px/20px var(--font);
+  cursor: pointer;
+}
+
+.version-tabs__tab:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.version-tabs__tab[aria-selected="true"] {
+  color: var(--link);
+}
+
+.version-tabs__tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.version-tabs__label {
+  display: block;
+  min-width: 0;
+  padding-block-start: 3px;
+  line-height: 42px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-block-end: 3px solid transparent;
+}
+
+/* The label's own box carries the line, so it is as wide as the words and never wider than the half. */
+.version-tabs__tab[aria-selected="true"] > .version-tabs__label {
+  border-block-end-color: var(--link);
 }
 
 /* Whose arrangement is on show in place of one's own, and the way back, over the board. */
@@ -495,6 +593,11 @@
   .list-head > .list-head__tools > :not(.play-button, .publish-button, .share-anchor) {
     order: 4;
   }
+
+  /* The version tabs: a row of their own under the head's one. */
+  .version-tabs {
+    order: 5;
+  }
 }
 
 /*
@@ -606,6 +709,11 @@
     order: 3;
   }
 
+  /* The version tabs: under Play and Save, over the count and Undo. */
+  .version-tabs {
+    order: 2;
+  }
+
   /*
    * Somebody else's list (artboard 13): the title has its row, whole, with ⋮
    * beside it; Play (filled) and Save my list (outlined), 48 high, take the
@@ -658,7 +766,7 @@
     color: var(--ink);
   }
 
-  /* A long "Save author’s list" gives way before Play or Share does. */
+  /* A long label gives way before Play or Share does. */
   .list-head--visitor > .list-head__tools > .list-head__save > span {
     min-width: 0;
     overflow: hidden;
@@ -786,6 +894,38 @@
 
 .list-head--visitor > .list-head__tools > .btn.play-button:hover:not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--link) 88%, var(--ink));
+}
+
+/* One's unsaved version on the board: Save is filled as Play is, as in the app; later in the
+   sheet than the phone's outlined Save, so it wins there too. */
+.list-head--visitor > .list-head__tools > .list-head__save--primary {
+  background: var(--link);
+  box-shadow: none;
+  color: var(--on-link);
+}
+
+.list-head--visitor > .list-head__tools > .list-head__save--primary:hover {
+  background: color-mix(in srgb, var(--link) 88%, var(--ink));
+}
+
+/* With Save filled, Play steps back to outlined, as in the app: one filled button in the head. */
+.list-head--visitor > .list-head__tools:has(> .list-head__save--primary) > .btn.play-button {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--link);
+}
+
+.list-head--visitor
+  > .list-head__tools:has(> .list-head__save--primary)
+  > .btn.play-button:hover:not([aria-disabled="true"]) {
+  background: var(--hover);
+}
+
+.list-head--visitor
+  > .list-head__tools:has(> .list-head__save--primary)
+  > .play-button
+  .play-button__dot {
+  background: var(--link);
 }
 
 .list-head--visitor > .list-head__tools > .play-button .play-button__dot {

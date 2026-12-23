@@ -214,6 +214,6 @@ test("a Community guest sees the web image prompt at the action and adds a catal
   await expect(page).toHaveURL(here);
   const close = page.locator(".add-sheet__done:visible");
   if (await close.count()) await close.click();
-  await expect(page.getByText("Your version · not saved")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeVisible();
   await expect(page.locator(".pool .tile").filter({ hasText: pizza.title })).toBeVisible();
 });

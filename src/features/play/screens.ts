@@ -12,6 +12,7 @@ export {
   gameProgress,
   hasResult,
   isOver,
+  leftOut,
   newGame,
   reconcile,
   resultOf,

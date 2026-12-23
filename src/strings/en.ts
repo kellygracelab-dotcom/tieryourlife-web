@@ -542,8 +542,14 @@ export const en = {
     hiddenBody: "It won’t show up in your feed. You can undo that here.",
     unhide: "Unhide",
     goHome: "Go to home",
-    // The one Save (Danylo, 14.11.2026): "Save my list" once there is a version of one's own.
-    saveAuthors: "Save author’s list",
+    // The one Save, in Android's words (Coordinator 22.12, Codex 4): what it does with the copy
+    // in one's lists, made or not, and with one's version, changed or not.
+    saveCopy: "Save a copy",
+    saveMyVersion: "Save my version",
+    openSavedCopy: "Open saved copy",
+    updateSavedCopy: "Update saved copy",
+    // Under the button for a guest: the copy stays in this browser.
+    onDevice: "On this device",
     saveMyList: "Save my list",
     saved: "Saved",
     savedToMine: "Saved to your lists.",
@@ -565,17 +571,15 @@ export const en = {
     seedHintUnnamed: "Placing it starts your version from the author’s.",
     dropToStart: "Drop it to start your version.",
     seedStart: "Move a card to start your version.",
-    // Under the title once the version is one's own; {see} is the way to the author's.
     savedCopyChanged:
       "Your saved copy changed while this list was open. Reopen it to see the latest version.",
-    trialUnsaved: "Your version · not saved",
-    saveToMyLists: "Save to my lists",
-    yourVersion: "Your version · {see}",
-    seeAuthors: "see {name}’s",
-    seeAuthorsUnnamed: "see the author’s",
-    // Over the board while somebody else's arrangement is looked at.
+    // Whose arrangement is on the board, a pair of tabs once there is a version of one's own,
+    // as in the app (Coordinator 22.12, Codex 4): "Author’s ranking | Yours · Unsaved".
+    // A reader's placing chosen in Rankings is named; the author's never is, the byline names them.
     authorsRanking: "{name}’s ranking",
-    authorsRankingUnnamed: "The author’s ranking",
+    authorsRankingUnnamed: "Author’s ranking",
+    yoursTab: "Yours",
+    yoursTabUnsaved: "Yours · Unsaved",
     backToYours: "Back to yours",
     // The menu's two ways over one's own version, each with an Undo.
     startFromScratch: "Start from scratch",
@@ -1782,6 +1786,13 @@ export const en = {
       other: "Play rearranges {n} cards. Undo restores their order.",
     },
     placeIntoRange: "Place into {from}–{to}",
+    placeInto: "Place into",
+    placeIntoHint: {
+      one: "{from} to {to} · {n} tier. Tap a letter to move the edge.",
+      other: "{from} to {to} · {n} tiers. Tap a letter to move the edge.",
+    },
+    placeIntoOne: "Only {tier}. Tap a letter to move the edge.",
+    belowStay: "Cards that don’t make {tier} stay in Cards left",
     progressSaved: "Progress is saved after your first pick.",
     savedToday: "Your game · saved today",
     savedYesterday: "Your game · saved yesterday",
@@ -1796,6 +1807,7 @@ export const en = {
     paused: "Paused",
     pausedProgress: "Duel {n} of {total} · your tiers so far",
     pausedDashed: "Dashed cards are still unsure.",
+    stayInPool: { one: "{n} card stays in Cards left.", other: "{n} cards stay in Cards left." },
     putOnMyList: "Put on my list",
     keepPlaying: "Keep playing",
     continueLater: "Continue later",

@@ -1,4 +1,4 @@
-import { fill, plural, strings } from "../../strings";
+import { currentLocale, fill, plural, strings } from "../../strings";
 import { quickMinutes } from "./engine";
 import {
   bracketRound,
@@ -24,26 +24,47 @@ export const minutesText = (
     kind === "quick" ? quickMinutes(count, quick?.tiers ?? 1) : estimate(kind, count).minutes,
   );
 
+/** As many tiers as are named one by one. */
+const TIERS_NAMED = 3;
+
+/**
+ * A tier's name inside a sentence. Arabic runs the other way: a Latin letter
+ * would pull the "·" and the number after it to its own side, so it is kept
+ * apart from them.
+ */
+export const tierInText = (name: string): string =>
+  currentLocale() === "ar" ? `\u2068${name}\u2069` : name;
+
+/** Where the cards go, for the lines that say it: "S, A and B", and "S–D" for more, as the app has it. */
+export function tierNames(labels: readonly string[]): string {
+  if (labels.length > TIERS_NAMED) return tierInText(`${labels[0]}–${labels.at(-1)}`);
+  const locale = currentLocale();
+  // American English puts a comma before "and"; the texts here have none.
+  return new Intl.ListFormat(locale === "en" ? "en-GB" : locale).format(labels.map(tierInText));
+}
+
 /**
  * A game's line on its tile (design brief of 22.12): what it fills and how
- * precisely, with smart's exact count. Smart ordering the one tier it keeps,
- * `keptIn`, fills that tier alone and names it. Quick sort names the first
- * of its tiers, the one its duels are inside.
+ * precisely, with smart's exact count. Smart filling only some of the tiers
+ * names them, `into` (tierNames). Quick sort names the first of its tiers,
+ * the one its duels are inside.
  */
 export function tileLine(
   kind: PlayKind,
   count: number,
-  keptIn: string | null = null,
+  into: string | null = null,
   quick: QuickOffer | null = null,
 ): string {
-  if (kind === "quick") return fill(strings.play.quickLine, { tier: quick?.first ?? "" });
+  if (kind === "quick") {
+    return fill(strings.play.quickLine, { tier: tierInText(quick?.first ?? "") });
+  }
   if (kind === "swiss") return strings.play.swissLine;
   if (kind === "hill") return strings.play.hillLine;
   if (kind === "bracket") return strings.play.bracketLine;
   const { duels } = estimate(kind, count);
-  return keptIn === null
+  return into === null
     ? plural(strings.play.smartLine, duels)
-    : fill(plural(strings.play.smartLineInto, duels), { tier: keptIn });
+    : fill(plural(strings.play.smartLineInto, duels), { tier: into });
 }
 
 /** Where a game stands, for its header: the duel (or Quick sort's card) being asked, of how many, and whether it is the last. */

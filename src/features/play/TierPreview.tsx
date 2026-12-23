@@ -26,6 +26,10 @@ interface TierPreviewProps {
   dashed: ReadonlySet<string>;
   /** The saved game's card draws it small. */
   mini?: boolean;
+  /** How many of the game's cards stay in Cards left, said under the tiers. */
+  left?: number;
+  /** What a dashed card means: said only while one is in sight, not behind a "+N". */
+  unsure?: string;
 }
 
 /** How many of a row's cards fit `room`, with "+N" beside them when some do not. */
@@ -105,7 +109,14 @@ function PreviewName({ name }: { name: string }) {
  * game's card. The first tiers with cards in them, each a letter and as
  * many cards as its line holds, the others counted.
  */
-export function TierPreview({ rows, board, dashed, mini = false }: TierPreviewProps) {
+export function TierPreview({
+  rows,
+  board,
+  dashed,
+  mini = false,
+  left = 0,
+  unsure,
+}: TierPreviewProps) {
   const list = useRef<HTMLUListElement>(null);
   const [room, setRoom] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -129,17 +140,23 @@ export function TierPreview({ rows, board, dashed, mini = false }: TierPreviewPr
   const shown = filled.slice(0, filled.length > ALL_SHOWN ? TIERS_SHOWN : ALL_SHOWN);
   const more = filled.length - shown.length;
   const size = SIZES[mini ? "mini" : "plain"];
+  const lines = shown.map(({ tier, ids }) => {
+    const cards = ids.map((id) => cardOf(board, id));
+    const widths = cards.map((card) => (card.imageUrl === null ? size.name : size.card));
+    const fit =
+      room === null
+        ? Math.min(CARDS_SHOWN, cards.length)
+        : fitting(widths, room, size.gap, size.more);
+    return { tier, cards, fit };
+  });
+  const dashes = lines.some(({ cards, fit }) =>
+    cards.slice(0, fit).some((card) => dashed.has(card.id)),
+  );
 
   return (
     <>
       <ul ref={list} className={mini ? "tier-preview tier-preview--mini" : "tier-preview"}>
-        {shown.map(({ tier, ids }) => {
-          const cards = ids.map((id) => cardOf(board, id));
-          const widths = cards.map((card) => (card.imageUrl === null ? size.name : size.card));
-          const fit =
-            room === null
-              ? Math.min(CARDS_SHOWN, cards.length)
-              : fitting(widths, room, size.gap, size.more);
+        {lines.map(({ tier, cards, fit }) => {
           return (
             <li key={tier.id} className="tier-preview__tier">
               <span
@@ -185,6 +202,8 @@ export function TierPreview({ rows, board, dashed, mini = false }: TierPreviewPr
       {more > 0 && !mini && (
         <p className="tier-preview__rest">{plural(strings.card.moreTiers, more)}</p>
       )}
+      {left > 0 && <p className="tier-preview__note">{plural(strings.play.stayInPool, left)}</p>}
+      {unsure !== undefined && dashes && <p className="tier-preview__note">{unsure}</p>}
     </>
   );
 }

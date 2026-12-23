@@ -257,10 +257,10 @@ test("a guest can reset Mine and reopen it without altering the author's ranking
   }, list);
   await page.goto("/l/" + list.id);
   // A version begun here opens as one's own; Start from scratch asks nothing.
-  const mine = page.locator(".list-head__version");
+  const mine = page.getByRole("tablist");
   await expect(mine).toBeVisible();
   await page.getByLabel("More about this list").click();
-  await page.getByRole("button", { name: "Start from scratch" }).click();
+  await page.locator(".menu__list").getByRole("button", { name: "Start from scratch" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await saveVisit(page);
   await page.reload();
@@ -272,7 +272,7 @@ test("a guest can reset Mine and reopen it without altering the author's ranking
     "The Witch",
     "Ex Machina",
   ]);
-  await page.locator(".list-head__see").click();
+  await page.getByRole("tab", { name: "Author’s ranking" }).click();
   await expect(page.locator(".tier .tile").first()).toHaveAttribute("aria-label", "Ex Machina");
 });
 

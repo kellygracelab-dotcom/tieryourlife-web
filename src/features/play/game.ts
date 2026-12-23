@@ -46,8 +46,8 @@ export interface Game {
   refineFixed?: { from: number; pairs: Pair[] };
   chosen: Chosen;
   /**
-   * The tiers the result goes into, by id from the top; absent for the whole
-   * board. A duel game's come from another device; Quick sort's always there.
+   * The tiers the result goes into, by id from the top ("Place into"); absent
+   * for the whole board. Quick sort's are always there.
    */
   into?: readonly string[];
   /** With `into` only: one group more is cut below its tiers, and goes to the pool. */
@@ -62,6 +62,8 @@ export function newGame(
   now: number,
   /** Smart only: the tiers it sorts into, fixed now; at most the cards there are. */
   tiers = 1,
+  /** Where the result goes, when it is not the whole board. */
+  { into, leaveRest }: Pick<Game, "into" | "leaveRest"> = {},
 ): Game {
   const count = ids.length;
   return {
@@ -76,6 +78,7 @@ export function newGame(
     history: [],
     startedAt: now,
     chosen,
+    ...(into === undefined ? {} : { into: [...into], ...(leaveRest ? { leaveRest } : {}) }),
   };
 }
 
@@ -253,12 +256,24 @@ export function dashedIds(game: Game): Set<string> {
   return new Set(game.ids.filter((_, card) => (played[card] ?? 0) < SOLID_DUELS));
 }
 
+/**
+ * How many of `ids` have played and not made the tiers the game goes into, so
+ * they stay in Cards left. Only a game that leaves the rest has any.
+ */
+export const leftOut = (
+  game: Game,
+  ids: readonly string[],
+  rows: readonly (readonly string[])[],
+): number => (game.leaveRest === true ? ids.length - rows.flat().length : 0);
+
 /** Where a game stopped part way leaves the cards it has met. */
 export interface SoFar {
   /** The cards with a real duel behind them, in the game's order; Quick sort's, those given a tier. */
   ids: string[];
   /** Those cards alone, a row per tier of the board. */
   rows: string[][];
+  /** How many of them stay in Cards left; a card not met yet is not counted (Designer, 23.12). */
+  left: number;
 }
 
 /**
@@ -270,12 +285,14 @@ export interface SoFar {
 export function soFar(game: Game, board: PlayBoard): SoFar {
   if (game.spec.kind === "quick") {
     const rows = resultOf(game, board);
-    return { ids: rows.flat(), rows };
+    // A skipped card stays where it stands, in its tier or in Cards left: none is counted out.
+    return { ids: rows.flat(), rows, left: 0 };
   }
   const played = duelsPlayed(game.spec.count, game.history);
   const ids = game.ids.filter((_, card) => (played[card] ?? 0) > 0);
   const met = new Set(ids);
-  return { ids, rows: resultOf(game, board).map((row) => row.filter((id) => met.has(id))) };
+  const rows = resultOf(game, board).map((row) => row.filter((id) => met.has(id)));
+  return { ids, rows, left: leftOut(game, ids, rows) };
 }
 
 /**

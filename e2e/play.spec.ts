@@ -150,7 +150,7 @@ test.describe("Play on a phone", () => {
     await ready.getByRole("button", { name: "See my list" }).tap();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Your result" })).toHaveCount(0);
-    await expect(page.locator(".list-head__version")).toBeVisible();
+    await expect(page.getByRole("tablist")).toBeVisible();
     await expect(page.getByText("3 of 3 placed")).toBeVisible();
   });
 });
