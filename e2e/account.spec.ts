@@ -135,6 +135,95 @@ test("publishes a board, sends it again and takes it down, and says when a try f
   expect(account.published.size).toBe(0);
 });
 
+/** A list kept with the account by another device, as the proxy hands it out. */
+const FROM_THE_PHONE = {
+  uid: "phone1",
+  revision: 1,
+  title: "Films from my phone",
+  deleted: false,
+  body: {
+    title: "Films from my phone",
+    displayMode: "WRAP",
+    category: null,
+    coverImageUrl: null,
+    coverImageUrls: [],
+    authorName: null,
+    publishedId: null,
+    topicId: null,
+    deletedAt: null,
+    tiers: ["S", "A", "Unranked"].map((label, position) => ({
+      uid: `t${position}`,
+      position,
+      label,
+      caption: null,
+      colorLight: "#B03A32",
+      colorDark: "#F1948C",
+      isPool: label === "Unranked",
+    })),
+    items: ["Heat", "Alien"].map((title, position) => ({
+      uid: `i${position}`,
+      pictureId: null,
+      tierUid: "t0",
+      position,
+      title,
+      imageUrl: null,
+      pictureFocus: null,
+      source: "MANUAL",
+      deletedAt: null,
+    })),
+  },
+};
+
+// It said "List not found" of the account's own list for as long as the
+// account took to answer: seconds on a phone (CI, 23.12).
+for (const kept of [true, false]) {
+  test(`opens the address of a list this browser does not hold: ${
+    kept ? "on its way, then the list" : "on its way, then not found"
+  }`, async ({ page }) => {
+    const answer = gate();
+    await signIn(page, {
+      boards: new Map(kept ? [[FROM_THE_PHONE.uid, FROM_THE_PHONE]] : []),
+    });
+    await page.route(
+      (url) => url.pathname.endsWith("/boards"),
+      async (route) => {
+        if (route.request().resourceType() === "document") return route.fallback();
+        await answer.promise;
+        return route.fallback();
+      },
+    );
+    // Every heading the page wears on the way, however short.
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, { headingsSeen: seen });
+      new MutationObserver(() => {
+        const heading = document.querySelector("h1")?.textContent ?? null;
+        if (heading !== null && seen.at(-1) !== heading) seen.push(heading);
+      }).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    const headings = () =>
+      page.evaluate(() => (window as unknown as { headingsSeen: string[] }).headingsSeen);
+
+    const asked = page.waitForRequest((request) =>
+      new URL(request.url()).pathname.endsWith("/boards"),
+    );
+    await page.goto(`/b/${FROM_THE_PHONE.uid}`);
+    await asked;
+    const opening = page.getByText("Opening the list…");
+    await expect(opening).toBeAttached();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+    answer.resolve();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      kept ? FROM_THE_PHONE.title : "List not found.",
+    );
+    await expect(opening).toHaveCount(0);
+    if (kept) {
+      await expect(page.getByRole("button", { name: "Heat", exact: true })).toBeVisible();
+      expect(await headings()).not.toContain("List not found.");
+    }
+  });
+}
+
 test("asks an untitled list's name with the hint right under the field (QA 34)", async ({
   page,
   hasTouch,

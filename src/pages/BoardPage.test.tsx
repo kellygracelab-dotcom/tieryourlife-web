@@ -28,6 +28,8 @@ import { boardsRepository, type BoardsRepository } from "../features/boards/repo
 import type { PublishingDeps } from "../features/boards/BoardSettings";
 import type { Share } from "../features/ranking/share";
 import type { FindPictures } from "../features/editor/usePictures";
+import { BoardSyncContext, type BoardSyncControls } from "../features/boards/boardSync";
+import { SIGNED_IN_KEY } from "../lib/signedInHint";
 import { TIER_PRESETS } from "../features/editor/model";
 import { TIER_HOLD_MS } from "../features/tierboard/useTierMove";
 import { SessionContext, type Session } from "../app/session";
@@ -56,7 +58,7 @@ import {
 } from "../features/moderation/useModerator";
 import { loadPlayScreens } from "../features/play/usePlay";
 import { usage } from "../lib/usage";
-import { BoardPage } from "./BoardPage";
+import { BOARD_WAIT_MS, BoardPage } from "./BoardPage";
 
 vi.mock("../lib/api", async () => (await import("../test/apiMock")).apiStubs());
 vi.mock("../lib/pictures", async (original) => ({
@@ -619,6 +621,156 @@ describe("BoardPage", () => {
     // Back above the head on a wide window, an arrow in it on a phone: both to Your lists.
     for (const back of screen.getAllByRole("link", { name: "Your lists" }))
       expect(back).toHaveAttribute("href", "/b");
+  });
+
+  it("writes nothing for being opened, though its places count on through its tiers", () => {
+    const repository = boardsRepository(memoryStore());
+    const board = filmBoard();
+    // As a phone may keep them: 0, 1, 2 over the whole board, not from nought in each tier.
+    repository.save({
+      ...board,
+      items: board.items.map((item, at) => ({ ...item, position: at + 5 })),
+    });
+    const kept = repository.get("films");
+    const save = vi.spyOn(repository, "save");
+    open(repository, "/b/films");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Films");
+    expect(save).not.toHaveBeenCalled();
+    expect(repository.get("films")).toBe(kept);
+  });
+});
+
+// A list of one's own on a device that does not hold it yet read "List not
+// found" for as long as the account's boards took to come (CI, 23.12).
+describe("BoardPage: a board that may still come", () => {
+  const guest: Session["account"] = { kind: "guest", uid: "g1" };
+  const controls = (over: Partial<BoardSyncControls> = {}): BoardSyncControls => ({
+    signedIn: true,
+    backUp: true,
+    setBackUp: () => Promise.resolve(),
+    status: "syncing",
+    settled: false,
+    lastSyncedAt: null,
+    refusals: [],
+    syncNow: () => Promise.resolve(),
+    ...over,
+  });
+  /** The page at an address of no board here; the setter changes who is here and how the sync goes. */
+  const openMissing = (
+    account: Session["account"],
+    sync: BoardSyncControls | null,
+    path = "/b/films",
+  ) => {
+    const repository = boardsRepository(memoryStore());
+    let set: (next: { account: Session["account"]; sync: BoardSyncControls | null }) => void;
+    function Held({ page }: { page: ReactElement }) {
+      const [held, setHeld] = useState({ account, sync });
+      useEffect(() => {
+        set = setHeld;
+      }, []);
+      const session: Session = {
+        account: held.account,
+        signIn: () => Promise.resolve({ kind: "cancelled" }),
+        signOut: () => Promise.resolve(),
+        refresh: () => undefined,
+      };
+      const inside = <SessionContext.Provider value={session}>{page}</SessionContext.Provider>;
+      return held.sync === null ? (
+        inside
+      ) : (
+        <BoardSyncContext.Provider value={held.sync}>{inside}</BoardSyncContext.Provider>
+      );
+    }
+    open(repository, path, { session: (page) => <Held page={page} /> });
+    return {
+      repository,
+      become: (next: Session["account"], how: BoardSyncControls | null) =>
+        act(() => set({ account: next, sync: how })),
+    };
+  };
+  const opening = () => screen.queryByText("Opening the list…");
+  const notFound = () => screen.queryByRole("heading", { name: "List not found." });
+
+  it("is on its way while the session is being read, on a device somebody was signed in on", () => {
+    window.localStorage.setItem(SIGNED_IN_KEY, "1");
+    const { become } = openMissing(null, null);
+    expect(opening()).toBeInTheDocument();
+    expect(notFound()).toBeNull();
+    // Nobody after all: signed out elsewhere, and no such board.
+    become(guest, null);
+    expect(opening()).toBeNull();
+    expect(notFound()).toBeInTheDocument();
+  });
+
+  it("promises no list to a guest with a wrong link: the page opens, then says so", () => {
+    const { become } = openMissing(null, null);
+    expect(opening()).toBeNull();
+    expect(notFound()).toBeNull();
+    expect(screen.getByText("Opening the page…")).toBeInTheDocument();
+    become(guest, null);
+    expect(opening()).toBeNull();
+    expect(notFound()).toBeInTheDocument();
+  });
+
+  it("is on its way until the first run of the visit ends, and opens as soon as it is here", () => {
+    const { repository, become } = openMissing(member, controls({ status: "idle" }));
+    expect(opening()).toBeInTheDocument();
+    become(member, controls());
+    expect(opening()).toBeInTheDocument();
+    expect(notFound()).toBeNull();
+    act(() => repository.save(filmBoard()));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Films");
+    expect(opening()).toBeNull();
+  });
+
+  it.each([
+    ["the account answered without it", { status: "idle", settled: true }],
+    ["the run failed", { status: "stuck", settled: true }],
+    ["the back-up is off", { status: "idle", backUp: false }],
+  ] as const)("is not found once %s", (_, how) => {
+    const { become } = openMissing(member, controls());
+    expect(opening()).toBeInTheDocument();
+    become(member, controls(how));
+    expect(opening()).toBeNull();
+    expect(notFound()).toBeInTheDocument();
+  });
+
+  it("stays as it was told through the runs that follow the first", () => {
+    openMissing(member, controls({ status: "syncing", settled: true }));
+    expect(opening()).toBeNull();
+    expect(notFound()).toBeInTheDocument();
+  });
+
+  it("is not found while the browser is offline, and on its way again once it is back", () => {
+    let online = false;
+    const spy = vi.spyOn(window.navigator, "onLine", "get").mockImplementation(() => online);
+    onTestFinished(() => spy.mockRestore());
+    openMissing(member, controls());
+    expect(notFound()).toBeInTheDocument();
+    online = true;
+    act(() => void window.dispatchEvent(new Event("online")));
+    expect(opening()).toBeInTheDocument();
+    online = false;
+    act(() => void window.dispatchEvent(new Event("offline")));
+    expect(notFound()).toBeInTheDocument();
+  });
+
+  it("does not wait for ever, and still opens a board that comes later", () => {
+    vi.useFakeTimers();
+    const { repository } = openMissing(member, controls());
+    act(() => void vi.advanceTimersByTime(BOARD_WAIT_MS - 1));
+    expect(opening()).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(opening()).toBeNull();
+    expect(notFound()).toBeInTheDocument();
+    act(() => repository.save(filmBoard()));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Films");
+  });
+
+  it("holds up no new board", () => {
+    openMissing(member, controls(), "/b/fresh?new=100");
+    expect(opening()).toBeNull();
+    expect(screen.getByRole("list", { name: "S" })).toBeInTheDocument();
   });
 });
 
