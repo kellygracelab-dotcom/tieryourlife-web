@@ -1631,7 +1631,7 @@ describe("ListPage, Play", () => {
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
     await playToTheEnd();
     // No result screen, no Put in Mine, no Refine: the ordinary board of the list.
     expect(screen.queryByRole("heading", { name: "Your result" })).toBeNull();
@@ -1655,7 +1655,7 @@ describe("ListPage, Play", () => {
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
     await playToTheEnd();
     const after = rowsNow();
     // A move by hand after the game.
@@ -1684,7 +1684,7 @@ describe("ListPage, Play", () => {
     ).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
     // The end window says it first; the offer under it waits until it closes (artboard 35).
     const ready = await playToTheWindow();
     expect(
@@ -1710,7 +1710,7 @@ describe("ListPage, Play", () => {
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
     await playToTheEnd();
     expect(
       screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
@@ -1737,7 +1737,7 @@ describe("ListPage, Play", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start (over: |.+ · )/ }));
     await userEvent.keyboard("{ArrowLeft}");
     await screen.findByRole("heading", { name: "Last duel" });
     await act(() => router.navigate(-1));

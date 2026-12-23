@@ -103,8 +103,10 @@ async function answer(page: Page, order: string) {
 }
 
 async function toTheEnd(page: Page, order: string): Promise<number> {
+  // After the last duel the heading stands empty for a moment before it goes.
+  const asks = async () => (await heading(page).allTextContents()).join() !== "";
   let n = 0;
-  for (; (await heading(page).count()) > 0; n++) await answer(page, order);
+  for (; await asks(); n++) await answer(page, order);
   await expect(ready(page)).toBeVisible();
   return n;
 }
