@@ -44,12 +44,21 @@ async function openBoard(page: Page, fixture = board) {
 const play = (page: Page) => page.getByRole("button", { name: "Play", exact: true });
 const persisted = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), key);
 
-for (const mode of ["Smart", "Losers stay", "King of the hill", "Bracket"]) {
-  test(mode + " keeps all 91 cards and the same next duel after reloading", async ({ page }) => {
-    await openBoard(page);
+// From 50 cards Quick sort stands in Bracket's place.
+for (const { mode, cards } of [
+  { mode: "Smart", cards: 91 },
+  { mode: "Losers stay", cards: 91 },
+  { mode: "King of the hill", cards: 91 },
+  { mode: "Bracket", cards: 49 },
+]) {
+  test(`${mode} keeps all ${cards} cards and the same next duel after reloading`, async ({
+    page,
+  }) => {
+    await openBoard(page, { ...board, items: board.items.slice(0, cards) });
     await play(page).click();
-    await expect(page.locator(".play-cards")).toContainText("All 91 cards");
-    await page.locator("label.play-tile").filter({ hasText: mode }).click();
+    await expect(page.locator(".play-cards")).toContainText(`All ${cards} cards`);
+    const named = page.locator(".play-tile__name").getByText(mode, { exact: true });
+    await page.locator("label.play-tile").filter({ has: named }).click();
     await page.getByRole("button", { name: /^Start/ }).click();
     const picks = page.getByRole("button", { name: /^Pick / });
     await picks.first().click();
@@ -57,8 +66,8 @@ for (const mode of ["Smart", "Losers stay", "King of the hill", "Bracket"]) {
     await expect(page.getByRole("heading", { name: /Duel 2/ })).toBeVisible();
     const next = await picks.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
     const saved = (await persisted(page)).play;
-    expect(saved.ids).toHaveLength(91);
-    expect(new Set(saved.ids).size).toBe(91);
+    expect(saved.ids).toHaveLength(cards);
+    expect(new Set(saved.ids).size).toBe(cards);
     // Smart carries the tiers it sorts into, the board's two ranked ones; the others none.
     expect(saved.tiers).toBe(mode === "Smart" ? 2 : undefined);
     await page.reload();
