@@ -1179,7 +1179,7 @@ describe("syncBoards", () => {
   it("sends the kinds of 23.12.2026 back unchanged with an edit", async () => {
     for (const kind of ["quick", "place", "edges"]) {
       const { repository, account, run } = setUp();
-      // Quick sort is played here since: this one does not hold together, and is as foreign as the rest.
+      // They are played here since: these do not hold together, and stay as foreign as they were.
       const play = { kind, count: 2, sorted: [0], groups: [1, 1], into: ["s", "a"], tiers: 2 };
       account.holds({ ...films(), play } as unknown as Board);
       await run();
@@ -1388,6 +1388,121 @@ describe("syncBoards", () => {
       expect(site.account.keeps).toHaveLength(1);
       expect(site.repository.get("films")?.title).toBe("Edited there");
       expect([site, other].map((one) => one.repository.all().length)).toEqual([1, 1]);
+    });
+  });
+
+  describe("a game over a placed board under a tab from before it, in the same browser", () => {
+    const wire = {
+      place: {
+        ...{ kind: "place" as const, count: 4, seed: 7, refine: false, ids: ["a", "b", "c", "d"] },
+        ...{ history: [], round: 0, startedAt: 300, tiers: 2, into: ["s", "a"] },
+      },
+      edges: {
+        ...{ kind: "edges" as const, count: 4, seed: 7, refine: false, ids: ["a", "b", "c", "d"] },
+        ...{ history: [], round: 0, startedAt: 300, tiers: 2, groups: [2, 2], into: ["s", "a"] },
+      },
+    };
+    type Answers = [number, number, number][];
+    const first: Answers = [[0, 2, 0]];
+    const second: Answers = [...first, [1, 2, 2]];
+
+    for (const kind of ["place", "edges"] as const) {
+      const game = (history: Answers) => ({ ...wire[kind], history });
+      const tabs = () => {
+        const site = setUp();
+        // Such a tab (ced3888) keeps the game whole beside the board's own, and writes it back so.
+        const whole = (board: Board): Board =>
+          board.play === null ? board : { ...board, play: null, otherPlay: { ...board.play } };
+        const older = {
+          ...site.repository,
+          all: () => site.repository.all().map(whole),
+          get: (uid: string) => {
+            const board = site.repository.get(uid);
+            return board === null ? null : whole(board);
+          },
+        };
+        let revision = 1;
+        return {
+          ...site,
+          tab: () => site.run(),
+          olderTab: () => site.run({ repository: older }),
+          phone: async (history: Answers, over: Partial<Board> = {}) => {
+            const board = { ...films(), ...over, play: game(history) } as Board;
+            revision = Math.max(revision, site.account.kept.get("films")?.revision ?? 0) + 1;
+            site.account.holds(board, revision, "Pixel 7", await fingerprintOf(board));
+          },
+          /** Answered here, as the board's page writes it. */
+          answer: (history: Answers) => {
+            const play = game(history);
+            site.repository.save({
+              ...site.repository.get("films")!,
+              play,
+              playSavedAt: { at: 900, play: stampOf(play) },
+            });
+          },
+        };
+      };
+
+      it(`${kind}: sends nothing of what the phone answered, whichever tab reads it first`, async () => {
+        for (const order of [
+          ["tab", "olderTab"],
+          ["olderTab", "tab"],
+        ] as const) {
+          const site = tabs();
+          for (const history of [[], first, second]) {
+            await site.phone(history);
+            for (let round = 0; round < 3; round++) for (const who of order) await site[who]();
+            expect(site.repository.get("films")?.play).toEqual(game(history));
+          }
+          expect(site.account.keeps).toEqual([]);
+          expect(site.repository.all()).toHaveLength(1);
+        }
+      });
+
+      it(`${kind}: sends an answer or an edit once, from whichever tab runs, and its end`, async () => {
+        for (const who of ["tab", "olderTab"] as const) {
+          const site = tabs();
+          await site.phone(first);
+          await site.tab();
+          await site.olderTab();
+          const settle = async () => {
+            await site[who]();
+            for (let round = 0; round < 3; round++) {
+              await site.olderTab();
+              await site.tab();
+            }
+          };
+          site.answer(second);
+          await settle();
+          expect(site.account.keeps.map((one) => one.request.play)).toEqual([game(second)]);
+          expect(site.account.keeps[0]?.request.fingerprint).toBe(
+            await fingerprintOf(site.repository.get("films")!),
+          );
+          site.repository.save(rename(site.repository.get("films")!, "Edited", 1001));
+          await settle();
+          expect(site.account.keeps).toHaveLength(2);
+          expect(site.account.keeps[1]?.request.play).toEqual(game(second));
+          const { playSavedAt: _note, ...ended } = site.repository.get("films")!;
+          site.repository.save({ ...ended, play: null });
+          await settle();
+          expect(site.account.keeps).toHaveLength(3);
+          expect(site.account.keeps[2]?.request.play).toBeNull();
+          expect(site.repository.all()).toHaveLength(1);
+        }
+      });
+    }
+
+    it("sends nothing more to an account that keeps no such game, nor drops it here", async () => {
+      const site = setUp();
+      const board = { ...films(), play: { ...wire.edges, history: first } } as Board;
+      site.repository.save(board);
+      const { keep } = site.account.api;
+      // As the server from before #272: the board is kept, the game it does not know is not.
+      site.account.api.keep = (uid, request) => keep(uid, { ...request, play: null });
+      for (let round = 0; round < 4; round++) await site.run();
+      expect(site.account.keeps).toHaveLength(1);
+      expect(site.repository.get("films")?.play).toEqual(board.play);
+      expect(site.repository.all()).toHaveLength(1);
     });
   });
 

@@ -399,6 +399,9 @@ test.describe("in Arabic", () => {
         sheet(page).locator(part).boundingBox(),
       ),
     );
-    expect(Math.abs(label!.x + label!.width - (row!.x + row!.width))).toBeLessThanOrEqual(5);
+    // The words come first from the right: beside the letters in the wide window, above them otherwise.
+    if (page.viewportSize()!.width >= 600)
+      expect(label!.x).toBeGreaterThanOrEqual(row!.x + row!.width);
+    else expect(Math.abs(label!.x + label!.width - (row!.x + row!.width))).toBeLessThanOrEqual(5);
   });
 });

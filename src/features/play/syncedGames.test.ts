@@ -44,6 +44,19 @@ const example: SyncedPlay = playOf({
 })!;
 
 describe("a game kept in the board", () => {
+  it("reads the games over a placed board and writes them back key for key", () => {
+    const base = { count: 4, seed: 7, refine: false, ids: ["a", "b", "c", "d"] };
+    const rest = { history: [[0, 2, 2]], round: 0, startedAt: 9, tiers: 2 };
+    for (const wire of [
+      { kind: "place", ...base, ...rest, into: ["s", "b"] },
+      { kind: "edges", ...base, ...rest, groups: [1, 3], into: ["s", "b"] },
+    ]) {
+      const game = fromSynced(playOf(wire)!, "pool");
+      expect(game).toMatchObject({ into: ["s", "b"], chosen: { kind: "all" } });
+      expect(JSON.stringify(toSynced(game, "pool", 10))).toBe(JSON.stringify(wire));
+    }
+  });
+
   it("reads the app's shared example and writes it back the same, its round worked out afresh", () => {
     const game = fromSynced(example, "pool");
     // One row comes back as the game's own cards: the synced form cannot say they were picked.

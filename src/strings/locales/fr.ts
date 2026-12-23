@@ -1974,6 +1974,39 @@ const fr: Translation = {
       many: "{n} cartes réparties dans les rangs",
       other: "{n} cartes réparties dans les rangs",
     },
+    boardPlaced: {
+      one: "{n} carte est placée.",
+      many: "{n} cartes sont placées.",
+      other: "{n} cartes sont placées.",
+    },
+    newWaiting: {
+      one: "{n} nouvelle attend dans la pioche.",
+      many: "{n} nouvelles attendent dans la pioche.",
+      other: "{n} nouvelles attendent dans la pioche.",
+    },
+    placeNew: {
+      one: "Placer {n} nouvelle carte",
+      many: "Placer les {n} nouvelles cartes",
+      other: "Placer les {n} nouvelles cartes",
+    },
+    placeNewLine: {
+      one: "Jusqu’à {n} duel · chaque nouvelle carte trouve sa place, les autres ne bougent pas",
+      many: "Jusqu’à {n} duels · chaque nouvelle carte trouve sa place, les autres ne bougent pas",
+      other: "Jusqu’à {n} duels · chaque nouvelle carte trouve sa place, les autres ne bougent pas",
+    },
+    checkEdges: "Vérifier les limites des rangs",
+    checkEdgesLine: {
+      one: "Jusqu’à {n} duel · une carte ne bouge que si elle perd à chaque fois",
+      many: "Jusqu’à {n} duels · une carte ne bouge que si elle perd à chaque fois",
+      other: "Jusqu’à {n} duels · une carte ne bouge que si elle perd à chaque fois",
+    },
+    startMinutes: "Commencer · {time}",
+    readyEdgesMoved: {
+      one: "{n} carte est descendue d’un rang",
+      many: "{n} cartes sont descendues d’un rang",
+      other: "{n} cartes sont descendues d’un rang",
+    },
+    readyEdgesHeld: "Toutes les cartes ont gardé leur rang",
   },
   boards: {
     onlyHere: "Uniquement dans ce navigateur",

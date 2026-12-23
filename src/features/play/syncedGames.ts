@@ -4,6 +4,7 @@ import type { Chosen } from "./chosen";
 import { mainGame, refinePairs, type GameSpec, type Outcome } from "./engine";
 import type { Game } from "./game";
 import { EXPIRES_AFTER } from "./lasting";
+import { isPlacedKind } from "./placedSound";
 import type { SavedGames } from "./savedGames";
 
 /**
@@ -21,19 +22,23 @@ export function toSynced(game: Game, poolId: string | null, now: number): Synced
   const chosen = game.chosen.kind === "sample" ? game.chosen.source : game.chosen;
   const scope = scopeOf(chosen, poolId);
   const keepTier = chosen.kind !== "all" && chosen.keepTier && scope?.length === 1;
-  const quick = game.spec.kind === "quick";
+  const { spec } = game;
+  const quick = spec.kind === "quick";
   return {
     kind: game.spec.kind,
     count: game.spec.count,
     seed: game.spec.seed,
-    // False for Quick sort, which never had close calls.
+    // False for the kinds of 23.12, which never had close calls.
     refine: game.refineFixed !== undefined,
     ids: [...game.ids],
     history: game.history.map(([first, second, winner]) => [first, second, winner]),
     ...(quick ? { sorted: [...(game.sorted ?? [])] } : {}),
     round: roundOf(game),
     startedAt: Math.min(game.startedAt, now),
-    ...(quick || game.spec.kind === "smart" ? { tiers: game.spec.tiers ?? 1 } : {}),
+    ...(quick || spec.kind === "smart" || isPlacedKind(spec.kind)
+      ? { tiers: spec.tiers ?? 1 }
+      : {}),
+    ...(spec.kind === "edges" ? { groups: [...spec.groups] } : {}),
     ...(scope === null ? {} : { scope }),
     ...(keepTier ? { keepTier: true as const } : {}),
     // Never both: the account refuses such a game.
@@ -55,6 +60,21 @@ export function fromSynced(play: SyncedPlay, poolId: string | null): Game {
       ids: [...play.ids],
       history: play.history.map(([first, second, winner]) => [first, second, winner]),
       sorted: [...(play.sorted ?? [])],
+      startedAt: play.startedAt,
+      chosen: chosenOfScope(play, poolId),
+      ...targetOf(play),
+    };
+  }
+  if (isPlacedKind(kind)) {
+    const { count, seed } = play;
+    const tiers = play.into?.length ?? 0;
+    return {
+      spec:
+        kind === "place"
+          ? { kind, count, seed, tiers }
+          : { kind, count, seed, tiers, groups: [...(play.groups ?? [])] },
+      ids: [...play.ids],
+      history: play.history.map(([first, second, winner]) => [first, second, winner]),
       startedAt: play.startedAt,
       chosen: chosenOfScope(play, poolId),
       ...targetOf(play),
@@ -143,8 +163,8 @@ export interface GameSavedHere {
 
 /**
  * Tells one game, at one answer, from any other: what this device wrote, or
- * not. What is fixed at the start with the seed stays out (tiers, keepTier,
- * into, leaveRest), so a note made before the site knew them still holds.
+ * not. What is fixed at the start with the seed stays out (tiers, groups,
+ * keepTier, into, leaveRest), so a note made before the site knew them still holds.
  */
 export function stampOf(play: SyncedPlay): string {
   return hashOf(

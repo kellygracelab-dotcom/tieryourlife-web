@@ -18,7 +18,7 @@ import { CardFace } from "./CardFace";
 import { duelPictureUrl, SORT_CARDS, usePicturesAhead } from "./duelPictures";
 import { canUndo, gameProgress, undo, type Game } from "./game";
 import { typing, undoChord, undoKey } from "./keys";
-import { duelNow, gameName } from "./labels";
+import { duelNow, nameOf } from "./labels";
 import { SIDEWAYS, useMedia } from "./media";
 import { cardToSort, skipCard, sortedCounts, sortInto } from "./quickGame";
 import { useCardBox } from "./useCardBox";
@@ -240,7 +240,7 @@ export function SortLayer({
       className={sideways ? "duel duel--side duel--sort" : "duel duel--sort"}
       role="dialog"
       aria-modal="true"
-      aria-label={gameName(game.spec.kind)}
+      aria-label={nameOf(game)}
     >
       {!sideways && (
         <header className="duel__head">

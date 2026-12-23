@@ -377,8 +377,13 @@ describe("a saved game in the picker", () => {
     expect(onStartAgain).not.toHaveBeenCalled();
   });
 
-  it("has no new-game line without a saved game", () => {
+  it("has the cards chip by the title, or by the new-game line once there is one", () => {
+    const chip = () => screen.getByRole("button", { name: /Choose cards/ }).parentElement;
     show();
     expect(screen.queryByText("Or a new game")).not.toBeInTheDocument();
+    expect(chip()).toContainElement(screen.getByRole("heading", { name: "Play" }));
+    cleanup();
+    show({ saved: kept("hill") });
+    expect(chip()).toContainElement(screen.getByText("Or a new game"));
   });
 });

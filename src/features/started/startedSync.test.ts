@@ -187,6 +187,14 @@ describe("the account's Continue", () => {
     tiers: 2,
     into: ["0", "2"],
   };
+  const place = {
+    ...{ kind: "place", count: 3, seed: 4, refine: false, ids: ["3", "4", "5"] },
+    ...{ history: [[0, 1, 0]], round: 0, startedAt: NOW - 5, tiers: 2, into: ["0", "2"] },
+  };
+  const edges = {
+    ...{ kind: "edges", count: 3, seed: 4, refine: false, ids: ["3", "4", "5"] },
+    ...{ history: [], round: 0, startedAt: NOW - 5, tiers: 2, groups: [2, 1], into: ["0", "2"] },
+  };
   /** A card more placed here, later: the list goes up again. */
   function placeOne(site: KeyValueStore) {
     const draft = JSON.parse(site.read(draftKey("got", UID))!) as Draft;
@@ -241,8 +249,11 @@ describe("the account's Continue", () => {
     }
   });
 
-  it.each([
-    ["of a kind it does not know", { ...quick, kind: "place", groups: [1, 2] }, false],
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["of a kind it does not know", { ...quick, kind: "elo", groups: [1, 2] }, false],
+    ["over a placed list that does not hold together", { ...edges, groups: [1, 1] }, false],
+    ["of Place the new cards", place, true],
+    ["of Check the tier edges", edges, true],
     ["that does not hold together", { ...quick, sorted: [0, 2] }, false],
     ["of Quick sort", quick, true],
   ])("sends a game %s back as it came", async (_what, game, offered) => {
@@ -278,6 +289,28 @@ describe("the account's Continue", () => {
     expect(decodeOtherGame(text)?.other).toEqual(quick);
     expect(decodeGame(text)?.game).toMatchObject({ sorted: [0, -1], into: ["0", "2"] });
     expect((server.records.get("got") as StartedList).play).toEqual(quick);
+  });
+
+  it("sends an answer given here to a game over a placed list, in the account's own form", async () => {
+    for (const game of [place, edges]) {
+      const server = await phoneKept(game);
+      const site = memoryStore();
+      await run(site, server.api);
+      const read = decodeGame(gameAt(site)!)!;
+      const history = [...read.game.history, [0, 2, 2] as const];
+      site.write(
+        playKey(listGameBoardKey("got", UID)),
+        encodeGame({ ...read.game, history }, NOW + 10, read.snapshot!),
+      );
+      placeOne(site);
+      await run(site, server.api);
+      const kept = server.records.get("got") as StartedList;
+      expect(kept.play).toEqual({ ...game, history });
+      // And nothing more after it.
+      server.calls.length = 0;
+      await run(site, server.api);
+      expect(server.calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
+    }
   });
 
   it("discards everywhere, and Undo brings the list and its game back everywhere", async () => {

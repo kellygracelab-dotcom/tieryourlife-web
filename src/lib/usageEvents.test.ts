@@ -69,6 +69,8 @@ describe("usage events", () => {
     ["bracket", "bracket"],
     ["swiss", "losers"],
     ["quick", "quick"],
+    ["place", "place"],
+    ["edges", "edges"],
   ])("names the site's %s game %s, started and done", (game, mode) => {
     gameStarted(game);
     expect(count).toHaveBeenLastCalledWith(`game.${mode}.start`);

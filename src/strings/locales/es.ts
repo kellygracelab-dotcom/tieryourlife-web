@@ -1952,6 +1952,39 @@ const es: Translation = {
       many: "{n} tarjetas repartidas en niveles",
       other: "{n} tarjetas repartidas en niveles",
     },
+    boardPlaced: {
+      one: "{n} tarjeta está colocada.",
+      many: "{n} tarjetas están colocadas.",
+      other: "{n} tarjetas están colocadas.",
+    },
+    newWaiting: {
+      one: "{n} nueva espera en el mazo.",
+      many: "{n} nuevas esperan en el mazo.",
+      other: "{n} nuevas esperan en el mazo.",
+    },
+    placeNew: {
+      one: "Colocar {n} tarjeta nueva",
+      many: "Colocar las {n} tarjetas nuevas",
+      other: "Colocar las {n} tarjetas nuevas",
+    },
+    placeNewLine: {
+      one: "Hasta {n} duelo · cada tarjeta nueva encuentra su sitio; las demás no se mueven",
+      many: "Hasta {n} duelos · cada tarjeta nueva encuentra su sitio; las demás no se mueven",
+      other: "Hasta {n} duelos · cada tarjeta nueva encuentra su sitio; las demás no se mueven",
+    },
+    checkEdges: "Revisar los límites de los niveles",
+    checkEdgesLine: {
+      one: "Hasta {n} duelo · una tarjeta solo se mueve si pierde una y otra vez",
+      many: "Hasta {n} duelos · una tarjeta solo se mueve si pierde una y otra vez",
+      other: "Hasta {n} duelos · una tarjeta solo se mueve si pierde una y otra vez",
+    },
+    startMinutes: "Empezar · {time}",
+    readyEdgesMoved: {
+      one: "{n} tarjeta bajó un nivel",
+      many: "{n} tarjetas bajaron un nivel",
+      other: "{n} tarjetas bajaron un nivel",
+    },
+    readyEdgesHeld: "Todas las tarjetas mantuvieron su nivel",
   },
   boards: {
     onlyHere: "Solo en este navegador",

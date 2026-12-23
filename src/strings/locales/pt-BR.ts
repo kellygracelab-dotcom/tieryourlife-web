@@ -1942,6 +1942,39 @@ const ptBR: Translation = {
       many: "{n} cartões distribuídos em níveis",
       other: "{n} cartões distribuídos em níveis",
     },
+    boardPlaced: {
+      one: "{n} cartão está posicionado.",
+      many: "{n} cartões estão posicionados.",
+      other: "{n} cartões estão posicionados.",
+    },
+    newWaiting: {
+      one: "{n} novo espera no monte.",
+      many: "{n} novos esperam no monte.",
+      other: "{n} novos esperam no monte.",
+    },
+    placeNew: {
+      one: "Posicionar {n} cartão novo",
+      many: "Posicionar os {n} cartões novos",
+      other: "Posicionar os {n} cartões novos",
+    },
+    placeNewLine: {
+      one: "Até {n} duelo · cada cartão novo encontra seu lugar; os outros não se movem",
+      many: "Até {n} duelos · cada cartão novo encontra seu lugar; os outros não se movem",
+      other: "Até {n} duelos · cada cartão novo encontra seu lugar; os outros não se movem",
+    },
+    checkEdges: "Conferir os limites dos níveis",
+    checkEdgesLine: {
+      one: "Até {n} duelo · um cartão só se move se continuar perdendo",
+      many: "Até {n} duelos · um cartão só se move se continuar perdendo",
+      other: "Até {n} duelos · um cartão só se move se continuar perdendo",
+    },
+    startMinutes: "Começar · {time}",
+    readyEdgesMoved: {
+      one: "{n} cartão desceu um nível",
+      many: "{n} cartões desceram um nível",
+      other: "{n} cartões desceram um nível",
+    },
+    readyEdgesHeld: "Todos os cartões mantiveram seu nível",
   },
   boards: {
     onlyHere: "Só neste navegador",

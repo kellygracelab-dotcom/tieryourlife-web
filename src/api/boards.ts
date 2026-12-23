@@ -86,7 +86,7 @@ export interface KeptBoardEntry {
  * answers by card index, and which tiers the cards came from.
  */
 export interface SyncedPlay {
-  kind: "swiss" | "hill" | "bracket" | "smart" | "quick";
+  kind: "swiss" | "hill" | "bracket" | "smart" | "quick" | "place" | "edges";
   count: number;
   seed: number;
   refine: boolean;
@@ -104,10 +104,12 @@ export interface SyncedPlay {
   startedAt: number;
   /**
    * Smart, and always there: the tiers it sorts the cards into, 1 to count,
-   * fixed when it starts as the seed is (Proxy #154). Quick sort: as many as
-   * `into` names.
+   * fixed when it starts as the seed is (Proxy #154). Quick sort and the
+   * games over a placed board: as many as `into` names.
    */
   tiers?: number;
+  /** "edges" only, and always there (Proxy #272): how many of `ids` are each `into` tier's, from the top. */
+  groups?: number[];
   /** The tiers the cards came from, the pool's uid among them; absent for the whole board. */
   scope?: string[];
   /** Present, and true, only with exactly one tier in scope: the game only orders that tier. */
@@ -115,7 +117,8 @@ export interface SyncedPlay {
   /**
    * "Place into" (Proxy #272): the tiers the result goes into, by uid from
    * the top, never the pool; absent for all of them. Never with `keepTier`,
-   * always with Quick sort, 2 to 6 of them.
+   * always with Quick sort, 2 to 6 of them, and with "place" and "edges", 2
+   * or more.
    */
   into?: string[];
   /** Present, and true, only with `into`: one group more is cut below them, and stays in the pool. */

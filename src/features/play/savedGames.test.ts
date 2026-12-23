@@ -55,7 +55,7 @@ describe("a saved game's text", () => {
   });
 
   it("keeps a game of a kind it does not know whole, and offers none to play", () => {
-    const other = { kind: "place", groups: [1, 0], into: ["0", "2"], deep: { at: [1, null] } };
+    const other = { kind: "elo", groups: [1, 0], into: ["0", "2"], deep: { at: [1, null] } };
     const text = encodeOtherGame(other, 5, "7:3");
     expect(decodeOtherGame(text)).toEqual({ other, savedAt: 5, snapshot: "7:3" });
     expect(decodeGame(text)).toBeNull();
@@ -95,6 +95,41 @@ describe("a saved game's text", () => {
       { ids: ["3", "4"] },
     ]) {
       expect(read(wrong), JSON.stringify(wrong)).toBeNull();
+    }
+  });
+
+  it("reads the games over a placed board, its own and the ones an account sent for a list", () => {
+    const sent = {
+      place: {
+        ...{ kind: "place", count: 4, seed: 4, refine: false, ids: ["7", "8", "1", "3"] },
+        ...{ history: [[0, 2, 0]], round: 0, startedAt: 9, tiers: 2, into: ["0", "2"] },
+      },
+      edges: {
+        ...{ kind: "edges", count: 4, seed: 4, refine: false, ids: ["0", "1", "2", "3"] },
+        ...{ history: [], round: 0, startedAt: 9, tiers: 2, groups: [2, 2], into: ["0", "2"] },
+      },
+    };
+    for (const [kind, one] of Object.entries(sent)) {
+      const read = (over: object) => decodeGame(encodeOtherGame({ ...one, ...over }, 5, "7:3"));
+      const { game } = read({})!;
+      expect(game).toMatchObject({ ids: one.ids, into: ["0", "2"], chosen: { kind: "all" } });
+      expect(game.spec).toEqual({
+        ...{ kind, count: 4, seed: 4, tiers: 2 },
+        ...(kind === "edges" ? { groups: [2, 2] } : {}),
+      });
+      // Its own form, once it is answered here.
+      expect(decodeGame(encodeGame(game, 5))?.game).toEqual(game);
+      for (const wrong of [
+        { tiers: 3 },
+        { into: undefined },
+        { refine: true },
+        { leaveRest: true },
+        { keepTier: true, scope: ["1"] },
+        { count: 2, ids: ["7", "8"] },
+        ...(kind === "edges" ? [{ groups: undefined }, { groups: [1, 2] }] : []),
+      ]) {
+        expect(read(wrong), kind + JSON.stringify(wrong)).toBeNull();
+      }
     }
   });
 

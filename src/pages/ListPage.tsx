@@ -634,10 +634,14 @@ function OpenList({
       })),
     [drawing],
   );
+  // A version of one's own, changed on this visit or kept from before; until then the author's is shown.
+  const begun = useMemo(() => mineBegun(localStorageStore, list), [list]);
+  const placedByMe = trial.dirty || (view === "mine" && (savedCopy !== null || begun));
   const play = usePlay(listGameBoardKey(list.id, startedOwner()), playCards, playTiers, store, {
     title: list.title,
     visitOnly: true,
     theirs: true,
+    offersPlaced: placedByMe,
     games,
     notify: setNotice,
     share: () => {

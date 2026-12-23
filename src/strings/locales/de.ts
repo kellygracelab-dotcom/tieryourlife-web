@@ -1895,6 +1895,27 @@ const de: Translation = {
       one: "{n} Karte in Stufen einsortiert",
       other: "{n} Karten in Stufen einsortiert",
     },
+    boardPlaced: { one: "{n} Karte ist platziert.", other: "{n} Karten sind platziert." },
+    newWaiting: {
+      one: "{n} neue wartet auf dem Stapel.",
+      other: "{n} neue warten auf dem Stapel.",
+    },
+    placeNew: { one: "{n} neue Karte einordnen", other: "{n} neue Karten einordnen" },
+    placeNewLine: {
+      one: "Höchstens {n} Duell · jede neue Karte findet ihren Platz, die anderen bleiben",
+      other: "Höchstens {n} Duelle · jede neue Karte findet ihren Platz, die anderen bleiben",
+    },
+    checkEdges: "Stufengrenzen prüfen",
+    checkEdgesLine: {
+      one: "Höchstens {n} Duell · eine Karte rutscht nur ab, wenn sie immer wieder verliert",
+      other: "Höchstens {n} Duelle · eine Karte rutscht nur ab, wenn sie immer wieder verliert",
+    },
+    startMinutes: "Starten · {time}",
+    readyEdgesMoved: {
+      one: "{n} Karte ist eine Stufe tiefer gerutscht",
+      other: "{n} Karten sind eine Stufe tiefer gerutscht",
+    },
+    readyEdgesHeld: "Alle Karten haben ihre Stufe gehalten",
   },
   boards: {
     onlyHere: "Nur in diesem Browser",

@@ -12,7 +12,7 @@ import "./play.css";
 /** What a game put on the board, as the window says it. */
 export interface Ready {
   kind: PlayKind;
-  /** The cards the game placed: all of its own, or those it had met when it was stopped. */
+  /** The cards the game placed: all of its own, or those it had met when it was stopped; over a placed board, those it moved. */
   cards: number;
   /** Duels answered, skips not counted. */
   duels: number;
@@ -48,6 +48,13 @@ interface GameReadyProps {
 
 /** Knockouts of a kind: most cards meet one other, so their tiers are a sketch. */
 const ROUGH: readonly PlayKind[] = ["hill", "bracket"];
+
+/** Check the tier edges moves few cards or none, and says that: part way, with the duel it stopped at. */
+function edgesSummary({ cards, duels, of }: Ready): string {
+  const said =
+    cards === 0 ? strings.play.readyEdgesHeld : plural(strings.play.readyEdgesMoved, cards);
+  return of === null ? said : fill(strings.play.duelOfGame, { game: said, n: duels, total: of });
+}
 
 /**
  * The game's end (artboard 35, design brief of 22.12): the result in a few
@@ -108,7 +115,9 @@ export function GameReady({
         <h2 id={titleId} className="dialog__title">
           {strings.play.readyTitle}
         </h2>
-        <p className="game-ready__summary">{summary}</p>
+        <p className="game-ready__summary">
+          {ready.kind === "edges" ? edgesSummary(ready) : summary}
+        </p>
         {winner !== null && (
           <p className="game-ready__winner">
             {winner.imageUrl !== null && (

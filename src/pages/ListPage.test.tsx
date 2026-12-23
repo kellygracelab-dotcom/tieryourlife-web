@@ -1757,6 +1757,24 @@ describe("ListPage, Play", () => {
     localStorage.clear();
   });
 
+  it("offers the games over a placed board for one's own version alone, a kept one too", async () => {
+    const offer = () => screen.queryByRole("button", { name: /^Check the tier edges, start, / });
+    const openPlay = async () => {
+      mocks.loadList.mockResolvedValue(twoTiers);
+      openAs({ kind: "guest", uid: "g1" });
+      await screen.findByRole("heading", { level: 1 });
+      await userEvent.click(screen.getByRole("button", { name: "Play" }));
+    };
+    localStorage.clear();
+    await openPlay();
+    expect(offer()).toBeNull();
+    cleanup();
+    saveDraft(localStorageStore, scopeOf(twoTiers), [[1], [0]]);
+    await openPlay();
+    expect(offer()).toBeInTheDocument();
+    localStorage.clear();
+  });
+
   it("undoes the game without opening a sharing offer", async () => {
     localStorage.clear();
     saveDraft(localStorageStore, scopeOf(twoTiers), [[1], []]);
