@@ -1896,6 +1896,11 @@ const es: Translation = {
     paused: "En pausa",
     pausedProgress: "Duelo {n} de {total} · tus niveles hasta ahora",
     pausedDashed: "Las tarjetas con borde discontinuo aún están por decidir.",
+    stayInPool: {
+      one: "{n} tarjeta se queda en el mazo.",
+      many: "{n} tarjetas se quedan en el mazo.",
+      other: "{n} tarjetas se quedan en el mazo.",
+    },
     putOnMyList: "Poner en mi lista",
     keepPlaying: "Seguir jugando",
     continueLater: "Continuar más tarde",

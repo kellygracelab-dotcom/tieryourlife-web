@@ -349,8 +349,7 @@
 
 /*
  * Under the tiles and always in sight, above the buttons: what the game will
- * move, so Start is not pressed blind, and that it is kept (design brief of
- * 22.12).
+ * move, so Start is not pressed blind (design brief of 22.12).
  */
 .play-foot {
   display: flex;
@@ -399,6 +398,15 @@
   font: 400 13px/18px var(--font);
   color: var(--ink-dim);
   text-align: center;
+}
+
+/* Under the games, where it scrolls with them: the foot is for what has to be seen (Designer, 23.12). */
+.play-tiles + .play-kept {
+  margin-top: 10px;
+}
+
+.play-foot:empty {
+  display: none;
 }
 
 /* Paused's, under its buttons. */

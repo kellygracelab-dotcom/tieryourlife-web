@@ -1918,6 +1918,11 @@ const fr: Translation = {
     paused: "En pause",
     pausedProgress: "Duel {n} sur {total} · vos rangs pour l’instant",
     pausedDashed: "Les cartes en pointillés sont encore incertaines.",
+    stayInPool: {
+      one: "{n} carte reste dans la pioche.",
+      many: "{n} cartes restent dans la pioche.",
+      other: "{n} cartes restent dans la pioche.",
+    },
     putOnMyList: "Mettre dans ma liste",
     keepPlaying: "Continuer à jouer",
     continueLater: "Reprendre plus tard",

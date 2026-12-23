@@ -1886,6 +1886,11 @@ const ptBR: Translation = {
     paused: "Em pausa",
     pausedProgress: "Duelo {n} de {total} · seus níveis até agora",
     pausedDashed: "Os cartões tracejados ainda estão incertos.",
+    stayInPool: {
+      one: "{n} cartão fica no monte.",
+      many: "{n} cartões ficam no monte.",
+      other: "{n} cartões ficam no monte.",
+    },
     putOnMyList: "Colocar na minha lista",
     keepPlaying: "Continuar jogando",
     continueLater: "Continuar depois",

@@ -1851,6 +1851,10 @@ const de: Translation = {
     paused: "Pausiert",
     pausedProgress: "Duell {n} von {total} · deine Stufen bisher",
     pausedDashed: "Gestrichelte Karten sind noch unsicher.",
+    stayInPool: {
+      one: "{n} Karte bleibt auf dem Stapel.",
+      other: "{n} Karten bleiben auf dem Stapel.",
+    },
     putOnMyList: "In meine Liste übernehmen",
     keepPlaying: "Weiterspielen",
     continueLater: "Später weiterspielen",

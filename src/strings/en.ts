@@ -1807,6 +1807,7 @@ export const en = {
     paused: "Paused",
     pausedProgress: "Duel {n} of {total} · your tiers so far",
     pausedDashed: "Dashed cards are still unsure.",
+    stayInPool: { one: "{n} card stays in Cards left.", other: "{n} cards stay in Cards left." },
     putOnMyList: "Put on my list",
     keepPlaying: "Keep playing",
     continueLater: "Continue later",

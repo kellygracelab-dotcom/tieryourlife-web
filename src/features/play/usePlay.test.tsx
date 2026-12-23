@@ -826,7 +826,7 @@ describe("Play on a page", () => {
       expect(shownIn(screen.getByRole("dialog", { name: "Your ranking is ready" }))).toEqual(seen);
     });
 
-    it("leaves nothing out when asked not to, and leaves the rest of one tier only when asked", async () => {
+    it("leaves nothing out when asked not to, one tier or more", async () => {
       const store = memoryStore();
       render(<Page store={store} cards={TEN} tiers={FIVE} />);
       await userEvent.click(playButton());
@@ -848,7 +848,8 @@ describe("Play on a page", () => {
       await press("S");
       expect(chosenLetters()).toEqual(["S"]);
       expect(screen.queryByRole("button", { name: /^Start over/ })).toBeNull();
-      expect(screen.getByRole("switch")).not.toBeChecked();
+      expect(screen.getByRole("switch")).toBeChecked();
+      await userEvent.click(screen.getByRole("switch"));
       await start();
       await pickLeft(1);
       // One tier with nothing left out only orders: a place for every card.
@@ -862,6 +863,78 @@ describe("Play on a page", () => {
       await start();
       await pickLeft(1);
       expect(keptIn(store)).toMatchObject({ spec: { tiers: 2 }, into: ["s"], leaveRest: true });
+    });
+
+    it("leaves the rest by itself wherever the letters stop short, unless one tier is only ordered", async () => {
+      const store = memoryStore();
+      const tiers = [tier("s", ["c0", "c1", "c2"]), tier("a", ["c3"]), tier("b"), tier("c")];
+      render(<Page store={store} cards={TEN} tiers={tiers} />);
+      const warning = () => document.querySelector(".play-warning")?.textContent;
+      await userEvent.click(playButton());
+      await press("B");
+      expect(chosenLetters()).toEqual(["S", "A", "B"]);
+      expect(screen.getByRole("switch")).toBeChecked();
+      // Every card into S alone: the placed ones move, and those that don't make it are left.
+      await press("S");
+      expect(chosenLetters()).toEqual(["S"]);
+      expect(screen.getByRole("switch")).toBeChecked();
+      expect(warning()).toMatch(/^infoPlay will rearrange 10 cards into S\./);
+      // S's own cards in S: only their order, so nothing is left out.
+      await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+      await userEvent.click(screen.getByRole("checkbox", { name: /Everything/ }));
+      await userEvent.click(screen.getByRole("checkbox", { name: /^Tier S/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(chosenLetters()).toEqual(["S"]);
+      expect(screen.getByRole("switch")).not.toBeChecked();
+      // S's cards into S to B go elsewhere again.
+      await press("B");
+      expect(screen.getByRole("switch")).toBeChecked();
+      expect(warning()).toMatch(/^infoPlay will rearrange 3 cards into S, A and B\./);
+      // What the person set stays as the letters move.
+      await userEvent.click(screen.getByRole("switch"));
+      await press("A");
+      await press("S");
+      expect(screen.getByRole("switch")).not.toBeChecked();
+    });
+
+    it("says how many of its cards stay in Cards left: paused, at the end and on the saved game", async () => {
+      const store = memoryStore();
+      const onApply = vi.fn<PlayOptions["onApply"]>();
+      render(<Page store={store} cards={TEN} tiers={FIVE} onApply={onApply} />);
+      await userEvent.click(playButton());
+      await press("S");
+      await start();
+      // Some have played and not made S, others have not played: only the first are counted.
+      let left = 0;
+      for (let i = 0; i < 12 && left === 0; i++) {
+        await pickLeft(1);
+        await userEvent.keyboard("{Escape}");
+        const paused = screen.getByRole("dialog", { name: "Paused" });
+        const { ids, history } = keptIn(store)!;
+        const met = new Set(history.flatMap(([a, b]) => [ids[a!], ids[b!]]));
+        expect(met.size).toBeLessThan(10);
+        left = met.size - paused.querySelectorAll(".tier-preview__card").length;
+        const words = within(paused).queryByText(/in Cards left\.$/)?.textContent ?? null;
+        expect(words).toBe(
+          left === 0 ? null : `${left} card${left === 1 ? " stays" : "s stay"} in Cards left.`,
+        );
+        if (left === 0) await userEvent.click(screen.getByRole("button", { name: "Keep playing" }));
+      }
+      expect(left).toBeGreaterThan(0);
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+      await userEvent.click(playButton());
+      expect(document.querySelector(".play-saved__counts")).toHaveTextContent(
+        new RegExp(`^So far: .* · Cards left ${left}$`),
+      );
+
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      for (let i = 0; i < 40 && onApply.mock.calls.length === 0; i++) await pickLeft(1);
+      const ready = await screen.findByRole("dialog", { name: "Your ranking is ready" });
+      const [rows] = onApply.mock.lastCall!;
+      left = 10 - rows.flat().length;
+      expect(left).toBeGreaterThan(0);
+      const words = left === 1 ? "1 card stays" : `${left} cards stay`;
+      expect(within(ready).getByText(`${words} in Cards left.`)).toBeInTheDocument();
     });
 
     it("starts a ranged game over into the same tiers, with every answer to give again", async () => {

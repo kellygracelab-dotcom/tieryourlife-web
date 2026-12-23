@@ -98,8 +98,10 @@ async function toTheEnd(page: Page) {
   await expect(heading(page)).toBeVisible();
   for (let i = 0; i < 60 && (await answer(page)); i++);
   await expect(ready).toBeVisible();
+  const said = await ready.locator(".tier-preview__note").allTextContents();
   await ready.getByRole("button", { name: "See my list" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  return said.join(" ");
 }
 
 const namesIn = (page: Page, of: string) =>
@@ -129,8 +131,8 @@ test("S to B with the rest left: sent with the game, played into them, and one U
   await expect(sheet(page)).toContainText("Play will rearrange 8 cards into S, A and B.");
   await expect(rest(page)).toBeChecked();
   await start(page).click();
-  await answer(page);
-  await expect.poll(() => keptPlay(account)?.history, { timeout: 15_000 }).toHaveLength(1);
+  for (let i = 0; i < 6; i++) await answer(page);
+  await expect.poll(() => keptPlay(account)?.history, { timeout: 15_000 }).toHaveLength(6);
   expect(keptPlay(account)).toMatchObject({
     kind: "smart",
     count: 8,
@@ -141,22 +143,32 @@ test("S to B with the rest left: sent with the game, played into them, and one U
 
   // The window that opens again shows the game's own letters, and Start over keeps them.
   await page.getByRole("button", { name: "Quit" }).click();
+  // Of the cards that have played, those that miss B: the same number here and on the saved game.
+  const notes = await page
+    .getByRole("dialog", { name: "Paused" })
+    .locator(".tier-preview__note")
+    .allTextContents();
+  const left = /(\d+) cards? stays? in Cards left/.exec(notes.join(" "))?.[1];
   await page.getByRole("button", { name: "Continue later" }).click();
   await play(page).click();
+  await expect(sheet(page).locator(".play-saved__counts")).toHaveText(
+    left === undefined ? /^So far: (?!.*Cards left)/ : new RegExp(`· Cards left ${left}$`),
+  );
   expect(await chosen(page)).toEqual(["S", "A", "B"]);
   await expect(rest(page)).toBeChecked();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await toTheEnd(page);
+  const said = await toTheEnd(page);
   const after = await rows(page, 5);
   expect(after.slice(3, 5)).toEqual([[], []]);
   expect(after[5]!.length).toBeGreaterThan(0);
+  expect(said).toMatch(new RegExp(`${after[5]!.length} cards? stays? in Cards left`));
   expect(after.flat().sort()).toEqual(CARDS);
 
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
   await expect.poll(() => rows(page, 5)).toEqual(before);
 });
 
-test("one tier takes every card, and lets go of the rest only when asked", async ({ page }) => {
+test("one tier leaves the rest by itself, and takes every card when asked to", async ({ page }) => {
   const account = await signIn(page, { boards: boards() });
   await openBoard(page);
   await play(page).click();
@@ -164,8 +176,8 @@ test("one tier takes every card, and lets go of the rest only when asked", async
   await letter(page, "S").click();
   expect(await chosen(page)).toEqual(["S"]);
   await expect(sheet(page)).toContainText("Only S. Tap a letter to move the edge.");
-  await expect(rest(page)).not.toBeChecked();
-  await rest(page).check();
+  await expect(rest(page)).toBeChecked();
+  await expect(sheet(page)).toContainText("Play will rearrange 8 cards into S.");
   await rest(page).uncheck();
   await start(page).click();
   await answer(page);
@@ -219,9 +231,10 @@ test("the letters and the switch work from the keyboard, the focus where it was"
   await page.keyboard.press("Space");
   expect(await chosen(page)).toEqual(["C"]);
   await expect(letter(page, "C")).toBeFocused();
+  await expect(rest(page)).toBeChecked();
   await rest(page).focus();
   await page.keyboard.press("Space");
-  await expect(rest(page)).toBeChecked();
+  await expect(rest(page)).not.toBeChecked();
   await expect(rest(page)).toHaveAccessibleName("Cards that don’t make C stay in Cards left");
 });
 

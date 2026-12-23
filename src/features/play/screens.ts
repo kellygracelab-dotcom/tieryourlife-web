@@ -11,6 +11,7 @@ export {
   dashedIds,
   gameProgress,
   isOver,
+  leftOut,
   newGame,
   reconcile,
   resultOf,

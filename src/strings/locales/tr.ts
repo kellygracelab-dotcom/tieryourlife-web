@@ -1780,6 +1780,7 @@ const tr: Translation = {
     paused: "Duraklatıldı",
     pausedProgress: "Düello {n}/{total} · şimdilik seviyeleriniz",
     pausedDashed: "Kesik çizgili kartlar henüz kesin değil.",
+    stayInPool: { other: "{n} kart destede kalır." },
     putOnMyList: "Listeme uygula",
     keepPlaying: "Oynamaya devam et",
     continueLater: "Sonra devam et",

@@ -528,6 +528,7 @@ export function usePlay(
         duels: played.duels,
         of: null,
         rows: result,
+        left: rules.leftOut(finished, finished.ids, result),
         dashed: rules.dashedIds(finished),
         winner: rules.winnerOf(finished),
       },
@@ -551,7 +552,7 @@ export function usePlay(
       notify({ text: strings.play.changed });
       return;
     }
-    const { ids, rows } = rules.soFar(stopped, ground);
+    const { ids, rows, left } = rules.soFar(stopped, ground);
     const played = place(rules, stopped, ids, rows);
     setChosen(EVERYTHING);
     setByHand(false);
@@ -567,6 +568,7 @@ export function usePlay(
         duels: played.duels,
         of: rules.gameProgress(stopped).overall.total,
         rows,
+        left,
         dashed: new Set(ids.filter((id) => unsure.has(id))),
         winner: null,
       },
@@ -633,14 +635,15 @@ export function usePlay(
   const asked = !ordering && run !== null && run.to <= every.to ? run : null;
   const into = asked ?? byItself();
   const everyTier = sameRun(into, every);
-  // On by itself for several tiers that stop short of the lowest; one tier alone is ordered.
+  // One tier's own cards, going nowhere else.
+  const inside = home !== null && into.from === into.to && ground.tiers[into.from]?.id === home;
+  // On by itself wherever the run stops short of the lowest tier, unless it only orders one.
   // A saved game keeps its own word, the tiers under it gone since or not.
   const itsRest = asked === null && mine !== null ? mine.leaveRest === true : null;
   const canLeave = into.to < lowest || itsRest === true;
-  const leaveRest = canLeave && (leaving ?? itsRest ?? into.to > into.from);
+  const leaveRest = canLeave && (leaving ?? itsRest ?? !inside);
   // One tier's cards put in order inside it.
-  const keeps =
-    !leaveRest && home !== null && into.from === into.to && ground.tiers[into.from]?.id === home;
+  const keeps = inside && !leaveRest;
   // The same game over: the same cards into the same tiers.
   const restart =
     again !== null &&

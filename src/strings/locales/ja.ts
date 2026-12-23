@@ -1776,6 +1776,7 @@ const ja: Translation = {
     paused: "一時停止中",
     pausedProgress: "対戦 {n}/{total} · 現時点のティア",
     pausedDashed: "点線のカードはまだ確定していません。",
+    stayInPool: { other: "{n}枚のカードは山札に残ります。" },
     putOnMyList: "自分のリストに反映",
     keepPlaying: "プレイを続ける",
     continueLater: "あとで続ける",

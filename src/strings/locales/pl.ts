@@ -1999,6 +1999,12 @@ const pl: Translation = {
     paused: "Pauza",
     pausedProgress: "Pojedynek {n} z {total} · Twoje poziomy do tej pory",
     pausedDashed: "Karty z przerywaną ramką są jeszcze niepewne.",
+    stayInPool: {
+      one: "{n} karta zostaje w talii.",
+      few: "{n} karty zostają w talii.",
+      many: "{n} kart zostaje w talii.",
+      other: "{n} karty zostaje w talii.",
+    },
     putOnMyList: "Przenieś na moją listę",
     keepPlaying: "Graj dalej",
     continueLater: "Kontynuuj później",

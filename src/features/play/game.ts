@@ -225,12 +225,24 @@ export function dashedIds(game: Game): Set<string> {
   return new Set(game.ids.filter((_, card) => (played[card] ?? 0) < SOLID_DUELS));
 }
 
+/**
+ * How many of `ids` have played and not made the tiers the game goes into, so
+ * they stay in Cards left. Only a game that leaves the rest has any.
+ */
+export const leftOut = (
+  game: Game,
+  ids: readonly string[],
+  rows: readonly (readonly string[])[],
+): number => (game.leaveRest === true ? ids.length - rows.flat().length : 0);
+
 /** Where a game stopped part way leaves the cards it has met. */
 export interface SoFar {
   /** The cards with a real duel behind them, in the game's order. */
   ids: string[];
   /** Those cards alone, a row per tier of the board. */
   rows: string[][];
+  /** How many of them stay in Cards left; a card not met yet is not counted (Designer, 23.12). */
+  left: number;
 }
 
 /**
@@ -243,7 +255,8 @@ export function soFar(game: Game, board: PlayBoard): SoFar {
   const played = duelsPlayed(game.spec.count, game.history);
   const ids = game.ids.filter((_, card) => (played[card] ?? 0) > 0);
   const met = new Set(ids);
-  return { ids, rows: resultOf(game, board).map((row) => row.filter((id) => met.has(id))) };
+  const rows = resultOf(game, board).map((row) => row.filter((id) => met.has(id)));
+  return { ids, rows, left: leftOut(game, ids, rows) };
 }
 
 /**

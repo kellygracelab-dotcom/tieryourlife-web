@@ -7,7 +7,15 @@ import type { PlayBoard } from "./board";
 import { MIN_CHOSEN, playable } from "./chosen";
 import type { GameKind } from "./engine";
 import { answered, dashedIds, gameProgress, soFar, type Resume } from "./game";
-import { gameName, minutesText, savedLine, savedNote, tierNames, tileLine } from "./labels";
+import {
+  gameName,
+  minutesText,
+  savedLine,
+  savedNote,
+  tierInText,
+  tierNames,
+  tileLine,
+} from "./labels";
 import { PlaceIntoRow, type PlaceInto } from "./PlaceIntoRow";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
 import { TierPreview } from "./TierPreview";
@@ -83,9 +91,9 @@ interface GamePickerProps {
  * "Play" with its four games side by side (Designer's brief of 22.12): each a
  * tile with its time largest, its name and one line, the chosen one outlined
  * and ticked. The cards a game is over are a chip by the title, which opens
- * Choose cards. Under the tiles, always in sight while the four games
- * are all there is, what the game will move,
- * that it is kept, and Start, which says what it starts. A saved game comes
+ * Choose cards. Under the tiles, that it is kept; then, always in sight while
+ * the four games are all there is, what the game will move and Start, which
+ * says what it starts. A saved game comes
  * first, as the window's main action; Start is then outlined and starts that
  * one over, or a new one.
  */
@@ -175,8 +183,6 @@ export function GamePicker({
               </span>
             </p>
           )}
-          {/* A game is kept from its first answer on: one left before it is not (usePlay's keep, audit WU13). */}
-          {fits && <p className="play-kept">{strings.play.progressSaved}</p>}
         </div>
       }
       actions={
@@ -249,6 +255,8 @@ export function GamePicker({
             </label>
           ))}
         </div>
+        {/* A game is kept from its first answer on: one left before it is not (usePlay's keep, audit WU13). */}
+        {fits && <p className="play-kept">{strings.play.progressSaved}</p>}
       </div>
     </PlaySheet>
   );
@@ -332,11 +340,12 @@ function SavedGame({
   const share = overall.total > 0 ? Math.min(1, overall.asked / overall.total) : 0;
   // Only skips so far: no tiers to show, nothing to put anywhere.
   const met = answered(game) > 0;
-  const { rows } = soFar(game, saved.board);
+  const { rows, left } = soFar(game, saved.board);
   const counts = saved.board.tiers.flatMap((tier, index) => {
     const cards = rows[index]?.length ?? 0;
-    return cards === 0 ? [] : [`${tier.label} ${formatCount(cards)}`];
+    return cards === 0 ? [] : [tierInText(`${tier.label} ${formatCount(cards)}`)];
   });
+  if (left > 0) counts.push(`${strings.boards.cardsLeft} ${formatCount(left)}`);
   return (
     <>
       <SavedCard note={savedNote(saved.savedAt, game.startedAt, now)} line={savedLine(game)}>
