@@ -1,7 +1,7 @@
 import { focusOf, type CoverFocus } from "../../lib/coverFocus";
 import { ownPictureRef } from "../../lib/privatePictureRef";
 import { attributionField, editorCreditOf } from "../../api/pictureAttribution";
-import { MAX_PLAY_ANSWERS, type SyncedPlay } from "../../api/boards";
+import { MAX_PLAY_ANSWERS, placeIntoOf, type SyncedPlay } from "../../api/boards";
 import { collageSrcOf, updateRefusalOf } from "../../api/lists";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { cardTitleOf, hasPicture } from "../../lib/cardText";
@@ -150,6 +150,8 @@ export function playOf(raw: unknown): SyncedPlay | null {
     Array.isArray(scope) && scope.length > 0 && scope.every((uid) => typeof uid === "string")
       ? (scope as string[])
       : null;
+  const target = placeIntoOf(play);
+  if (target === null) return null;
   return {
     kind: kind as SyncedPlay["kind"],
     count,
@@ -162,6 +164,7 @@ export function playOf(raw: unknown): SyncedPlay | null {
     ...(smart ? { tiers: tiers as number } : {}),
     ...(rows === null ? {} : { scope: rows }),
     ...(rows !== null && rows.length === 1 && keepTier === true ? { keepTier: true as const } : {}),
+    ...target,
   };
 }
 
@@ -169,7 +172,7 @@ export function playOf(raw: unknown): SyncedPlay | null {
  * A game of a kind this site does not know, a newer app's, kept whole so the
  * board goes back with it; null for none, or for a kind known here.
  */
-function otherPlayOf(raw: unknown): Readonly<Record<string, unknown>> | null {
+export function otherPlayOf(raw: unknown): Readonly<Record<string, unknown>> | null {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { kind } = raw as Record<string, unknown>;
   return typeof kind === "string" && !KINDS.includes(kind)

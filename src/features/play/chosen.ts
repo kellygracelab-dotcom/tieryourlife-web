@@ -103,16 +103,20 @@ export function areaOf(board: PlayBoard, chosen: Chosen): Area {
 }
 
 /**
- * A tier the game was drawn from has left the board (a renamed one keeps its
- * id): the game cannot go on as if it were drawn from the rest, or from
- * everything (WIRE-SPEC rule 6).
+ * A tier the game was drawn from, or one its result goes into (`into`), has
+ * left the board (a renamed one keeps its id): the game cannot go on as if it
+ * were drawn from the rest, or from everything (WIRE-SPEC rule 6).
  */
-export function lostTier(board: PlayBoard, chosen: Chosen): boolean {
+export function lostTier(board: PlayBoard, chosen: Chosen, into: readonly string[] = []): boolean {
   const here = new Set(board.tiers.map((tier) => tier.id));
   const source = sourceOf(chosen);
-  if (source.kind === "all") return false;
-  const named = source.kind === "rows" ? source.tiers : source.tier === null ? [] : [source.tier];
-  return named.some((tier) => !here.has(tier));
+  const from =
+    source.kind === "rows"
+      ? source.tiers
+      : source.kind === "all" || source.tier === null
+        ? []
+        : [source.tier];
+  return [...from, ...into].some((tier) => !here.has(tier));
 }
 
 /**

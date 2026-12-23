@@ -8,7 +8,15 @@ import {
   type StartedRemoval,
 } from "../../api/started";
 import type { KeyValueStore } from "../../lib/storage";
-import { decodeGame, encodeGame, EXPIRES_AFTER, playKey } from "../play/savedGames";
+import { otherPlayOf, playOf } from "../boards/repository";
+import {
+  decodeGame,
+  decodeOtherGame,
+  encodeGame,
+  encodeOtherGame,
+  EXPIRES_AFTER,
+  playKey,
+} from "../play/savedGames";
 import { fromSynced, toSynced } from "../play/syncedGames";
 import { KEPT_PREFIX } from "../ranking/kept";
 import { draftKey, type Draft } from "../tierboard/draft";
@@ -131,16 +139,16 @@ function localOf(
   const { rows, itemCount, updatedAt } = draft;
   if (!isCount(itemCount) || !isCount(updatedAt) || !Array.isArray(rows)) return null;
   if (!rows.every((row) => Array.isArray(row) && row.every(isCount))) return null;
-  let play = null;
+  let play: StartedContent["play"] = null;
   let gameAt = 0;
   const text = store.read(gameKey(listId, uid));
-  const game = text === null ? null : decodeGame(text);
+  const game = text === null ? null : (decodeGame(text) ?? decodeOtherGame(text));
   if (
     game !== null &&
     now - game.savedAt <= EXPIRES_AFTER &&
     (game.snapshot === null || game.snapshot === `${updatedAt}:${itemCount}`)
   ) {
-    play = toSynced(game.game, POOL, now);
+    play = "other" in game ? game.other : toSynced(game.game, POOL, now);
     gameAt = game.savedAt;
   }
   const content: StartedContent = {
@@ -164,10 +172,29 @@ function localOf(
   const reason = saved.has(listId) ? "saved" : kept || placed >= itemCount ? "done" : "discard";
   return {
     content,
-    print: printOf(content),
+    // A game this site does not know never changes here, and a tab from before
+    // it was kept reads none: told apart by it, that tab would send none.
+    print: printOf(game !== null && "other" in game ? { ...content, play: null } : content),
     shown: placed > 0 && placed < itemCount && !saved.has(listId) && !kept,
     reason,
   };
+}
+
+/**
+ * The text the account's game over a list is kept as here, whole when this
+ * site does not know its kind; null for none. Tiers to place into are places
+ * in the list, never the pool: the account refuses anything else.
+ */
+function gameTextOf(list: StartedList): string | null {
+  const snapshot = `${list.listVersion}:${list.itemCount}`;
+  const play = playOf(list.play);
+  if (play === null) {
+    const other = otherPlayOf(list.play);
+    return other === null ? null : encodeOtherGame(other, list.changedAt, snapshot);
+  }
+  const isPlace = (tier: string) => String(Number(tier)) === tier && Number(tier) < list.tierCount;
+  if (play.into?.every(isPlace) === false) return null;
+  return encodeGame(fromSynced(play, POOL), list.changedAt, snapshot);
 }
 
 /** The account's begun list put here: the draft and the game, as the list's page reads them. */
@@ -186,16 +213,9 @@ function writeHere(store: KeyValueStore, uid: string, list: StartedList): void {
     ...(list.labels === undefined ? {} : { labels: list.labels }),
   };
   store.write(draftKey(list.listId, uid), JSON.stringify(draft));
-  if (list.play === null) store.remove(gameKey(list.listId, uid));
-  else
-    store.write(
-      gameKey(list.listId, uid),
-      encodeGame(
-        fromSynced(list.play, POOL),
-        list.changedAt,
-        `${list.listVersion}:${list.itemCount}`,
-      ),
-    );
+  const game = gameTextOf(list);
+  if (game === null) store.remove(gameKey(list.listId, uid));
+  else store.write(gameKey(list.listId, uid), game);
 }
 
 function removeHere(store: KeyValueStore, uid: string, listId: string): void {

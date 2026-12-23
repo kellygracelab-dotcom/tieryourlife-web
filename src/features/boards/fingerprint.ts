@@ -110,7 +110,7 @@ export function fingerprintText(board: Board): string {
  * keys in this order, scope only when there is one and keepTier only when
  * true, a skip's winner as null. Smart's tiers stay out, as on the phones
  * already out there, whose list of keys has none: it is fixed when the game
- * starts, with the seed and startedAt that are in.
+ * starts, with the seed and startedAt that are in. So are into and leaveRest.
  */
 export function canonicalPlay(play: SyncedPlay): string {
   return JSON.stringify({
@@ -127,18 +127,30 @@ export function canonicalPlay(play: SyncedPlay): string {
   });
 }
 
-const PLAY_KEYS = ["kind", "count", "seed", "refine", "ids", "history", "round", "startedAt"];
+const PLAY_KEYS = [
+  "kind",
+  "count",
+  "seed",
+  "refine",
+  "ids",
+  "history",
+  "sorted",
+  "round",
+  "startedAt",
+];
 
 /**
  * A game of a kind this site does not know, as the phone writes it: the same
  * keys in the same order taken from what came, one absent or null left out,
- * scope only as a list with something in it, keepTier only when true. A value
+ * sorted (Quick sort's answers) only as a list, an empty one too, scope only
+ * as a list with something in it, keepTier only when true. A value
  * goes as it came, but for a number such as 1.0, which the browser has read
  * as 1 already.
  */
 export function canonicalOtherPlay(play: Readonly<Record<string, unknown>>): string {
   const kept: Record<string, unknown> = {};
   for (const key of PLAY_KEYS) {
+    if (key === "sorted" && !Array.isArray(play.sorted)) continue;
     if (play[key] !== undefined && play[key] !== null) kept[key] = play[key];
   }
   if (Array.isArray(play.scope) && play.scope.length > 0) kept.scope = play.scope;
@@ -148,6 +160,16 @@ export function canonicalOtherPlay(play: Readonly<Record<string, unknown>>): str
 
 const hex = (bytes: ArrayBuffer): string =>
   [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/**
+ * The board as a tab of the site from before Quick sort takes its
+ * fingerprint, without `sorted`; null when that is the fingerprint it has now.
+ */
+export function withoutSorted(board: Board): Board | null {
+  if (board.play !== null || !Array.isArray(board.otherPlay?.sorted)) return null;
+  const { sorted: _sorted, ...otherPlay } = board.otherPlay;
+  return { ...board, otherPlay };
+}
 
 export async function fingerprintOf(board: Board): Promise<string> {
   const bytes = new TextEncoder().encode(fingerprintText(board));
@@ -175,10 +197,11 @@ function startedAtOf(board: Board): number | null {
   return typeof started === "number" ? started : null;
 }
 
-const answeredIn = (board: Board): number => {
-  const history = board.play?.history ?? board.otherPlay?.history;
-  return Array.isArray(history) ? history.length : 0;
-};
+const lengthOf = (value: unknown): number => (Array.isArray(value) ? value.length : 0);
+
+/** Every answer counts, Quick sort's tiers for its cards too (agreed with Android and Backend, 23.12). */
+const answeredIn = (board: Board): number =>
+  lengthOf((board.play ?? board.otherPlay)?.history) + lengthOf(board.otherPlay?.sorted);
 
 /**
  * Which of two versions' games stays: the one begun later; of one game, the

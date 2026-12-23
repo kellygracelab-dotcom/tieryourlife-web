@@ -380,6 +380,62 @@ describe("Play on a page", () => {
     expect(store.read(playKey("b1"))).toBeNull();
   });
 
+  /** A hill over three cards another device began, going into A and B with the rest left. */
+  const placing = {
+    ...newGame("hill", ["c0", "c1", "c2"], EVERYTHING, 4, NOW),
+    history: [[0, 1, 0] as const],
+    into: ["a", "b"],
+    leaveRest: true as const,
+  };
+
+  it("ends a game in the tiers it names, by their own letters, the rest in no row", async () => {
+    const store = memoryStore();
+    const onApply = vi.fn<PlayOptions["onApply"]>();
+    localGames(store, () => NOW).save("b1", placing);
+    render(
+      <Page store={store} onApply={onApply} tiers={[tier("s", ["c2"]), tier("a"), tier("b")]} />,
+    );
+    await userEvent.click(playButton());
+    await userEvent.click(screen.getByRole("button", { name: "Resume" }));
+    expect(localGames(store, () => NOW).load("b1")).toMatchObject({ into: ["a", "b"] });
+    await userEvent.keyboard("{ArrowLeft}");
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    const [rows] = onApply.mock.lastCall!;
+    // S keeps nothing: its card played and left it.
+    expect(rows[0]).toEqual([]);
+    expect(rows[1]!.length).toBeGreaterThan(0);
+    expect(rows.flat().length).toBeLessThan(3);
+    const ready = await screen.findByRole("dialog", { name: "Your ranking is ready" });
+    const letters = [...ready.querySelectorAll(".game-ready__band")].map((one) => one.textContent);
+    expect(letters).toEqual(["S", "A", "B"].filter((_, i) => rows[i]!.length > 0));
+  });
+
+  it("only lets go of a game one of whose tiers to place into was deleted", async () => {
+    const store = memoryStore();
+    localGames(store, () => NOW).save("b1", placing);
+    render(<Page store={store} tiers={[tier("s"), tier("a")]} />);
+    await userEvent.click(playButton());
+    expect(screen.getByText("The list changed, so this game can’t go on")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Resume|Start again)$/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Start/ })).toBeEnabled();
+  });
+
+  it("begins no game with tiers to place into, not even again after one", async () => {
+    const store = memoryStore();
+    localGames(store, () => NOW).save("b1", {
+      ...placing,
+      ...newGame("hill", ["c0", "c1", "c2", "gone"], EVERYTHING, 4, NOW),
+      history: placing.history,
+    });
+    render(<Page store={store} />);
+    await userEvent.click(playButton());
+    await userEvent.click(screen.getByRole("button", { name: "Start again" }));
+    await pickLeft(1);
+    const saved = JSON.parse(store.read(playKey("b1"))!) as { game: object };
+    expect(saved.game).not.toHaveProperty("into");
+    expect(saved.game).not.toHaveProperty("leaveRest");
+  });
+
   it("starts the next game from the whole board once a result is applied (QA W-GS1)", async () => {
     const onApply = vi.fn<PlayOptions["onApply"]>(() => undefined);
     render(

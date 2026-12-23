@@ -77,6 +77,49 @@ describe("parseBoard", () => {
     ).not.toHaveProperty("tiers");
   });
 
+  it("reads the tiers a game places into, and drops a game that contradicts itself as the account does", () => {
+    const board = newBoard("b1", "Films", 1, uids());
+    const game = {
+      kind: "swiss",
+      count: 3,
+      seed: 4,
+      refine: false,
+      ids: ["a", "b", "c"],
+      history: [[0, 1, 0]],
+      round: 1,
+      startedAt: 9,
+    };
+    const read = (over: Record<string, unknown>) =>
+      parseBoard({ ...board, play: { ...game, ...over } })?.play;
+    const into = ["t-s", "t-b"];
+    expect(read({ into })).toEqual({ ...game, into });
+    expect(read({ into, leaveRest: true, scope: ["t-s"] })).toEqual({
+      ...game,
+      scope: ["t-s"],
+      into,
+      leaveRest: true,
+    });
+    // Said as none: read as absent.
+    expect(read({ into: null, leaveRest: null })).toEqual(game);
+    expect(read({ into, leaveRest: false })).toEqual({ ...game, into });
+    for (const wrong of [
+      { into: [] },
+      { into: ["t-s", "t-s"] },
+      { into: ["t-s", 1] },
+      { into: ["t-s", " "] },
+      { into: "t-s" },
+      { into: Array.from({ length: 65 }, (_, i) => `t${i}`) },
+      { leaveRest: true },
+      { into, leaveRest: 1 },
+      { into, scope: ["t-s"], keepTier: true },
+    ]) {
+      expect(read(wrong), JSON.stringify(wrong)).toBeNull();
+    }
+    // Again from this device's own copy.
+    const kept = parseBoard({ ...board, play: { ...game, into, leaveRest: true } });
+    expect(parseBoard(JSON.parse(JSON.stringify(kept)))?.play).toEqual(kept?.play);
+  });
+
   it("keeps a game of a kind it does not know as it came, and again from this device's copy", () => {
     const board = newBoard("b1", "Films", 1, uids());
     const later = { kind: "elo", count: 2, cards: ["a", "b"], extra: { deep: [1, null] } };

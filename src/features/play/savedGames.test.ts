@@ -3,7 +3,9 @@ import { memoryStore } from "../../lib/storage";
 import { newGame, startRefine, type Game } from "./game";
 import {
   decodeGame,
+  decodeOtherGame,
   encodeGame,
+  encodeOtherGame,
   EXPIRES_AFTER,
   LAST_GAME_KEY,
   lastGame,
@@ -36,6 +38,27 @@ describe("a saved game's text", () => {
     });
     expect(decodeGame(encodeGame(game(), 5, "7:3"))?.snapshot).toBe("7:3");
     expect(decodeGame(encodeGame(refining, 5))?.game).toEqual(refining);
+  });
+
+  it("keeps the tiers it places into, and is refused when they contradict it", () => {
+    const placing: Game = { ...game(), into: ["a", "b"], leaveRest: true };
+    expect(decodeGame(encodeGame(placing, 5))?.game).toEqual(placing);
+    const kept = (over: object) => decodeGame(encodeGame({ ...placing, ...over }, 5));
+    expect(kept({ leaveRest: undefined })?.game).toEqual({ ...game(), into: ["a", "b"] });
+    expect(kept({ into: undefined })).toBeNull();
+    expect(kept({ into: [] })).toBeNull();
+    expect(kept({ into: ["a", "a"] })).toBeNull();
+    const chosen = { kind: "rows", tiers: ["s"], pool: false, keepTier: true };
+    expect(kept({ chosen })).toBeNull();
+  });
+
+  it("keeps a game of a kind it does not know whole, and offers none to play", () => {
+    const other = { kind: "quick", sorted: [0, -1], into: ["0", "2"], deep: { at: [1, null] } };
+    const text = encodeOtherGame(other, 5, "7:3");
+    expect(decodeOtherGame(text)).toEqual({ other, savedAt: 5, snapshot: "7:3" });
+    expect(decodeGame(text)).toBeNull();
+    expect(decodeOtherGame(encodeGame(game(), 5, "7:3"))).toBeNull();
+    expect(decodeOtherGame("not json")).toBeNull();
   });
 
   it("is refused when it is not a game", () => {
@@ -94,6 +117,39 @@ describe("this device's saved games", () => {
     now += 1;
     expect(games.load("b1")).toBeNull();
     expect(store.read(playKey("b1"))).toBeNull();
+  });
+
+  describe("over a game of a kind it cannot play", () => {
+    const text = encodeOtherGame({ kind: "quick", sorted: [0, -1] }, 1_000, "7:3");
+    const holding = () => {
+      const store = memoryStore();
+      store.write(playKey("list:x"), text);
+      return store;
+    };
+
+    it("offers none and leaves it there, for its month and its snapshot", () => {
+      const store = holding();
+      const at = (now: number, snapshot?: string) => localGames(store, () => now, snapshot);
+      expect(at(1_000 + EXPIRES_AFTER, "7:3").load("list:x")).toBeNull();
+      expect(at(1_000).load("list:x")).toBeNull();
+      expect(store.read(playKey("list:x"))).toBe(text);
+      expect(at(1_001 + EXPIRES_AFTER, "7:3").load("list:x")).toBeNull();
+      expect(store.read(playKey("list:x"))).toBeNull();
+      const changed = holding();
+      expect(localGames(changed, () => 1_000, "8:4").load("list:x")).toBeNull();
+      expect(changed.read(playKey("list:x"))).toBeNull();
+    });
+
+    it("gives its place to a game answered here, never to one left unanswered", () => {
+      const store = holding();
+      const games = localGames(store, () => 1_000, "7:3");
+      games.discard("list:x");
+      expect(store.read(playKey("list:x"))).toBe(text);
+      games.save("list:x", game());
+      expect(games.load("list:x")).toEqual(game());
+      games.discard("list:x");
+      expect(store.read(playKey("list:x"))).toBeNull();
+    });
   });
 
   it("drops what it cannot read", () => {

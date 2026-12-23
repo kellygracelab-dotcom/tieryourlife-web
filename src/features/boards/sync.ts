@@ -10,7 +10,12 @@ import { errorOf } from "../../api/errors";
 import type { UpdateRefusal } from "../../api/types";
 import { withCopies } from "./boardCopies";
 import { matchPublicArt, type PublicArt } from "./boardCollage";
-import { fingerprintOf as digest, laterGame, onlyTheGameDiffers } from "./fingerprint";
+import {
+  fingerprintOf as digest,
+  laterGame,
+  onlyTheGameDiffers,
+  withoutSorted,
+} from "./fingerprint";
 import {
   beyondAccount,
   coverFocusOf,
@@ -84,6 +89,7 @@ export interface SyncDeps {
   deviceName: string | null;
   now: () => number;
   nextUid: NextUid;
+  /** The site's own unless told; one given is the only fingerprint a run takes (asOlderTabsRead is then off). */
   fingerprintOf?: (board: Board) => Promise<string>;
   /** Where a picture of the person's own can be seen from, by its id; null when it cannot be found. */
   resolvePicture?: (pictureId: string) => Promise<string | null>;
@@ -343,9 +349,51 @@ function conflictBoard(reason: unknown): KeptBoard | null {
     : null;
 }
 
-export async function syncBoards(deps: SyncDeps): Promise<SyncReport> {
+/**
+ * A tab of the site opened before Quick sort leaves `sorted` out of a
+ * board's fingerprint, and shares this browser's boards and agreements. An
+ * agreement written with the new fingerprint would read there as a change
+ * made here: it would send the board again after every run of this tab, and
+ * keep a second one when the phone changed it too. So the agreement is
+ * written as that tab reads it, the new fingerprint beside it, and `older`
+ * tells the plan what the board here reads as there. The account is always
+ * sent the new one. Only for a game this site cannot play, whose answers
+ * never change here.
+ */
+function asOlderTabsRead(records: SyncRecords) {
+  const older = new Map<string, string>();
+  return {
+    older,
+    fingerprintOf: async (board: Board): Promise<string> => {
+      const fingerprint = await digest(board);
+      const bare = withoutSorted(board);
+      if (bare !== null) older.set(fingerprint, await digest(bare));
+      return fingerprint;
+    },
+    records: {
+      ...records,
+      remember: (record, forVisit) => {
+        const fingerprint = older.get(record.fingerprint);
+        records.remember(
+          fingerprint === undefined
+            ? record
+            : {
+                ...record,
+                fingerprint,
+                remoteFingerprint: record.remoteFingerprint ?? record.fingerprint,
+              },
+          forVisit,
+        );
+      },
+    } satisfies SyncRecords as SyncRecords,
+  };
+}
+
+export async function syncBoards(given: SyncDeps): Promise<SyncReport> {
+  const compat = given.fingerprintOf === undefined ? asOlderTabsRead(given.records) : null;
+  const deps = compat === null ? given : { ...given, records: compat.records };
   const { repository, api, records, now } = deps;
-  const fingerprintOf = deps.fingerprintOf ?? digest;
+  const fingerprintOf = compat?.fingerprintOf ?? given.fingerprintOf ?? digest;
 
   let carried = 0;
   let refused = 0;
@@ -371,6 +419,7 @@ export async function syncBoards(deps: SyncDeps): Promise<SyncReport> {
         uid: board.uid,
         fingerprint: fingerprints.get(board.uid) ?? "",
         legacyFingerprint: legacyCopies.get(board.uid),
+        olderFingerprint: compat?.older.get(fingerprints.get(board.uid) ?? ""),
         inTrash: board.deletedAt !== null,
         // As it is once the stars came down, which moved nothing else.
         favouriteChangedAt: favouriteChangedAtOf(repository.get(board.uid) ?? board),
@@ -1005,6 +1054,9 @@ function renamed(board: Board, from: string | null, nextUid: NextUid): Board {
             ids: board.play.ids.map((id) => itemUids.get(id) ?? id),
             ...(board.play.scope
               ? { scope: board.play.scope.map((id) => tierUids.get(id) ?? id) }
+              : {}),
+            ...(board.play.into
+              ? { into: board.play.into.map((id) => tierUids.get(id) ?? id) }
               : {}),
           },
     arrivedFrom: from,

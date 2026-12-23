@@ -105,6 +105,39 @@ export interface SyncedPlay {
   scope?: string[];
   /** Present, and true, only with exactly one tier in scope: the game only orders that tier. */
   keepTier?: true;
+  /**
+   * "Place into" (Proxy #272): the tiers the result goes into, by uid from
+   * the top, never the pool; absent for all of them. Never with `keepTier`.
+   */
+  into?: string[];
+  /** Present, and true, only with `into`: one group more is cut below them, and stays in the pool. */
+  leaveRest?: true;
+}
+
+/** The most tiers a game may name. */
+const MAX_PLAY_TIERS = 64;
+
+const isTierUid = (value: unknown): value is string =>
+  typeof value === "string" && value.trim() !== "" && value.length <= 100;
+
+/**
+ * Where a game of a known kind puts its result, as strictly as the account
+ * reads it: nothing for every tier, null when the fields contradict each
+ * other, since leaving one out would put the cards elsewhere than was chosen.
+ */
+export function placeIntoOf(source: {
+  into?: unknown;
+  leaveRest?: unknown;
+  keepTier?: unknown;
+}): Pick<SyncedPlay, "into" | "leaveRest"> | null {
+  const { into } = source;
+  const leaveRest = source.leaveRest ?? false;
+  if (typeof leaveRest !== "boolean") return null;
+  if (into === undefined || into === null) return leaveRest ? null : {};
+  if (!Array.isArray(into) || into.length < 1 || into.length > MAX_PLAY_TIERS) return null;
+  if (!into.every(isTierUid) || new Set(into).size !== into.length) return null;
+  if (source.keepTier === true) return null;
+  return leaveRest ? { into, leaveRest: true } : { into };
 }
 
 export interface KeptBoard {
