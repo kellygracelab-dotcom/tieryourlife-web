@@ -191,10 +191,12 @@ test("a game that names its tiers is played on: its cards in them, the rest in C
   expect([...a!, ...b!, ...pool!].sort()).toEqual(CARDS);
   await expect.poll(() => keptPlay(account), { timeout: 15_000 }).toBeNull();
 
-  // Back in its tier, or in Cards left, whose order Undo of a game never kept.
-  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
-  const sorted = (all: (string | null)[][]) => [...all.slice(0, 3), [...all[3]!].sort()];
-  await expect.poll(async () => sorted(await rows(page))).toEqual(sorted(before));
+  // Back in its tier, or in its place in Cards left; the game's result once more after that.
+  const undo = page.getByRole("button", { name: "Undo", exact: true }).first();
+  await undo.click();
+  await expect.poll(() => rows(page)).toEqual(before);
+  await undo.click();
+  await expect.poll(() => rows(page)).toEqual([s, a, b, pool]);
 });
 
 test("a game of a kind the site cannot play goes back to the account as it came with an edit", async ({

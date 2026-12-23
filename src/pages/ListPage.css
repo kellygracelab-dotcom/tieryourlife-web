@@ -719,31 +719,49 @@
    * beside it; Play (filled) and Save my list (outlined), 48 high, take the
    * row under it. Russian titles were cut to "Frie re…" beside the buttons.
    */
-  .list-head--visitor > .list-head__tools {
-    display: contents;
+  .list-head--visitor {
+    --tools-gap: 10px;
+    --share-size: 48px;
+    position: relative;
   }
 
   .list-head--visitor .list-head__title {
     font: 500 22px/28px var(--font);
   }
 
-  .list-head--visitor > .list-head__tools > .menu {
-    align-self: flex-start;
+  /* ⋮ stands at the end of the title's row, out of the buttons' own; the text leaves it the room. */
+  .list-head--visitor .list-head__text {
+    min-height: 36px;
+    margin-inline-end: calc(36px + var(--tools-gap));
   }
 
-  /* An empty item the width of the row: what comes after it starts the next one. */
-  .list-head--visitor::before {
-    content: "";
-    flex-basis: 100%;
-    order: 1;
-    height: 0;
-    margin-block-end: -8px;
+  .list-head--visitor > .list-head__tools > .menu {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+
+  /*
+   * Play, Save and Share in one row; where the three do not fit, Play and
+   * Share in it and Save under them, as in the app (Designer, 23.12.2026).
+   * Floats, since only a float that finds no room goes down and lets what
+   * comes after it stay up. Save asks for Share's room as its margin, and its
+   * shape gives that room back to Share, which follows it in the line.
+   */
+  .list-head--visitor > .list-head__tools {
+    display: flow-root;
+    flex: 1 0 100%;
+    margin-block: 8px -8px;
+    margin-inline: 0;
   }
 
   .list-head--visitor > .list-head__tools > .play-button,
   .list-head--visitor > .list-head__tools > .list-head__save {
-    order: 1;
+    float: inline-start;
     min-height: 48px;
+    margin-block-end: 8px;
+    margin-inline-end: var(--tools-gap);
+    shape-outside: border-box;
   }
 
   .list-head--visitor > .list-head__tools > .btn.play-button {
@@ -758,8 +776,9 @@
 
   .list-head--visitor > .list-head__tools > .list-head__save {
     display: inline-flex;
-    flex: 0 1 auto;
-    min-width: 0;
+    width: max-content;
+    max-width: 100%;
+    margin-inline-end: calc(var(--tools-gap) + var(--share-size));
     padding: 0 18px 0 14px;
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--line-strong);
@@ -774,19 +793,16 @@
     white-space: nowrap;
   }
 
-  /*
-   * Play, Save and Share in one row (25.11.2026): Share a round button as
-   * tall as the others, its words in its label.
-   */
+  /* Share: a round button as tall as the others, its words in its label (25.11.2026). */
   .list-head--visitor > .list-head__tools > .list-head__share {
     display: inline-flex;
-    flex: none;
-    order: 1;
     align-items: center;
     justify-content: center;
-    width: 48px;
+    width: var(--share-size);
     min-height: 48px;
+    margin-inline-start: var(--tools-gap);
     padding: 0;
+    vertical-align: top;
     border-radius: 50%;
   }
 
@@ -798,6 +814,10 @@
   @media (max-height: 520px) {
     .list-head--visitor > .list-head__tools > .list-head__share {
       display: none;
+    }
+
+    .list-head--visitor > .list-head__tools > .list-head__save {
+      margin-inline-end: 0;
     }
   }
 

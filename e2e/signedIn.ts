@@ -394,28 +394,29 @@ const storedUserKey = (page: Page) =>
     });
   });
 
+type Seed = Partial<Pick<Account, "boards" | "started" | "followed" | "followedLists">>;
+
+const accountWith = (seed: Seed): Account => ({
+  boards: seed.boards ?? new Map(),
+  started: seed.started ?? new Map(),
+  published: new Map(),
+  followed: seed.followed ?? [],
+  followedLists: seed.followedLists ?? [],
+  calls: [],
+  publishes: [],
+  revisions: new Map(),
+  usageBatches: [],
+  failNext: new Map(),
+  photoUrl: null,
+});
+
 /**
  * Opens the site as a person signed in with Google: first as the guest the
  * site makes of everybody, then with that stored user replaced by this one,
  * as a Google sign-in leaves it, and a reload.
  */
-export async function signIn(
-  page: Page,
-  seed: Partial<Pick<Account, "boards" | "started" | "followed" | "followedLists">> = {},
-): Promise<Account> {
-  const account: Account = {
-    boards: seed.boards ?? new Map(),
-    started: seed.started ?? new Map(),
-    published: new Map(),
-    followed: seed.followed ?? [],
-    followedLists: seed.followedLists ?? [],
-    calls: [],
-    publishes: [],
-    revisions: new Map(),
-    usageBatches: [],
-    failNext: new Map(),
-    photoUrl: null,
-  };
+export async function signIn(page: Page, seed: Seed = {}): Promise<Account> {
+  const account = accountWith(seed);
   await mockBackend(page);
   await mockAccount(page, account);
   await mockStorage(page);
@@ -443,6 +444,14 @@ export async function sameAccountIn(page: Page, account: Account): Promise<void>
   await mockAccount(page, account);
   await mockStorage(page);
   await mockIdentity(page, account);
+}
+
+/** The sign-in arriving over the page a guest has open, which stays open. */
+export async function signInOver(page: Page, seed: Seed = {}): Promise<Account> {
+  const account = accountWith(seed);
+  await sameAccountIn(page, account);
+  await writeSignedUser(page, ME);
+  return account;
 }
 
 /** Write another fixture sign-in from a second tab and let Firebase notify the first. */
