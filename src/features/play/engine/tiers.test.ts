@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { at } from "./arrays";
+import { Mulberry32 } from "./mulberry32";
 import { duelsPerCard, standing, type Duel } from "./strength";
-import { groupLimit, groupsOf, isDashed, isThin, SOLID_DUELS, THIN_GROUPS, tiers } from "./tiers";
+import {
+  groupLimit,
+  groupsOf,
+  isDashed,
+  isThin,
+  SOLID_DUELS,
+  THIN_GROUPS,
+  tiers,
+  type Group,
+} from "./tiers";
 
 const duel = (winner: number, loser: number): Duel => ({ winner, loser });
 
@@ -63,7 +74,56 @@ describe("groupLimit", () => {
   });
 });
 
+/** The app's groupsOf as it is written there: every start of the last group tried, the earliest kept. */
+function fullSearch(values: readonly number[], count: number): Group[] {
+  const sums = [0];
+  const squares = [0];
+  for (const value of values) {
+    sums.push(sums.at(-1)! + value);
+    squares.push(squares.at(-1)! + value * value);
+  }
+  const spread = (from: number, to: number): number => {
+    const sum = at(sums, to + 1) - at(sums, from);
+    const square = at(squares, to + 1) - at(squares, from);
+    return Math.max(0, square - (sum * sum) / (to - from + 1));
+  };
+  let best = values.map((_, i) => ({ cost: spread(0, i), starts: [0] }));
+  for (let groups = 2; groups <= count; groups++) {
+    const fewer = best;
+    best = values.map((_, i) => {
+      let found = { cost: Number.MAX_VALUE, starts: [0] };
+      for (let s = groups - 1; s <= i; s++) {
+        const before = at(fewer, s - 1);
+        const cost = before.cost + spread(s, i);
+        if (cost < found.cost) found = { cost, starts: [...before.starts, s] };
+      }
+      return found;
+    });
+  }
+  const starts = at(best, values.length - 1).starts;
+  return starts.map((from, i) => ({ from, to: (starts[i + 1] ?? values.length) - 1 }));
+}
+
 describe("groupsOf", () => {
+  it("gives what the full search gives, equal and nearly equal values included", () => {
+    const random = new Mulberry32(77);
+    for (let round = 0; round < 300; round++) {
+      const grid = at([4, 9, 50, 1e9], round % 4);
+      const count = 3 + (random.nextUInt() % 28);
+      const raw = Array.from(
+        { length: count },
+        () => Math.floor(random.nextDouble() * grid) / grid,
+      );
+      // Now and then all but the ends stand within rounding of each other.
+      const near = round % 5 === 0 ? raw.map((value) => 0.5 + value * 1e-8) : raw;
+      const values = [1, ...near.sort((a, b) => b - a), 0];
+      const distinct = new Set(values).size;
+      for (const groups of new Set([2, Math.ceil(distinct / 2), distinct])) {
+        expect(groupsOf(values, groups)).toEqual(fullSearch(values, groups));
+      }
+    }
+  });
+
   it("makes exactly as many groups as asked, with the least spread inside them", () => {
     expect(groupsOf([1, 0.95, 0.05, 0], 2)).toEqual([
       { from: 0, to: 1 },

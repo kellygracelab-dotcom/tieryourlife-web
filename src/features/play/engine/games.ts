@@ -281,12 +281,14 @@ function smartPairs(spec: GameSpec, history: readonly Outcome[]): MainGame {
     const scored = standing(count, duels(history.slice(0, used)));
     state = { used, round: opening, scored, placed: tierOfCards(scored, tierCount) };
   }
-  let { used, round, scored, placed } = state;
+  let { used, round, scored, placed, batch } = state;
   while (used < limit) {
-    remember(key, history, { used, round, scored, placed });
+    const pairs: readonly Pair[] =
+      batch ??
+      edgePairs(scored, tierCount, meetings(count, history.slice(0, used))).slice(0, limit - used);
+    remember(key, history, { used, round, scored, placed, batch: pairs });
+    batch = undefined;
     round++;
-    const met = meetings(count, history.slice(0, used));
-    const pairs = edgePairs(scored, tierCount, met).slice(0, limit - used);
     if (pairs.length === 0) break;
     const answered = Math.min(pairs.length, history.length - used);
     const next = pairs[answered];
@@ -309,6 +311,8 @@ interface SmartState {
   round: number;
   scored: Standing;
   placed: number[];
+  /** The batch's pairs, once they are drawn: every answer within it reads the same ones. */
+  batch?: readonly Pair[] | undefined;
 }
 
 /**

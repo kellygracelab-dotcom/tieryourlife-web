@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  droppedCards,
   duels,
+  edgesPair,
+  edgesProgress,
   estimatedDuels,
   expectedDuels,
   firstRound,
@@ -8,6 +11,12 @@ import {
   mainGame,
   Mulberry32,
   nextPair,
+  placedTiers,
+  placePair,
+  placeProgress,
+  quickPair,
+  quickProgress,
+  quickResult,
   result,
   shuffled,
   smartLimit,
@@ -16,6 +25,7 @@ import {
   type GameKind,
   type GameSpec,
   type Outcome,
+  type Pair,
 } from "./index";
 import { refinePairs } from "./games";
 import vectorsText from "./play-vectors.json?raw";
@@ -29,6 +39,9 @@ import vectorsText from "./play-vectors.json?raw";
  * 22.12) opens losers stay and smart with the seed's shuffle, stops smart at
  * its count ("smart at its ceiling"), and adds firstRound and stops: a game
  * stopped part way, its tiers, next pair and count from the duels so far.
+ * Version 4 (23.12) adds quick sort, new cards into a placed board and the
+ * tiers' edges: each played by a hidden rank, with the count said before
+ * every duel and after the last.
  */
 interface Vectors {
   version: number;
@@ -52,6 +65,20 @@ interface Vectors {
   refine: { name: string; count: number; history: Outcome[]; expect: { pairs: number[][] } }[];
   firstRound: { count: number; seed: number; pairs: number[][] }[];
   stops: StopCase[];
+  quick: (RankedCase & { sorted: number[]; expect: { tiers: number[][] } })[];
+  place: (RankedCase & { expect: { tierOf: (number | null)[] } })[];
+  edges: (RankedCase & { groups: number[]; expect: { dropped: number[] } })[];
+}
+
+/** The card with the lower rank wins; the duels numbered in `skips`, from 0, are skipped. */
+interface RankedCase {
+  name: string;
+  count: number;
+  seed: number;
+  tiers: number;
+  rank: number[];
+  skips?: number[];
+  expect: { history: Outcome[]; planned: number[] };
 }
 
 /** A game played by its answer rule, then cut at `after` duels: Put on my list at any point. */
@@ -109,9 +136,26 @@ function play(game: Playable): Outcome[] {
   return history;
 }
 
+/** Plays a ranked case to the end; `planned` is the count said before each duel, and at the end. */
+function playRanked(
+  { rank, skips = [] }: RankedCase,
+  next: (history: Outcome[]) => Pair | null,
+  total: (history: Outcome[]) => number,
+): { history: Outcome[]; planned: number[] } {
+  const history: Outcome[] = [];
+  const planned = [total(history)];
+  for (let pair = next(history); pair !== null; pair = next(history)) {
+    const [first, second] = pair;
+    const better = rank[first]! < rank[second]! ? first : second;
+    history.push([first, second, skips.includes(history.length) ? null : better]);
+    planned.push(total(history));
+  }
+  return { history, planned };
+}
+
 describe("the shared vectors", () => {
   it("are the version this engine was ported against, with every kind of vector it checks", () => {
-    expect(vectors.version).toBe(3);
+    expect(vectors.version).toBe(4);
     expect(Object.keys(vectors)).toEqual([
       "version",
       "mulberry32",
@@ -121,6 +165,9 @@ describe("the shared vectors", () => {
       "refine",
       "firstRound",
       "stops",
+      "quick",
+      "place",
+      "edges",
     ]);
   });
 
@@ -175,6 +222,53 @@ describe("the shared vectors", () => {
       duels: expectedDuels(spec, history),
     }).toEqual(stop.expect);
   });
+
+  it.each(vectors.quick)("quick sort: $name", (game) => {
+    const { count, seed, tiers: into, sorted } = game;
+    const spec = { kind: "quick", count, seed, tiers: into } as const;
+    const { history, planned } = playRanked(
+      game,
+      (sofar) => quickPair(spec, { sorted, history: sofar }),
+      // Before the last card is sorted the app says no duels yet: here the count is the cards'.
+      (sofar) => {
+        const { phase, total } = quickProgress(spec, { sorted, history: sofar });
+        return phase === "duels" ? total : 0;
+      },
+    );
+    expect({ history, planned, tiers: quickResult(spec, { sorted, history }) }).toEqual(
+      game.expect,
+    );
+  });
+
+  it.each(vectors.place)("new cards: $name", (game) => {
+    const { count, seed, tiers: into } = game;
+    const spec = { kind: "place", count, seed, tiers: into } as const;
+    const { history, planned } = playRanked(
+      game,
+      (sofar) => placePair(spec, sofar),
+      (sofar) => placeProgress(spec, sofar).total,
+    );
+    expect({ history, planned, tierOf: placedTiers(spec, history) }).toEqual(game.expect);
+  });
+
+  it.each(vectors.edges)("tier edges: $name", (game) => {
+    const { count, seed, tiers: into, groups } = game;
+    const spec = { kind: "edges", count, seed, tiers: into, groups } as const;
+    const { history, planned } = playRanked(
+      game,
+      (sofar) => edgesPair(spec, sofar),
+      (sofar) => edgesProgress(spec, sofar).total,
+    );
+    expect({ history, planned, dropped: droppedCards(spec, history) }).toEqual(game.expect);
+  });
+
+  it.each([...vectors.quick, ...vectors.place, ...vectors.edges])(
+    "$name: the count never grows and ends at what was played",
+    ({ expect: { history, planned } }) => {
+      expect(planned).toEqual([...planned].sort((a, b) => b - a));
+      expect(planned.at(-1)).toBe(history.length);
+    },
+  );
 
   // Design brief of 22.12: the count a game shows never grows, and smart stops at it.
   it.each(vectors.games)("game: $name keeps one count while it runs", (game) => {
