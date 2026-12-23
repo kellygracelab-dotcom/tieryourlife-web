@@ -1881,6 +1881,20 @@ const de: Translation = {
     roughTiers: "Grobe Stufen",
     roughTiersBody:
       "Gestrichelte Karten hatten nur ein Duell. Für alle Stufen spiel „Clevere Auswahl“.",
+    quick: "Schnellsortierung",
+    quickLine: "Ein Tipp pro Karte: ihre Stufe. Danach „Clevere Auswahl“ in {tier}.",
+    cardOf: "Karte {n} von {total}",
+    quickInto: "Schnellsortierung · in {from}–{to}",
+    quickSkipHint: "Unsicher? Überspring sie – sie bleibt, wo sie ist.",
+    quickAllSkipped: "Du hast alle Karten übersprungen, deshalb ändert sich nichts.",
+    tierToo: "Auch {tier} spielen",
+    stageSort: "In Stufen sortieren",
+    stageDuels: "Duelle in {tier}",
+    pausedCard: "Karte {n} von {total} · deine Stufen bisher",
+    readySorted: {
+      one: "{n} Karte in Stufen einsortiert",
+      other: "{n} Karten in Stufen einsortiert",
+    },
   },
   boards: {
     onlyHere: "Nur in diesem Browser",

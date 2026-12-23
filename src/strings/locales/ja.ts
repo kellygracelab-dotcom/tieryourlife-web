@@ -1797,6 +1797,17 @@ const ja: Translation = {
     roughTiers: "おおまかなティア",
     roughTiersBody:
       "点線のカードは対戦が1回だけです。すべてのティアを埋めるには「スマート」をプレイしてください。",
+    quick: "クイック仕分け",
+    quickLine: "カード1枚につき1タップでティアを決定。その後、{tier}内で「スマート」。",
+    cardOf: "カード {n}/{total}",
+    quickInto: "クイック仕分け · {from}〜{to} へ",
+    quickSkipHint: "迷ったらスキップ。カードは今の場所に残ります。",
+    quickAllSkipped: "すべてのカードをスキップしたため、何も変わりません。",
+    tierToo: "{tier} もプレイ",
+    stageSort: "ティアに仕分け",
+    stageDuels: "{tier} 内の対戦",
+    pausedCard: "カード {n}/{total} · 現時点のティア",
+    readySorted: { other: "{n}枚のカードをティアに仕分けました" },
   },
   boards: {
     onlyHere: "このブラウザのみ",

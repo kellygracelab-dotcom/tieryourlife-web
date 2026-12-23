@@ -5,6 +5,7 @@ import { MAX_PLAY_ANSWERS, placeIntoOf, type SyncedPlay } from "../../api/boards
 import { collageSrcOf, updateRefusalOf } from "../../api/lists";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { cardTitleOf, hasPicture } from "../../lib/cardText";
+import { quickSortedOf } from "../play/quickSound";
 import {
   creditOf,
   BOARD_LIMITS,
@@ -96,7 +97,7 @@ function displayModeOf(raw: unknown): DisplayMode {
   return DISPLAY_MODES.find((mode) => mode === raw) ?? "WRAP";
 }
 
-const KINDS: readonly string[] = ["smart", "swiss", "hill", "bracket"];
+const KINDS: readonly string[] = ["smart", "swiss", "hill", "bracket", "quick"];
 const isInt = (value: unknown): value is number => Number.isInteger(value);
 
 /**
@@ -152,6 +153,20 @@ export function playOf(raw: unknown): SyncedPlay | null {
       : null;
   const target = placeIntoOf(play);
   if (target === null) return null;
+  const quick = kind === "quick";
+  const sorted = quick
+    ? quickSortedOf({
+        count,
+        seed,
+        refine,
+        history: history as SyncedPlay["history"],
+        tiers,
+        into: target.into,
+        leaveRest: target.leaveRest,
+        sorted: play.sorted,
+      })
+    : [];
+  if (sorted === null) return null;
   return {
     kind: kind as SyncedPlay["kind"],
     count,
@@ -159,9 +174,10 @@ export function playOf(raw: unknown): SyncedPlay | null {
     refine,
     ids: ids as string[],
     history: history as SyncedPlay["history"],
+    ...(quick ? { sorted } : {}),
     round,
     startedAt,
-    ...(smart ? { tiers: tiers as number } : {}),
+    ...(smart || quick ? { tiers: tiers as number } : {}),
     ...(rows === null ? {} : { scope: rows }),
     ...(rows !== null && rows.length === 1 && keepTier === true ? { keepTier: true as const } : {}),
     ...target,
@@ -169,15 +185,16 @@ export function playOf(raw: unknown): SyncedPlay | null {
 }
 
 /**
- * A game of a kind this site does not know, a newer app's, kept whole so the
- * board goes back with it; null for none, or for a kind known here.
+ * A game this site cannot play, kept whole so the board goes back with it:
+ * one of a kind it does not know, a newer app's, or a Quick sort that does
+ * not hold together, as the site kept those before it could play it. Null for
+ * none, and for any other game of a kind known here.
  */
 export function otherPlayOf(raw: unknown): Readonly<Record<string, unknown>> | null {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { kind } = raw as Record<string, unknown>;
-  return typeof kind === "string" && !KINDS.includes(kind)
-    ? (raw as Readonly<Record<string, unknown>>)
-    : null;
+  const known = typeof kind !== "string" || (KINDS.includes(kind) && kind !== "quick");
+  return !known && playOf(raw) === null ? (raw as Readonly<Record<string, unknown>>) : null;
 }
 
 /** This device's note of its last write of the board's game, or null for none that holds together. */
@@ -303,7 +320,8 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
     .filter((tier): tier is BoardTier => tier !== null);
   if (tiers.length === 0) return null;
   // The account sends it as play; this device keeps it apart as otherPlay.
-  const play = playOf(source.play);
+  // A tab of the site from before Quick sort's screens keeps that game there too.
+  const play = playOf(source.play) ?? playOf(source.otherPlay);
   const otherPlay =
     play === null ? (otherPlayOf(source.play) ?? otherPlayOf(source.otherPlay)) : null;
   const playSavedAt = play === null ? null : savedHereOf(source.playSavedAt);

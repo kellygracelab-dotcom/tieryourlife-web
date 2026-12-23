@@ -1,4 +1,4 @@
-import { refinePairs } from "./engine";
+import { refinePairs, type GameSpec } from "./engine";
 import type { Game } from "./game";
 
 /**
@@ -8,6 +8,6 @@ import type { Game } from "./game";
  */
 export const withCloseCalls = (over: Game): Game => ({
   ...over,
-  spec: { ...over.spec, refine: true },
+  spec: { ...(over.spec as GameSpec), refine: true },
   refineFixed: { from: over.history.length, pairs: refinePairs(over.spec.count, over.history) },
 });

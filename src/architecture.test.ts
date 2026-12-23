@@ -95,7 +95,8 @@ describe("the architecture", () => {
     const allowed: Record<string, readonly string[]> = {
       tierboard: ["ranking"],
       // A list's section is one of the sections: the picker offers theirs, and the board names them.
-      boards: ["editor", "ranking", "sections", "tierboard"],
+      // It keeps a game in progress, and Quick sort's holds together only by Play's own shuffle.
+      boards: ["editor", "play", "ranking", "sections", "tierboard"],
       editor: ["tierboard"],
       // A card knows one's own list by this browser's boards before the account is known.
       feed: ["boards", "community", "sections"],

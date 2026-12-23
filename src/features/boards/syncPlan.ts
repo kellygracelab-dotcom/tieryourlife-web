@@ -12,6 +12,8 @@ export interface LocalBoard {
   legacyFingerprint?: string;
   /** What a tab of the site from before Quick sort reads the same contents as; absent when that is `fingerprint`. */
   olderFingerprint?: string;
+  /** With `olderFingerprint` only: this device answered in the board's Quick sort last, or began it. */
+  playedHere?: boolean;
   /** In this device's trash. */
   inTrash: boolean;
   /** When the star last changed here (favouriteChangedAtOf); null when it never did. */
@@ -149,9 +151,20 @@ function stepFor(
   return step;
 }
 
-/** The board here is what was agreed on, by the fingerprint of whichever tab wrote the agreement. */
-const asAgreed = (local: LocalBoard, synced: SyncedBoard): boolean =>
-  local.fingerprint === synced.fingerprint || local.olderFingerprint === synced.fingerprint;
+/**
+ * The board here is what was agreed on, by the fingerprint of whichever tab
+ * wrote the agreement. An older one says nothing of Quick sort's answers:
+ * then this site's own beside it does, and where there is none, whether this
+ * device gave the last of them.
+ */
+function asAgreed(local: LocalBoard, synced: SyncedBoard): boolean {
+  if (local.fingerprint === synced.fingerprint) return true;
+  if (local.olderFingerprint !== synced.fingerprint) return false;
+  const beside = synced.remoteFingerprint ?? null;
+  return beside === null || isServerFingerprint(beside)
+    ? local.playedHere !== true
+    : beside === local.fingerprint;
+}
 
 function contentStepFor(
   local: LocalBoard,

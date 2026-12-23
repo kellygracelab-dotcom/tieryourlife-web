@@ -10,7 +10,7 @@ import {
 import { memoryStore, type KeyValueStore } from "../../lib/storage";
 import { EVERYTHING } from "../play/chosen";
 import { newGame } from "../play/game";
-import { decodeGame, encodeGame, playKey } from "../play/savedGames";
+import { decodeGame, decodeOtherGame, encodeGame, playKey } from "../play/savedGames";
 import { KEPT_PREFIX } from "../ranking/kept";
 import { draftKey, type Draft } from "../tierboard/draft";
 import { listGameBoardKey } from "../../lib/startedKeys";
@@ -241,12 +241,16 @@ describe("the account's Continue", () => {
     }
   });
 
-  it("sends a game of a kind it does not know back as it came, and Continue goes on without it", async () => {
-    const server = await phoneKept(quick);
+  it.each([
+    ["of a kind it does not know", { ...quick, kind: "place", groups: [1, 2] }, false],
+    ["that does not hold together", { ...quick, sorted: [0, 2] }, false],
+    ["of Quick sort", quick, true],
+  ])("sends a game %s back as it came", async (_what, game, offered) => {
+    const server = await phoneKept(game);
     const site = memoryStore();
     await run(site, server.api);
     expect(startedLists(site, new Set(), NOW + 60_000, UID)).toMatchObject([
-      { listId: "got", placed: 3, game: false },
+      { listId: "got", placed: 3, game: offered },
     ]);
     await run(site, server.api);
     expect(server.calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
@@ -254,7 +258,7 @@ describe("the account's Continue", () => {
     await run(site, server.api);
     const kept = server.records.get("got") as StartedList;
     expect(kept.placed).toBe(4);
-    expect(JSON.stringify(kept.play)).toBe(JSON.stringify(quick));
+    expect(JSON.stringify(kept.play)).toBe(JSON.stringify(game));
     // Gone on the phone, it goes here too.
     server.records.set("got", { ...kept, play: null, updatedAt: kept.updatedAt + 1 });
     await run(site, server.api);
@@ -270,7 +274,9 @@ describe("the account's Continue", () => {
     site.remove(playKey(listGameBoardKey("got", UID)));
     await run(site, server.api);
     expect(server.calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
-    expect(decodeGame(text)).toBeNull();
+    // Kept whole, where such a tab looks for it, and played here all the same.
+    expect(decodeOtherGame(text)?.other).toEqual(quick);
+    expect(decodeGame(text)?.game).toMatchObject({ sorted: [0, -1], into: ["0", "2"] });
     expect((server.records.get("got") as StartedList).play).toEqual(quick);
   });
 

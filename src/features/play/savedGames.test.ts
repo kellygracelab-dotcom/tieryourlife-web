@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { memoryStore } from "../../lib/storage";
 import { newGame, type Game } from "./game";
 import { withCloseCalls } from "./closeCalls.fixture";
+import { newQuickGame, skipCard, sortInto } from "./quickGame";
 import {
   decodeGame,
   decodeOtherGame,
@@ -54,12 +55,47 @@ describe("a saved game's text", () => {
   });
 
   it("keeps a game of a kind it does not know whole, and offers none to play", () => {
-    const other = { kind: "quick", sorted: [0, -1], into: ["0", "2"], deep: { at: [1, null] } };
+    const other = { kind: "place", groups: [1, 0], into: ["0", "2"], deep: { at: [1, null] } };
     const text = encodeOtherGame(other, 5, "7:3");
     expect(decodeOtherGame(text)).toEqual({ other, savedAt: 5, snapshot: "7:3" });
     expect(decodeGame(text)).toBeNull();
     expect(decodeOtherGame(encodeGame(game(), 5, "7:3"))).toBeNull();
     expect(decodeOtherGame("not json")).toBeNull();
+  });
+
+  it("reads a Quick sort, its own and the one an account sent for a list", () => {
+    const quick = newQuickGame(["a", "b", "c", "d"], { kind: "all" }, ["s", "a"], 7, 1);
+    const begun = skipCard(sortInto(quick, 0));
+    expect(decodeGame(encodeGame(begun, 5))?.game).toEqual(begun);
+    const sent = {
+      ...{ kind: "quick", count: 3, seed: 4, refine: false, ids: ["3", "4", "5"] },
+      ...{ history: [], sorted: [0, -1], round: 0, startedAt: 9, tiers: 2, into: ["0", "2"] },
+    };
+    const read = (over: object) => decodeGame(encodeOtherGame({ ...sent, ...over }, 5, "7:3"));
+    expect(read({})).toMatchObject({
+      savedAt: 5,
+      snapshot: "7:3",
+      game: {
+        spec: { kind: "quick", count: 3, seed: 4, tiers: 2 },
+        sorted: [0, -1],
+        into: ["0", "2"],
+        chosen: { kind: "all" },
+      },
+    });
+    expect(read({ scope: ["1", "pool"] })?.game.chosen).toEqual({
+      ...{ kind: "rows", tiers: ["1"], pool: true, keepTier: false },
+    });
+    for (const wrong of [
+      { sorted: undefined },
+      { sorted: [0, 2] },
+      { tiers: 3 },
+      { refine: true },
+      { keepTier: true, scope: ["1"] },
+      { history: [[0, 1, 0]] },
+      { ids: ["3", "4"] },
+    ]) {
+      expect(read(wrong), JSON.stringify(wrong)).toBeNull();
+    }
   });
 
   it("is refused when it is not a game", () => {

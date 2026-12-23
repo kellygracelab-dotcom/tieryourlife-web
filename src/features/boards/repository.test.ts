@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { localStorageStore, memoryStore, resetStorageTroubleForTests } from "../../lib/storage";
 import { addToPool, newBoard, poolTier } from "./model";
+import { shuffled } from "../play/engine";
 import { boardKey, boardsRepository, HOUSE_BOARD_PREFIX, parseBoard } from "./repository";
 
 const uids = () => {
@@ -129,6 +130,53 @@ describe("parseBoard", () => {
     expect(parseBoard(JSON.parse(JSON.stringify(read)))?.otherPlay).toEqual(later);
     expect(parseBoard({ ...board, play: null })).not.toHaveProperty("otherPlay");
     expect(parseBoard({ ...board, play: { kind: 7 } })).not.toHaveProperty("otherPlay");
+  });
+
+  it("plays a Quick sort that holds together, and keeps one that does not as it came", () => {
+    const board = newBoard("b1", "Films", 1, uids());
+    // The first, third and fourth cards shown went into the first tier.
+    const order = shuffled(4, 1);
+    const top = (places: number[]) => places.map((place) => order[place]!).sort((a, b) => a - b);
+    const sorted = [0, 1, 0, 0];
+    const [first, second] = top([0, 2, 3]) as [number, number, number];
+    const quick = {
+      ...{ kind: "quick", count: 4, seed: 1, refine: false, ids: ["a", "b", "c", "d"] },
+      ...{ history: [[first, second, first]], sorted, round: 0, startedAt: 9, tiers: 2 },
+      into: ["t-s", "t-a"],
+    };
+    const read = (over: object) => parseBoard({ ...board, play: { ...quick, ...over } })!;
+    expect(JSON.stringify(read({}).play)).toBe(JSON.stringify(quick));
+    expect(read({})).not.toHaveProperty("otherPlay");
+    // A tab from before its screens writes the board with it kept whole.
+    const older = parseBoard({ ...board, play: null, otherPlay: quick });
+    expect(older?.play).toEqual(quick);
+    expect(older).not.toHaveProperty("otherPlay");
+    const out = order[1]!;
+    for (const wrong of [
+      { sorted: undefined },
+      { sorted: "0" },
+      { history: [], sorted: [0, 2] },
+      { history: [], sorted: [-2] },
+      { history: [], sorted: [0.5] },
+      { history: [], sorted: [0, 0, 0, 0, 0] },
+      { sorted: [0, 1, 0] },
+      { history: [[first, out, null]] },
+      { tiers: 3 },
+      { refine: true },
+      { into: undefined },
+      { into: ["t-s"], tiers: 1, sorted: [0, 0, 0, 0] },
+      { into: Array.from({ length: 7 }, (_, i) => `t${i}`), tiers: 7 },
+      { leaveRest: true },
+      { scope: ["t-s"], keepTier: true },
+    ]) {
+      const kept = read(wrong);
+      expect(kept.play, JSON.stringify(wrong)).toBeNull();
+      expect(kept.otherPlay).toEqual({ ...quick, ...wrong });
+    }
+    // Any other game that contradicts itself is still dropped.
+    expect(parseBoard({ ...board, play: { ...quick, kind: "swiss", tiers: 1, into: [] } })).toEqual(
+      expect.objectContaining({ play: null }),
+    );
   });
 
   it("keeps this device's note of its last game write with the game, and nothing odd (QA 22.12, Д1)", () => {

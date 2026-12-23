@@ -1,16 +1,18 @@
-import { MediaImage } from "../../ui/MediaImage";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { useModal } from "../../ui/useModal";
 import { cardOf, type PlayBoard, type PlayCard } from "./board";
+import { CardFace } from "./CardFace";
 import type { Pair } from "./engine";
 import { canUndo, currentPair, gameProgress, pick, skip, undo, type Game } from "./game";
+import { typing, undoChord, undoKey } from "./keys";
 import { duelTitle, gameName, secondLine } from "./labels";
-import { duelPictureUrl, useDuelAhead } from "./duelPictures";
+import { DUEL_CARDS, duelPictureUrl, usePicturesAhead } from "./duelPictures";
 import { lessMotion, SIDEWAYS, useMedia } from "./media";
-import { useFitText } from "./useFitText";
+import { topLabel } from "./quickGame";
+import { useCardBox } from "./useCardBox";
 import "./play.css";
 import { cardLabel, isNamed } from "../../lib/cardText";
 
@@ -32,28 +34,13 @@ const SKIP_HELP_DUELS = 3;
 
 type Action = "first" | "second" | "skip" | "undo";
 
-/** ← and → pick, ↓ skips, Z or Backspace takes the last answer back; Z by its place on any keyboard. */
+/** ← and → pick, ↓ skips, Z, U or Backspace takes the last answer back; the letters by their place on any keyboard. */
 function actionOf(event: KeyboardEvent): Action | null {
   if (event.key === "ArrowLeft") return "first";
   if (event.key === "ArrowRight") return "second";
   if (event.key === "ArrowDown") return "skip";
-  if (event.key === "Backspace" || event.key.toLowerCase() === "z" || event.code === "KeyZ") {
-    return "undo";
-  }
-  return null;
+  return undoKey(event) ? "undo" : null;
 }
-
-/** Ctrl+Z, or ⌘Z on a Mac, with nothing else held. */
-const undoChord = (event: KeyboardEvent): boolean =>
-  (event.ctrlKey || event.metaKey) &&
-  !event.altKey &&
-  !event.shiftKey &&
-  (event.key.toLowerCase() === "z" || event.code === "KeyZ");
-
-/** A field the keys type into, whose own Ctrl+Z is the text's. */
-const typing = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
 /**
  * An answer the game has already taken, still playing out on the stage: the
@@ -118,27 +105,9 @@ export function DuelLayer({
   const { overall } = useMemo(() => gameProgress(shown), [shown]);
   const over = pair === null;
   // The cards' size as drawn, which every card's picture is picked for.
-  const [cardBox, setCardBox] = useState<{ width: number; height: number } | null>(null);
-  useLayoutEffect(() => {
-    const card = stage.current?.querySelector<HTMLElement>(".duel-card") ?? null;
-    if (card === null) return;
-    const measure = () => {
-      const { width, height } = card.getBoundingClientRect();
-      if (width > 0 && height > 0)
-        setCardBox((was) =>
-          was !== null && was.width === Math.round(width) && was.height === Math.round(height)
-            ? was
-            : { width: Math.round(width), height: Math.round(height) },
-        );
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(card);
-    return () => observer.disconnect();
-  }, [over, sideways]);
+  const cardBox = useCardBox(stage, `${over}:${sideways}`);
   const density = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
-  useDuelAhead(board, game, cardBox, density);
+  usePicturesAhead(board, game, cardBox, density, DUEL_CARDS);
   const fine = useMedia("(pointer: fine)");
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -251,7 +220,7 @@ export function DuelLayer({
 
   const done = over ? 1 : overall.total === 0 ? 0 : overall.asked / overall.total;
   const count = over ? "" : duelTitle(shown);
-  const line = secondLine(shown);
+  const line = secondLine(shown, topLabel(shown, board));
 
   const quit = (
     <button type="button" className="duel__icon" aria-label={strings.play.quit} onClick={onPause}>
@@ -411,15 +380,6 @@ interface SlotProps {
 /** One side of the duel. */
 function Slot({ card, keyName, hint, picture, state, leaving, onPick }: SlotProps) {
   const pictured = card.imageUrl !== null;
-  const src = card.imageUrl === null ? null : picture(card.imageUrl);
-  // Unseen until it has come: no broken or half-drawn picture over the card's own grey.
-  const [came, setCame] = useState<string | null>(null);
-  const image = useRef<HTMLImageElement>(null);
-  useLayoutEffect(() => {
-    // Fetched ahead and already decoded: shown at once, no load event awaited.
-    const shown = image.current;
-    if (src !== null && shown !== null && shown.complete && shown.naturalWidth > 0) setCame(src);
-  }, [src]);
   return (
     <div className={leaving === null ? "duel__slot" : `duel__slot duel__slot--${leaving}`}>
       <button
@@ -430,26 +390,7 @@ function Slot({ card, keyName, hint, picture, state, leaving, onPick }: SlotProp
         title={hint}
         onClick={onPick}
       >
-        {card.imageUrl !== null ? (
-          src !== null && (
-            <MediaImage
-              className={
-                came === src
-                  ? "duel-card__picture"
-                  : "duel-card__picture duel-card__picture--waiting"
-              }
-              src={src}
-              alt=""
-              decoding="async"
-              // The pair on the screen before the next ones (duelPictures.ts).
-              fetchPriority="high"
-              ref={image}
-              onLoad={() => setCame(src)}
-            />
-          )
-        ) : (
-          <FittedName name={card.name} />
-        )}
+        <CardFace card={card} picture={picture} />
         {state === "chosen" && (
           <span className="duel-card__check" aria-hidden="true">
             <Icon name="check" />
@@ -462,16 +403,5 @@ function Slot({ card, keyName, hint, picture, state, leaving, onPick }: SlotProp
         </p>
       )}
     </div>
-  );
-}
-
-/** A card without a picture: its name inside, as large as five lines allow. */
-function FittedName({ name }: { name: string }) {
-  const text = useRef<HTMLSpanElement>(null);
-  useFitText(text, name);
-  return (
-    <span ref={text} className="duel-card__text" dir="auto">
-      {name}
-    </span>
   );
 }

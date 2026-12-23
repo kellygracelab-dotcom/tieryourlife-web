@@ -1,7 +1,13 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlayBoard } from "./board";
-import { duelPictureUrl, PAIR_FIRST_MS, upcomingCards, useDuelAhead } from "./duelPictures";
+import {
+  DUEL_CARDS,
+  duelPictureUrl,
+  PAIR_FIRST_MS,
+  upcomingCards,
+  usePicturesAhead,
+} from "./duelPictures";
 import { currentPair, newGame, pick, skip } from "./game";
 import { EVERYTHING } from "./chosen";
 
@@ -54,7 +60,7 @@ describe("upcomingCards", () => {
   });
 });
 
-describe("useDuelAhead", () => {
+describe("usePicturesAhead", () => {
   const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
   const board = {
     cards: new Map(
@@ -89,7 +95,7 @@ describe("useDuelAhead", () => {
     vi.stubGlobal("Image", FakeImage);
     const game = newGame("bracket", ids, EVERYTHING, 7, 0);
     const onScreen = currentPair(game)!.map((at) => game.ids[at]!);
-    renderHook(() => useDuelAhead(board, game, card, 1));
+    renderHook(() => usePicturesAhead(board, game, card, 1, DUEL_CARDS));
     const names = () => asked.map((src) => src.split("/").at(-1)!.replace("?v=3", ""));
     expect(names().sort()).toEqual([...onScreen].sort());
     for (const done of decoding.splice(0)) done();
@@ -115,7 +121,7 @@ describe("useDuelAhead", () => {
       },
     );
     const game = newGame("bracket", ids, EVERYTHING, 7, 0);
-    renderHook(() => useDuelAhead(board, game, card, 1));
+    renderHook(() => usePicturesAhead(board, game, card, 1, DUEL_CARDS));
     expect(asked).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(PAIR_FIRST_MS);
     expect(asked.length).toBeGreaterThan(2);

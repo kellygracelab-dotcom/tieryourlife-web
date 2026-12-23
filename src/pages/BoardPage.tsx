@@ -910,7 +910,9 @@ function OpenBoard({
       setGameStep({ round, rows: was });
       // The tiers the game came with are the list's now, and go with this step's Undo.
       const brought = loadGameTiers(localStorageStore, uid);
-      const added = brought?.startedAt === played.startedAt ? brought.added : [];
+      // A Quick sort put on the list part way still names them: they stay until it is over.
+      const mine = brought?.startedAt === played.startedAt && played.keepsTiers !== true;
+      const added = mine ? brought.added : [];
       if (brought !== null && added.length > 0) keepGameTiers({ ...brought, added: [] });
       // The game's step is the one Undo turns over now.
       setTierStep(added.length === 0 ? null : { rows: was, added, tiers: tiersKeyOf(after) });

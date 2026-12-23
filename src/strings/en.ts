@@ -1832,6 +1832,18 @@ export const en = {
     winner: "Winner",
     roughTiers: "Rough tiers",
     roughTiersBody: "Dashed cards had only one duel. For every tier, play Smart.",
+    // Quick sort (Marketing's strings of 22.12): a tap a card, then duels inside the first tier, named {tier}.
+    quick: "Quick sort",
+    quickLine: "One tap a card: its tier. Then Smart inside {tier}.",
+    cardOf: "Card {n} of {total}",
+    quickInto: "Quick sort · into {from}–{to}",
+    quickSkipHint: "Not sure? Skip — it stays where it is.",
+    quickAllSkipped: "You skipped every card, so nothing changes.",
+    tierToo: "Play {tier} too",
+    stageSort: "Sort into tiers",
+    stageDuels: "Duels inside {tier}",
+    pausedCard: "Card {n} of {total} · your tiers so far",
+    readySorted: { one: "{n} card sorted into tiers", other: "{n} cards sorted into tiers" },
   },
   boards: {
     // A guest's lists, after their count (Codex review 22.12, 3).

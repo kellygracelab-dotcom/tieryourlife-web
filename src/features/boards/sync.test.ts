@@ -17,6 +17,7 @@ import { boardsRepository } from "./repository";
 import { fingerprintOf, withoutSorted } from "./fingerprint";
 import { olderBase, syncBoards, type BoardsApi, type PublishedEntry } from "./sync";
 import { syncRecords } from "./syncRecords";
+import { stampOf } from "../play/syncedGames";
 
 const uids = (prefix = "u") => {
   let n = 0;
@@ -1178,6 +1179,7 @@ describe("syncBoards", () => {
   it("sends the kinds of 23.12.2026 back unchanged with an edit", async () => {
     for (const kind of ["quick", "place", "edges"]) {
       const { repository, account, run } = setUp();
+      // Quick sort is played here since: this one does not hold together, and is as foreign as the rest.
       const play = { kind, count: 2, sorted: [0], groups: [1, 1], into: ["s", "a"], tiers: 2 };
       account.holds({ ...films(), play } as unknown as Board);
       await run();
@@ -1189,7 +1191,7 @@ describe("syncBoards", () => {
 
   describe("Quick sort's game under a tab from before it, in the same browser", () => {
     const quick = (sorted: number[]) => ({
-      kind: "quick",
+      kind: "quick" as const,
       count: 4,
       seed: 7,
       refine: false,
@@ -1201,6 +1203,12 @@ describe("syncBoards", () => {
       tiers: 2,
       into: ["s", "a"],
     });
+    /** Answered here, as the board's page writes it. */
+    const answer = (site: ReturnType<typeof setUp>, sorted: number[]) => {
+      const { otherPlay: _other, ...board } = site.repository.get("films")!;
+      const play = quick(sorted);
+      site.repository.save({ ...board, play, playSavedAt: { at: 900, play: stampOf(play) } });
+    };
     /** The fingerprint such a tab takes: no `sorted` in it. */
     const olderPrint = (board: Board) => fingerprintOf(withoutSorted(board) ?? board);
     function tabs() {
@@ -1234,7 +1242,7 @@ describe("syncBoards", () => {
         for (const sorted of [[], [0], [0, -1], [0, -1, 1]]) {
           await site.phone(sorted);
           for (let round = 0; round < 3; round++) for (const who of order) await site[who]();
-          expect(site.repository.get("films")?.otherPlay).toEqual(quick(sorted));
+          expect(site.repository.get("films")?.play).toEqual(quick(sorted));
         }
         expect(site.account.keeps).toEqual([]);
         expect(site.repository.all()).toHaveLength(1);
@@ -1271,7 +1279,7 @@ describe("syncBoards", () => {
         expect(site.repository.all()).toHaveLength(1);
         expect(site.repository.get("films")).toMatchObject({
           title: "Edited on the phone",
-          otherPlay: quick([0, 1]),
+          play: quick([0, 1]),
         });
         expect(site.account.keeps).toEqual([]);
       }
@@ -1286,6 +1294,83 @@ describe("syncBoards", () => {
       expect(site.account.keeps).toEqual([]);
       expect(site.repository.all()).toHaveLength(1);
       expect(site.repository.get("films")?.title).toBe("Edited on the phone");
+    });
+
+    it("sends an answer given here once, and nothing after it from either tab", async () => {
+      for (const read of ["tab", "olderTab"] as const) {
+        const site = tabs();
+        await site.phone([0]);
+        await site[read]();
+        answer(site, [0, 1]);
+        // The tab that knows no answers sees nothing new, whenever it runs.
+        await site.olderTab();
+        expect(site.account.keeps).toEqual([]);
+        for (let round = 0; round < 3; round++) {
+          await site.tab();
+          await site.olderTab();
+        }
+        expect(site.account.keeps).toHaveLength(1);
+        const { fingerprint, play } = site.account.keeps[0]!.request;
+        expect(play).toEqual(quick([0, 1]));
+        // The phone's fingerprint of the same board, answers and all.
+        expect(fingerprint).toBe(await fingerprintOf(site.repository.get("films")!));
+        answer(site, [0, 1, -1]);
+        for (let round = 0; round < 3; round++) await site.tab();
+        expect(site.account.keeps.map((one) => one.request.play)).toEqual([
+          quick([0, 1]),
+          quick([0, 1, -1]),
+        ]);
+        expect(site.repository.all()).toHaveLength(1);
+      }
+    });
+
+    it("sends a game begun here, and its end", async () => {
+      const site = tabs();
+      const board = films();
+      site.repository.save(board);
+      await site.tab();
+      await site.olderTab();
+      answer(site, [0]);
+      for (let round = 0; round < 3; round++) {
+        await site.olderTab();
+        await site.tab();
+      }
+      // The older tab sees a game begun, though not its answers, and sends it; this one
+      // cannot tell which answers those were, and sends them once with the phone's fingerprint.
+      const sent = site.account.keeps.map((one) => one.request);
+      expect(sent.map((one) => one.play)).toEqual([null, quick([0]), quick([0])]);
+      expect(sent[2]?.fingerprint).toBe(await fingerprintOf(site.repository.get("films")!));
+      site.repository.save({
+        ...site.repository.get("films")!,
+        play: null,
+        playSavedAt: undefined,
+      });
+      for (let round = 0; round < 3; round++) {
+        await site.tab();
+        await site.olderTab();
+      }
+      expect(site.account.keeps.at(-1)?.request.play).toBeNull();
+      expect(site.account.keeps).toHaveLength(4);
+      expect(site.repository.all()).toHaveLength(1);
+    });
+
+    it("keeps the game further on when the phone answered meanwhile, in the one board there is", async () => {
+      const site = tabs();
+      await site.phone([0]);
+      await site.tab();
+      answer(site, [0, 1, 1]);
+      await site.phone([0, 1]);
+      for (let round = 0; round < 3; round++) {
+        await site.tab();
+        await site.olderTab();
+      }
+      expect(site.account.keeps.map((one) => one.request.play)).toEqual([quick([0, 1, 1])]);
+      // Further on there: that one comes here.
+      answer(site, [0, 1, 1, 0]);
+      await site.phone([0, 1, 1, 0].map(() => 1));
+      await site.tab();
+      expect(site.repository.get("films")?.play).toEqual(quick([1, 1, 1, 1]));
+      expect(site.repository.all()).toHaveLength(1);
     });
 
     it("keeps to itself between two devices, one of them not updated", async () => {

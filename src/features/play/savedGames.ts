@@ -1,8 +1,13 @@
 import type { KeyValueStore } from "../../lib/storage";
 import { sourceOf, type Chosen, type Selection } from "./chosen";
 import { MAX_BOARD_ITEMS, MAX_PLAY_ANSWERS, placeIntoOf } from "../../api/boards";
-import type { GameKind, Outcome, Pair } from "./engine";
-import type { Game } from "./game";
+import type { Outcome, Pair } from "./engine";
+import type { Game, PlayKind } from "./game";
+import { EXPIRES_AFTER } from "./lasting";
+import { quickSortedOf } from "./quickSound";
+import { chosenOfScope } from "./syncedGames";
+
+export { EXPIRES_AFTER };
 
 /** One active game per board. List drafts use local storage and owned boards sync with the account. */
 export interface SavedGames {
@@ -13,10 +18,8 @@ export interface SavedGames {
   savedAt(boardKey: string): number | null;
 }
 
-const DAY = 24 * 60 * 60 * 1000;
-
-/** A saved game left alone this long is gone, silently. */
-export const EXPIRES_AFTER = 30 * DAY;
+/** A list's game names its tiers by their places in the list, and the pool so. */
+export const LIST_POOL = "pool";
 
 export const playKey = (boardKey: string): string => `play:${boardKey}`;
 
@@ -33,14 +36,18 @@ export function encodeGame(game: Game, savedAt: number, snapshot?: string): stri
   );
 }
 
-/** A saved game, or null for anything that is not one: a stored text is checked, not trusted. */
+/**
+ * A saved game, or null for anything that is not one: a stored text is
+ * checked, not trusted. A Quick sort the account sent for a list is kept
+ * whole (encodeOtherGame), and read here all the same.
+ */
 export function decodeGame(
   text: string,
 ): { game: Game; savedAt: number; snapshot: string | null } | null {
   try {
     const value: unknown = JSON.parse(text);
     if (!isRecord(value) || value.version !== 1 || !isNumber(value.savedAt)) return null;
-    const game = gameOf(value.game);
+    const game = isRecord(value.other) ? quickOfOther(value.other) : gameOf(value.game);
     const snapshot = typeof value.snapshot === "string" ? value.snapshot : null;
     return game === null ? null : { game, savedAt: value.savedAt, snapshot };
   } catch {
@@ -48,13 +55,16 @@ export function decodeGame(
   }
 }
 
-/** A game of a kind this site does not know, as the account sent it. */
+/** A game kept as the account sent it: of a kind this site does not know, or Quick sort. */
 export type OtherPlay = Readonly<Record<string, unknown>>;
 
 /**
  * The text such a game over somebody else's list is kept as, whole, under the
- * key of a game this site can play: no game to decodeGame, so Play offers
- * none, and another game takes its place.
+ * key of a game this site can play. One it cannot play is no game to
+ * decodeGame, so Play offers none, and another game takes its place. Quick
+ * sort stays in this form too, though it is played: a tab of the site from
+ * before its screens looks for it here, and would tell the account the game
+ * is gone if it found another.
  */
 export const encodeOtherGame = (other: OtherPlay, savedAt: number, snapshot: string): string =>
   JSON.stringify({ version: 1, savedAt, snapshot, other });
@@ -90,7 +100,7 @@ export function localGames(
   /** The text holds a game this site cannot play, still good for this board. */
   const keepsOther = (text: string | null) => {
     const other = text === null ? null : decodeOtherGame(text);
-    return other !== null && lasts(other);
+    return other !== null && lasts(other) && decodeGame(text!) === null;
   };
   return {
     load(boardKey) {
@@ -113,20 +123,24 @@ export function localGames(
   };
 }
 
+/** Every answer given, skips too: duels, and Quick sort's cards. A game with none is not worth keeping. */
+export const answersGiven = (game: Pick<Game, "history" | "sorted">): number =>
+  game.history.length + (game.sorted?.length ?? 0);
+
 /** The game this device last started, which the picker offers first. */
 // A new key since smart came: everyone starts on smart once, then their own choice again (SPEC).
 export const LAST_GAME_KEY = "tyl:playKind";
 
-const KINDS: readonly GameKind[] = ["smart", "swiss", "hill", "bracket"];
+const KINDS: readonly PlayKind[] = ["smart", "swiss", "hill", "bracket", "quick"];
 
-const isKind = (value: unknown): value is GameKind => KINDS.some((kind) => kind === value);
+const isKind = (value: unknown): value is PlayKind => KINDS.some((kind) => kind === value);
 
-export function lastGame(store: KeyValueStore): GameKind {
+export function lastGame(store: KeyValueStore): PlayKind {
   const kind = store.read(LAST_GAME_KEY);
   return isKind(kind) ? kind : "smart";
 }
 
-export const rememberGame = (store: KeyValueStore, kind: GameKind): void =>
+export const rememberGame = (store: KeyValueStore, kind: PlayKind): void =>
   void store.write(LAST_GAME_KEY, kind);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -210,9 +224,30 @@ function refineOf(value: unknown, count: number, asked: number): Game["refineFix
   return pairs === null ? null : { from: value.from, pairs };
 }
 
+/** A Quick sort over a list as the account sent it: read by the rules of any saved game. */
+function quickOfOther(other: OtherPlay): Game | null {
+  const { kind, count, seed, refine, tiers, ids, history, sorted, startedAt } = other;
+  const { into, leaveRest, scope, keepTier } = other;
+  if (kind !== "quick" || keepTier === true) return null;
+  const game = gameOf({
+    spec: { kind, count, seed, refine, tiers },
+    ids,
+    history,
+    sorted,
+    startedAt,
+    into,
+    leaveRest,
+    chosen: { kind: "all" },
+  });
+  if (game === null || !isStrings(scope)) return game;
+  return { ...game, chosen: chosenOfScope({ ids: game.ids, scope }, LIST_POOL) };
+}
+
 function gameOf(value: unknown): Game | null {
   if (!isRecord(value) || !isRecord(value.spec)) return null;
-  const { kind, count, seed, refine, tiers } = value.spec;
+  const { kind, count, seed, tiers } = value.spec;
+  // Quick sort has no close calls: its own form says nothing of them.
+  const refine = value.spec.refine ?? (kind === "quick" ? false : undefined);
   if (!isKind(kind) || !isInteger(seed) || typeof refine !== "boolean") return null;
   if (!isInteger(count) || count < 2 || count > MAX_BOARD_ITEMS) return null;
   const smart = kind === "smart";
@@ -235,13 +270,21 @@ function gameOf(value: unknown): Game | null {
     keepTier: source.kind !== "all" && source.keepTier,
   });
   if (target === null) return null;
+  const kept = { ids: value.ids, history, startedAt: value.startedAt, chosen, ...target };
+  if (kind === "quick") {
+    const { into, leaveRest } = target;
+    const { sorted: answers } = value;
+    const sorted = quickSortedOf({
+      ...{ count, seed, refine, history, tiers, into, leaveRest },
+      sorted: answers,
+    });
+    return sorted === null
+      ? null
+      : { spec: { kind, count, seed, tiers: tiers as number }, ...kept, sorted };
+  }
   const game: Game = {
     spec: { kind, count, seed, refine, ...(smart ? { tiers: tiers as number } : {}) },
-    ids: value.ids,
-    history,
-    startedAt: value.startedAt,
-    chosen,
-    ...target,
+    ...kept,
   };
   if (value.refineFixed === undefined) return game;
   const refineFixed = refineOf(value.refineFixed, count, history.length);

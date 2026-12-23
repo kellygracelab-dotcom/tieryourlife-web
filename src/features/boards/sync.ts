@@ -33,6 +33,7 @@ import {
   type BoardItem,
   type NextUid,
 } from "./model";
+import { stampOf } from "../play/syncedGames";
 import { parseBoard, type BoardsRepository } from "./repository";
 import {
   isServerFingerprint,
@@ -357,8 +358,8 @@ function conflictBoard(reason: unknown): KeptBoard | null {
  * keep a second one when the phone changed it too. So the agreement is
  * written as that tab reads it, the new fingerprint beside it, and `older`
  * tells the plan what the board here reads as there. The account is always
- * sent the new one. Only for a game this site cannot play, whose answers
- * never change here.
+ * sent the new one. An answer given here changes only the one beside it, so
+ * this tab sends it (asAgreed in syncPlan.ts) and that one has nothing to.
  */
 function asOlderTabsRead(records: SyncRecords) {
   const older = new Map<string, string>();
@@ -420,6 +421,7 @@ export async function syncBoards(given: SyncDeps): Promise<SyncReport> {
         fingerprint: fingerprints.get(board.uid) ?? "",
         legacyFingerprint: legacyCopies.get(board.uid),
         olderFingerprint: compat?.older.get(fingerprints.get(board.uid) ?? ""),
+        playedHere: board.play !== null && board.playSavedAt?.play === stampOf(board.play),
         inTrash: board.deletedAt !== null,
         // As it is once the stars came down, which moved nothing else.
         favouriteChangedAt: favouriteChangedAtOf(repository.get(board.uid) ?? board),
@@ -1043,7 +1045,7 @@ function renamed(board: Board, from: string | null, nextUid: NextUid): Board {
   return {
     ...board,
     uid,
-    // A game this site cannot read cannot be moved to the copy's uids.
+    // A game this site cannot play cannot be moved to the copy's uids.
     otherPlay: undefined,
     playSavedAt: undefined,
     play:

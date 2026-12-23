@@ -1,13 +1,28 @@
 import { currentLocale, fill, plural, strings } from "../../strings";
-import type { GameKind } from "./engine";
-import { bracketRound, estimate, gameProgress, type Game, type GameProgress } from "./game";
+import { quickMinutes } from "./engine";
+import {
+  bracketRound,
+  estimate,
+  gameProgress,
+  type Game,
+  type GameProgress,
+  type PlayKind,
+} from "./game";
+import type { QuickOffer } from "./quickGame";
 
 /** A game's name, as the picker, the header and the saved line say it. */
-export const gameName = (kind: GameKind): string => strings.play[kind];
+export const gameName = (kind: PlayKind): string => strings.play[kind];
 
-/** "4 min": the time a game over `count` cards takes. */
-export const minutesText = (kind: GameKind, count: number): string =>
-  plural(strings.play.minutes, estimate(kind, count).minutes);
+/** "4 min": the time a game over `count` cards takes; Quick sort's by the tiers it sorts into, too. */
+export const minutesText = (
+  kind: PlayKind,
+  count: number,
+  quick: QuickOffer | null = null,
+): string =>
+  plural(
+    strings.play.minutes,
+    kind === "quick" ? quickMinutes(count, quick?.tiers ?? 1) : estimate(kind, count).minutes,
+  );
 
 /** As many tiers as are named one by one. */
 const TIERS_NAMED = 3;
@@ -31,9 +46,18 @@ export function tierNames(labels: readonly string[]): string {
 /**
  * A game's line on its tile (design brief of 22.12): what it fills and how
  * precisely, with smart's exact count. Smart filling only some of the tiers
- * names them, `into` (tierNames).
+ * names them, `into` (tierNames). Quick sort names the first of its tiers,
+ * the one its duels are inside.
  */
-export function tileLine(kind: GameKind, count: number, into: string | null = null): string {
+export function tileLine(
+  kind: PlayKind,
+  count: number,
+  into: string | null = null,
+  quick: QuickOffer | null = null,
+): string {
+  if (kind === "quick") {
+    return fill(strings.play.quickLine, { tier: tierInText(quick?.first ?? "") });
+  }
   if (kind === "swiss") return strings.play.swissLine;
   if (kind === "hill") return strings.play.hillLine;
   if (kind === "bracket") return strings.play.bracketLine;
@@ -43,7 +67,7 @@ export function tileLine(kind: GameKind, count: number, into: string | null = nu
     : fill(plural(strings.play.smartLineInto, duels), { tier: into });
 }
 
-/** Where a game stands, for its header: the duel being asked, of how many, and whether it is the last. */
+/** Where a game stands, for its header: the duel (or Quick sort's card) being asked, of how many, and whether it is the last. */
 export function duelNow({ overall }: GameProgress): { n: number; total: number; last: boolean } {
   const total = Math.max(overall.total, 1);
   const n = Math.min(overall.asked + 1, total);
@@ -70,10 +94,14 @@ export const roundText = (progress: GameProgress): string | null =>
 
 /**
  * The line under it: the game's name, with losers stay's round; on the last
- * duel the count its title no longer says, "Smart · duel 63 of 63".
+ * duel the count its title no longer says, "Smart · duel 63 of 63". Quick
+ * sort's duels say where they are, "Quick sort · Duels inside S", the last too.
  */
-export function secondLine(game: Game): string {
+export function secondLine(game: Game, top: string | null = null): string {
   const name = gameName(game.spec.kind);
+  if (game.spec.kind === "quick") {
+    return `${name} · ${fill(strings.play.stageDuels, { tier: top ?? "" })}`;
+  }
   const progress = gameProgress(game);
   const { n, total, last } = duelNow(progress);
   if (last) return fill(strings.play.duelOfGame, { game: name, n, total });

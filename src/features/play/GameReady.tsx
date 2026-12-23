@@ -5,13 +5,13 @@ import { MediaImage } from "../../ui/MediaImage";
 import { useModal } from "../../ui/useModal";
 import { cardLabel } from "../../lib/cardText";
 import { cardOf, type PlayBoard } from "./board";
-import type { GameKind } from "./engine";
+import type { PlayKind } from "./game";
 import { TierPreview } from "./TierPreview";
 import "./play.css";
 
 /** What a game put on the board, as the window says it. */
 export interface Ready {
-  kind: GameKind;
+  kind: PlayKind;
   /** The cards the game placed: all of its own, or those it had met when it was stopped. */
   cards: number;
   /** Duels answered, skips not counted. */
@@ -40,12 +40,14 @@ interface GameReadyProps {
   /** The result as a picture: shared or saved, as the board's menu does it. */
   onShare?: () => void;
   rankings?: ReadyRankings | null;
+  /** After Quick sort: its next tier can be put in order by duels as well, by that tier's name. */
+  tierToo?: { label: string; play: () => void } | null;
   onClose: () => void;
   onAgain: () => void;
 }
 
 /** Knockouts of a kind: most cards meet one other, so their tiers are a sketch. */
-const ROUGH: readonly GameKind[] = ["hill", "bracket"];
+const ROUGH: readonly PlayKind[] = ["hill", "bracket"];
 
 /**
  * The game's end (artboard 35, design brief of 22.12): the result in a few
@@ -55,7 +57,15 @@ const ROUGH: readonly GameKind[] = ["hill", "bracket"];
  * again. Escape, a press outside and See my list close it; the result is on
  * the board already, and the board's Undo takes it back.
  */
-export function GameReady({ ready, board, onShare, rankings, onClose, onAgain }: GameReadyProps) {
+export function GameReady({
+  ready,
+  board,
+  onShare,
+  rankings,
+  tierToo = null,
+  onClose,
+  onAgain,
+}: GameReadyProps) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
   useModal(box, onClose, ".game-ready__see");
@@ -64,16 +74,24 @@ export function GameReady({ ready, board, onShare, rankings, onClose, onAgain }:
     onClose();
     action();
   };
+  const cards = plural(strings.card.items, ready.cards);
+  const duels = plural(strings.play.duels, ready.duels);
   const summary =
-    ready.of === null
-      ? fill(strings.play.readySummary, {
-          cards: plural(strings.card.items, ready.cards),
-          duels: plural(strings.play.duels, ready.duels),
-        })
-      : fill(plural(strings.play.readySummaryPartial, ready.cards), {
-          asked: ready.duels,
-          total: ready.of,
-        });
+    // Quick sort's cards are placed by taps, and only the first tier's by duels: two counts
+    // side by side, or the cards alone when no duel was answered (Designer, 23.12).
+    ready.kind === "quick"
+      ? ready.duels === 0
+        ? plural(strings.play.readySorted, ready.cards)
+        : `${cards} · ${duels}`
+      : ready.of === null
+        ? fill(strings.play.readySummary, {
+            cards,
+            duels,
+          })
+        : fill(plural(strings.play.readySummaryPartial, ready.cards), {
+            asked: ready.duels,
+            total: ready.of,
+          });
   const winner = ready.winner === null ? null : cardOf(board, ready.winner);
   const rough = ready.dashed.size > 0 && ready.of === null && ROUGH.includes(ready.kind);
 
@@ -139,6 +157,11 @@ export function GameReady({ ready, board, onShare, rankings, onClose, onAgain }:
               <span>
                 {rankings.signedIn ? strings.rankings.progressShare : strings.play.signInToShow}
               </span>
+            </button>
+          )}
+          {tierToo !== null && (
+            <button type="button" className="btn btn--text" onClick={tierToo.play}>
+              <span>{fill(strings.play.tierToo, { tier: tierToo.label })}</span>
             </button>
           )}
           <button type="button" className="btn btn--text game-ready__again" onClick={onAgain}>
