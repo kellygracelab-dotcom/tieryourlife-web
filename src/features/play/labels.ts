@@ -12,27 +12,30 @@ import {
 /** A game's name, as the picker, the header and the saved line say it. */
 export const gameName = (kind: GameKind): string => strings.play[kind];
 
-/** "about 136 duels · 5 min": losers stay and smart are said "about", the others exact. */
+/**
+ * A game's count of duels as the picker says it: exact in every game (design
+ * brief of 22.12), "63 duels, never more" for smart, which may stop sooner.
+ */
+export function duelsText(kind: GameKind, count: number): string {
+  const { duels } = estimate(kind, count);
+  return plural(kind === "smart" ? strings.play.duelsAtMost : strings.play.duels, duels);
+}
+
+/** "63 duels, never more · 4 min", "33 duels · 2 min". */
 export function estimateText(kind: GameKind, count: number): string {
-  const { duels, minutes, rough } = estimate(kind, count);
   return fill(strings.play.estimate, {
-    duels: plural(rough ? strings.play.duelsAbout : strings.play.duels, duels),
-    time: plural(strings.play.minutes, minutes),
+    duels: duelsText(kind, count),
+    time: plural(strings.play.minutes, estimate(kind, count).minutes),
   });
 }
 
 /**
- * "Duel 12 of about 63", "Duel 3 of 24", or "Refine · 4 of 17": the duel
- * being asked, counted from one, of the number the picker said.
+ * "Duel 31 of 63" in every game, or "Refine · 4 of 17": the duel being
+ * asked, counted from one, of the number the picker said, which never grows.
  */
 export function duelText(progress: GameProgress): string {
   const n = Math.min(progress.asked + 1, Math.max(progress.total, 1));
-  const template =
-    progress.phase === "refine"
-      ? strings.play.refineOf
-      : progress.about
-        ? strings.play.duelOfAbout
-        : strings.play.duelOf;
+  const template = progress.phase === "refine" ? strings.play.refineOf : strings.play.duelOf;
   return fill(template, { n, total: progress.total });
 }
 

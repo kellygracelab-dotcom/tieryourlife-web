@@ -3,6 +3,7 @@ import { areaOf, keepsTier, keptTier, lostTier, type Chosen } from "./chosen";
 import {
   duels,
   duelsPlayed,
+  estimatedDuels,
   isThin,
   nextPair,
   outcomeOf,
@@ -128,11 +129,6 @@ export interface GameProgress {
   round: { n: number; of: number } | null;
   /** The whole game: every answer so far, of every duel it should take. */
   overall: { asked: number; total: number };
-  /**
-   * The total is the picker's estimate, a game whose length depends on the
-   * answers: said "about", the same number the picker gave (audit B3).
-   */
-  about: boolean;
 }
 
 export function gameProgress(game: Game): GameProgress {
@@ -146,23 +142,28 @@ export function gameProgress(game: Game): GameProgress {
       total,
       round: null,
       overall: { asked: game.history.length, total: fixed.from + total },
-      about: false,
     };
   }
   const main = mainGame(game.spec, game.history);
-  // One count everywhere (audit B3): the picker promised its estimate, so the
-  // duels count up to that, never to less than the engine still plans. Over,
-  // the game took what it took.
-  const said = estimate(game.spec.kind, game.spec.count);
+  // One count everywhere, and it never grows (design brief of 22.12, the
+  // app's expectedDuels): the picker's count while the game runs, smart
+  // stopping there; over, the game took what it took, which may be less. A
+  // smart game saved under the older, higher ceiling may hold more answers
+  // than its count now: over at once, it took all of them.
   const over = main.next === null;
-  const total = over ? main.planned : Math.max(said.duels, main.planned);
+  const total = over
+    ? Math.max(main.planned, game.history.length)
+    : estimatedDuels(game.spec.kind, game.spec.count);
   const overall = { asked: game.history.length, total };
   return {
     phase: "main",
     ...overall,
     overall,
-    round: main.round === undefined ? null : { n: main.round, of: swissRounds(game.spec.count) },
-    about: said.rough && !over,
+    // Smart's batches are no rounds anybody counts: the header says its name alone, as the app's does.
+    round:
+      game.spec.kind !== "swiss" || main.round === undefined
+        ? null
+        : { n: main.round, of: swissRounds(game.spec.count) },
   };
 }
 
@@ -243,29 +244,18 @@ export const SECONDS_PER_DUEL = 4;
 export interface Estimate {
   duels: number;
   minutes: number;
-  /** Losers stay may end a round or two early, smart's length depends on the answers: shown with ≈. */
-  rough: boolean;
 }
 
-/** Smart asked about this many duels a card in the simulation (smart-pairs-2026-11-15). */
-const SMART_DUELS_PER_CARD = 2.5;
-
 /**
- * What a game over `count` cards will ask: hill and bracket n − 1 (a bye is no
- * duel), losers stay R × ⌊n/2⌋ with R = ⌈log₂ n⌉ + 2, smart about 2.5 n and
- * never more than losers stay; about 2.2 s a duel, rounded to whole minutes,
+ * What a game over `count` cards will ask, the engine's `estimatedDuels`: an
+ * exact count that never grows (design brief of 22.12), though losers stay
+ * and smart may end sooner; at SECONDS_PER_DUEL, rounded to whole minutes,
  * never under one.
  */
 export function estimate(kind: GameKind, count: number): Estimate {
-  const swiss = swissRounds(Math.max(2, count)) * Math.floor(count / 2);
-  const asked =
-    kind === "swiss"
-      ? swiss
-      : kind === "smart"
-        ? Math.min(swiss, Math.round(count * SMART_DUELS_PER_CARD))
-        : Math.max(0, count - 1);
+  const asked = estimatedDuels(kind, count);
   const minutes = Math.max(1, Math.round((asked * SECONDS_PER_DUEL) / 60));
-  return { duels: asked, minutes, rough: kind === "swiss" || kind === "smart" };
+  return { duels: asked, minutes };
 }
 
 /** A session always keeps the exact participant IDs with which it began. */

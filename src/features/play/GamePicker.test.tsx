@@ -59,9 +59,10 @@ describe("the game picker", () => {
     expect(radios).toHaveLength(4);
     expect(radios[0]).toHaveAccessibleName(expect.stringContaining("Smart"));
     const said = (name: RegExp) => screen.getByRole("radio", { name }).closest("label")!;
-    expect(said(/Smart/)).toHaveTextContent(/6 min.*about 85 duels/);
+    expect(said(/Smart/)).toHaveTextContent(/6 min.*85 duels, never more/);
     expect(screen.getByRole("radio", { name: /King of the hill/ })).toBeChecked();
-    expect(said(/Losers stay/)).toHaveTextContent(/9 min.*about 136 duels/);
+    expect(said(/Losers stay/)).toHaveTextContent(/9 min.*136 duels/);
+    expect(screen.queryByText(/about \d+ duels/)).toBeNull();
     expect(said(/Bracket/)).toHaveTextContent(/2 min.*33 duels/);
     await userEvent.click(screen.getByRole("radio", { name: /Bracket/ }));
     expect(onKind).toHaveBeenCalledWith("bracket");

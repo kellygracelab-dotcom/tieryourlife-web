@@ -178,7 +178,10 @@ function swissPairs(spec: GameSpec, history: readonly Outcome[]): MainGame {
   const rounds = swissRounds(spec.count);
   let used = 0;
   for (let round = 0; round < rounds; round++) {
-    const pairs = swissRound(spec.count, history.slice(0, used));
+    const pairs =
+      round === 0
+        ? firstRound(spec.count, spec.seed)
+        : swissRound(spec.count, history.slice(0, used));
     if (pairs.length === 0) break;
     const answered = Math.min(pairs.length, history.length - used);
     const next = pairs[answered];
@@ -192,11 +195,62 @@ function swissPairs(spec: GameSpec, history: readonly Outcome[]): MainGame {
   return { used, next: null, planned: used };
 }
 
-/** The most duels smart asks: what Losers stay's rounds would, never more. */
-export const smartLimit = (count: number): number => swissRounds(count) * Math.floor(count / 2);
+/**
+ * Losers stay's and smart's first round: the cards two by two in the order
+ * `shuffled` gives them from the seed, as hill and bracket draw theirs, so a
+ * placed board's neighbours do not meet first (QA's finding Н1, 22.12). With
+ * an odd count the last card of that order sits the round out.
+ */
+export function firstRound(count: number, seed: number): Pair[] {
+  const order = shuffled(count, seed);
+  const pairs: Pair[] = [];
+  for (let place = 0; place + 1 < order.length; place += 2) {
+    pairs.push([at(order, place), at(order, place + 1)]);
+  }
+  return pairs;
+}
+
+/** Gives about two and a half duels a card. */
+const SMART_DUELS_PER_TWO_CARDS = 5;
 
 /**
- * Swiss's opening rounds, then batches of `edgePairs` from the standing so
+ * The most duels smart asks, and the count it shows from the first duel:
+ * about two and a half a card (Math.round(2.5 * count), half a duel rounding
+ * up), never more than Losers stay's rounds would. The count never grows
+ * (design brief of 22.12); an older game already past it ends.
+ */
+export const smartLimit = (count: number): number =>
+  Math.min(
+    swissRounds(count) * Math.floor(count / 2),
+    Math.floor((SMART_DUELS_PER_TWO_CARDS * count + 1) / 2),
+  );
+
+/**
+ * Duels a game over `count` cards takes, before any refining: hill and
+ * bracket n − 1 (a bye is no duel), losers stay R × ⌊n/2⌋ with
+ * R = ⌈log₂ n⌉ + 2, smart `smartLimit`. The app's estimatedDuels.
+ */
+export function estimatedDuels(kind: GameKind, count: number): number {
+  if (count < 2) return 0;
+  if (kind === "swiss") return swissRounds(count) * Math.floor(count / 2);
+  if (kind === "smart") return smartLimit(count);
+  return count - 1;
+}
+
+/**
+ * Duels the whole game takes, before any refining, as one number for the
+ * picker, the duel's count and bar, and the saved game's line: the estimate
+ * while the game runs, and what it took once it is over. It never grows:
+ * smart stops at its estimate. The app's expectedDuels.
+ */
+export function expectedDuels(spec: GameSpec, history: readonly Outcome[]): number {
+  if (spec.count < 2) return 0;
+  const main = mainGame(spec, history);
+  return main.next === null ? main.used : estimatedDuels(spec.kind, spec.count);
+}
+
+/**
+ * Swiss's opening rounds (the first from the shuffle), then batches of `edgePairs` from the standing so
  * far, each batch fixed when it starts. The game ends when a batch finds no
  * pair, when a batch's answers move no card to another tier, or at
  * `smartLimit`, the last batch cut short there.
@@ -206,12 +260,14 @@ function smartPairs(spec: GameSpec, history: readonly Outcome[]): MainGame {
   const tierCount = Math.max(1, Math.min(spec.tiers ?? 1, count));
   const limit = smartLimit(count);
   const opening = SMART_OPENING;
-  const key = `${count}:${tierCount}`;
+  // Which game a memo is of: its first round hangs on the seed, its batches on the tiers.
+  const key = `${count}:${spec.seed}:${tierCount}`;
   let state = resumed(key, history);
   if (state === null) {
     let used = 0;
     for (let round = 0; round < opening; round++) {
-      const pairs = swissRound(count, history.slice(0, used));
+      const pairs =
+        round === 0 ? firstRound(count, spec.seed) : swissRound(count, history.slice(0, used));
       if (pairs.length === 0) break;
       const answered = Math.min(pairs.length, history.length - used);
       const next = pairs[answered];
