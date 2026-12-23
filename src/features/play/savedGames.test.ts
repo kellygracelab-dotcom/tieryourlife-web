@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memoryStore } from "../../lib/storage";
-import { newGame, startRefine, type Game } from "./game";
+import { newGame, type Game } from "./game";
+import { withCloseCalls } from "./closeCalls.fixture";
 import {
   decodeGame,
   decodeOtherGame,
@@ -30,7 +31,7 @@ const game = (): Game => ({
 
 describe("a saved game's text", () => {
   it("comes back as the game it was", () => {
-    const refining = startRefine(game());
+    const refining = withCloseCalls(game());
     expect(decodeGame(encodeGame(game(), 5))).toEqual({
       game: game(),
       savedAt: 5,
@@ -93,6 +94,14 @@ describe("this device's saved games", () => {
     // A game kept before snapshots were written cannot say what it was over.
     localGames(store, () => 1_000).save("list:x", game());
     expect(localGames(store, () => 1_000, "7:3").load("list:x")).toBeNull();
+  });
+
+  it("says when a game was last answered, and nothing without one", () => {
+    const store = memoryStore();
+    const games = localGames(store, () => 500);
+    expect(games.savedAt("b1")).toBeNull();
+    games.save("b1", game());
+    expect(games.savedAt("b1")).toBe(500);
   });
 
   it("keeps one game a board, at play:{board}", () => {

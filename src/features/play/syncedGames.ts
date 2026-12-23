@@ -181,5 +181,10 @@ export function boardGames(
       write(play, { at, play: stampOf(play) });
     },
     discard: () => write(null, null),
+    // The synced form has no date of the last answer, so only this device's own write is dated.
+    savedAt: () => {
+      const { play, savedHere } = read();
+      return play !== null && savedHere?.play === stampOf(play) ? savedHere.at : null;
+    },
   };
 }

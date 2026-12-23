@@ -1270,6 +1270,87 @@ export function restoreTier(
   return touched(tidy({ ...board, tiers, items }), now);
 }
 
+/** Everything stands in the board's one tier, with nothing in the pool: no tiers to speak of yet. */
+export const hasOneFullTier = (board: Board): boolean => {
+  const [tier, second] = rankedTiers(board);
+  const pool = poolTier(board);
+  return (
+    tier !== undefined &&
+    second === undefined &&
+    pool !== null &&
+    itemsIn(board, pool.uid).length === 0 &&
+    itemsIn(board, tier.uid).length > 0
+  );
+};
+
+/** A tier just as the site makes it, under one of the standard names: nobody has renamed or recoloured it. */
+const isStandard = (tier: BoardTier): boolean =>
+  DEFAULT_TIER_DRAFTS.some(
+    (draft) =>
+      draft.label === tier.label &&
+      draft.caption === tier.caption &&
+      draft.colorLight === tier.colorLight &&
+      draft.colorDark === tier.colorDark,
+  );
+
+/**
+ * S to D for a board of one tier (Play's "Place into S–D", design brief of
+ * 22.12), top to bottom as the app has them: the board's own tier stays under
+ * the letters, or stands for its letter when it is named by one. `left` is
+ * that own tier when it is no letter: a game sorts its cards out of it. Null
+ * for a board of any other shape.
+ */
+export function standardRows(
+  board: Board,
+): { rows: (BoardTier | TierDraft)[]; left: string | null } | null {
+  const [own] = rankedTiers(board);
+  if (own === undefined || !hasOneFullTier(board)) return null;
+  const name = own.label.trim().toUpperCase();
+  const letters = DEFAULT_TIER_DRAFTS.map((draft) => (draft.label === name ? own : draft));
+  return letters.includes(own)
+    ? { rows: letters, left: null }
+    : { rows: [...letters, own], left: own.uid };
+}
+
+/** The board with the tiers of standardRows it lacks, empty; `added` is which those are. */
+export function addStandardTiers(
+  board: Board,
+  now: number,
+  nextUid: NextUid,
+): { board: Board; added: string[] } {
+  const standard = standardRows(board);
+  const pool = poolTier(board);
+  if (standard === null || pool === null) return { board, added: [] };
+  const added: string[] = [];
+  const ranked = standard.rows.map((row, position): BoardTier => {
+    if ("uid" in row) return { ...row, position };
+    const uid = nextUid();
+    added.push(uid);
+    return { uid, position, ...row, isPool: false };
+  });
+  const tiers = [...ranked, { ...pool, position: ranked.length }];
+  return { board: touched(tidy({ ...board, tiers }), now), added };
+}
+
+/**
+ * Without those of `uids` that are still as addStandardTiers made them: empty,
+ * the trash counted, and not renamed. The same board when none is.
+ */
+export function withoutAddedTiers(board: Board, uids: readonly string[], now: number): Board {
+  const filled = new Set(board.items.map((item) => item.tierUid));
+  const gone = new Set(
+    rankedTiers(board)
+      .filter((tier) => uids.includes(tier.uid) && !filled.has(tier.uid) && isStandard(tier))
+      .map((tier) => tier.uid),
+  );
+  if (gone.size === 0 || gone.size === rankedTiers(board).length) return board;
+  const tiers = board.tiers
+    .filter((tier) => !gone.has(tier.uid))
+    .sort((a, b) => a.position - b.position)
+    .map((tier, position) => ({ ...tier, position }));
+  return touched(tidy({ ...board, tiers }), now);
+}
+
 /** The ranked tiers in a new order; one not named keeps to the end, the pool stays last. */
 export function reorderTiers(board: Board, orderedUids: readonly string[], now: number): Board {
   const ranked = rankedTiers(board);

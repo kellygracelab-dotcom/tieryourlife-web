@@ -118,7 +118,7 @@ async function quietList(page: Page) {
 
 /** One duel answered, the name earlier in the alphabet winning; whether another is asked. */
 async function answer(page: Page): Promise<boolean> {
-  const heading = page.getByRole("heading", { name: /^Duel/ });
+  const heading = page.getByRole("heading", { name: /^(Duel|Last duel)/ });
   const picks = page.getByRole("button", { name: /^Pick / });
   await expect(picks).toHaveCount(2);
   const names = await picks.evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")!));
@@ -140,10 +140,10 @@ const rows = async (page: Page) => [
 /** Answers to the end, and closes the window that says the result is on the board. */
 async function playToTheEnd(page: Page) {
   const ready = page.getByRole("dialog", { name: "Your ranking is ready" });
-  await expect(page.getByRole("heading", { name: /^Duel/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Duel|Last duel)/ })).toBeVisible();
   for (let i = 0; i < 40 && (await answer(page)); i++);
   await expect(ready).toBeVisible();
-  const letters = await ready.locator(".game-ready__band").allTextContents();
+  const letters = await ready.locator(".tier-preview__band").allTextContents();
   await ready.getByRole("button", { name: "See my list" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   return letters;
@@ -158,9 +158,10 @@ test("a game that names its tiers is played on: its cards in them, the rest in C
   expect(before).toEqual([["Alien"], ["Brazil"], ["Gravity"], CARDS.slice(2, 6)]);
 
   await play(page).click();
-  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await answer(page);
   await page.getByRole("button", { name: "Quit" }).click();
+  await page.getByRole("button", { name: "Continue later" }).click();
   // The next write carries the game further on, its tiers with it.
   await renameTo(page, `${TITLE}, continued`);
   await expect
@@ -175,7 +176,7 @@ test("a game that names its tiers is played on: its cards in them, the rest in C
   expect((keptPlay(account) as typeof smart).history).toHaveLength(2);
 
   await play(page).click();
-  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   // The window names the tiers the cards are in now, by their own letters.
   expect(await playToTheEnd(page)).toEqual(["A", "B"]);
   const [s, a, b, pool] = await rows(page);
@@ -208,7 +209,7 @@ test("a game of a kind the site cannot play goes back to the account as it came 
   // Nothing to resume here, and Play is as ever.
   await play(page).click();
   await expect(page.getByRole("button", { name: /^Start/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
 });
 
 test("on somebody else's list the cards that do not reach its tiers land in Cards left too", async ({
@@ -239,7 +240,7 @@ test("on somebody else's list the cards that do not reach its tiers land in Card
   const before = await rows(page);
   expect(before[0]).toEqual(["Ex Machina"]);
   await play(page).click();
-  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   expect(await playToTheEnd(page)).toEqual(["A"]);
   const [s, a, , pool] = await rows(page);
   expect(s).toEqual([]);
@@ -298,9 +299,9 @@ test("somebody else's list with a game the site cannot play is opened and moved 
   await expect(page.locator(".pool__items .tile")).toHaveCount(1);
   // A game begun over it and left with nothing answered takes nothing's place.
   await play(page).click();
-  await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
   await page.getByRole("button", { name: /^Start/ }).click();
-  await expect(page.getByRole("heading", { name: /^Duel/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Duel|Last duel)/ })).toBeVisible();
   await page.getByRole("button", { name: "Quit" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await stored()).toBe(before);

@@ -63,7 +63,7 @@ for (const mode of ["Smart", "Losers stay", "King of the hill", "Bracket"]) {
     expect(saved.tiers).toBe(mode === "Smart" ? 2 : undefined);
     await page.reload();
     await play(page).click();
-    await page.getByRole("button", { name: "Resume" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: /Duel 2/ })).toBeVisible();
     expect(
       await picks.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
@@ -309,9 +309,10 @@ for (const scope of ["whole board", "two tiers", "one occupied tier"]) {
     }
     await page.reload();
     await play(page).click();
-    await page.getByRole("button", { name: "Resume" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
     for (let i = 1; i < 15; i++) {
-      await expect(page.getByRole("heading", { name: "Duel " + (i + 1) + " of 15" })).toBeVisible();
+      const heading = i === 14 ? "Final" : "Duel " + (i + 1) + " of 15";
+      await expect(page.getByRole("heading", { name: heading })).toBeVisible();
       await pick.click();
     }
     // The last duel ends the game on the board, the 16 placed by it; Escape closes the window that says so.

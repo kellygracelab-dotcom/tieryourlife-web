@@ -1,42 +1,46 @@
 import { fill, plural, strings } from "../../strings";
 import type { GameKind } from "./engine";
-import {
-  bracketRound,
-  estimate,
-  gameProgress,
-  hillStreak,
-  type Game,
-  type GameProgress,
-} from "./game";
+import { bracketRound, estimate, gameProgress, type Game, type GameProgress } from "./game";
 
 /** A game's name, as the picker, the header and the saved line say it. */
 export const gameName = (kind: GameKind): string => strings.play[kind];
 
+/** "4 min": the time a game over `count` cards takes. */
+export const minutesText = (kind: GameKind, count: number): string =>
+  plural(strings.play.minutes, estimate(kind, count).minutes);
+
 /**
- * A game's count of duels as the picker says it: exact in every game (design
- * brief of 22.12), "63 duels, never more" for smart, which may stop sooner.
+ * A game's line on its tile (design brief of 22.12): what it fills and how
+ * precisely, with smart's exact count. Smart ordering the one tier it keeps,
+ * `keptIn`, fills that tier alone and names it.
  */
-export function duelsText(kind: GameKind, count: number): string {
+export function tileLine(kind: GameKind, count: number, keptIn: string | null = null): string {
+  if (kind === "swiss") return strings.play.swissLine;
+  if (kind === "hill") return strings.play.hillLine;
+  if (kind === "bracket") return strings.play.bracketLine;
   const { duels } = estimate(kind, count);
-  return plural(kind === "smart" ? strings.play.duelsAtMost : strings.play.duels, duels);
+  return keptIn === null
+    ? plural(strings.play.smartLine, duels)
+    : fill(plural(strings.play.smartLineInto, duels), { tier: keptIn });
 }
 
-/** "63 duels, never more · 4 min", "33 duels · 2 min". */
-export function estimateText(kind: GameKind, count: number): string {
-  return fill(strings.play.estimate, {
-    duels: duelsText(kind, count),
-    time: plural(strings.play.minutes, estimate(kind, count).minutes),
-  });
+/** Where a game stands, for its header: the duel being asked, of how many, and whether it is the last. */
+export function duelNow({ overall }: GameProgress): { n: number; total: number; last: boolean } {
+  const total = Math.max(overall.total, 1);
+  const n = Math.min(overall.asked + 1, total);
+  return { n, total, last: n >= total };
 }
 
 /**
- * "Duel 31 of 63" in every game, or "Refine · 4 of 17": the duel being
- * asked, counted from one, of the number the picker said, which never grows.
+ * The header's title: "Duel 31 of 63", the number the Play window said, which
+ * never grows; "Last duel" at the end of it, a bracket's "Final".
  */
-export function duelText(progress: GameProgress): string {
-  const n = Math.min(progress.asked + 1, Math.max(progress.total, 1));
-  const template = progress.phase === "refine" ? strings.play.refineOf : strings.play.duelOf;
-  return fill(template, { n, total: progress.total });
+export function duelTitle(game: Game): string {
+  const { n, total, last } = duelNow(gameProgress(game));
+  if (!last) return fill(strings.play.duelOf, { n, total });
+  return game.spec.kind === "bracket" && game.refineFixed === undefined
+    ? strings.play.final
+    : strings.play.lastDuel;
 }
 
 /** "Round 3 of 8", for losers stay while it runs. */
@@ -46,38 +50,33 @@ export const roundText = (progress: GameProgress): string | null =>
     : fill(strings.play.roundOf, { n: progress.round.n, total: progress.round.of });
 
 /**
- * A bracket's round by the cards in it, as a tournament names it: the final,
- * the semi-finals, the quarter-finals, then "Round of 16" and up. A round
- * with byes takes the name of the full one it fits in: 5 cards are the
- * quarter-finals.
+ * The line under it: the game's name, with losers stay's round; on the last
+ * duel the count its title no longer says, "Smart · duel 63 of 63".
  */
-export function bracketRoundText(cards: number): string {
-  if (cards <= 2) return strings.play.final;
-  if (cards <= 4) return strings.play.semiFinals;
-  if (cards <= 8) return strings.play.quarterFinals;
-  return fill(strings.play.roundOfLast, { n: cards });
-}
-
-/** A hill's run worth saying: two wins and more. */
-const STREAK_FROM = 2;
-
-/**
- * The header's second line, the game's own character: losers stay's round,
- * a bracket's round by name, the card that holds the hill and its run. The
- * game's name where there is nothing more to say.
- */
-export function secondLine(game: Game, nameOf: (card: number) => string): string {
+export function secondLine(game: Game): string {
   const name = gameName(game.spec.kind);
   const progress = gameProgress(game);
+  const { n, total, last } = duelNow(progress);
+  if (last) return fill(strings.play.duelOfGame, { game: name, n, total });
   const round = roundText(progress);
-  if (round !== null) return `${name} · ${round}`;
-  const cards = bracketRound(game);
-  if (cards !== null) return bracketRoundText(cards);
-  const streak = hillStreak(game);
-  if (streak !== null && streak.wins >= STREAK_FROM) {
-    return fill(plural(strings.play.streak, streak.wins), { name: nameOf(streak.champion) });
+  return round === null ? name : `${name} · ${round}`;
+}
+
+/** A saved game in one line: "Smart · 12 of 63", "Bracket · round 2 of 3 · 5 of 12". */
+export function savedLine(game: Game): string {
+  const name = gameName(game.spec.kind);
+  const round = bracketRound(game);
+  if (round !== null) {
+    return fill(strings.play.savedRound, {
+      game: name,
+      round: round.n,
+      rounds: round.of,
+      asked: round.asked,
+      total: round.total,
+    });
   }
-  return name;
+  const { overall } = gameProgress(game);
+  return fill(strings.play.savedLine, { game: name, asked: overall.asked, total: overall.total });
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -88,9 +87,23 @@ const dayOf = (time: number): number => {
   return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY);
 };
 
-/** "started yesterday", after "Your game · ": by the reader's calendar, not by 24-hour spans. */
+/** By the reader's calendar, not by 24-hour spans. */
+const daysSince = (time: number, now: number): number => dayOf(now) - dayOf(time);
+
+/** "Your game · saved 2 days ago"; when its last answer has no date here, when it was started. */
+export function savedNote(savedAt: number | null, startedAt: number, now: number): string {
+  if (savedAt === null) {
+    return fill(strings.play.yourGame, { started: startedText(startedAt, now) });
+  }
+  const days = daysSince(savedAt, now);
+  if (days <= 0) return strings.play.savedToday;
+  if (days === 1) return strings.play.savedYesterday;
+  return plural(strings.play.savedDaysAgo, days);
+}
+
+/** "started yesterday", after "Your game · ". */
 export function startedText(startedAt: number, now: number): string {
-  const days = dayOf(now) - dayOf(startedAt);
+  const days = daysSince(startedAt, now);
   if (days <= 0) return strings.play.startedToday;
   if (days === 1) return strings.play.startedYesterday;
   return plural(strings.play.startedDaysAgo, days);

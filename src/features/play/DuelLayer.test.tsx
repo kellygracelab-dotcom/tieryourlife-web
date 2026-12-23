@@ -52,11 +52,13 @@ afterEach(() => {
 function Harness({
   start,
   onChange,
-  onQuit,
+  onPause,
+  paused = false,
 }: {
   start: Game;
   onChange: (g: Game) => void;
-  onQuit: () => void;
+  onPause: () => void;
+  paused?: boolean;
 }) {
   const [game, setGame] = useState(start);
   return (
@@ -67,7 +69,9 @@ function Harness({
         onChange(next);
         setGame(next);
       }}
-      onQuit={onQuit}
+      onPause={onPause}
+      onQuit={() => undefined}
+      paused={paused}
     >
       <p>The result</p>
     </DuelLayer>
@@ -76,9 +80,11 @@ function Harness({
 
 function play(game = newGame("bracket", ["a", "b", "c", "d"], EVERYTHING, 3, 0)) {
   const onChange = vi.fn<(g: Game) => void>();
-  const onQuit = vi.fn();
-  render(<Harness start={game} onChange={onChange} onQuit={onQuit} />);
-  return { game, onChange, onQuit, last: () => onChange.mock.lastCall![0] };
+  const onPause = vi.fn();
+  const { rerender } = render(<Harness start={game} onChange={onChange} onPause={onPause} />);
+  const hold = (paused: boolean) =>
+    rerender(<Harness start={game} onChange={onChange} onPause={onPause} paused={paused} />);
+  return { game, onChange, onPause, hold, last: () => onChange.mock.lastCall![0] };
 }
 
 /** A pick or a skip still playing out on the stage. */
@@ -100,7 +106,7 @@ describe("the duel layer", () => {
     expect(screen.getByRole("dialog", { name: "Bracket" })).toBeInTheDocument();
     expect(screen.getAllByText("Duel 1 of 3")).toHaveLength(2); // the header and the live region
     expect(screen.getByRole("heading", { name: "Duel 1 of 3" })).toBeInTheDocument();
-    expect(screen.getByText("Semi-finals")).toBeInTheDocument();
+    expect(screen.getByText("Bracket")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `Pick ${nameOf(game, first)}` })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: `Pick ${nameOf(game, second)}` }),
@@ -135,11 +141,11 @@ describe("the duel layer", () => {
     await waitFor(() => expect(moving()).toBe(false));
   });
 
-  it("keeps a pick quit in the middle of its motion", async () => {
-    const { game, onChange, onQuit } = play();
+  it("takes a pick stopped in the middle of its motion", async () => {
+    const { game, onChange, onPause } = play();
     const [first] = currentPair(game)!;
     await userEvent.keyboard("{ArrowLeft}{Escape}");
-    expect(onQuit).toHaveBeenCalledTimes(1);
+    expect(onPause).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(pick(game, first));
   });
 
@@ -152,9 +158,9 @@ describe("the duel layer", () => {
     const [, second] = currentPair(afterOne)!;
     await answer("{ArrowRight}", onChange);
     expect(last().history[1]).toEqual([...currentPair(afterOne)!, second]);
-    expect(screen.getAllByText("Duel 3 of 3")).toHaveLength(2);
-    // The bracket's last duel is its final.
-    expect(screen.getByText("Final")).toBeInTheDocument();
+    // The bracket's last duel is its final, the count under it.
+    expect(screen.getByRole("heading", { name: "Final" })).toBeInTheDocument();
+    expect(screen.getByText("Bracket · duel 3 of 3")).toBeInTheDocument();
   });
 
   it("skips with ↓ and the Skip button, recording no winner", async () => {
@@ -246,21 +252,32 @@ describe("the duel layer", () => {
     expect(screen.getByText("Losers stay · Round 1 of 4")).toBeInTheDocument();
   });
 
-  it("says who holds the hill once it has won twice in a row", async () => {
-    const { onChange, last } = play(newGame("hill", ["a", "b", "c", "d"], EVERYTHING, 3, 0));
+  it("says the last duel by its name, the count beside the game's", async () => {
+    const { onChange } = play(newGame("hill", ["a", "b", "c", "d"], EVERYTHING, 3, 0));
     expect(screen.getByText("King of the hill")).toBeInTheDocument();
     await answer("{ArrowLeft}", onChange);
+    expect(screen.getByRole("heading", { name: "Duel 2 of 3" })).toBeInTheDocument();
     await answer("{ArrowLeft}", onChange);
-    const champion = nameOf(last(), currentPair(last())![0]);
-    expect(screen.getByText(`${champion} has won 2 in a row`)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Last duel" })).toBeInTheDocument();
+    expect(screen.getByText("King of the hill · duel 3 of 3")).toBeInTheDocument();
   });
 
-  it("quits with Escape and with Quit", async () => {
-    const { onQuit } = play();
+  it("lets go of its keys while Paused is over it", async () => {
+    const { onChange, hold } = play();
+    hold(true);
+    await userEvent.keyboard("{ArrowLeft}{ArrowDown}z");
+    expect(onChange).not.toHaveBeenCalled();
+    hold(false);
+    await answer("{ArrowLeft}", onChange);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops with Escape and with its cross", async () => {
+    const { onPause } = play();
     await userEvent.keyboard("{Escape}");
-    expect(onQuit).toHaveBeenCalledTimes(1);
+    expect(onPause).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole("button", { name: "Quit" }));
-    expect(onQuit).toHaveBeenCalledTimes(2);
+    expect(onPause).toHaveBeenCalledTimes(2);
   });
 
   it("keeps its keys from the board underneath, Escape aside", async () => {
@@ -308,7 +325,7 @@ describe("the duel layer", () => {
     expect(strip.querySelectorAll("button")).toHaveLength(2);
     const centre = document.querySelector<HTMLElement>(".duel__centre")!;
     expect(centre).toHaveTextContent("Duel 1 of 3");
-    expect(centre).toHaveTextContent("Semi-finals");
+    expect(centre).toHaveTextContent("Bracket");
     expect(centre.querySelector(".duel__skip")).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Duel 1 of 3" })).toHaveFocus();
   });

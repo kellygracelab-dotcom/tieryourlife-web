@@ -5,5 +5,18 @@
  */
 export { ChooseCards } from "./ChooseCards";
 export { DuelLayer } from "./DuelLayer";
-export { answered, applied, gameProgress, newGame, reconcile, resultOf, seedOf } from "./game";
+export {
+  answered,
+  applied,
+  dashedIds,
+  gameProgress,
+  isOver,
+  newGame,
+  reconcile,
+  resultOf,
+  seedOf,
+  soFar,
+  winnerOf,
+} from "./game";
 export { GamePicker } from "./GamePicker";
+export { Paused } from "./Paused";

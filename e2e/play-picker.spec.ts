@@ -27,6 +27,7 @@ const board = {
 async function openBoard(page: Page) {
   await mockBackend(page);
   await page.route("**/lists/sections", (r) => r.fulfill({ json: { sections: [] } }));
+  await page.route("**/lists/stats", (r) => r.fulfill({ status: 204 }));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(
     ({ name, fixture }) => {
@@ -58,6 +59,8 @@ async function playAndLeave(page: Page, picks: number) {
     await expect.poll(() => answered(page)).toBe(i + 1);
   }
   await page.locator("button.duel__icon").first().click();
+  // Answered, it stops at Paused first; Continue later is the one way out of it that only keeps the game.
+  if (picks > 0) await page.locator(".play-paused .play-outlined").click();
   await expect(duel(page)).toHaveCount(0);
 }
 
@@ -72,7 +75,7 @@ test.describe("shortPickerShowsFirstModeBeforeStart", () => {
   test.use({ locale: "ru-RU", viewport: { width: 360, height: 480 } });
 
   for (const saved of [false, true]) {
-    test(`the first game is whole and the next ones show before Start ${saved ? "beside a saved game" : "with no saved game"}`, async ({
+    test(`${saved ? "the saved game comes first and" : "the first game is whole and the next ones show,"} Start follows all four`, async ({
       page,
     }) => {
       await openBoard(page);
@@ -93,11 +96,19 @@ test.describe("shortPickerShowsFirstModeBeforeStart", () => {
       const last = await boxOf(tiles.nth(3));
       const start = await boxOf(sheet.locator(".play-start"));
       const view = await boxOf(sheet);
-      // The first game is whole on screen.
-      expect(first.y).toBeGreaterThanOrEqual(view.y);
-      expect(first.y + first.height).toBeLessThanOrEqual(480);
-      // The next one shows under it: there is more to see.
-      expect(second.y).toBeLessThan(480);
+      if (saved) {
+        // Its card and Continue are on screen; the new games come after it.
+        const on = await boxOf(sheet.getByRole("button", { name: "Продолжить" }));
+        expect(on.y).toBeGreaterThanOrEqual(view.y);
+        expect(on.y + on.height).toBeLessThanOrEqual(480);
+        expect(first.y).toBeGreaterThan(on.y + on.height);
+      } else {
+        // The first game is whole on screen.
+        expect(first.y).toBeGreaterThanOrEqual(view.y);
+        expect(first.y + first.height).toBeLessThanOrEqual(480);
+        // The next one shows under it: there is more to see.
+        expect(second.y).toBeLessThan(480);
+      }
       // Start comes after all four games, not before the others are seen.
       expect(start.y).toBeGreaterThanOrEqual(last.y + last.height);
       expect(start.y).toBeGreaterThanOrEqual(480);
@@ -123,7 +134,7 @@ test("saveHintMatchesFirstAnsweredTurn", async ({ page }) => {
   await play(page).click();
   // The note says a game is kept from the first pick on, which is what the picker does.
   await expect(picker(page).locator(".play-kept")).toHaveText(
-    "After your first pick, leave any time — the game is kept.",
+    "Progress is saved after your first pick.",
   );
   await page.keyboard.press("Escape");
   await expect(picker(page)).toHaveCount(0);
@@ -132,7 +143,7 @@ test("saveHintMatchesFirstAnsweredTurn", async ({ page }) => {
   await playAndLeave(page, 0);
   await play(page).click();
   await expect(picker(page).locator("label.play-tile")).toHaveCount(4);
-  await expect(picker(page).getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await expect(picker(page).getByRole("button", { name: "Continue" })).toHaveCount(0);
   await expect(picker(page).locator(".play-saved")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(picker(page)).toHaveCount(0);
@@ -140,7 +151,7 @@ test("saveHintMatchesFirstAnsweredTurn", async ({ page }) => {
   // Left after one pick: the game is kept and resumes at the next duel.
   await playAndLeave(page, 1);
   await play(page).click();
-  const resume = picker(page).getByRole("button", { name: "Resume" });
+  const resume = picker(page).getByRole("button", { name: "Continue" });
   await expect(resume).toBeVisible();
   await resume.click();
   await expect(page.getByRole("heading", { name: /Duel 2/ })).toBeVisible();
@@ -152,8 +163,7 @@ test("smartShowsOneExactCount", async ({ page }) => {
   await play(page).click();
   const tile = (name: string) => picker(page).locator("label.play-tile", { hasText: name });
   await expect(tile("Smart")).toContainText("63 duels, never more");
-  await expect(tile("Losers stay")).toContainText("84 duels");
-  await expect(tile("Bracket")).toContainText("24 duels");
+  await expect(tile("Smart")).toContainText("4\u00a0min");
   await expect(picker(page)).not.toContainText(/about \d/);
   await page.locator(".play-start").click();
   await expect(page.getByRole("heading", { name: "Duel 1 of 63" })).toBeVisible();
@@ -185,7 +195,7 @@ test("olderSmartGamePastItsCountEndsWithItsResult", async ({ page }) => {
   await page.reload();
   await play(page).click();
   await expect(picker(page).locator(".play-saved__line")).toHaveText("Smart · 70 of 70");
-  await picker(page).getByRole("button", { name: "Resume" }).click();
+  await picker(page).getByRole("button", { name: "Continue" }).click();
   // No more duels: the result is on the board at once, from all seventy.
   await expect(page.getByText("25 cards placed from 70 duels")).toBeVisible();
   await expect(duel(page)).toHaveCount(0);

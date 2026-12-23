@@ -20,6 +20,10 @@ import {
   setPicture,
   type CardPicture,
   poolTier,
+  hasOneFullTier,
+  standardRows,
+  addStandardTiers,
+  withoutAddedTiers,
   rankedTiers,
   reorderTiers,
   rename,
@@ -153,7 +157,8 @@ import { Menu } from "../ui/Menu";
 import { Snackbar, useBoardNotice } from "../ui/Snackbar";
 import { PlayButton } from "../features/play/PlayButton";
 import { boardGames } from "../features/play/syncedGames";
-import { usePlay } from "../features/play/usePlay";
+import { loadGameTiers, saveGameTiers, type GameTiers } from "../features/play/gameTiers";
+import { usePlay, type StandardTiers } from "../features/play/usePlay";
 import { usePlayBack } from "../features/play/usePlayBack";
 import type { PlayCard, PlayTier } from "../features/play/board";
 import { localStorageStore } from "../lib/storage";
@@ -732,8 +737,77 @@ function OpenBoard({
   // The last tier taken away, with its cards, and the tiers it left: the
   // header's Undo can bring it back (night pass W15).
   const [tierStep, setTierStep] = useState<
-    ((RemovedTier | { order: string[] }) & { tiers: string }) | null
+    | ((RemovedTier | { order: string[] } | { rows: string[][]; added: readonly string[] }) & {
+        tiers: string;
+      })
+    | null
   >(null);
+  // "Place into S–D" on a board of one tier (design brief of 22.12): the tiers
+  // a game brought with it, known on this device alone.
+  const [tiersNote, setTiersNote] = useState(() => ({
+    uid,
+    tiers: loadGameTiers(localStorageStore, uid),
+  }));
+  if (tiersNote.uid !== uid) {
+    setTiersNote({ uid, tiers: loadGameTiers(localStorageStore, uid) });
+  }
+  const gameTiers = tiersNote.uid === uid ? tiersNote.tiers : null;
+  const keepGameTiers = useCallback(
+    (next: GameTiers | null) => {
+      saveGameTiers(localStorageStore, uid, next);
+      setTiersNote({ uid, tiers: next });
+    },
+    [uid],
+  );
+  const standardFor = useMemo<StandardTiers | null>(() => {
+    if (board === null) return null;
+    const saveTiers = (next: Board) => {
+      setOwnArrangement(arrangementOf(next));
+      repository.save(next);
+    };
+    const standard = standardRows(board);
+    // The game's own tiers, still empty, don't make it a board of several.
+    const offered =
+      standard !== null || hasOneFullTier(withoutAddedTiers(board, gameTiers?.added ?? [], 0));
+    if (!offered && gameTiers === null) return null;
+    return {
+      tiers:
+        standard === null
+          ? playTiers
+          : standard.rows.map((row, index) =>
+              "uid" in row
+                ? playTiers.find((tier) => tier.id === row.uid)!
+                : { ...row, id: `standard-${index}`, cardIds: [] },
+            ),
+      left: standard === null ? (gameTiers?.left ?? null) : standard.left,
+      offered,
+      game: gameTiers?.startedAt ?? null,
+      add: (startedAt) => {
+        const before = repository.get(uid);
+        if (before === null) return;
+        const missing = standardRows(before);
+        if (missing === null) {
+          // On the board already: they are the next game's now.
+          const had = loadGameTiers(localStorageStore, uid);
+          if (had !== null) keepGameTiers({ ...had, startedAt });
+          return;
+        }
+        const { board: next, added } = addStandardTiers(before, now(), nextUid);
+        keepGameTiers({ startedAt, added, left: missing.left });
+        saveTiers(next);
+      },
+      takeBack: () => {
+        const had = loadGameTiers(localStorageStore, uid);
+        if (had === null) return;
+        const before = repository.get(uid);
+        if (before !== null) {
+          const next = withoutAddedTiers(before, had.added, now());
+          if (next !== before) saveTiers(next);
+        }
+        keepGameTiers(null);
+      },
+    };
+  }, [board, playTiers, gameTiers, keepGameTiers, repository, uid, now]);
   const play = usePlay(uid, playCards, playTiers, localStorageStore, {
     title: board?.title || strings.boards.untitled,
     games,
@@ -742,7 +816,8 @@ function OpenBoard({
     ...(house === null ? { beforePlay: () => freshen(sync, now()) } : {}),
     share: () => void shareBoard(),
     // The result replaces the arrangement, one step of the board's history.
-    onApply: (rows) => {
+    standardTiers: standardFor,
+    onApply: (rows, played) => {
       const before = repository.get(uid) ?? board;
       if (before === null) return;
       const was = rankedTiers(before).map((tier) =>
@@ -757,8 +832,12 @@ function OpenBoard({
       const round = arranged + 1;
       setArranged(round);
       setGameStep({ round, rows: was });
+      // The tiers the game came with are the list's now, and go with this step's Undo.
+      const brought = loadGameTiers(localStorageStore, uid);
+      const added = brought?.startedAt === played.startedAt ? brought.added : [];
+      if (brought !== null && added.length > 0) keepGameTiers({ ...brought, added: [] });
       // The game's step is the one Undo turns over now.
-      setTierStep(null);
+      setTierStep(added.length === 0 ? null : { rows: was, added, tiers: tiersKeyOf(after) });
       setAfterGame(true);
     },
   });
@@ -1112,9 +1191,15 @@ function OpenBoard({
       : () => {
           setTierStep(null);
           keep(
-            "order" in tierStep
-              ? reorderTiers(latest(), tierStep.order, now())
-              : restoreTier(latest(), tierStep.tier, tierStep.itemUids, now()),
+            "added" in tierStep
+              ? withoutAddedTiers(
+                  arrangeItems(latest(), tierStep.rows, now()),
+                  tierStep.added,
+                  now(),
+                )
+              : "order" in tierStep
+                ? reorderTiers(latest(), tierStep.order, now())
+                : restoreTier(latest(), tierStep.tier, tierStep.itemUids, now()),
           );
         };
   const editorTiers: EditorTier[] = editorTiersOf(board);
@@ -1286,6 +1371,8 @@ function OpenBoard({
   // The board before the last game, by the cards' numbers on the board drawn over its result.
   const beforeGame =
     gameStep !== null &&
+    // A game that brought tiers is taken back with them (undoPast).
+    !(tierStep !== null && "added" in tierStep && tierStep.tiers === tiersKeyOf(board)) &&
     gameStep.round === arranged &&
     gameStep.rows.length === rankedTiers(board).length
       ? gameStep.rows.map((row) =>

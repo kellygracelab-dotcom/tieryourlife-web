@@ -1,73 +1,71 @@
-import { useId } from "react";
-import { fill, plural, strings } from "../../strings";
+import { useId, type ReactNode } from "react";
+import { fill, formatCount, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
+import type { PlayBoard } from "./board";
 import { MIN_CHOSEN, playable } from "./chosen";
 import type { GameKind } from "./engine";
-import { estimate, gameProgress, type Resume } from "./game";
-import { duelsText, gameName, startedText } from "./labels";
+import { answered, dashedIds, gameProgress, soFar, type Resume } from "./game";
+import { gameName, minutesText, savedLine, savedNote, tileLine } from "./labels";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
+import { TierPreview } from "./TierPreview";
 
-/**
- * The games in the picker's order, smart first, with the app's icons: the long
- * line for the wide window's tiles, the phone's short one for the narrow rows
- * (designer D05).
- */
-const GAMES: readonly {
-  kind: GameKind;
-  icon: IconName;
-  line: () => string;
-  short: () => string;
-}[] = [
-  {
-    kind: "smart",
-    icon: "auto_awesome",
-    line: () => strings.play.smartLine,
-    short: () => strings.play.smartShort,
-  },
-  {
-    kind: "swiss",
-    icon: "autorenew",
-    line: () => strings.play.swissLine,
-    short: () => strings.play.swissShort,
-  },
-  {
-    kind: "hill",
-    icon: "crown",
-    line: () => strings.play.hillLine,
-    short: () => strings.play.hillShort,
-  },
-  {
-    kind: "bracket",
-    icon: "account_tree",
-    line: () => strings.play.bracketLine,
-    short: () => strings.play.bracketShort,
-  },
+/** The games in the window's order, smart first, with the app's icons. */
+const GAMES: readonly { kind: GameKind; icon: IconName }[] = [
+  { kind: "smart", icon: "auto_awesome" },
+  { kind: "swiss", icon: "autorenew" },
+  { kind: "hill", icon: "crown" },
+  { kind: "bracket", icon: "account_tree" },
 ];
+
+/** "Place into S–D": the standard tiers offered to a board whose cards all stand in one. */
+export interface PlaceInto {
+  /** The first and the last tier's letters. */
+  from: string;
+  to: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}
+
+/** What the window knows of the board's saved game. */
+export interface SavedOnBoard {
+  /** The game met with the board as it is now. */
+  resume: Resume;
+  /** The board its tiers so far are read on. */
+  board: PlayBoard;
+  /** When it was last answered; null when that has no date here. */
+  savedAt: number | null;
+  /** False when a tier of its area is gone: then it can only be discarded. */
+  canStartAgain: boolean;
+}
 
 interface GamePickerProps {
   /** A part of the board the game is over, for "12 cards from S"; null for the whole board. */
   from: string | null;
+  /** The part is Cards left, which has words of its own. */
+  fromPool?: boolean;
   /** How many cards the game would be over: the chosen ones, or the whole board. */
   count: number;
   /** How many of them already stand in a tier, which a game would move. */
   placed?: number;
-  /** Those were placed by the list's author, on a visitor's game (QA 19.11). */
-  placedByAuthor?: boolean;
-  /** A house list: the site's own, with no author to name (walk 25.11). */
-  house?: boolean;
+  /** The one tier the cards stay in, by its name, when the game would only order it. */
+  keptIn?: string | null;
+  placeInto?: PlaceInto | null;
   kind: GameKind;
   onKind: (kind: GameKind) => void;
-  /** The game saved for this board, met with the board as it is now; null when none is. */
-  saved: Resume | null;
+  /** The game saved for this board; null when none is. */
+  saved: SavedOnBoard | null;
+  /** Start would begin the saved game again: the same kind over the same cards. */
+  startsOver?: boolean;
   /** Somebody else's list: the result goes into one's own version. */
   theirs: boolean;
   now: number;
   onChooseCards: () => void;
   onResume: () => void;
-  /** False when a tier of the saved game's area is gone: then it can only be discarded. */
-  canStartAgain: boolean;
+  /** The saved game's tiers so far onto the board; it is kept. */
+  onPutSaved: () => void;
+  /** A game that cannot go on, again over what is left of its cards. */
   onStartAgain: () => void;
   onDiscard: () => void;
   onStart: () => void;
@@ -75,28 +73,31 @@ interface GamePickerProps {
 }
 
 /**
- * "Play" with its four games side by side (Designer's variant B, chosen by
- * Danylo 28.11): each game a tile with its icon, its time largest, its name,
- * one line and its duels; the chosen one filled. The cards a game is over are
- * a chip by the title, which opens Choose cards, and Start says what it
- * starts. A saved game comes first, as the window's main action; Start is
- * then outlined and starts a new one. Smart is chosen until somebody picks
- * another; then their choice opens with them.
+ * "Play" with its four games side by side (Designer's brief of 22.12): each a
+ * tile with its time largest, its name and one line, the chosen one outlined
+ * and ticked. The cards a game is over are a chip by the title, which opens
+ * Choose cards. Under the tiles, always in sight while the four games
+ * are all there is, what the game will move,
+ * that it is kept, and Start, which says what it starts. A saved game comes
+ * first, as the window's main action; Start is then outlined and starts that
+ * one over, or a new one.
  */
 export function GamePicker({
   from,
+  fromPool = false,
   count,
   placed = 0,
-  placedByAuthor = false,
-  house = false,
+  keptIn = null,
+  placeInto = null,
   kind,
   onKind,
   saved,
+  startsOver = false,
   theirs,
   now,
   onChooseCards,
   onResume,
-  canStartAgain,
+  onPutSaved,
   onStartAgain,
   onDiscard,
   onStart,
@@ -104,26 +105,28 @@ export function GamePicker({
 }: GamePickerProps) {
   const id = useId();
   const fits = playable(count);
-  const warned = fits && placed > 0;
   const cards =
     from === null
-      ? plural(strings.play.allCards, count)
+      ? plural(fromPool ? strings.play.cardsFromPool : strings.play.allCards, count)
       : fill(plural(strings.play.cardsFrom, count), { title: from });
   // A saved game that can go on is the main action; Start then begins a new one.
-  const resumable = saved !== null && saved.kind !== "changed";
-  const minutes = (game: GameKind) => plural(strings.play.minutes, estimate(game, count).minutes);
+  const resumable = saved !== null && saved.resume.kind === "ready";
+  const words = !resumable
+    ? strings.play.startGame
+    : startsOver
+      ? strings.play.startOverGame
+      : strings.play.startNew;
   const start = fits
-    ? fill(resumable ? strings.play.startNew : strings.play.startGame, {
-        game: gameName(kind),
-        time: minutes(kind),
-      })
+    ? fill(words, { game: gameName(kind), time: minutesText(kind, count) })
     : strings.play.start;
-  const described = [!fits && `${id}-needs`, warned && `${id}-placed`].filter(Boolean).join(" ");
+  const warning = fits ? warningOf({ theirs, placed, count, placeInto }) : null;
   return (
     <PlaySheet
       title={strings.play.play}
-      subtitle={strings.play.lead}
+      subtitle={strings.play.howItWorks}
       wide
+      // More than the four games: where it is too tall, all of it scrolls, the warning and Start after the tiles.
+      className={resumable || placeInto !== null ? "play-sheet--flow" : undefined}
       onClose={onCancel}
       aside={
         <button
@@ -136,147 +139,236 @@ export function GamePicker({
           <Icon name="expand_more" className="play-cards__chevron" />
         </button>
       }
+      footer={
+        <div className="play-foot">
+          {!fits && (
+            <p className="play-warning" id={`${id}-note`}>
+              <Icon name="info" className="play-warning__icon" />
+              <span>{fill(strings.play.needsCards, { n: MIN_CHOSEN })}</span>
+            </p>
+          )}
+          {warning !== null && (
+            <p className="play-warning" id={`${id}-note`}>
+              <Icon name="info" className="play-warning__icon" />
+              <span>
+                <b>{warning.first}</b>
+                {warning.second !== null && (
+                  <>
+                    {" "}
+                    <span className="play-warning__second">{warning.second}</span>
+                  </>
+                )}
+              </span>
+            </p>
+          )}
+          {/* A game is kept from its first answer on: one left before it is not (usePlay's keep, audit WU13). */}
+          {fits && <p className="play-kept">{strings.play.progressSaved}</p>}
+        </div>
+      }
       actions={
         <>
           <SheetCancel />
           <Button
             variant={resumable ? "outlined" : "filled"}
-            className={resumable ? "play-start play-start--new" : "play-start"}
+            className={resumable ? "play-start play-start--new" : "play-start play-main"}
             onClick={onStart}
             disabled={!fits}
-            aria-describedby={described === "" ? undefined : described}
+            aria-describedby={!fits || warning !== null ? `${id}-note` : undefined}
           >
             {start}
           </Button>
         </>
       }
-      // A game is kept from its first answer on: one left before it is not (usePlay's keep, audit WU13).
-      after={fits ? <p className="play-kept">{strings.play.kept}</p> : undefined}
     >
       <div className="play-choice">
         {saved !== null && (
           <>
-            <SavedRow
+            <SavedGame
               saved={saved}
               now={now}
               onResume={onResume}
-              onStartAgain={canStartAgain ? onStartAgain : null}
+              onPut={onPutSaved}
+              onStartAgain={onStartAgain}
               onDiscard={onDiscard}
             />
             <p className="play-choice__label">{strings.play.newGame}</p>
           </>
         )}
+        {placeInto !== null && (
+          <button
+            type="button"
+            className="btn play-outlined play-into"
+            aria-pressed={placeInto.on}
+            onClick={() => placeInto.onChange(!placeInto.on)}
+          >
+            {placeInto.on && <Icon name="check" />}
+            <span>
+              {fill(strings.play.placeIntoRange, { from: placeInto.from, to: placeInto.to })}
+            </span>
+          </button>
+        )}
         <div className="play-tiles" role="radiogroup" aria-label={strings.play.game}>
-          {GAMES.map((game) => {
-            return (
-              <label key={game.kind} className="play-tile">
-                <input
-                  type="radio"
-                  name={`${id}-game`}
-                  className="play-tile__input"
-                  checked={kind === game.kind}
-                  onChange={() => onKind(game.kind)}
-                />
-                <span className="play-tile__top">
-                  <Icon name={game.icon} className="play-tile__icon" />
-                  {fits && <span className="play-tile__time">{minutes(game.kind)}</span>}
-                </span>
-                <span className="play-tile__text">
-                  <span className="play-tile__name">
-                    {gameName(game.kind)}
-                    {game.kind === "smart" && (
-                      <span className="play-tile__badge">{strings.play.bestTiers}</span>
-                    )}
+          {GAMES.map((game) => (
+            <label key={game.kind} className="play-tile">
+              <input
+                type="radio"
+                name={`${id}-game`}
+                className="play-tile__input"
+                checked={kind === game.kind}
+                onChange={() => onKind(game.kind)}
+              />
+              <span className="play-tile__top">
+                {kind === game.kind ? (
+                  <span className="play-tile__tick" aria-hidden="true">
+                    <Icon name="check" />
                   </span>
-                  <span className="play-tile__line play-tile__line--long">{game.line()}</span>
-                  <span className="play-tile__line play-tile__line--short">{game.short()}</span>
-                  {fits && <span className="play-tile__duels">{duelsText(game.kind, count)}</span>}
-                </span>
-              </label>
-            );
-          })}
+                ) : (
+                  <Icon name={game.icon} className="play-tile__icon" />
+                )}
+                {fits && <span className="play-tile__time">{minutesText(game.kind, count)}</span>}
+              </span>
+              <span className="play-tile__text">
+                <span className="play-tile__name">{gameName(game.kind)}</span>
+                {fits && (
+                  <span className="play-tile__line">{tileLine(game.kind, count, keptIn)}</span>
+                )}
+              </span>
+            </label>
+          ))}
         </div>
-        {!fits && (
-          <p className="play-placed" id={`${id}-needs`}>
-            {fill(strings.play.needsCards, { n: MIN_CHOSEN })}
-          </p>
-        )}
-        {warned && (
-          // Cards placed by hand are moved by the game, said before Start (artboards 15, 24).
-          <p className="play-placed" id={`${id}-placed`}>
-            {plural(
-              !placedByAuthor
-                ? strings.play.placedWarning
-                : house
-                  ? strings.play.placedWarningHouse
-                  : strings.play.placedWarningAuthor,
-              placed,
-            )}
-          </p>
-        )}
       </div>
-      {theirs && (
-        <p className="play-footnote">
-          {house ? strings.play.intoYoursHouse : strings.play.intoYours}
-        </p>
-      )}
     </PlaySheet>
   );
 }
 
 /**
- * Resume the saved participants, or offer a fresh start if a participant was
- * removed; when a tier of its area is gone, only to let it go.
+ * What the game will move, before Start is pressed (design brief of 22.12):
+ * "all" only when every card of the game stands in a tier. On somebody else's
+ * list it says first whose version changes; on one's own with nothing placed
+ * there is nothing to say.
  */
-function SavedRow({
+function warningOf({
+  theirs,
+  placed,
+  count,
+  placeInto,
+}: {
+  theirs: boolean;
+  placed: number;
+  count: number;
+  placeInto: PlaceInto | null;
+}): { first: string; second: string | null } | null {
+  if (theirs) {
+    return {
+      first: strings.play.onlyYoursChanges,
+      second: placed === 0 ? null : plural(strings.play.rearrangesUndo, placed),
+    };
+  }
+  if (placeInto?.on === true) {
+    return {
+      first: fill(plural(strings.play.rearrangeInto, count), {
+        tiers: `${placeInto.from}–${placeInto.to}`,
+      }),
+      second: strings.play.undoRestores,
+    };
+  }
+  if (placed === 0) return null;
+  return {
+    first: plural(
+      placed === count ? strings.play.rearrangeAll : strings.play.rearrangePlaced,
+      placed,
+    ),
+    second: strings.play.undoRestores,
+  };
+}
+
+/**
+ * The saved game: what it is and how far it got, the tiers it gives so far,
+ * Continue, and under it Put on my list now. One whose cards
+ * left the board only starts again; when a tier of its area is gone, it can
+ * only be let go.
+ */
+function SavedGame({
   saved,
   now,
   onResume,
+  onPut,
   onStartAgain,
   onDiscard,
 }: {
-  saved: Resume;
+  saved: SavedOnBoard;
   now: number;
   onResume: () => void;
-  onStartAgain: (() => void) | null;
+  onPut: () => void;
+  onStartAgain: () => void;
   onDiscard: () => void;
 }) {
-  const { game } = saved;
-  const { overall } = gameProgress(game);
-  const line = fill(strings.play.savedLine, {
-    game: gameName(game.spec.kind),
-    asked: overall.asked,
-    total: overall.total,
-  });
-  const changed = saved.kind === "changed";
-  const title = changed
-    ? strings.play.changed
-    : fill(strings.play.yourGame, { started: startedText(game.startedAt, now) });
-  const share = overall.total > 0 ? Math.min(1, overall.asked / overall.total) : 0;
-  return (
-    <div className={changed ? "play-saved play-saved--changed" : "play-saved"}>
-      <span className="play-saved__text">
-        <span className="play-saved__note">{title}</span>
-        <span className="play-saved__line">{line}</span>
-      </span>
-      {!changed && (
-        <span className="play-saved__bar" aria-hidden="true">
-          <span style={{ width: `${Math.round(share * 100)}%` }} />
-        </span>
-      )}
-      {changed ? (
+  const { game, kind } = saved.resume;
+  if (kind === "changed") {
+    return (
+      <SavedCard note={strings.play.changed} line={savedLine(game)} changed>
         <button
           type="button"
           className="btn play-outlined play-saved__action"
-          onClick={onStartAgain ?? onDiscard}
+          onClick={saved.canStartAgain ? onStartAgain : onDiscard}
         >
-          <span>{onStartAgain === null ? strings.play.discard : strings.play.startAgain}</span>
+          <span>{saved.canStartAgain ? strings.play.startAgain : strings.play.discard}</span>
         </button>
-      ) : (
-        <Button variant="filled" className="play-saved__action" onClick={onResume}>
+      </SavedCard>
+    );
+  }
+  const { overall } = gameProgress(game);
+  const share = overall.total > 0 ? Math.min(1, overall.asked / overall.total) : 0;
+  // Only skips so far: no tiers to show, nothing to put anywhere.
+  const met = answered(game) > 0;
+  const { rows } = soFar(game, saved.board);
+  const counts = saved.board.tiers.flatMap((tier, index) => {
+    const cards = rows[index]?.length ?? 0;
+    return cards === 0 ? [] : [`${tier.label} ${formatCount(cards)}`];
+  });
+  return (
+    <>
+      <SavedCard note={savedNote(saved.savedAt, game.startedAt, now)} line={savedLine(game)}>
+        <Button variant="filled" className="play-saved__action play-main" onClick={onResume}>
           {strings.play.resume}
         </Button>
+        <span className="play-saved__bar" aria-hidden="true">
+          <span style={{ width: `${Math.round(share * 100)}%` }} />
+        </span>
+        {met && (
+          <div className="play-saved__tiers">
+            <TierPreview rows={rows} board={saved.board} dashed={dashedIds(game)} mini />
+            <p className="play-saved__counts">{`${strings.play.soFar} ${counts.join(" · ")}`}</p>
+          </div>
+        )}
+      </SavedCard>
+      {met && (
+        <button type="button" className="btn play-tonal play-saved__put" onClick={onPut}>
+          <span>{strings.play.putNow}</span>
+        </button>
       )}
+    </>
+  );
+}
+
+function SavedCard({
+  note,
+  line,
+  changed = false,
+  children,
+}: {
+  note: string;
+  line: string;
+  changed?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={changed ? "play-saved play-saved--changed" : "play-saved"}>
+      <span className="play-saved__text">
+        <span className="play-saved__note">{note}</span>
+        <span className="play-saved__line">{line}</span>
+      </span>
+      {children}
     </div>
   );
 }

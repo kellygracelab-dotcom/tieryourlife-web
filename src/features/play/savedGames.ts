@@ -9,6 +9,8 @@ export interface SavedGames {
   load(boardKey: string): Game | null;
   save(boardKey: string, game: Game): void;
   discard(boardKey: string): void;
+  /** When the game was last answered, where that is known here; null for one another device kept. */
+  savedAt(boardKey: string): number | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -103,6 +105,10 @@ export function localGames(
     // What is let go is a game played here: one begun and left unanswered took nothing's place.
     discard(boardKey) {
       if (!keepsOther(store.read(playKey(boardKey)))) store.remove(playKey(boardKey));
+    },
+    savedAt(boardKey) {
+      const text = store.read(playKey(boardKey));
+      return text === null ? null : (decodeGame(text)?.savedAt ?? null);
     },
   };
 }

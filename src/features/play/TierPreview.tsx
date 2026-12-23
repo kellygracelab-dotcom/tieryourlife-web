@@ -1,0 +1,131 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { MediaImage } from "../../ui/MediaImage";
+import { cardLabel } from "../../lib/cardText";
+import { shownLight } from "../../lib/tierColour";
+import { plural, strings } from "../../strings";
+import { cardOf, type PlayBoard } from "./board";
+import "./play.css";
+
+/** How many tiers a preview draws; the rest are counted under them, unless that is the standard list's fifth. */
+const TIERS_SHOWN = 4;
+const ALL_SHOWN = 5;
+/** A row's cards before its room is known, or where it cannot be measured. */
+const CARDS_SHOWN = 5;
+
+/** The sizes play.css draws a row in: a card, one that is only a name, the gap, room for "+41". */
+const SIZES = {
+  plain: { card: 34, name: 48, gap: 5, more: 40 },
+  mini: { card: 22, name: 22, gap: 3, more: 34 },
+} as const;
+
+interface TierPreviewProps {
+  /** Each tier's card ids, the board's tiers in order. */
+  rows: readonly (readonly string[])[];
+  board: PlayBoard;
+  /** The cards still unsure, drawn dashed. */
+  dashed: ReadonlySet<string>;
+  /** The saved game's card draws it small. */
+  mini?: boolean;
+}
+
+/** How many of a row's cards fit `room`, with "+N" beside them when some do not. */
+function fitting(widths: readonly number[], room: number, gap: number, more: number): number {
+  let used = 0;
+  let fit = 0;
+  for (const [at, width] of widths.entries()) {
+    used += width + (at === 0 ? 0 : gap);
+    if (used > room) break;
+    // The last one needs no "+N" after it.
+    if (at === widths.length - 1 || used + gap + more <= room) fit = at + 1;
+  }
+  return fit;
+}
+
+/**
+ * The tiers a game gives, small: "Paused", the end of a game and a saved
+ * game's card. The first tiers with cards in them, each a letter and as
+ * many cards as its line holds, the others counted.
+ */
+export function TierPreview({ rows, board, dashed, mini = false }: TierPreviewProps) {
+  const list = useRef<HTMLUListElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (box === null) return;
+    const measure = () => {
+      const line = box.querySelector<HTMLElement>(".tier-preview__cards");
+      const width = line?.clientWidth ?? 0;
+      setRoom(width > 0 ? width : null);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  const filled = board.tiers
+    .map((tier, index) => ({ tier, ids: rows[index] ?? [] }))
+    .filter((row) => row.ids.length > 0);
+  const shown = filled.slice(0, filled.length > ALL_SHOWN ? TIERS_SHOWN : ALL_SHOWN);
+  const more = filled.length - shown.length;
+  const size = SIZES[mini ? "mini" : "plain"];
+
+  return (
+    <>
+      <ul ref={list} className={mini ? "tier-preview tier-preview--mini" : "tier-preview"}>
+        {shown.map(({ tier, ids }) => {
+          const cards = ids.map((id) => cardOf(board, id));
+          const widths = cards.map((card) => (card.imageUrl === null ? size.name : size.card));
+          const fit =
+            room === null
+              ? Math.min(CARDS_SHOWN, cards.length)
+              : fitting(widths, room, size.gap, size.more);
+          return (
+            <li key={tier.id} className="tier-preview__tier">
+              <span
+                className="tier-preview__band band"
+                style={
+                  {
+                    "--band-light": shownLight(tier.colorLight),
+                    "--band-dark": tier.colorDark,
+                  } as CSSProperties
+                }
+                title={tier.caption ?? undefined}
+              >
+                {tier.label}
+              </span>
+              <span className="tier-preview__cards">
+                {cards.slice(0, fit).map((card) => (
+                  <span
+                    key={card.id}
+                    className={`tier-preview__card${card.imageUrl === null ? " tier-preview__card--name" : ""}${dashed.has(card.id) ? " tier-preview__card--dashed" : ""}`}
+                    dir="auto"
+                  >
+                    {card.imageUrl !== null ? (
+                      <MediaImage src={card.imageUrl} alt={cardLabel(card.name)} />
+                    ) : mini ? (
+                      // No room for a name: its first letter, the name read out.
+                      <>
+                        <span aria-hidden="true">{[...card.name.trim()][0] ?? ""}</span>
+                        <span className="play-hidden">{cardLabel(card.name)}</span>
+                      </>
+                    ) : (
+                      <span className="tier-preview__name">{cardLabel(card.name)}</span>
+                    )}
+                  </span>
+                ))}
+                {fit < cards.length && (
+                  <span className="tier-preview__more">+{cards.length - fit}</span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {more > 0 && !mini && (
+        <p className="tier-preview__rest">{plural(strings.card.moreTiers, more)}</p>
+      )}
+    </>
+  );
+}
