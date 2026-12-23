@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { IN_APP_BROWSER } from "../lib/inAppBrowser";
+import { playUrl } from "../lib/links";
 import { POPUP_BLOCKED } from "../lib/signIn";
 import { PageTitle } from "./pageTitle";
 import { SEARCH_DEBOUNCE_MS, SearchScopeMark } from "./searchScope";
@@ -656,10 +657,15 @@ describe("Shell account", () => {
     );
     expect(rows.slice(1)).toEqual([
       "view_listYour lists",
+      "install_mobileGet the Android app",
       "settingsSettings",
       "—",
       "logoutSign out",
     ]);
+    expect(menu.getByRole("link", { name: "Get the Android app" })).toHaveAttribute(
+      "href",
+      playUrl("menu"),
+    );
     await userEvent.click(screen.getByLabelText("Your account"));
     await userEvent.click(menu.getByRole("button", { name: "Sign out" }));
     expect(signOut).toHaveBeenCalledTimes(1);
@@ -868,14 +874,15 @@ describe("Shell's bar on a list's page in a narrow window (audit C2)", () => {
     expect(document.querySelector(".fab")).toBeNull();
   });
 
-  it("has the foot's short words on a phone, and the app's line saying where it is coming", () => {
+  it("has the foot's short words on a phone, and the way to the app", () => {
     vi.stubGlobal("matchMedia", narrowWindow);
     try {
       open({}, "/about");
       const foot = within(screen.getByRole("contentinfo"));
       expect(foot.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy.html");
-      expect(foot.getByText("Android app — coming soon to Google Play")).not.toHaveAttribute(
+      expect(foot.getByRole("link", { name: "Android app" })).toHaveAttribute(
         "href",
+        playUrl("footer"),
       );
     } finally {
       vi.unstubAllGlobals();

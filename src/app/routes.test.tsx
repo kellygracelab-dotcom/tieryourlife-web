@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import firebaseJson from "../../firebase.json?raw";
+import { playUrl } from "../lib/links";
 import { routes } from "./routes";
 import { Shell } from "./Shell";
 
@@ -164,22 +165,20 @@ describe("routes", () => {
 });
 
 describe("Shell", () => {
-  it("names the phone app in the footer, without a link while Google Play shows it to testers only", () => {
+  it("leads to the Android app from the footer, under its three links", () => {
     open("/");
-    expect(screen.getByText("Android app — coming soon to Google Play")).toBeInTheDocument();
-    // The computer's foot is the phone's: three short links, the app a grey line, no link.
+    expect(screen.queryByText(/coming soon/i)).toBeNull();
+    // The computer's foot is the phone's: three short links, the app on a line under them.
     const foot = within(screen.getByRole("contentinfo"));
     expect(foot.getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Privacy",
       "About",
       "Settings",
+      "install_mobileAndroid app",
     ]);
-    expect(screen.queryByText("Android app · coming soon")).toBeNull();
-    expect(
-      screen
-        .queryAllByRole("link")
-        .filter((link) => link.getAttribute("href")?.includes("play.google")),
-    ).toEqual([]);
+    const app = foot.getByRole("link", { name: "Android app" });
+    expect(app).toHaveAttribute("href", playUrl("footer"));
+    expect(app).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy.html");
     // TMDB's sentence lives on the About page, which every page's foot leads to.

@@ -190,13 +190,11 @@ test("Settings has a row each for the theme, the colour and the language, each o
   await expect(languages).toBeHidden();
 });
 
-test("the foot is two lines: the links, and the app's words in grey under them", async ({
-  page,
-}) => {
+test("the foot is two lines: the links, and the way to the app under them", async ({ page }) => {
   await mockBackend(page);
   await page.goto("/settings");
   const foot = page.getByRole("contentinfo");
-  const links = foot.getByRole("link");
+  const links = foot.locator("a:not(.foot__app)");
   await expect(links).toHaveText(["Privacy", "About", "Settings"]);
   const tops = await links.evaluateAll((all) =>
     all.map((one) => Math.round(one.getBoundingClientRect().top)),
@@ -204,13 +202,11 @@ test("the foot is two lines: the links, and the app's words in grey under them",
   expect(new Set(tops).size).toBe(1);
   // An iPhone is told nothing of an Android app.
   const apple = await page.evaluate(() => /iPhone|iPad|iPod/.test(navigator.userAgent));
-  const app = foot.getByText("Android app — coming soon to Google Play");
   if (apple) {
-    await expect(app).toHaveCount(0);
+    await expect(foot.getByText(/Android/)).toHaveCount(0);
     return;
   }
+  const app = foot.getByRole("link", { name: "Android app" });
   await expect(app).toBeVisible();
   expect((await app.boundingBox())!.y).toBeGreaterThan(tops[0]! + 10);
-  // Words, not a link: grey, and nothing to press.
-  expect(await app.evaluate((one) => one.closest("a"))).toBeNull();
 });

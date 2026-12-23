@@ -770,7 +770,7 @@ export const en = {
   },
   android: {
     title: "TierYourLife for Android",
-    body: "Your lists offline, the history of every change, AI pictures for cards, and the cover screen on Flip phones.",
+    body: "Make and rank lists offline. On Flip phones, look through them on the cover screen.",
     get: "Get it on Google Play",
     soon: "Coming soon to Google Play",
     hide: "Hide",
@@ -778,7 +778,7 @@ export const en = {
     footerSoon: "Android app — coming soon to Google Play",
     menu: "Get the Android app",
     aboutBody:
-      "Everything the site does, plus offline lists, history, AI pictures and the Flip cover screen. Your lists sync through your Google account.",
+      "Make, rank and share lists on your phone or tablet. Your lists work offline, and on Flip phones you can look through them on the cover screen. Sign in with Google and they are the same here and in the app.",
     aboutTesting:
       "We’re testing the app with a small group. It opens to everyone on Google Play soon.",
     aboutComputer: "On a computer? Open the Play page and install it to your phone from there.",

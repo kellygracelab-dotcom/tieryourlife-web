@@ -764,7 +764,7 @@ const ja: Translation = {
   },
   android: {
     title: "TierYourLife Android版",
-    body: "リストをオフラインで、すべての変更の履歴、カード用のAI画像、Flipのカバー画面にも対応。",
+    body: "オフラインでもリストを作ってランク付け。Flipではカバー画面でリストを見られます。",
     get: "Google Play で手に入れよう",
     soon: "Google Play で近日公開",
     hide: "非表示",
@@ -772,7 +772,7 @@ const ja: Translation = {
     footerSoon: "Androidアプリ — Google Play で近日公開",
     menu: "Androidアプリを入手",
     aboutBody:
-      "サイトでできることすべてに加えて、オフラインのリスト、履歴、AI画像、Flipのカバー画面。リストはGoogleアカウントで同期されます。",
+      "スマホやタブレットでリストを作り、ランク付けして共有できます。リストはオフラインでも使え、Flipではカバー画面で見られます。Googleでログインすると、サイトとアプリで同じリストを使えます。",
     aboutTesting:
       "現在、少人数のグループでアプリをテストしています。まもなくGoogle Playで誰でも利用できるようになります。",
     aboutComputer:

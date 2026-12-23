@@ -12,6 +12,7 @@ import { type CutFace, PictureRefused, type UploadedPicture } from "../lib/pictu
 import { HIDDEN_KEY } from "../features/community/hidden";
 import { useHiddenStoreForTests } from "../features/community/useHidden";
 import { memoryStore } from "../lib/storage";
+import { playUrl } from "../lib/links";
 import { THEME_KEY } from "../lib/theme";
 import { USAGE_OFF_KEY } from "../lib/usageSwitch";
 import { useCardFaceStoreForTests } from "../lib/cardFace";
@@ -235,7 +236,7 @@ describe("the site to someone else, the app and a word to us", () => {
     );
   });
 
-  it("writes to the developer's public address and says it with Copy, and leaves the app out until it opens", async () => {
+  it("writes to the developer's public address and says it with Copy, and leads to the app", async () => {
     open({ kind: "guest", uid: "g1" });
     onTestFinished(() => sayOnTheSite(null));
     const feedback = screen.getByRole("link", { name: /^Send feedback/ });
@@ -247,9 +248,9 @@ describe("the site to someone else, the app and a word to us", () => {
     expect(screen.getByRole("button", { name: /^Share TierYourLife/ })).toHaveTextContent(
       "Send the link to a friend",
     );
-    // No grey line in the card: the footer already says the app is coming.
-    expect(screen.queryByText("Android app · coming soon")).toBeNull();
-    expect(screen.queryByRole("link", { name: /Android/ })).toBeNull();
+    const app = screen.getByRole("link", { name: /^Get the Android app/ });
+    expect(app).toHaveAttribute("href", playUrl("settings"));
+    expect(app).toHaveTextContent("Free on Google Play");
 
     // The mail program opens, and the address is said too: a computer often has none.
     const stay = (event: MouseEvent) => event.preventDefault();

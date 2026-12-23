@@ -10,11 +10,11 @@ import {
 } from "./links";
 
 describe("the way to the Android app", () => {
-  // Google Play shows the app to its testers only until launch; a public link is a dead end.
-  it("stays shut until the launch", () => {
-    expect(APP_STATUS).toBe("testing");
-    expect(appIsLive()).toBe(false);
-    expect(appIsLive("live")).toBe(true);
+  // "testing" would be a site with no way to an app anyone can get.
+  it("is open, and one word shuts it", () => {
+    expect(APP_STATUS).toBe("live");
+    expect(appIsLive()).toBe(true);
+    expect(appIsLive("testing")).toBe(false);
   });
 
   it("tells Play Console which place a visitor came from", () => {

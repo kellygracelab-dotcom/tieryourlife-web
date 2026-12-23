@@ -564,8 +564,8 @@
 
 /*
  * Two lines at every width (Designer, 25.11; the phone's, #282): Privacy ·
- * About · Settings, and under them the app in grey, words rather than a link
- * until it is out.
+ * About · Settings, and under them the app: a link, or grey words while its
+ * page on Google Play is shut (src/lib/links.ts).
  */
 .foot a:not(.foot__app) {
   color: var(--ink-dim);
@@ -577,7 +577,6 @@
 
 .foot__app {
   display: inline-flex;
-  order: 1;
   flex-basis: 100%;
   align-items: center;
   justify-content: center;

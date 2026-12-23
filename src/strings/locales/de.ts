@@ -781,15 +781,15 @@ const de: Translation = {
   },
   android: {
     title: "TierYourLife für Android",
-    body: "Deine Listen offline, der Verlauf jeder Änderung, KI-Bilder für Karten und das Coverdisplay auf Flip-Handys.",
-    get: "Bei Google Play herunterladen",
+    body: "Erstelle und ordne Listen offline. Auf Flip-Handys kannst du sie auf dem Coverdisplay ansehen.",
+    get: "Bei Google Play laden",
     soon: "Bald bei Google Play",
     hide: "Ausblenden",
     footer: "Android-App",
     footerSoon: "Android-App — bald bei Google Play",
     menu: "Android-App holen",
     aboutBody:
-      "Alles, was die Website kann, dazu Listen offline, Verlauf, KI-Bilder und das Flip-Coverdisplay. Deine Listen werden über dein Google-Konto synchronisiert.",
+      "Erstelle, ordne und teile Listen auf Handy oder Tablet. Deine Listen funktionieren offline, und auf Flip-Handys kannst du sie auf dem Coverdisplay ansehen. Melde dich mit Google an, dann sind sie hier und in der App gleich.",
     aboutTesting:
       "Wir testen die App gerade mit einer kleinen Gruppe. Bald ist sie für alle bei Google Play verfügbar.",
     aboutComputer:

@@ -794,7 +794,7 @@ const es: Translation = {
   },
   android: {
     title: "TierYourLife para Android",
-    body: "Tus listas sin conexión, el historial de cada cambio, imágenes con IA para las tarjetas y la pantalla exterior de los Flip.",
+    body: "Crea y clasifica listas sin conexión. En los Flip puedes verlas en la pantalla exterior.",
     get: "Disponible en Google Play",
     soon: "Próximamente en Google Play",
     hide: "Ocultar",
@@ -802,7 +802,7 @@ const es: Translation = {
     footerSoon: "App para Android — próximamente en Google Play",
     menu: "Descargar la app para Android",
     aboutBody:
-      "Todo lo que hace el sitio, más listas sin conexión, historial, imágenes con IA y la pantalla exterior de los Flip. Tus listas se sincronizan con tu cuenta de Google.",
+      "Crea, clasifica y comparte listas en tu teléfono o tableta. Tus listas funcionan sin conexión y en los Flip puedes verlas en la pantalla exterior. Inicia sesión con Google y serán las mismas aquí y en la app.",
     aboutTesting:
       "Estamos probando la app con un grupo pequeño. Pronto estará disponible para todos en Google Play.",
     aboutComputer:

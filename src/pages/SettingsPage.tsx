@@ -167,7 +167,7 @@ function RowText({ name, sub }: { name: string; sub: string }) {
 
 /**
  * Learn, help us, write to us (artboard 52, 18.11.2026): How it works, the
- * site to someone else, the app once Google Play opens it to everyone (never
+ * site to someone else, the app while Google Play has it open (never
  * on an iPhone), and a word to us. A computer often has no mail program, so
  * Send feedback also says the address with Copy.
  */
