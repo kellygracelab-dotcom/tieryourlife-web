@@ -12,6 +12,8 @@ import {
   savedNote,
   secondLine,
   startedText,
+  tierInText,
+  tierNames,
   tileLine,
 } from "./labels";
 import { newQuickGame, sortInto } from "./quickGame";
@@ -28,6 +30,19 @@ const smart25 = newGame("smart", cards(25), EVERYTHING, 1, 0, 5);
 const bracket25 = newGame("bracket", cards(25), EVERYTHING, 1, 0);
 
 describe("the words of a game", () => {
+  it("keeps a tier's letters apart from the numbers after them where the page runs from the right", async () => {
+    expect(tierNames(["S", "A", "B"])).toBe("S, A and B");
+    expect(tierNames(["S", "A", "B", "C"])).toBe("S–C");
+    await loadStrings("ar");
+    try {
+      expect(tierInText("B")).toBe("\u2068B\u2069");
+      expect(tierNames(["S", "A", "B", "C"])).toBe("\u2068S–C\u2069");
+      expect(tileLine("smart", 25, tierNames(["B"]))).toContain("\u2068B\u2069 · ");
+    } finally {
+      setStrings("en", null);
+    }
+  });
+
   it("names the games", () => {
     expect(gameName("swiss")).toBe("Losers stay");
     expect(gameName("hill")).toBe("King of the hill");

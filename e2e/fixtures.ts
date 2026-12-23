@@ -151,7 +151,7 @@ export async function saveVisit(page: Page) {
   if (await head.count()) await head.click();
   else {
     await page.getByLabel("More about this list").click();
-    await page.getByRole("button", { name: "Save to my lists", exact: true }).click();
+    await page.getByRole("button", { name: /^(Save my version|Update saved copy)$/ }).click();
   }
   await expect(page.getByText(/Saved to your lists/).first()).toBeVisible();
 }

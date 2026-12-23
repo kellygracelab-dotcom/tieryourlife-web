@@ -53,7 +53,9 @@ export function PlayButton({
         onClick={
           disabled
             ? undefined
-            : () => {
+            : (event) => {
+                // Safari does not focus a pressed button, and Play hands the focus back to it.
+                event.currentTarget.focus({ preventScroll: true });
                 // Opened once, its tip has nothing left to say.
                 tipSeen("play");
                 onClick();

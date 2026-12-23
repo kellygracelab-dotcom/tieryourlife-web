@@ -20,6 +20,8 @@ export interface Ready {
   of: number | null;
   /** Every tier's cards the game placed, the board's tiers in order. */
   rows: readonly (readonly string[])[];
+  /** The game's cards that are in Cards left, outside the tiers it went into. */
+  left: number;
   /** The placed cards that had fewer than two duels. */
   dashed: ReadonlySet<string>;
   /** A bracket's winner, by its final. */
@@ -79,22 +81,26 @@ export function GameReady({
     onClose();
     action();
   };
+  const cards = plural(strings.card.items, ready.cards);
+  const duels = plural(strings.play.duels, ready.duels);
   const summary =
-    // Quick sort before its first duel, or with none to ask: cards sorted, from no duels.
-    ready.kind === "quick" && ready.duels === 0
-      ? plural(strings.play.readySorted, ready.cards)
+    // Quick sort's cards are placed by taps, and only the first tier's by duels: two counts
+    // side by side, or the cards alone when no duel was answered (Designer, 23.12).
+    ready.kind === "quick"
+      ? ready.duels === 0
+        ? plural(strings.play.readySorted, ready.cards)
+        : `${cards} · ${duels}`
       : ready.of === null
         ? fill(strings.play.readySummary, {
-            cards: plural(strings.card.items, ready.cards),
-            duels: plural(strings.play.duels, ready.duels),
+            cards,
+            duels,
           })
         : fill(plural(strings.play.readySummaryPartial, ready.cards), {
             asked: ready.duels,
             total: ready.of,
           });
   const winner = ready.winner === null ? null : cardOf(board, ready.winner);
-  const unsure = ready.dashed.size > 0;
-  const rough = unsure && ready.of === null && ROUGH.includes(ready.kind);
+  const rough = ready.dashed.size > 0 && ready.of === null && ROUGH.includes(ready.kind);
 
   return createPortal(
     <div className="scrim" onClick={onClose}>
@@ -126,8 +132,13 @@ export function GameReady({
           </p>
         )}
         <div className="game-ready__tiers">
-          <TierPreview rows={ready.rows} board={board} dashed={ready.dashed} />
-          {unsure && !rough && <p className="tier-preview__note">{strings.play.pausedDashed}</p>}
+          <TierPreview
+            rows={ready.rows}
+            board={board}
+            dashed={ready.dashed}
+            left={ready.left}
+            unsure={rough ? undefined : strings.play.pausedDashed}
+          />
         </div>
         {rough && (
           <div className="game-ready__rough">

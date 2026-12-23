@@ -24,6 +24,7 @@ import {
   estimate,
   gameProgress,
   isOver,
+  leftOut,
   newGame,
   pick,
   reconcile,
@@ -709,5 +710,29 @@ describe("full-board games", () => {
     expect(currentPair(decoded)).toEqual(currentPair(refining));
     expect(decoded.history).toEqual(game.history);
     expect(resultOf(game, board).flat()).toHaveLength(2000);
+  });
+});
+
+describe("what a game that leaves the rest says of Cards left", () => {
+  it("counts only cards that have played, at every duel, and all that missed the tiers at the end", () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `c${i}`);
+    const board = boardOf(cardsNamed(...ids), [tier("s", ["c0", "c1"]), tier("a"), tier("b")]);
+    let both = 0;
+    for (const kind of ["smart", "swiss", "hill", "bracket"] as const) {
+      let game = newGame(kind, ids, EVERYTHING, 12345, 1_000, 2, { into: ["s"], leaveRest: true });
+      while (!isOver(game)) {
+        const { ids: met, rows, left } = soFar(game, board);
+        expect(left).toBe(met.length - rows.flat().length);
+        if (left > 0 && met.length < ids.length) both++;
+        game = pick(game, Math.min(...currentPair(game)!));
+      }
+      const placed = resultOf(game, board);
+      expect(leftOut(game, game.ids, placed)).toBe(10 - placed.flat().length);
+      expect(leftOut(game, game.ids, placed)).toBeGreaterThan(0);
+      const { leaveRest: _, ...whole } = game;
+      expect(soFar(whole, board).left).toBe(0);
+    }
+    // Paused half way there were cards of both kinds.
+    expect(both).toBeGreaterThan(0);
   });
 });

@@ -114,20 +114,38 @@ for (const locale of ["en-US", "de-DE", "ru-RU", "ar"]) {
           return Math.round(box.y + box.height);
         })
         .toBe(800);
-      for (const part of [
-        window.locator(".play-warning"),
-        window.locator(".dialog__actions .btn").first(),
-        window.locator(".play-start"),
-        ...(await window.locator(".play-tile").all()),
-      ]) {
-        await fits(part, 800);
-      }
-      // Nothing of the window itself is under a scroll.
-      expect(
-        await window
-          .locator(".play-sheet__scroll")
-          .evaluate((el) => el.scrollHeight - el.clientHeight),
-      ).toBeLessThanOrEqual(1);
+      const tile = (at: number) => window.locator(".play-tile").nth(at);
+      const inSight = async () => {
+        for (const part of [
+          window.locator(".play-warning"),
+          window.locator(".dialog__actions .btn").first(),
+          window.locator(".play-start"),
+          window.locator(".play-into__row"),
+          tile(0),
+          tile(1),
+        ]) {
+          await fits(part, 800);
+        }
+        // Two games whole above the warning, which stays put; the others may run under it.
+        const foot = await boxOf(window.locator(".play-warning"));
+        const second = await boxOf(tile(1));
+        expect(second.y + second.height).toBeLessThanOrEqual(foot.y);
+        return foot;
+      };
+      await inSight();
+      // The tallest it gets: the switch is there too, and the warning names the tiers.
+      await window.locator(".play-into__letter").nth(2).click();
+      await expect(window.getByRole("switch")).toBeChecked();
+      const foot = await inSight();
+      // That the game is kept comes after the games, in the scroll with them.
+      const kept = window.locator(".play-kept");
+      await kept.scrollIntoViewIfNeeded();
+      const said = await boxOf(kept);
+      const last = await boxOf(tile(3));
+      expect(said.y).toBeGreaterThanOrEqual(last.y + last.height);
+      expect(said.y + said.height).toBeLessThanOrEqual(foot.y + 1);
+      const scroll = window.locator(".play-sheet__scroll");
+      expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
     });
   });
@@ -325,7 +343,10 @@ test("a board of one tier is sorted into S–D, and one Undo takes it all back",
   await expect(sheet(page)).toContainText("Play will rearrange all 40 cards.");
   await sheet(page).getByRole("button", { name: "Place into S–D" }).click();
   await expect(sheet(page)).toContainText("Play will rearrange 40 cards into S–D.");
-  await expect(sheet(page)).toContainText("Fills every tier · 100 duels, never more");
+  await expect(sheet(page)).toContainText("Fills S–D · 100 duels");
+  // The letters took the button's place: one control for one thing.
+  await expect(sheet(page).getByRole("button", { name: "Place into S–D" })).toHaveCount(0);
+  await expect(sheet(page).getByRole("button", { name: "Tier S" })).toBeFocused();
   await expect(tiers).toHaveCount(1);
   const begin = sheet(page).getByRole("button", { name: /^Start Smart/ });
   await begin.click();

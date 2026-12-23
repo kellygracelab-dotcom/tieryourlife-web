@@ -59,7 +59,7 @@ for (const viewer of ["guest", "account"]) {
       if (await page.locator(".add-sheet__done:visible").count())
         await page.locator(".add-sheet__done:visible").click();
       await expect(page).toHaveURL(source);
-      await expect(page.getByText("Your version · not saved")).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeVisible();
       expect(await copies(page, prefix)).toEqual([]);
       const row = page.locator(".list-page .tier").first();
       if (first === "name") await expect(row.locator(".tier__label")).toHaveText("Mine");
@@ -101,7 +101,7 @@ for (const viewer of ["guest", "account"]) {
       );
       await page.goto(source);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(list.title);
-      await page.getByRole("button", { name: /^see /i }).click();
+      await page.getByRole("tab", { name: "Author’s ranking" }).click();
       await expect(page.locator(".tier__label").first()).toHaveText("S");
       await expect(page.locator(".tile").filter({ hasText: "Another" })).toHaveCount(0);
       if (viewer === "account") expect(await copies(page, "tyl:board:")).toHaveLength(0);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MediaImage } from "../../ui/MediaImage";
 import { cardLabel } from "../../lib/cardText";
 import { shownLight } from "../../lib/tierColour";
@@ -26,6 +26,10 @@ interface TierPreviewProps {
   dashed: ReadonlySet<string>;
   /** The saved game's card draws it small. */
   mini?: boolean;
+  /** How many of the game's cards stay in Cards left, said under the tiers. */
+  left?: number;
+  /** What a dashed card means: said only while one is in sight, not behind a "+N". */
+  unsure?: string;
 }
 
 /** How many of a row's cards fit `room`, with "+N" beside them when some do not. */
@@ -41,12 +45,78 @@ function fitting(widths: readonly number[], room: number, gap: number, more: num
   return fit;
 }
 
+/** A name's type on its card, from the design's 9/11 down; the line is 2 px more. */
+const NAME_SIZES = [9, 8, 7] as const;
+const [NAME_LARGEST] = NAME_SIZES;
+const NAME_LINES = 3;
+
+/**
+ * A card's name where there is no picture, no word of it broken: a word wider
+ * than the card is set smaller, and one too long even so ends in an ellipsis,
+ * the rest of the name with it (Designer, 23.12). Words are what stands
+ * between spaces; Japanese has none and breaks where its own rules let it.
+ */
+function PreviewName({ name }: { name: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState<{ size: number; cut: number | null }>({
+    size: NAME_LARGEST,
+    cut: null,
+  });
+  const words = name.trim().split(/\s+/);
+  useLayoutEffect(() => {
+    const span = box.current;
+    // Measured once for a name: the card is the same size in every window.
+    if (span === null || fit.cut !== null) return;
+    const drawn = [...span.querySelectorAll<HTMLElement>("[data-word]")];
+    const [first] = drawn;
+    if (first === undefined) return;
+    const seen = first.offsetTop + NAME_LINES * (fit.size + 2);
+    // A word under the last line is not seen, and shrinks nothing.
+    const wide = drawn.findIndex(
+      (word) => word.offsetWidth > span.clientWidth && word.offsetTop < seen,
+    );
+    if (wide === -1) return;
+    const smaller = NAME_SIZES.find((size) => size < fit.size);
+    setFit(smaller === undefined ? { ...fit, cut: wide } : { size: smaller, cut: null });
+  }, [fit]);
+  const shown = fit.cut === null ? words : words.slice(0, fit.cut + 1);
+  return (
+    <>
+      <span
+        ref={box}
+        className={
+          fit.cut === null ? "tier-preview__name" : "tier-preview__name tier-preview__name--cut"
+        }
+        style={{ fontSize: fit.size, lineHeight: `${fit.size + 2}px` }}
+        aria-hidden={fit.cut === null ? undefined : true}
+      >
+        {shown.map((word, at) => (
+          <Fragment key={at}>
+            {at > 0 && " "}
+            <span data-word="" className={at === fit.cut ? "tier-preview__cut" : undefined}>
+              {word}
+            </span>
+          </Fragment>
+        ))}
+      </span>
+      {fit.cut !== null && <span className="play-hidden">{name}</span>}
+    </>
+  );
+}
+
 /**
  * The tiers a game gives, small: "Paused", the end of a game and a saved
  * game's card. The first tiers with cards in them, each a letter and as
  * many cards as its line holds, the others counted.
  */
-export function TierPreview({ rows, board, dashed, mini = false }: TierPreviewProps) {
+export function TierPreview({
+  rows,
+  board,
+  dashed,
+  mini = false,
+  left = 0,
+  unsure,
+}: TierPreviewProps) {
   const list = useRef<HTMLUListElement>(null);
   const [room, setRoom] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -70,17 +140,23 @@ export function TierPreview({ rows, board, dashed, mini = false }: TierPreviewPr
   const shown = filled.slice(0, filled.length > ALL_SHOWN ? TIERS_SHOWN : ALL_SHOWN);
   const more = filled.length - shown.length;
   const size = SIZES[mini ? "mini" : "plain"];
+  const lines = shown.map(({ tier, ids }) => {
+    const cards = ids.map((id) => cardOf(board, id));
+    const widths = cards.map((card) => (card.imageUrl === null ? size.name : size.card));
+    const fit =
+      room === null
+        ? Math.min(CARDS_SHOWN, cards.length)
+        : fitting(widths, room, size.gap, size.more);
+    return { tier, cards, fit };
+  });
+  const dashes = lines.some(({ cards, fit }) =>
+    cards.slice(0, fit).some((card) => dashed.has(card.id)),
+  );
 
   return (
     <>
       <ul ref={list} className={mini ? "tier-preview tier-preview--mini" : "tier-preview"}>
-        {shown.map(({ tier, ids }) => {
-          const cards = ids.map((id) => cardOf(board, id));
-          const widths = cards.map((card) => (card.imageUrl === null ? size.name : size.card));
-          const fit =
-            room === null
-              ? Math.min(CARDS_SHOWN, cards.length)
-              : fitting(widths, room, size.gap, size.more);
+        {lines.map(({ tier, cards, fit }) => {
           return (
             <li key={tier.id} className="tier-preview__tier">
               <span
@@ -111,7 +187,7 @@ export function TierPreview({ rows, board, dashed, mini = false }: TierPreviewPr
                         <span className="play-hidden">{cardLabel(card.name)}</span>
                       </>
                     ) : (
-                      <span className="tier-preview__name">{cardLabel(card.name)}</span>
+                      <PreviewName key={card.name} name={cardLabel(card.name)} />
                     )}
                   </span>
                 ))}
@@ -126,6 +202,8 @@ export function TierPreview({ rows, board, dashed, mini = false }: TierPreviewPr
       {more > 0 && !mini && (
         <p className="tier-preview__rest">{plural(strings.card.moreTiers, more)}</p>
       )}
+      {left > 0 && <p className="tier-preview__note">{plural(strings.play.stayInPool, left)}</p>}
+      {unsure !== undefined && dashes && <p className="tier-preview__note">{unsure}</p>}
     </>
   );
 }

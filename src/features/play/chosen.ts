@@ -3,8 +3,8 @@ import type { PlayBoard } from "./board";
 /** Fewer than this and Play is not offered at all (the design's rule). */
 export const MIN_CARDS = 3;
 
-/** A chosen part of a board may be as small as the engine allows: two cards, one duel. */
-export const MIN_CHOSEN = 2;
+/** A chosen part of a board needs as many, as on the app (its MIN_PLAY_CARDS). */
+export const MIN_CHOSEN = MIN_CARDS;
 
 /** The source selection for a new game. A sample also keeps its exact members. */
 export type Selection =
@@ -48,8 +48,7 @@ export function chosenIds(board: PlayBoard, chosen: Chosen): string[] {
 
 /**
  * How many of these cards already stand in a tier, for "Play will rearrange
- * your 12 placed cards": a game moves them to other tiers, or into another
- * order in the one they stay in.
+ * your 12 placed cards".
  */
 export function placedOf(board: PlayBoard, ids: readonly string[]): number {
   const pool = new Set(board.pool);
@@ -60,13 +59,26 @@ export function placedOf(board: PlayBoard, ids: readonly string[]): number {
 export const sourceOf = (chosen: Chosen): Selection =>
   chosen.kind === "sample" ? chosen.source : chosen;
 
+/** The id of the one tier the cards come from; null for the pool, several rows or the whole board. */
+export function onlyTier(chosen: Chosen): string | null {
+  const source = sourceOf(chosen);
+  if (source.kind === "all") return null;
+  if (source.kind === "picked") return source.tier;
+  return !source.pool && source.tiers.length === 1 ? (source.tiers[0] ?? null) : null;
+}
+
 /** The id of the one tier the game only orders, whether or not it is still on the board. */
 export function keepsTier(chosen: Chosen): string | null {
   const source = sourceOf(chosen);
-  if (source.kind === "rows" && source.keepTier && !source.pool && source.tiers.length === 1) {
-    return source.tiers[0] ?? null;
-  }
-  return source.kind === "picked" && source.keepTier ? source.tier : null;
+  return source.kind !== "all" && source.keepTier ? onlyTier(chosen) : null;
+}
+
+/** The same cards, staying in the one tier they come from or not: where Place into sends them decides. */
+export function keepingTier(chosen: Chosen, keepTier: boolean): Chosen {
+  const source = sourceOf(chosen);
+  if (source.kind === "all" || source.keepTier === keepTier) return chosen;
+  const next = { ...source, keepTier };
+  return chosen.kind === "sample" ? { ...chosen, source: next } : next;
 }
 
 /** The one tier the cards stay in, by its place on the board, or null when the game re-tiers them. */
@@ -154,26 +166,31 @@ export function areaName(board: PlayBoard, chosen: Chosen): AreaName {
       return { kind: "board" };
     case "picked":
       if (source.tier === null) return { kind: "pool" };
-      return source.keepTier ? named(source.tier) : { kind: "board" };
+      return named(source.tier);
     case "rows":
       if (source.pool) return source.tiers.length === 0 ? { kind: "pool" } : { kind: "board" };
       if (source.keepTier && source.tiers.length === 1) return named(source.tiers[0]);
-      return isRanked(board, source.tiers) ? { kind: "ranked" } : { kind: "board" };
+      if (isRanked(board, source.tiers)) return { kind: "ranked" };
+      // One tier's cards sent into others are still that tier's.
+      return named(onlyTier(source));
   }
 }
+
+/** The choice is fewer cards than the whole board. */
+export const isPart = (board: PlayBoard, chosen: Chosen): boolean =>
+  chosenIds(board, chosen).length < board.order.length;
 
 /** Whether a game can be played over this many cards. */
 export const playable = (count: number): boolean => count >= MIN_CHOSEN;
 
-/** Sample without replacement, then keep the board order for engine tie breaks. */
+/** Sample without replacement, in the order they were drawn, as on the app: never the board's own. */
 export function sampleIds(ids: readonly string[], count: number, random = Math.random): string[] {
   const shuffled = [...ids];
   for (let i = 0; i < count; i++) {
     const j = i + Math.floor(random() * (shuffled.length - i));
     [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
   }
-  const picked = new Set(shuffled.slice(0, count));
-  return ids.filter((id) => picked.has(id));
+  return shuffled.slice(0, count);
 }
 
 /** The random sizes offered, as on the app: 16, 32, 64, 128 and on, doubling, each below the cards there are. */

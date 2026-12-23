@@ -81,8 +81,8 @@ const ready = (page: Page) => page.getByRole("dialog", { name: "Your ranking is 
 const paused = (page: Page) => page.getByRole("dialog", { name: "Paused" });
 
 /** One duel answered, the card earlier in `order` winning. */
-async function answer(page: Page, order: string) {
-  const strength = order.split(" ");
+async function answer(page: Page, order: string, between = " ") {
+  const strength = order.split(between);
   const picks = page.locator(".duel-card");
   await expect(picks).toHaveCount(2);
   const names = (
@@ -102,11 +102,11 @@ async function answer(page: Page, order: string) {
     .not.toBe(before);
 }
 
-async function toTheEnd(page: Page, order: string): Promise<number> {
+async function toTheEnd(page: Page, order: string, between = " "): Promise<number> {
   // After the last duel the heading stands empty for a moment before it goes.
   const asks = async () => (await heading(page).allTextContents()).join() !== "";
   let n = 0;
-  for (; await asks(); n++) await answer(page, order);
+  for (; await asks(); n++) await answer(page, order, between);
   await expect(ready(page)).toBeVisible();
   return n;
 }
@@ -331,15 +331,48 @@ test("the cards chip stands by “Or a new game”, between the offers and the g
     .evaluateAll((all) =>
       all.map((one) => (one instanceof HTMLInputElement ? "tile" : one.className)),
     );
-  expect(order.slice(0, 4)).toEqual([
+  const letter = expect.stringContaining("play-into__letter");
+  expect(order.slice(0, 8)).toEqual([
     expect.stringContaining("placed-offer__start"),
     expect.stringContaining("placed-offer__start"),
     "play-cards",
+    // S, A, B and C of "Place into".
+    ...[letter, letter, letter, letter],
     "tile",
   ]);
   await chip.click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(chip).toBeFocused();
+});
+
+test("a big board has both offers and, for a new game, Quick sort chosen", async ({ page }) => {
+  const named = (tier: string, count: number) =>
+    Array.from({ length: count }, (_, at) => `${tier} ${at + 1}`);
+  const big = { S: named("S", 12), A: named("A", 20), B: [], C: named("C", 20), Pool: ["New 1"] };
+  await openBoard(page, boardOf(big));
+  await button(page).click();
+  await expect(window(page)).toContainText("52 cards are placed. 1 new one waits in Cards left.");
+  await expect(place(page)).toHaveClass(/play-main/);
+  await expect(edges(page)).toBeVisible();
+  await expect(window(page).getByRole("radio").first()).toBeChecked();
+  const start = window(page).getByRole("button", { name: /^Start Quick sort · / });
+  await expect(start).toHaveClass(/btn--outlined/);
+  // One card finds its place; the other fifty-two keep theirs.
+  await place(page).click();
+  await toTheEnd(page, ["New 1", ...big.S, ...big.A, ...big.C].join("|"), "|");
+  await expect(ready(page)).toContainText("1 card placed from 2 duels");
+  await ready(page).getByRole("button", { name: "See my list" }).click();
+  expect(await kept(page)).toEqual({
+    ...big,
+    S: [...big.S.slice(0, -1), "New 1", big.S.at(-1)],
+    Pool: [],
+  });
+  // The new game, over the same board: every card anew, a tap each.
+  await button(page).click();
+  await expect(place(page)).toHaveCount(0);
+  await expect(edges(page)).toHaveClass(/play-main/);
+  await start.click();
+  await expect(heading(page)).toHaveText("Card 1 of 53");
 });
 
 test("on somebody else's list they come once one's own version is begun, and fill it", async ({

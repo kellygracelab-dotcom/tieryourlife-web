@@ -542,8 +542,14 @@ export const en = {
     hiddenBody: "It won’t show up in your feed. You can undo that here.",
     unhide: "Unhide",
     goHome: "Go to home",
-    // The one Save (Danylo, 14.11.2026): "Save my list" once there is a version of one's own.
-    saveAuthors: "Save author’s list",
+    // The one Save, in Android's words (Coordinator 22.12, Codex 4): what it does with the copy
+    // in one's lists, made or not, and with one's version, changed or not.
+    saveCopy: "Save a copy",
+    saveMyVersion: "Save my version",
+    openSavedCopy: "Open saved copy",
+    updateSavedCopy: "Update saved copy",
+    // Under the button for a guest: the copy stays in this browser.
+    onDevice: "On this device",
     saveMyList: "Save my list",
     saved: "Saved",
     savedToMine: "Saved to your lists.",
@@ -565,17 +571,15 @@ export const en = {
     seedHintUnnamed: "Placing it starts your version from the author’s.",
     dropToStart: "Drop it to start your version.",
     seedStart: "Move a card to start your version.",
-    // Under the title once the version is one's own; {see} is the way to the author's.
     savedCopyChanged:
       "Your saved copy changed while this list was open. Reopen it to see the latest version.",
-    trialUnsaved: "Your version · not saved",
-    saveToMyLists: "Save to my lists",
-    yourVersion: "Your version · {see}",
-    seeAuthors: "see {name}’s",
-    seeAuthorsUnnamed: "see the author’s",
-    // Over the board while somebody else's arrangement is looked at.
+    // Whose arrangement is on the board, a pair of tabs once there is a version of one's own,
+    // as in the app (Coordinator 22.12, Codex 4): "Author’s ranking | Yours · Unsaved".
+    // A reader's placing chosen in Rankings is named; the author's never is, the byline names them.
     authorsRanking: "{name}’s ranking",
-    authorsRankingUnnamed: "The author’s ranking",
+    authorsRankingUnnamed: "Author’s ranking",
+    yoursTab: "Yours",
+    yoursTabUnsaved: "Yours · Unsaved",
     backToYours: "Back to yours",
     // The menu's two ways over one's own version, each with an Undo.
     startFromScratch: "Start from scratch",
@@ -1687,7 +1691,7 @@ export const en = {
     resetBody: "Every tier will be emptied.",
     resetConfirm: "Put them back",
     play: "Play",
-    // {n}: 3 for a whole list, 2 for cards chosen in the Play window (QA 22.12, Д3).
+    // {n} is the rule's own number (chosen.ts), for a whole list and for chosen cards alike.
     needsCards: "Play needs at least {n} cards.",
     savedGame: "A game is saved.",
     couldNotOpen: "Play could not open. Check the connection and try again.",
@@ -1696,7 +1700,21 @@ export const en = {
       one: "{n} card from Cards left",
       other: "{n} cards from Cards left",
     },
+    // A part of the board with no name of its own: picked on the list, or a sample.
+    chosenCards: { one: "{n} chosen card", other: "{n} chosen cards" },
     chooseCards: "Choose cards",
+    // Picking the cards on the board itself (Designer's brief of 22.12, picture 6).
+    pickOnList: "Pick on the list",
+    pickTitle: "Pick cards to play",
+    pickHint: "Tap cards, or a tier’s letter for all of it.",
+    // The same for a mouse, which has Shift too.
+    pickHintMouse: "Click cards, or a tier’s letter for all of it · Shift-click for a run",
+    pickAtLeast: { one: "Pick at least {n} card.", other: "Pick at least {n} cards." },
+    selectAll: "Select all",
+    selectAllN: "Select all {n}",
+    clearSelection: "Clear selection",
+    nSelected: { one: "{n} selected", other: "{n} selected" },
+    playCards: { one: "Play {n} card", other: "Play {n} cards" },
     game: "Game",
     smart: "Smart",
     swiss: "Losers stay",
@@ -1729,7 +1747,6 @@ export const en = {
     rankedArea: "Placed",
     everything: { one: "Everything · {n} card", other: "Everything · {n} cards" },
     tierNamed: "Tier {tier}",
-    pickCards: "Pick cards",
     picked: { one: "{n} picked", other: "{n} picked" },
     continue: "Continue",
     back: "Back",
@@ -1782,6 +1799,13 @@ export const en = {
       other: "Play rearranges {n} cards. Undo restores their order.",
     },
     placeIntoRange: "Place into {from}–{to}",
+    placeInto: "Place into",
+    placeIntoHint: {
+      one: "{from} to {to} · {n} tier. Tap a letter to move the edge.",
+      other: "{from} to {to} · {n} tiers. Tap a letter to move the edge.",
+    },
+    placeIntoOne: "Only {tier}. Tap a letter to move the edge.",
+    belowStay: "Cards that don’t make {tier} stay in Cards left",
     progressSaved: "Progress is saved after your first pick.",
     savedToday: "Your game · saved today",
     savedYesterday: "Your game · saved yesterday",
@@ -1796,6 +1820,7 @@ export const en = {
     paused: "Paused",
     pausedProgress: "Duel {n} of {total} · your tiers so far",
     pausedDashed: "Dashed cards are still unsure.",
+    stayInPool: { one: "{n} card stays in Cards left.", other: "{n} cards stay in Cards left." },
     putOnMyList: "Put on my list",
     keepPlaying: "Keep playing",
     continueLater: "Continue later",
@@ -1812,7 +1837,8 @@ export const en = {
     quickLine: "One tap a card: its tier. Then Smart inside {tier}.",
     cardOf: "Card {n} of {total}",
     quickInto: "Quick sort · into {from}–{to}",
-    quickSkipHint: "Not sure? Skip — it stays in Cards left.",
+    quickSkipHint: "Not sure? Skip — it stays where it is.",
+    quickAllSkipped: "You skipped every card, so nothing changes.",
     tierToo: "Play {tier} too",
     stageSort: "Sort into tiers",
     stageDuels: "Duels inside {tier}",

@@ -138,22 +138,6 @@
   color: var(--on-link);
 }
 
-/* A link inside a line of text: "Choose cards", "Pick cards". */
-.play-link {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-weight: 500;
-  color: var(--link);
-  cursor: pointer;
-}
-
-.play-link:hover {
-  color: var(--link-hover);
-  text-decoration: underline;
-}
-
 /* ---- The sheet: picker and choice of cards ---- */
 
 .dialog.play-sheet {
@@ -349,8 +333,7 @@
 
 /*
  * Under the tiles and always in sight, above the buttons: what the game will
- * move, so Start is not pressed blind, and that it is kept (design brief of
- * 22.12).
+ * move, so Start is not pressed blind (design brief of 22.12).
  */
 .play-foot {
   display: flex;
@@ -399,6 +382,15 @@
   font: 400 13px/18px var(--font);
   color: var(--ink-dim);
   text-align: center;
+}
+
+/* Under the games, where it scrolls with them: the foot is for what has to be seen (Designer, 23.12). */
+.play-tiles + .play-kept {
+  margin-top: 10px;
+}
+
+.play-foot:empty {
+  display: none;
 }
 
 /* Paused's, under its buttons. */
@@ -604,21 +596,180 @@
   color: inherit;
 }
 
-/* "Place into S–D", for a board whose cards all stand in one tier: pressed, it is ticked. */
-.btn.play-into {
+/* "Place into S–D", for a board whose cards all stand in one tier: pressed, it becomes the row below. */
+.btn.play-standard {
   align-self: flex-start;
   min-height: 44px;
   margin-bottom: 12px;
 }
 
-.btn.play-into[aria-pressed="true"] {
-  border-color: var(--link);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+/*
+ * "Place into" (design brief of 22.12): the board's letters, the chosen run
+ * in one outline, what it is beside them or under them where that does not
+ * fit, and the switch for the cards that do not make it.
+ */
+.play-into {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 14px;
 }
 
-.play-into .ms {
-  font-size: 20px;
+.play-choice__label + .play-into {
+  margin-top: 6px;
+}
+
+.play-into__label {
+  flex: 1 0 100%;
+  font: 500 13px/18px var(--font);
+  color: var(--ink-dim);
+}
+
+/* More tiers than fit scroll sideways: wrapped, one outline would be cut in two. */
+.play-into__row {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  /* Room for the focus ring, which the scroll would cut. */
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+/* Each cell draws its part of the outline, so the letters stay one row whatever is chosen. */
+.play-into__cell {
+  flex: none;
+  padding: 4px 2px;
+  border-block: 2px solid transparent;
+}
+
+.play-into__cell--in {
+  border-block-color: var(--link);
+}
+
+.play-into__cell--first {
+  padding-inline-start: 4px;
+  border-inline-start: 2px solid var(--link);
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+}
+
+.play-into__cell--last {
+  padding-inline-end: 4px;
+  border-inline-end: 2px solid var(--link);
+  border-start-end-radius: 12px;
+  border-end-end-radius: 12px;
+}
+
+/* Not chosen, a letter is its tier's colour barely there, with the page's own ink on it. */
+.play-into__letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  max-width: 96px;
+  height: 40px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--band) 30%, var(--surface));
+  font: 500 16px/20px var(--font);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.play-into__letter[aria-pressed="true"] {
+  background: var(--band);
+  color: var(--band-words);
+}
+
+.play-into__letter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.play-into__letter > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.play-into__hint {
+  flex: 1 1 220px;
+  font: 400 13px/18px var(--font);
+  color: var(--ink-dim);
+}
+
+.play-into__rest {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  font: 400 14px/20px var(--font);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.play-into__rest > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The app's switch: a track with a handle that crosses it. */
+.play-switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border: 2px solid var(--ink-dim);
+  border-radius: 13px;
+  appearance: none;
+  background: var(--surface-container-highest);
+  cursor: pointer;
+}
+
+.play-switch::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink-dim);
+}
+
+.play-switch:checked {
+  border-color: var(--link);
+  background: var(--link);
+}
+
+.play-switch:checked::before {
+  inset-block-start: 2px;
+  inset-inline-start: 20px;
+  width: 18px;
+  height: 18px;
+  background: var(--on-link);
+}
+
+.play-switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .play-switch::before {
+    background: ButtonText;
+  }
+
+  .play-switch:checked::before {
+    background: Highlight;
+  }
 }
 
 /*
@@ -825,8 +976,20 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  width: 100%;
+  overflow-wrap: normal;
+}
+
+/* A word too long for its card at the smallest size, on its own line, ends the name (TierPreview's PreviewName). */
+.tier-preview__name--cut {
+  display: block;
+}
+
+.tier-preview__cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Still unsure: the picture fades a little under a dashed line; a name keeps its contrast. */
@@ -882,6 +1045,10 @@
 }
 
 /* ---- The rows to choose from ---- */
+
+.play-pick-on-list {
+  align-self: flex-start;
+}
 
 .play-rows {
   display: flex;
@@ -1016,11 +1183,6 @@
   color: var(--ink-dim);
 }
 
-.play-row__pick {
-  flex: none;
-  font-size: 14px;
-}
-
 /* "36 of 64 selected", pinned under what scrolls. */
 .play-counter {
   padding: 10px 24px 0;
@@ -1031,101 +1193,6 @@
 
 .play-counter--over {
   color: var(--error);
-}
-
-.play-search {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font: var(--text-body);
-  color: var(--ink);
-}
-
-/* The cards of a row too big for a game, at the board's own tile sizes (board.css). */
-.play-pick {
-  --tile-w: 64px;
-  --tile-h: 90px;
-
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--tile-w));
-  gap: 10px;
-  margin: 0;
-  padding: 3px;
-  list-style: none;
-}
-
-@media (max-width: 1199px) {
-  .play-pick {
-    --tile-w: 52px;
-    --tile-h: 76px;
-
-    gap: 8px;
-  }
-}
-
-@media (max-width: 599px) {
-  .play-pick {
-    --tile-w: 44px;
-    --tile-h: 64px;
-
-    gap: 7px;
-  }
-}
-
-.play-pick__card {
-  position: relative;
-  cursor: pointer;
-}
-
-.play-pick__card:has(:checked) {
-  box-shadow: 0 0 0 3px var(--link);
-}
-
-.play-pick__card:has(:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
-}
-
-/* Sixty-four ticked: the others wait, faded. */
-.play-pick__card:has(:disabled) {
-  cursor: default;
-  opacity: 0.38;
-}
-
-.play-pick__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: inherit;
-}
-
-.play-pick__check {
-  position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 4px;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--link);
-  color: var(--play-on-primary);
-  pointer-events: none;
-}
-
-.play-pick__check .ms {
-  font-size: 14px;
-}
-
-.play-pick__card:has(:checked) .play-pick__check {
-  display: flex;
 }
 
 /* ---- The duel layer ---- */
@@ -1646,7 +1713,8 @@
  * The snackbar over Play: during a duel 96 up, clear of Skip. The board's
  * tray rule (ranking.css) still matches under the layer, hence the weight.
  */
-body:has(.duel) .snackbar {
+body:has(.duel) .snackbar,
+body:has(.pick__foot) .snackbar {
   bottom: calc(96px + env(safe-area-inset-bottom) + var(--snackbar-lift, 0px)) !important;
 }
 

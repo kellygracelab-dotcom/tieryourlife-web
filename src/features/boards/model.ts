@@ -1312,11 +1312,11 @@ export function standardRows(
     : { rows: [...letters, own], left: own.uid };
 }
 
-/** The board with the tiers of standardRows it lacks, empty; `added` is which those are. */
+/** The board with the tiers of standardRows it lacks, empty; `added` is which those are, `uidOf` their ids by letter. */
 export function addStandardTiers(
   board: Board,
   now: number,
-  nextUid: NextUid,
+  uidOf: (letter: string) => string,
 ): { board: Board; added: string[] } {
   const standard = standardRows(board);
   const pool = poolTier(board);
@@ -1324,7 +1324,7 @@ export function addStandardTiers(
   const added: string[] = [];
   const ranked = standard.rows.map((row, position): BoardTier => {
     if ("uid" in row) return { ...row, position };
-    const uid = nextUid();
+    const uid = uidOf(row.label);
     added.push(uid);
     return { uid, position, ...row, isPool: false };
   });

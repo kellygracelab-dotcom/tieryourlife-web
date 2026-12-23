@@ -71,7 +71,7 @@ test.describe("without scripts", () => {
     await expect(page.getByText("Climax")).toBeAttached();
     await expect(page.getByRole("link", { name: "TierYourLife" })).toHaveAttribute("href", "/");
     // The lines the app fills are there only as room, unseen and unread.
-    await expect(page.getByText("Save author’s list")).toBeHidden();
+    await expect(page.getByText("Save a copy")).toBeHidden();
   });
 });
 

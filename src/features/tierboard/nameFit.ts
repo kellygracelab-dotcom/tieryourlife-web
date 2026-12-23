@@ -73,6 +73,59 @@ export interface NameFit {
   hyphenate: boolean;
 }
 
+/** A pictured card's caption, in px: as set in board.css, and the smallest it shrinks to. */
+export const CAPTION_SIZE = 9;
+export const CAPTION_FLOOR = 7;
+const CAPTION_STEP = 0.25;
+
+const PROBE = "Midsommar";
+
+/**
+ * Whether a word grows with its type evenly. On Linux at one pixel to one, a
+ * letter is a whole number of pixels wide: "Midsommar" is 49 px at 9 px of
+ * type and at 8.6 too, where an even one takes 46.8.
+ */
+export function growsEvenly(measure: Measure): boolean {
+  const even = measure(PROBE, CAPTION_SIZE) / CAPTION_SIZE;
+  for (let size = CAPTION_FLOOR; size < CAPTION_SIZE; size += CAPTION_STEP) {
+    if (Math.abs(measure(PROBE, size) / size / even - 1) > 0.005) return false;
+  }
+  return true;
+}
+
+/**
+ * How many px of type one px of room gives the caption's longest word, so
+ * that it is whole at whatever size that comes to between the floor and the
+ * start (board.css, `--caption-fit`). Null for a name with no width.
+ */
+export function captionFit(name: string, measure: Measure, even: boolean): number | null {
+  const words = name.split(/\s+/);
+  const widest = (size: number) => Math.max(0, ...words.map((word) => measure(word, size)));
+  const whole = widest(CAPTION_SIZE);
+  if (whole === 0) return null;
+  let fit = CAPTION_SIZE / whole;
+  if (even) return fit;
+  // Where the width goes in jumps: every size of a step has room for the width at the step's end.
+  for (let size = CAPTION_FLOOR; size < CAPTION_SIZE; size += CAPTION_STEP) {
+    fit = Math.min(fit, size / widest(size + CAPTION_STEP));
+  }
+  return fit;
+}
+
+/** captionFit for every caption, asked again how the letters grow when another face came to draw them. */
+export function captionFitter(measure: Measure): (name: string) => number | null {
+  let face: number | null = null;
+  let even = true;
+  return (name) => {
+    const now = measure(PROBE, CAPTION_SIZE);
+    if (now !== face) {
+      face = now;
+      even = growsEvenly(measure);
+    }
+    return captionFit(name, measure, even);
+  };
+}
+
 /** How many lines the words take, broken between words only, as the page breaks them. */
 function linesOf(words: readonly string[], size: number, room: number, measure: Measure): number {
   let lines = 0;
