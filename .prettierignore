@@ -16,4 +16,6 @@ public/store-credits.html
 src/features/play/engine/play-vectors.json
 # A byte-for-byte copy of the proxy's functions/test/cover-crop-vectors.json (#140)
 src/lib/coverCropVectors.json
+# A byte-for-byte copy of the proxy's functions/test/play-fingerprint-vectors.json (#272)
+src/features/boards/play-fingerprint-vectors.json
 src/test/theme-vectors.json

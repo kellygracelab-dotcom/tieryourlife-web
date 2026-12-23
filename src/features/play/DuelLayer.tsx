@@ -7,7 +7,7 @@ import { useModal } from "../../ui/useModal";
 import { cardOf, type PlayBoard, type PlayCard } from "./board";
 import type { Pair } from "./engine";
 import { canUndo, currentPair, gameProgress, pick, skip, undo, type Game } from "./game";
-import { duelText, gameName, secondLine } from "./labels";
+import { duelTitle, gameName, secondLine } from "./labels";
 import { duelPictureUrl, useDuelAhead } from "./duelPictures";
 import { lessMotion, SIDEWAYS, useMedia } from "./media";
 import { useFitText } from "./useFitText";
@@ -76,8 +76,12 @@ interface DuelLayerProps {
   board: PlayBoard;
   /** A pick, a skip or an undo: the game after it. */
   onChange: (game: Game) => void;
-  /** Quit, Escape: the page keeps the game and says so. */
+  /** ✕ and Escape: "Paused" once something was answered, out of the game before. */
+  onPause: () => void;
+  /** The browser's Back: the page keeps the game and says so. */
   onQuit: () => void;
+  /** "Paused" is open over the duel, which has the keys and the focus. */
+  paused?: boolean;
   /** Shown in place of the duels once the game is over: what puts its result on the board. */
   children?: ReactNode;
 }
@@ -91,10 +95,18 @@ interface DuelLayerProps {
  * header gives its height to the cards, as on the app: Quit and Undo stand
  * in a strip at the start, the count and Skip between the cards.
  */
-export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayerProps) {
+export function DuelLayer({
+  game,
+  board,
+  onChange,
+  onPause,
+  onQuit,
+  paused = false,
+  children,
+}: DuelLayerProps) {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  useModal(box, onQuit, ".duel__title");
+  useModal(box, onPause, ".duel__title", onQuit);
   const sideways = useMedia(SIDEWAYS);
 
   const [motion, setMotion] = useState<Motion | null>(null);
@@ -103,7 +115,7 @@ export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayer
   // answered until the motion ends.
   const shown = motion?.from ?? game;
   const pair = useMemo(() => currentPair(shown), [shown]);
-  const progress = useMemo(() => gameProgress(shown), [shown]);
+  const { overall } = useMemo(() => gameProgress(shown), [shown]);
   const over = pair === null;
   // The cards' size as drawn, which every card's picture is picked for.
   const [cardBox, setCardBox] = useState<{ width: number; height: number } | null>(null);
@@ -128,7 +140,6 @@ export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayer
   const density = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   useDuelAhead(board, game, cardBox, density);
   const fine = useMedia("(pointer: fine)");
-  const nameOf = (card: number) => cardLabel(cardOf(board, shown.ids[card] ?? "").name);
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (ms: number, then: () => void) => {
@@ -198,9 +209,11 @@ export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayer
   // The key listener is added once; it reaches the latest game through here.
   const latest = useRef(act);
   const ended = useRef(over);
+  const held = useRef(paused);
   useEffect(() => {
     latest.current = act;
     ended.current = over;
+    held.current = paused;
   });
 
   useEffect(() => {
@@ -209,7 +222,7 @@ export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayer
     // game is over the keys are the browser's again: ↓ and Page Down scroll
     // a result longer than the window.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" || event.key === "Tab") return;
+      if (event.key === "Escape" || event.key === "Tab" || held.current) return;
       event.stopPropagation();
       if (ended.current) return;
       // Ctrl+Z and ⌘Z take the last answer back, as the Undo button does
@@ -232,15 +245,16 @@ export function DuelLayer({ game, board, onChange, onQuit, children }: DuelLayer
 
   // A picked card's button goes with its pair; the focus stays in the layer.
   useEffect(() => {
-    if (pair !== null && !box.current?.contains(document.activeElement)) stage.current?.focus();
-  }, [pair]);
+    if (pair !== null && !paused && !box.current?.contains(document.activeElement))
+      stage.current?.focus();
+  }, [pair, paused]);
 
-  const done = over ? 1 : progress.total === 0 ? 0 : progress.asked / progress.total;
-  const count = over ? "" : duelText(progress);
-  const line = secondLine(shown, nameOf);
+  const done = over ? 1 : overall.total === 0 ? 0 : overall.asked / overall.total;
+  const count = over ? "" : duelTitle(shown);
+  const line = secondLine(shown);
 
   const quit = (
-    <button type="button" className="duel__icon" aria-label={strings.play.quit} onClick={onQuit}>
+    <button type="button" className="duel__icon" aria-label={strings.play.quit} onClick={onPause}>
       <Icon name="close" />
     </button>
   );

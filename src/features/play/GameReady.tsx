@@ -1,26 +1,29 @@
-import { useId, useRef, type CSSProperties } from "react";
+import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { fill, plural, strings } from "../../strings";
 import { MediaImage } from "../../ui/MediaImage";
 import { useModal } from "../../ui/useModal";
-import { cardOf, type PlayBoard } from "./board";
-import "./play.css";
-import { shownLight } from "../../lib/tierColour";
 import { cardLabel } from "../../lib/cardText";
+import { cardOf, type PlayBoard } from "./board";
+import type { GameKind } from "./engine";
+import { TierPreview } from "./TierPreview";
+import "./play.css";
 
-/** How many tiers the window draws; the rest are counted under them. */
-const TIERS_SHOWN = 3;
-/** How many of a tier's pictures fit beside its letter. */
-const CARDS_SHOWN = 5;
-
-/** What a finished game put on the board, as the window says it. */
+/** What a game put on the board, as the window says it. */
 export interface Ready {
-  /** Cards the game was over. */
+  kind: GameKind;
+  /** The cards the game placed: all of its own, or those it had met when it was stopped. */
   cards: number;
   /** Duels answered, skips not counted. */
   duels: number;
-  /** Every tier's card ids after the result, the board's tiers in order. */
+  /** Stopped part way: of how many duels; the game is kept. Null for one played to its end. */
+  of: number | null;
+  /** Every tier's cards the game placed, the board's tiers in order. */
   rows: readonly (readonly string[])[];
+  /** The placed cards that had fewer than two duels. */
+  dashed: ReadonlySet<string>;
+  /** A bracket's winner, by its final. */
+  winner: string | null;
 }
 
 /** Showing one's ranking among the list's: only on somebody else's list. */
@@ -39,34 +42,45 @@ interface GameReadyProps {
   onAgain: () => void;
 }
 
+/** Knockouts of a kind: most cards meet one other, so their tiers are a sketch. */
+const ROUGH: readonly GameKind[] = ["hill", "bracket"];
+
 /**
- * The game's end (artboard 35): the result in a few lines over the board —
- * how many cards from how many duels, the first tiers with their cards — and
- * what to do with it: look at the list, share it as a picture, show it among
- * the list's rankings, or play again. Escape, a press outside and See my list
- * close it; the result is on the board already, and the board's Undo takes
- * it back.
+ * The game's end (artboard 35, design brief of 22.12): the result in a few
+ * lines over the board — how many cards from how many duels, a bracket's
+ * winner, the first tiers with their cards — and what to do with it: look at
+ * the list, share it as a picture, show it among the list's rankings, or play
+ * again. Escape, a press outside and See my list close it; the result is on
+ * the board already, and the board's Undo takes it back.
  */
 export function GameReady({ ready, board, onShare, rankings, onClose, onAgain }: GameReadyProps) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
   useModal(box, onClose, ".game-ready__see");
 
-  const filled = board.tiers
-    .map((tier, index) => ({ tier, ids: ready.rows[index] ?? [] }))
-    .filter((row) => row.ids.length > 0);
-  const shown = filled.slice(0, TIERS_SHOWN);
-  const more = filled.length - shown.length;
   const then = (action: () => void) => () => {
     onClose();
     action();
   };
+  const summary =
+    ready.of === null
+      ? fill(strings.play.readySummary, {
+          cards: plural(strings.card.items, ready.cards),
+          duels: plural(strings.play.duels, ready.duels),
+        })
+      : fill(plural(strings.play.readySummaryPartial, ready.cards), {
+          asked: ready.duels,
+          total: ready.of,
+        });
+  const winner = ready.winner === null ? null : cardOf(board, ready.winner);
+  const unsure = ready.dashed.size > 0;
+  const rough = unsure && ready.of === null && ROUGH.includes(ready.kind);
 
   return createPortal(
     <div className="scrim" onClick={onClose}>
       <div
         ref={box}
-        className="dialog dialog--narrow game-ready"
+        className="dialog game-ready"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -75,58 +89,41 @@ export function GameReady({ ready, board, onShare, rankings, onClose, onAgain }:
         <h2 id={titleId} className="dialog__title">
           {strings.play.readyTitle}
         </h2>
-        <p className="game-ready__summary">
-          {fill(strings.play.readySummary, {
-            cards: plural(strings.card.items, ready.cards),
-            duels: plural(strings.play.duels, ready.duels),
-          })}
-        </p>
-        <ul className="game-ready__tiers">
-          {shown.map(({ tier, ids }) => (
-            <li key={tier.id} className="game-ready__tier">
-              <span
-                className="game-ready__band band"
-                style={
-                  {
-                    "--band-light": shownLight(tier.colorLight),
-                    "--band-dark": tier.colorDark,
-                  } as CSSProperties
-                }
-                title={tier.caption ?? undefined}
-              >
-                {tier.label}
+        <p className="game-ready__summary">{summary}</p>
+        {winner !== null && (
+          <p className="game-ready__winner">
+            {winner.imageUrl !== null && (
+              <MediaImage className="game-ready__winner-picture" src={winner.imageUrl} alt="" />
+            )}
+            <span className="game-ready__winner-text">
+              <span className="game-ready__winner-label">{strings.play.winner}</span>
+              <span className="game-ready__winner-name" dir="auto">
+                {cardLabel(winner.name)}
               </span>
-              <span className="game-ready__cards">
-                {ids.slice(0, CARDS_SHOWN).map((id) => {
-                  const card = cardOf(board, id);
-                  return card.imageUrl === null ? (
-                    <span key={id} className="game-ready__card game-ready__card--name" dir="auto">
-                      {card.name}
-                    </span>
-                  ) : (
-                    <MediaImage
-                      key={id}
-                      className="game-ready__card"
-                      src={card.imageUrl}
-                      alt={cardLabel(card.name)}
-                    />
-                  );
-                })}
-                {ids.length > CARDS_SHOWN && (
-                  <span className="game-ready__more">+{ids.length - CARDS_SHOWN}</span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {more > 0 && <p className="game-ready__rest">{plural(strings.card.moreTiers, more)}</p>}
+            </span>
+          </p>
+        )}
+        <div className="game-ready__tiers">
+          <TierPreview rows={ready.rows} board={board} dashed={ready.dashed} />
+          {unsure && !rough && <p className="tier-preview__note">{strings.play.pausedDashed}</p>}
+        </div>
+        {rough && (
+          <div className="game-ready__rough">
+            <p className="game-ready__rough-title">{strings.play.roughTiers}</p>
+            <p>{strings.play.roughTiersBody}</p>
+          </div>
+        )}
         <div className="game-ready__actions">
-          <button type="button" className="btn btn--filled game-ready__see" onClick={onClose}>
+          <button
+            type="button"
+            className="btn btn--filled play-main game-ready__see"
+            onClick={onClose}
+          >
             <span>{strings.play.seeMyList}</span>
           </button>
           {onShare !== undefined && (
-            <button type="button" className="btn btn--outlined" onClick={then(onShare)}>
-              <span>{strings.boards.shareImage}</span>
+            <button type="button" className="btn play-tonal" onClick={then(onShare)}>
+              <span>{strings.list.share}</span>
             </button>
           )}
         </div>

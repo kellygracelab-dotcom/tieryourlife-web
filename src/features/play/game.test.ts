@@ -3,8 +3,9 @@ import { boardOf, type PlayCard, type PlayTier } from "./board";
 import { decodeGame, encodeGame } from "./savedGames";
 import { fromSynced, toSynced } from "./syncedGames";
 import { playOf } from "../boards/repository";
+import { withCloseCalls } from "./closeCalls.fixture";
 import { areaName, areaOf, EVERYTHING, type Chosen } from "./chosen";
-import { refinePairs, swissRound, swissRounds, type GameKind } from "./engine";
+import { refinePairs, result, swissRound, swissRounds, type GameKind } from "./engine";
 import {
   answered,
   applied,
@@ -14,19 +15,17 @@ import {
   dashedIds,
   estimate,
   gameProgress,
-  hillStreak,
   isOver,
-  isThinResult,
   newGame,
   pick,
   reconcile,
-  refineCount,
   resultOf,
   seedOf,
   skip,
-  startRefine,
+  soFar,
   undo,
   unplayedMatters,
+  winnerOf,
   type Game,
 } from "./game";
 
@@ -153,7 +152,7 @@ describe("its progress", () => {
 
   it("counts the close calls on their own once refining", () => {
     const over = playOut(start("swiss", ["a", "b", "c", "d", "e", "f"]), lowerWins);
-    const refining = startRefine(over);
+    const refining = withCloseCalls(over);
     const pairs = refinePairs(6, over.history);
     expect(pairs.length).toBeGreaterThan(0);
     expect(gameProgress(refining)).toEqual({
@@ -206,64 +205,122 @@ describe("its progress", () => {
     expect(resultOf(loaded, board).flat()).toEqual(["g", "f", "e", "d", "c", "b", "a"]);
   });
 
-  it("tells a bracket's round by the cards still in it, byes counted", () => {
+  it("tells a bracket's round and how far into it, byes counted", () => {
     // Five cards: two duels and a bye leave three, one duel and a bye leave two.
     let game = start("bracket", ["a", "b", "c", "d", "e"]);
-    const rounds: (number | null)[] = [];
+    const rounds: unknown[] = [];
     while (currentPair(game) !== null) {
       rounds.push(bracketRound(game));
       game = skip(game);
     }
-    expect(rounds).toEqual([5, 5, 3, 2]);
+    expect(rounds).toEqual([
+      { n: 1, of: 3, asked: 0, total: 2 },
+      { n: 1, of: 3, asked: 1, total: 2 },
+      { n: 2, of: 3, asked: 0, total: 1 },
+      { n: 3, of: 3, asked: 0, total: 1 },
+    ]);
     expect(bracketRound(game)).toBeNull();
     expect(bracketRound(start("hill", ["a", "b", "c"]))).toBeNull();
   });
-
-  it("counts the hill's run of wins, a skip breaking it", () => {
-    let game = start("hill", ["a", "b", "c", "d", "e"]);
-    expect(hillStreak(game)).toEqual({ champion: currentPair(game)![0], wins: 0 });
-    game = pick(game, currentPair(game)![0]);
-    game = pick(game, currentPair(game)![0]);
-    expect(hillStreak(game)).toEqual({ champion: currentPair(game)![0], wins: 2 });
-    game = skip(game);
-    expect(hillStreak(game)!.wins).toBe(0);
-    expect(hillStreak(start("swiss", ["a", "b", "c"]))).toBeNull();
-    expect(hillStreak(playOut(start("hill", ["a", "b", "c"]), lowerWins))).toBeNull();
-  });
 });
 
-describe("refine", () => {
+describe("a kept game with close calls", () => {
   const over = playOut(start("hill", ["a", "b", "c", "d", "e", "f"]), lowerWins);
 
-  it("is offered only once the game is over, and asks the engine's close calls in order", () => {
-    expect(refineCount(start("hill", ["a", "b", "c"]))).toBe(0);
-    const pairs = refinePairs(6, over.history);
-    expect(refineCount(over)).toBe(pairs.length);
-    const refining = startRefine(over);
-    expect(refining.spec.refine).toBe(true);
-    expect(refining.refineFixed).toEqual({ from: over.history.length, pairs });
-    expect(currentPair(refining)).toEqual(pairs[0]);
+  it("asks what is left of them, in the engine's order, then ends on a result", () => {
+    const refining = withCloseCalls(over);
+    expect(currentPair(refining)).toEqual(refinePairs(6, over.history)[0]);
     expect(isOver(refining)).toBe(false);
-  });
-
-  it("is used up once started: no second Refine", () => {
-    const done = playOut(startRefine(over), lowerWins);
+    const done = playOut(refining, lowerWins);
     expect(isOver(done)).toBe(true);
-    expect(refineCount(done)).toBe(0);
-    expect(startRefine(done)).toBe(done);
+    expect(resultOf(done, poolBoard(6)).flat().sort()).toEqual(["a", "b", "c", "d", "e", "f"]);
   });
 
-  it("goes when its first close call is taken back past", () => {
-    const refining = startRefine(over);
+  it("goes back to the main game when its first close call is taken back past", () => {
+    const refining = withCloseCalls(over);
     const first = pick(refining, currentPair(refining)![0]);
-    // Back to the first close call: still refining.
     expect(undo(first)).toEqual(refining);
-    // Back past it: the main game's last duel again, and Refine not used.
     const back = undo(refining);
     expect(back.refineFixed).toBeUndefined();
     expect(back.spec.refine).toBe(false);
     expect(back.history).toEqual(over.history.slice(0, -1));
     expect(isOver(back)).toBe(false);
+  });
+});
+
+// Design brief of 22.12: a card the game has not met is never put in the middle.
+describe("the tiers so far", () => {
+  const ids = Array.from({ length: 8 }, (_, card) => `c${card}`);
+  const some = (game: Game, answers: number) => {
+    let next = game;
+    for (let i = 0; i < answers; i++) next = pick(next, Math.min(...currentPair(next)!));
+    return next;
+  };
+
+  it("hold only the cards with a duel behind them, at every duel of every game", () => {
+    const board = poolBoard(8);
+    for (const kind of ["smart", "swiss", "hill", "bracket"] as const) {
+      let game = newGame(kind, ids, EVERYTHING, 12345, 1_000, 5);
+      while (!isOver(game)) {
+        const met = new Set(game.history.flatMap(([a, b, w]) => (w === null ? [] : [a, b])));
+        const { ids: placed, rows } = soFar(game, board);
+        expect(new Set(placed)).toEqual(new Set([...met].map((card) => ids[card])));
+        expect(rows.flat().sort()).toEqual([...placed].sort());
+        // On the board the others are still in Cards left.
+        const after = applied(board, rows, { ids: placed, chosen: game.chosen });
+        expect(after.flat().sort()).toEqual([...placed].sort());
+        game = game.history.length % 3 === 1 ? skip(game) : some(game, 1);
+      }
+    }
+  });
+
+  it("leave the others in the tier they stand in, behind those the game placed", () => {
+    const board = boardOf(cardsNamed(...ids), [
+      tier("s", ids.slice(0, 4)),
+      tier("a", ids.slice(4)),
+    ]);
+    const game = some(start("swiss", ids), 2);
+    const { ids: placed, rows } = soFar(game, board);
+    expect(placed).toHaveLength(4);
+    const after = applied(board, rows, { ids: placed, chosen: game.chosen });
+    expect(after.flat().sort()).toEqual([...ids].sort());
+    const waiting = (row: readonly string[]) => row.filter((id) => !placed.includes(id));
+    after.forEach((row, i) => {
+      expect(waiting(row)).toEqual(waiting(board.tiers[i]!.cardIds));
+      expect(row.slice(0, rows[i]!.length)).toEqual(rows[i]);
+    });
+  });
+
+  it("stay in the one tier a game only orders", () => {
+    const board = boardOf(cardsNamed(...ids), [tier("s", ids), tier("a")]);
+    const inside: Chosen = { kind: "rows", tiers: ["s"], pool: false, keepTier: true };
+    const game = some(start("hill", ids, inside), 2);
+    const { ids: placed, rows } = soFar(game, board);
+    expect(rows[1]).toEqual([]);
+    const after = applied(board, rows, { ids: placed, chosen: inside });
+    expect(after[0]).toEqual([...rows[0]!, ...ids.filter((id) => !placed.includes(id))]);
+  });
+
+  it("change nothing in the game, which goes on from the same duel", () => {
+    const game = some(start("bracket", ids), 3);
+    const kept = JSON.stringify(game);
+    const pair = currentPair(game);
+    soFar(game, poolBoard(8));
+    expect(JSON.stringify(game)).toBe(kept);
+    expect(currentPair(decodeGame(encodeGame(game, 5))!.game)).toEqual(pair);
+    expect(currentPair(fromSynced(playOf(toSynced(game, "pool", 5_000))!, "pool"))).toEqual(pair);
+  });
+});
+
+describe("a bracket's winner", () => {
+  it("is who won its final, and nobody before it or when it was skipped", () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const over = playOut(start("bracket", ids), lowerWins);
+    expect(winnerOf(over)).toBe("a");
+    expect(winnerOf(undo(over))).toBeNull();
+    expect(winnerOf(skip(undo(over)))).toBeNull();
+    expect(winnerOf(withCloseCalls(over))).toBe("a");
+    expect(winnerOf(playOut(start("hill", ids), lowerWins))).toBeNull();
   });
 });
 
@@ -289,11 +346,9 @@ describe("the result", () => {
     const over = playOut(start("hill", ["a", "b", "c", "d"]), ([champion]) => champion);
     const dashed = dashedIds(over);
     expect(dashed.size).toBe(3);
-    expect(isThinResult(over)).toBe(true);
 
     const solid = playOut(start("swiss", ["a", "b", "c", "d"]), lowerWins);
     expect(dashedIds(solid).size).toBe(0);
-    expect(isThinResult(solid)).toBe(false);
   });
 });
 
@@ -334,7 +389,7 @@ describe("resuming on a board that changed", () => {
   });
 
   it("keeps the saved participants and the fixed close calls when new cards appear", () => {
-    const refining = startRefine(playOut(start("swiss", ["p1", "p2", "p3"]), lowerWins));
+    const refining = withCloseCalls(playOut(start("swiss", ["p1", "p2", "p3"]), lowerWins));
     const board = boardOf(cardsNamed("p1", "p2", "p3", "extra"), [tier("s")]);
     expect(reconcile(refining, board)).toEqual({ kind: "ready", game: refining });
     expect(reconcile(refining, boardOf(cardsNamed("p1", "p2", "extra"), [tier("s")])).kind).toBe(
@@ -373,6 +428,97 @@ describe("applying a result", () => {
     expect(
       applied(board, [["c"], ["b", "a"]], { ids: ["a", "b", "c"], chosen: EVERYTHING }),
     ).toEqual([["c"], ["b", "a"]]);
+  });
+});
+
+describe("a game that names its tiers (Place into)", () => {
+  // S s1 s2 s3, A a1 a2, B b1, C empty; the pool p1 p2 p3.
+  const cards = cardsNamed("s1", "s2", "s3", "a1", "a2", "b1", "p1", "p2", "p3");
+  const board = boardOf(cards, [
+    tier("s", ["s1", "s2", "s3"]),
+    tier("a", ["a1", "a2"]),
+    tier("b", ["b1"]),
+    tier("c"),
+  ]);
+  const pooled = (rows: string[][]) => board.order.filter((id) => !rows.flat().includes(id));
+  const over = (ids: string[], into: string[], leaveRest = false, kind: GameKind = "swiss") =>
+    playOut(
+      { ...start(kind, ids), into, ...(leaveRest ? { leaveRest: true as const } : {}) },
+      lowerWins,
+    );
+
+  it("cuts the result into one group a tier, the engine's own cut, each to its tier", () => {
+    const game = over(["s1", "s2", "a1", "p1", "p2", "p3"], ["a", "c"]);
+    const groups = result(game.spec, game.history, 2).map((row) => row.map((i) => game.ids[i]));
+    const rows = resultOf(game, board);
+    expect(rows).toEqual([[], groups[0], [], groups[1]]);
+    // A played card leaves its old place; the ones that sat out stay in theirs.
+    const after = applied(board, rows, game);
+    expect(after[0]).toEqual(["s3"]);
+    expect(after[1]).toEqual([...rows[1]!, "a2"]);
+    expect(after[2]).toEqual(["b1"]);
+    expect(after[3]).toEqual(rows[3]);
+    expect(pooled(after)).toEqual([]);
+  });
+
+  it("leaves the last group in Cards left, a card that stood in a tier too", () => {
+    const game = over(["s1", "p1", "s2", "a1", "b1", "p2"], ["s", "a"], true);
+    const groups = result(game.spec, game.history, 3).map((row) => row.map((i) => game.ids[i]!));
+    const rows = resultOf(game, board);
+    expect(rows).toEqual([groups[0], groups[1], [], []]);
+    expect(groups[2]).not.toEqual([]);
+    const after = applied(board, rows, game);
+    expect(pooled(after).sort()).toEqual([...groups[2]!, "p3"].sort());
+  });
+
+  it("orders everything in its one tier, or splits it in two with the rest left", () => {
+    const ids = ["p3", "a1", "p1", "p2"];
+    const one = over(ids, ["b"], false, "smart");
+    expect(resultOf(one, board)[2]).toHaveLength(4);
+    const split = resultOf(over(ids, ["b"], true), board);
+    expect(split[2]!.length).toBeGreaterThan(0);
+    expect(split[2]!.length).toBeLessThan(4);
+    expect(split.flat()).toHaveLength(split[2]!.length);
+  });
+
+  it("has no rule of its own for fewer cards than tiers, nor for a last group with nothing in it", () => {
+    const two = over(["p1", "p2"], ["s", "a", "b", "c"]);
+    const groups = result(two.spec, two.history, 4).map((row) => row.map((i) => two.ids[i]));
+    expect(resultOf(two, board)).toEqual(groups);
+    // Nobody won a duel: one group, so nothing is left over.
+    const drawn = playOut(
+      { ...start("bracket", ["p1", "p2"]), into: ["a"], leaveRest: true },
+      () => 0,
+    );
+    const tied = { ...drawn, history: drawn.history.map(([a, b]) => [a, b, null] as const) };
+    expect(resultOf(tied as unknown as Game, board)).toEqual([[], ["p1", "p2"], [], []]);
+  });
+
+  it("follows its tiers when they are moved, and is changed when one is gone", () => {
+    const game = over(["p1", "p2", "p3"], ["a", "c"]);
+    const moved = { ...board, tiers: [...board.tiers].reverse() };
+    expect(reconcile(game, moved).kind).toBe("ready");
+    expect(resultOf(game, moved)).toEqual([...resultOf(game, board)].reverse());
+    const without = { ...board, tiers: board.tiers.filter((one) => one.id !== "c") };
+    expect(reconcile(game, without).kind).toBe("changed");
+    expect(resultOf(game, without)).toEqual([[], [], []]);
+    // A tier it neither came from nor goes into may go.
+    const other = { ...board, tiers: board.tiers.filter((one) => one.id !== "b") };
+    expect(reconcile(game, other).kind).toBe("ready");
+  });
+
+  it("keeps its tiers through an answer, an Undo and Refine, and is never begun with any", () => {
+    const begun: Game = {
+      ...start("swiss", ["p1", "p2", "p3", "a1"]),
+      into: ["s"],
+      leaveRest: true,
+    };
+    const steps = [pick(begun, currentPair(begun)![0]), skip(begun), undo(skip(begun))];
+    const ended = playOut(begun, lowerWins);
+    for (const one of [...steps, ended, withCloseCalls(ended), undo(withCloseCalls(ended))]) {
+      expect(one).toMatchObject({ into: ["s"], leaveRest: true });
+    }
+    expect(start("smart", ["p1", "p2", "p3"])).not.toHaveProperty("into");
   });
 });
 
@@ -542,7 +688,7 @@ describe("full-board games", () => {
     }
     expect(game.history.length).toBeGreaterThan(12_000);
     const from = game.history.length;
-    const refining = startRefine(game);
+    const refining = withCloseCalls(game);
     expect(refining.refineFixed?.from).toBe(from);
     const decoded = fromSynced(playOf(toSynced(refining, "pool", 20_000))!, "pool");
     expect(currentPair(decoded)).toEqual(currentPair(refining));

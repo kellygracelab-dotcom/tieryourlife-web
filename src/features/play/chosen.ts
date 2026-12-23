@@ -47,14 +47,13 @@ export function chosenIds(board: PlayBoard, chosen: Chosen): string[] {
 }
 
 /**
- * How many of the chosen cards already stand in a tier, for "You’ve placed 4
- * cards" in Play (artboards 15, 24): a game that re-tiers them moves them.
- * None when the game only orders the one tier they stay in.
+ * How many of these cards already stand in a tier, for "Play will rearrange
+ * your 12 placed cards": a game moves them to other tiers, or into another
+ * order in the one they stay in.
  */
-export function placedChosen(board: PlayBoard, chosen: Chosen): number {
-  if (keptTier(board, chosen) !== null) return 0;
+export function placedOf(board: PlayBoard, ids: readonly string[]): number {
   const pool = new Set(board.pool);
-  return chosenIds(board, chosen).filter((id) => !pool.has(id)).length;
+  return ids.filter((id) => !pool.has(id)).length;
 }
 
 /** The selection a chosen set was drawn from: a sample's source, or itself. */
@@ -103,16 +102,20 @@ export function areaOf(board: PlayBoard, chosen: Chosen): Area {
 }
 
 /**
- * A tier the game was drawn from has left the board (a renamed one keeps its
- * id): the game cannot go on as if it were drawn from the rest, or from
- * everything (WIRE-SPEC rule 6).
+ * A tier the game was drawn from, or one its result goes into (`into`), has
+ * left the board (a renamed one keeps its id): the game cannot go on as if it
+ * were drawn from the rest, or from everything (WIRE-SPEC rule 6).
  */
-export function lostTier(board: PlayBoard, chosen: Chosen): boolean {
+export function lostTier(board: PlayBoard, chosen: Chosen, into: readonly string[] = []): boolean {
   const here = new Set(board.tiers.map((tier) => tier.id));
   const source = sourceOf(chosen);
-  if (source.kind === "all") return false;
-  const named = source.kind === "rows" ? source.tiers : source.tier === null ? [] : [source.tier];
-  return named.some((tier) => !here.has(tier));
+  const from =
+    source.kind === "rows"
+      ? source.tiers
+      : source.kind === "all" || source.tier === null
+        ? []
+        : [source.tier];
+  return [...from, ...into].some((tier) => !here.has(tier));
 }
 
 /**

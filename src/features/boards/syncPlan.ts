@@ -10,6 +10,8 @@ export interface LocalBoard {
   /** Stands in for the whole contents: change anything and it changes. Only ever compared. */
   fingerprint: string;
   legacyFingerprint?: string;
+  /** What a tab of the site from before Quick sort reads the same contents as; absent when that is `fingerprint`. */
+  olderFingerprint?: string;
   /** In this device's trash. */
   inTrash: boolean;
   /** When the star last changed here (favouriteChangedAtOf); null when it never did. */
@@ -44,7 +46,11 @@ export interface SyncedBoard {
   uid: string;
   revision: number;
   fingerprint: string;
-  /** Server content hash when a legacy client saved a board without its large game. */
+  /**
+   * What the account has for these contents when `fingerprint` is not it: the
+   * server's hash when a legacy client saved a board without its large game,
+   * or this site's own when the agreement is written as an older tab reads it.
+   */
   remoteFingerprint?: string;
   /** When the star last agreed on had changed; absent when none was. */
   favouriteChangedAt?: number;
@@ -143,6 +149,10 @@ function stepFor(
   return step;
 }
 
+/** The board here is what was agreed on, by the fingerprint of whichever tab wrote the agreement. */
+const asAgreed = (local: LocalBoard, synced: SyncedBoard): boolean =>
+  local.fingerprint === synced.fingerprint || local.olderFingerprint === synced.fingerprint;
+
 function contentStepFor(
   local: LocalBoard,
   remote: RemoteBoard | undefined,
@@ -152,7 +162,7 @@ function contentStepFor(
   if (remote.deleted && remote.forever === true) {
     const changed =
       synced === undefined ||
-      (local.fingerprint !== synced.fingerprint && local.legacyFingerprint !== synced.fingerprint);
+      (!asAgreed(local, synced) && local.legacyFingerprint !== synced.fingerprint);
     // This device already put it in its trash for this marker: brought back
     // from there since, it goes up again, as any edit over a marker does.
     if (synced?.revision === remote.revision) {
@@ -173,7 +183,7 @@ function contentStepFor(
     // Edits nobody else has seen are not thrown away by a marker; edits to a
     // board in the trash here are not worth bringing it back for.
     if (
-      local.fingerprint !== synced.fingerprint &&
+      !asAgreed(local, synced) &&
       local.legacyFingerprint !== synced.fingerprint &&
       !local.inTrash
     ) {
@@ -194,14 +204,20 @@ function contentStepFor(
     return { kind: "keepBoth", uid: local.uid, basedOn: remote.revision };
   }
 
-  const changedHere = local.fingerprint !== synced.fingerprint;
+  const changedHere = !asAgreed(local, synced);
   // A newer revision with the very contents agreed on is the same board
   // written again (another device saving what it was sent): no news, and no
   // reason to keep a second copy of it.
   // A server-preserved game can be new even at the revision an old client recorded.
+  // An older tab's fingerprint says nothing of Quick sort's answers: a newer
+  // revision under it is read again, or answers given elsewhere could be missed.
   const changedThere = isServerFingerprint(remote.fingerprint)
     ? remote.fingerprint !== synced.remoteFingerprint
-    : remote.revision !== synced.revision && remote.fingerprint !== synced.fingerprint;
+    : remote.revision !== synced.revision &&
+      (remote.fingerprint === null ||
+        remote.fingerprint === local.olderFingerprint ||
+        (remote.fingerprint !== synced.fingerprint &&
+          remote.fingerprint !== synced.remoteFingerprint));
   if (changedHere && changedThere && local.legacyFingerprint !== synced.fingerprint) {
     return { kind: "keepBoth", uid: local.uid, basedOn: remote.revision };
   }

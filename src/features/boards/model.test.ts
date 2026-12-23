@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addTier,
+  addStandardTiers,
   addToPool,
   arrangeBoards,
   arrangeItems,
@@ -9,6 +10,7 @@ import {
   editTier,
   favouriteChangedAtOf,
   isBehind,
+  hasOneFullTier,
   isNarrowed,
   isSavedCopy,
   itemsIn,
@@ -43,6 +45,8 @@ import {
   sentAsItIs,
   setTopic,
   shouldGroup,
+  standardRows,
+  withoutAddedTiers,
   takeFavourite,
   tierShares,
   trashBoard,
@@ -513,6 +517,72 @@ describe("tiers", () => {
     expect(rankedTiers(one)).toHaveLength(1);
     expect(removeTier(one, rankedTiers(one)[0]!.uid, 6)).toBe(one);
     expect(removeTier(one, pool.uid, 6)).toBe(one);
+  });
+
+  describe("placed into S–D by Play, all cards in one tier (design brief of 22.12)", () => {
+    /** Three cards, all in the board's one tier, called `label`. */
+    const oneTier = (label: string) => {
+      const { board: b0, next } = board();
+      let one = addToPool(
+        b0,
+        ["a", "b", "c"].map((title) => ({ title, imageUrl: null })),
+        1,
+        next,
+      );
+      for (const tier of rankedTiers(one).slice(1)) one = removeTier(one, tier.uid, 2);
+      const [own] = rankedTiers(one);
+      one = editTier(one, own!.uid, { ...own!, label, colorLight: "#123456" }, 2);
+      return { one: arrangeItems(one, [one.items.map((item) => item.uid)], 3), own: own!, next };
+    };
+    const labelsOf = (b: Board) => rankedTiers(b).map((tier) => tier.label);
+
+    it("is for a board of one tier with everything in it", () => {
+      const { one, own } = oneTier("Films");
+      expect(hasOneFullTier(one)).toBe(true);
+      expect(standardRows(one)!.left).toBe(own.uid);
+      const [first, ...rest] = itemsIn(one, own.uid).map((item) => item.uid);
+      expect(standardRows(arrangeItems(one, [rest], 4))).toBeNull();
+      expect(first).toBeDefined();
+      expect(standardRows(board().board)).toBeNull();
+    });
+
+    it("puts the letters above the board's own tier, its cards where they were", () => {
+      const { one, own, next } = oneTier("Films");
+      const { board: six, added } = addStandardTiers(one, 4, next);
+      expect(labelsOf(six)).toEqual(["S", "A", "B", "C", "D", "Films"]);
+      expect(added).toEqual(
+        rankedTiers(six)
+          .slice(0, 5)
+          .map((tier) => tier.uid),
+      );
+      expect(itemsIn(six, own.uid)).toHaveLength(3);
+      expect(poolTier(six)!.position).toBe(6);
+    });
+
+    it("lets a tier named by a letter stand for it", () => {
+      const { one, own, next } = oneTier("b");
+      expect(standardRows(one)!.left).toBeNull();
+      const { board: five, added } = addStandardTiers(one, 4, next);
+      expect(labelsOf(five)).toEqual(["S", "A", "b", "C", "D"]);
+      expect(rankedTiers(five)[2]!.uid).toBe(own.uid);
+      expect(added).toHaveLength(4);
+    });
+
+    it("goes again, but for a tier renamed or filled meanwhile", () => {
+      const { one, own, next } = oneTier("Films");
+      const { board: six, added } = addStandardTiers(one, 4, next);
+      expect(rankedTiers(withoutAddedTiers(six, added, 5))).toEqual(rankedTiers(one));
+
+      const [s, a] = rankedTiers(six);
+      const named = editTier(six, s!.uid, { ...s!, label: "Best" }, 5);
+      const [first] = itemsIn(named, own.uid);
+      const filled = moveItem(named, first!.uid, a!.uid, 0, 6);
+      expect(labelsOf(withoutAddedTiers(filled, added, 7))).toEqual(["Best", "A", "Films"]);
+      // A card of it in the trash comes back to it: that tier stays too.
+      const binned = trashedElsewhere(filled, first!.uid, 7);
+      expect(labelsOf(withoutAddedTiers(binned, added, 8))).toEqual(["Best", "A", "Films"]);
+      expect(withoutAddedTiers(one, added, 8)).toBe(one);
+    });
   });
 
   it("take their trashed cards to the pool when they go, so the trash keeps them", () => {

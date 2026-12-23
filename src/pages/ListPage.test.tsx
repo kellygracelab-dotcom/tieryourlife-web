@@ -1656,7 +1656,7 @@ describe("ListPage, Play", () => {
 
   /** Answers with ← until the game is over and its result is on the board, in the end window. */
   const playToTheWindow = async () => {
-    const label = () => screen.queryAllByText(/^Duel/)[0]?.textContent;
+    const label = () => document.querySelector(".duel__title")?.textContent;
     while (label() !== undefined) {
       const before = label();
       await userEvent.keyboard("{ArrowLeft}");
@@ -1794,13 +1794,13 @@ describe("ListPage, Play", () => {
     await userEvent.click(screen.getByRole("radio", { name: /King of the hill/ }));
     await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
     await userEvent.keyboard("{ArrowLeft}");
-    await waitFor(() => expect(screen.getAllByText("Duel 2 of 2")).not.toHaveLength(0));
+    await screen.findByRole("heading", { name: "Last duel" });
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe("/l/abc");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(localStorage.getItem(playKey("list:abc"))).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
-    expect(screen.getByRole("button", { name: "Resume" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
     await act(() => router.navigate(-1));
 
     // Away from Play, Back goes back.
@@ -1815,7 +1815,7 @@ describe("ListPage, Play", () => {
     open();
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
-    expect(screen.queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
     expect(localStorage.getItem(playKey("list:abc"))).not.toBeNull();
   });
 
@@ -1826,27 +1826,21 @@ describe("ListPage, Play", () => {
     open();
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
-    expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
   });
 
-  // Walk 25.11: there is no Mine any more, and a house list has no author to name.
-  it("says the game's result goes into one's version, naming the author only where there is one", async () => {
-    mocks.loadList.mockResolvedValue(twoTiers);
-    const { unmount } = open();
-    await screen.findByRole("heading", { level: 1 });
-    await userEvent.click(screen.getByRole("button", { name: "Play" }));
-    expect(
-      screen.getByText("The result goes into your version. The author’s ranking doesn’t change."),
-    ).toBeInTheDocument();
-    unmount();
-
-    mocks.loadList.mockResolvedValue({ ...twoTiers, authorUid: "tyl-editorial" });
-    open();
-    await screen.findByRole("heading", { level: 1 });
-    await userEvent.click(screen.getByRole("button", { name: "Play" }));
-    const play = within(screen.getByRole("dialog", { name: "Play" }));
-    expect(play.getByText("The result goes into your version.")).toBeInTheDocument();
-    expect(play.queryByText(/author/i)).toBeNull();
+  // Design brief of 22.12: whose version changes, and no author named, of a house list or not.
+  it("says only one's version changes, the same on a house list", async () => {
+    for (const authorUid of [twoTiers.authorUid, "tyl-editorial"]) {
+      mocks.loadList.mockResolvedValue({ ...twoTiers, authorUid });
+      const { unmount } = open();
+      await screen.findByRole("heading", { level: 1 });
+      await userEvent.click(screen.getByRole("button", { name: "Play" }));
+      const play = within(screen.getByRole("dialog", { name: "Play" }));
+      expect(play.getByText(/^Only your version changes\./)).toBeInTheDocument();
+      expect(play.queryByText(/author/i)).toBeNull();
+      unmount();
+    }
   });
 });
 

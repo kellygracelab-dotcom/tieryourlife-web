@@ -133,7 +133,7 @@ test.describe("Play on a phone", () => {
       .getByRole("button", { name: /^Pick / })
       .first()
       .tap();
-    await expect(page.getByRole("heading", { name: "Duel 2 of 2" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Last duel" })).toBeVisible();
     await settled(page);
     await page
       .getByRole("button", { name: /^Pick / })

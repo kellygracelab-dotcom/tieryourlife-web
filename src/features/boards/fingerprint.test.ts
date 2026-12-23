@@ -6,7 +6,8 @@ import {
   fingerprintText,
   laterGame,
 } from "./fingerprint";
-import { playOf } from "./repository";
+import { parseBoard, playOf } from "./repository";
+import vectors from "./play-fingerprint-vectors.json";
 import type { Board } from "./model";
 
 const board = (over: Partial<Board> = {}): Board => ({
@@ -403,7 +404,47 @@ describe("the fingerprint", () => {
 });
 
 // Agreed with Android, 29.11 (its latestGame): both sides pick the same game.
+// The Proxy's own file, byte for byte (#272): Android and Backend check the same.
+describe("the shared examples of a game in a board's fingerprint", () => {
+  const shared = { uid: "u", title: "T", displayMode: "WRAP" as const, tiers: [], items: [] };
+  for (const { about, game, canonical, boardText, sha256 } of vectors.cases) {
+    it(about, async () => {
+      // Read as from the account: a known kind as play, any other kept whole.
+      const read = parseBoard({ uid: "u", tiers: [{ uid: "pool", isPool: true }], play: game })!;
+      expect(JSON.stringify(read.play ?? read.otherPlay)).toBe(JSON.stringify(game));
+      const { play, otherPlay } = read;
+      expect(play === null ? canonicalOtherPlay(otherPlay!) : canonicalPlay(play)).toBe(canonical);
+      const whole = board({ ...shared, play, ...(otherPlay === undefined ? {} : { otherPlay }) });
+      expect(fingerprintText(whole)).toBe(boardText);
+      expect(await fingerprintOf(whole)).toBe(sha256);
+    });
+  }
+
+  it("takes sorted only as a list", () => {
+    expect(canonicalOtherPlay({ kind: "quick", history: [], sorted: "0", round: 0 })).toBe(
+      '{"kind":"quick","history":[],"round":0}',
+    );
+  });
+});
+
 describe("laterGame", () => {
+  it("counts Quick sort's answers with its duels", () => {
+    const quick = (sorted: number[], duels: number) =>
+      board({
+        play: null,
+        otherPlay: {
+          kind: "quick",
+          startedAt: 100,
+          sorted,
+          history: Array.from({ length: duels }, () => [0, 1, 0]),
+        },
+      });
+    expect(laterGame(quick([0, -1, 1], 0), quick([0, -1], 0))).toBe("here");
+    expect(laterGame(quick([0, -1], 0), quick([0, -1, 1], 0))).toBe("there");
+    expect(laterGame(quick([0, 0, 1], 2), quick([0, 0, 1], 1))).toBe("here");
+    expect(laterGame(quick([0], 0), quick([1], 0))).toBe("there");
+  });
+
   const playing = (startedAt: number, answered: number): Board =>
     board({
       play: {

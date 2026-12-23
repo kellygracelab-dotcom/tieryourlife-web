@@ -32,8 +32,16 @@ export function toSynced(game: Game, poolId: string | null, now: number): Synced
     ...(game.spec.kind === "smart" ? { tiers: game.spec.tiers ?? 1 } : {}),
     ...(scope === null ? {} : { scope }),
     ...(keepTier ? { keepTier: true as const } : {}),
+    // Never both: the account refuses such a game.
+    ...(keepTier ? {} : targetOf(game)),
   };
 }
+
+/** Where the result goes, as a game and its synced form both name it. */
+const targetOf = ({ into, leaveRest }: Pick<Game, "into" | "leaveRest">) =>
+  into === undefined
+    ? {}
+    : { into: [...into], ...(leaveRest === true ? { leaveRest: true as const } : {}) };
 
 export function fromSynced(play: SyncedPlay, poolId: string | null): Game {
   const spec: GameSpec = {
@@ -50,6 +58,7 @@ export function fromSynced(play: SyncedPlay, poolId: string | null): Game {
     history,
     startedAt: play.startedAt,
     chosen: chosenOf(play, poolId),
+    ...targetOf(play),
   };
   if (!play.refine) return game;
   const from = mainGame(spec, history).used;
@@ -113,7 +122,11 @@ export interface GameSavedHere {
   play: string;
 }
 
-/** Tells one game, at one answer, from any other: what this device wrote, or not. */
+/**
+ * Tells one game, at one answer, from any other: what this device wrote, or
+ * not. What is fixed at the start with the seed stays out (tiers, keepTier,
+ * into, leaveRest), so a note made before the site knew them still holds.
+ */
 export function stampOf(play: SyncedPlay): string {
   return hashOf(
     JSON.stringify([
@@ -168,5 +181,10 @@ export function boardGames(
       write(play, { at, play: stampOf(play) });
     },
     discard: () => write(null, null),
+    // The synced form has no date of the last answer, so only this device's own write is dated.
+    savedAt: () => {
+      const { play, savedHere } = read();
+      return play !== null && savedHere?.play === stampOf(play) ? savedHere.at : null;
+    },
   };
 }

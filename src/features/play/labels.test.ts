@@ -1,22 +1,30 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { LOCALES } from "../../lib/locale";
+import { loadStrings, plural, setStrings, strings } from "../../strings";
+import { withCloseCalls } from "./closeCalls.fixture";
 import { EVERYTHING } from "./chosen";
-import { currentPair, gameProgress, newGame, pick, skip } from "./game";
+import { currentPair, newGame, pick, skip, type Game } from "./game";
 import {
-  bracketRoundText,
-  duelText,
-  estimateText,
+  duelTitle,
   gameName,
-  roundText,
+  minutesText,
+  savedLine,
+  savedNote,
   secondLine,
   startedText,
+  tileLine,
 } from "./labels";
 import { fittedSize } from "./useFitText";
 
-const main = {
-  phase: "main" as const,
-  round: null,
-  overall: { asked: 0, total: 0 },
+const cards = (n: number) => Array.from({ length: n }, (_, card) => `c${card}`);
+/** The game with `n` duels answered, now one card winning, now the other. */
+const after = (game: Game, n: number): Game => {
+  let next = game;
+  for (let i = 0; i < n; i++) next = pick(next, currentPair(next)![i % 2 === 0 ? 0 : 1]);
+  return next;
 };
+const smart25 = newGame("smart", cards(25), EVERYTHING, 1, 0, 5);
+const bracket25 = newGame("bracket", cards(25), EVERYTHING, 1, 0);
 
 describe("the words of a game", () => {
   it("names the games", () => {
@@ -25,76 +33,80 @@ describe("the words of a game", () => {
     expect(gameName("bracket")).toBe("Bracket");
   });
 
-  // Design brief of 22.12: an exact count in every game, smart's "never more".
-  it("says the estimate exactly, smart's never more, the minutes plain", () => {
-    expect(estimateText("swiss", 34)).toBe("136 duels · 9 min");
-    expect(estimateText("smart", 34)).toBe("85 duels, never more · 6 min");
-    expect(estimateText("smart", 25)).toBe("63 duels, never more · 4 min");
-    expect(estimateText("hill", 34)).toBe("33 duels · 2 min");
+  // Design brief of 22.12: each tile's own words, smart's with its exact count.
+  it("says each game's line, smart's count exact and never more", () => {
+    expect(tileLine("smart", 25)).toBe("Fills every tier · 63 duels, never more");
+    expect(tileLine("smart", 34)).toBe("Fills every tier · 85 duels, never more");
+    // Ordering one tier, it fills no other, and names it.
+    expect(tileLine("smart", 25, "Films")).toBe("Fills Films · 63 duels");
+    expect(tileLine("swiss", 25)).toBe("Everyone plays. Precise tiers.");
+    expect(tileLine("hill", 25)).toBe("Winner stays. Rough tiers.");
+    expect(tileLine("bracket", 25)).toBe("Knockout to a winner. Rough tiers.");
   });
 
-  it("counts the duel being asked from one, and refine on its own", () => {
-    expect(duelText({ ...main, asked: 11, total: 136 })).toBe("Duel 12 of 136");
-    expect(duelText({ ...main, asked: 136, total: 136 })).toBe("Duel 136 of 136");
-    expect(duelText({ ...main, phase: "refine", asked: 3, total: 17 })).toBe("Refine · 4 of 17");
-    // No "about" in any game: the count the Play window said never grows (design brief of 22.12).
-    const cards = Array.from({ length: 25 }, (_, card) => `c${card}`);
-    const smart = newGame("smart", cards, EVERYTHING, 1, 0, 5);
-    expect(duelText(gameProgress(smart))).toBe("Duel 1 of 63");
-    // Nor a second count under it: smart's batches are no rounds, as in the app.
-    expect(secondLine(smart, String)).toBe("Smart");
+  it("counts the duel being asked from one, up to the last", () => {
+    expect(duelTitle(smart25)).toBe("Duel 1 of 63");
+    expect(secondLine(smart25)).toBe("Smart");
+    expect(duelTitle(after(smart25, 30))).toBe("Duel 31 of 63");
+    expect(duelTitle(after(smart25, 62))).toBe("Last duel");
+    expect(secondLine(after(smart25, 62))).toBe("Smart · duel 63 of 63");
   });
 
-  it("says the round of losers stay only", () => {
-    expect(roundText({ ...main, asked: 0, total: 1, round: { n: 3, of: 8 } })).toBe("Round 3 of 8");
-    expect(roundText({ ...main, asked: 0, total: 1 })).toBeNull();
+  it("calls a bracket's last duel its final", () => {
+    expect(duelTitle(after(bracket25, 8))).toBe("Duel 9 of 24");
+    expect(secondLine(after(bracket25, 8))).toBe("Bracket");
+    expect(duelTitle(after(bracket25, 23))).toBe("Final");
+    expect(secondLine(after(bracket25, 23))).toBe("Bracket · duel 24 of 24");
   });
 
-  it("says when a game started by the calendar", () => {
+  it("says losers stay's round beside its name", () => {
+    const game = newGame("swiss", cards(4), EVERYTHING, 1, 0);
+    expect(secondLine(game)).toBe("Losers stay · Round 1 of 4");
+  });
+
+  it("counts a kept game's close calls on from its duels", () => {
+    let game = newGame("bracket", cards(6), EVERYTHING, 1, 0);
+    game = withCloseCalls(after(game, 5));
+    const total = 5 + game.refineFixed!.pairs.length;
+    expect(total).toBeGreaterThan(6);
+    expect(duelTitle(game)).toBe(`Duel 6 of ${total}`);
+    while (game.history.length < total - 1) game = skip(game);
+    // The bracket had its final already.
+    expect(duelTitle(game)).toBe("Last duel");
+  });
+
+  it("says how far a saved game got, a bracket by its round", () => {
+    expect(savedLine(after(smart25, 12))).toBe("Smart · 12 of 63");
+    expect(savedLine(bracket25)).toBe("Bracket · round 1 of 5 · 0 of 12");
+    // 25 cards: twelve duels and a bye leave 13, of which six meet.
+    expect(savedLine(after(bracket25, 17))).toBe("Bracket · round 2 of 5 · 5 of 6");
+  });
+
+  it("says when a game was saved, or started where that is not known, by the calendar", () => {
     const now = new Date(2026, 9, 28, 9, 0).getTime();
-    expect(startedText(new Date(2026, 9, 28, 0, 30).getTime(), now)).toBe("started today");
-    expect(startedText(new Date(2026, 9, 27, 23, 0).getTime(), now)).toBe("started yesterday");
-    expect(startedText(new Date(2026, 9, 24, 12, 0).getTime(), now)).toBe("started 4 days ago");
-  });
-
-  it("names a bracket's round by the cards in it, a bye rounding up", () => {
-    expect(bracketRoundText(2)).toBe("Final");
-    expect(bracketRoundText(3)).toBe("Semi-finals");
-    expect(bracketRoundText(4)).toBe("Semi-finals");
-    expect(bracketRoundText(7)).toBe("Quarter-finals");
-    expect(bracketRoundText(16)).toBe("Round of 16");
-    expect(bracketRoundText(34)).toBe("Round of 34");
-    expect(bracketRoundText(91)).toBe("Round of 91");
+    const started = new Date(2026, 9, 20, 9, 0).getTime();
+    const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 0).getTime();
+    expect(savedNote(at(28, 0), started, now)).toBe("Your game · saved today");
+    expect(savedNote(at(27, 23), started, now)).toBe("Your game · saved yesterday");
+    expect(savedNote(at(26, 23), started, now)).toBe("Your game · saved 2 days ago");
+    expect(savedNote(null, started, now)).toBe("Your game · started 8 days ago");
+    expect(startedText(at(28, 0), now)).toBe("started today");
+    expect(startedText(at(27, 23), now)).toBe("started yesterday");
+    expect(startedText(at(24, 12), now)).toBe("started 4 days ago");
   });
 });
 
-describe("the line under the count", () => {
-  const ids = ["a", "b", "c", "d"];
-  const nameOf = (card: number) => ids[card]!.toUpperCase();
+describe("a game's time", () => {
+  afterEach(() => setStrings("en", null));
 
-  it("says losers stay with its round", () => {
-    expect(secondLine(newGame("swiss", ids, EVERYTHING, 1, 0), nameOf)).toBe(
-      "Losers stay · Round 1 of 4",
-    );
-  });
-
-  it("says the bracket's round", () => {
-    expect(secondLine(newGame("bracket", ids, EVERYTHING, 1, 0), nameOf)).toBe("Semi-finals");
-  });
-
-  it("says the hill's name until a card has won twice in a row, then who holds it", () => {
-    let game = newGame("hill", ids, EVERYTHING, 1, 0);
-    expect(secondLine(game, nameOf)).toBe("King of the hill");
-    game = pick(game, currentPair(game)![0]);
-    expect(secondLine(game, nameOf)).toBe("King of the hill");
-    game = pick(game, currentPair(game)![0]);
-    expect(secondLine(game, nameOf)).toBe(`${nameOf(currentPair(game)![0])} has won 2 in a row`);
-  });
-
-  it("says the game's name while refining", () => {
-    let game = newGame("bracket", ids, EVERYTHING, 1, 0);
-    while (currentPair(game) !== null) game = skip(game);
-    expect(secondLine({ ...game, refineFixed: { from: 3, pairs: [] } }, nameOf)).toBe("Bracket");
+  it("is a number and its unit that never part, in every language", async () => {
+    expect(minutesText("smart", 25)).toBe("4\u00a0min");
+    for (const locale of LOCALES) {
+      await loadStrings(locale);
+      for (const n of [1, 2, 4, 11, 21, 100]) {
+        expect(plural(strings.play.minutes, n), `${locale} ${n}`).not.toMatch(/ /);
+      }
+    }
   });
 });
 

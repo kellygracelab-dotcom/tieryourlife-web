@@ -4,11 +4,9 @@ import {
   duels,
   duelsPlayed,
   estimatedDuels,
-  isThin,
   nextPair,
   outcomeOf,
   mainGame,
-  refinePairs,
   result,
   SOLID_DUELS,
   standing,
@@ -30,12 +28,19 @@ export interface Game {
   history: Outcome[];
   startedAt: number;
   /**
-   * The close calls asked after the game, fixed when refining starts at duel
-   * `from` (play-mode-spec.md: "The pairs are fixed when refining starts").
-   * Absent until Refine is pressed; present, Refine is used up.
+   * The close calls asked after the game, fixed when they began at duel
+   * `from`. Nothing starts them any more (design brief of 22.12), but a game
+   * kept with them, here or on the phone, is still read and played to its end.
    */
   refineFixed?: { from: number; pairs: Pair[] };
   chosen: Chosen;
+  /**
+   * The tiers the result goes into, by id from the top; absent for the whole
+   * board. Read from a game another device began, never begun here yet.
+   */
+  into?: readonly string[];
+  /** With `into` only: one group more is cut below its tiers, and goes to the pool. */
+  leaveRest?: true;
 }
 
 export function newGame(
@@ -90,7 +95,7 @@ export const canUndo = (game: Game): boolean => game.history.length > 0;
 
 /**
  * The last answer taken back. Taken back past the first close call, the game
- * is no longer over and Refine is not used: its pairs would be other ones.
+ * is no longer over and has no close calls: their pairs would be other ones.
  */
 export function undo(game: Game): Game {
   if (game.history.length === 0) return game;
@@ -99,24 +104,6 @@ export function undo(game: Game): Game {
   if (fixed === undefined || history.length >= fixed.from) return { ...game, history };
   const { refineFixed: _, ...rest } = game;
   return { ...rest, spec: { ...game.spec, refine: false }, history };
-}
-
-/** How many close calls Refine would ask; 0 once it is used, and before the game is over. */
-export function refineCount(game: Game): number {
-  if (game.refineFixed !== undefined || !isOver(game)) return 0;
-  return refinePairs(game.spec.count, game.history).length;
-}
-
-/** The game, over, going on with its close calls; as it was when there are none. */
-export function startRefine(game: Game): Game {
-  if (game.refineFixed !== undefined || !isOver(game)) return game;
-  const pairs = refinePairs(game.spec.count, game.history);
-  if (pairs.length === 0) return game;
-  return {
-    ...game,
-    spec: { ...game.spec, refine: true },
-    refineFixed: { from: game.history.length, pairs },
-  };
 }
 
 /** Where a game stands, for its header, its bar and its saved line. */
@@ -168,39 +155,37 @@ export function gameProgress(game: Game): GameProgress {
 }
 
 /**
- * A bracket's round as it is being asked: how many cards are still in it,
- * byes included; null for the other games, during Refine, and once over. A
- * round of n cards asks ⌊n/2⌋ duels and sends ⌈n/2⌉ on, whatever the shuffle,
- * so the count alone says where the bracket stands.
+ * A bracket's round as it is being asked, for the saved game's line: which
+ * one, of how many, and how far into it. Null for the other games, during
+ * close calls and once over. A round of n cards asks ⌊n/2⌋ duels and sends
+ * ⌈n/2⌉ on, whatever the shuffle, so the count alone says where it stands.
  */
-export function bracketRound(game: Game): number | null {
+export function bracketRound(
+  game: Game,
+): { n: number; of: number; asked: number; total: number } | null {
   if (game.spec.kind !== "bracket" || game.refineFixed !== undefined) return null;
   let left = game.history.length;
   let cards = game.spec.count;
-  while (cards > 1) {
-    const asked = Math.floor(cards / 2);
-    if (left < asked) return cards;
-    left -= asked;
+  const of = Math.ceil(Math.log2(cards));
+  for (let n = 1; cards > 1; n++) {
+    const total = Math.floor(cards / 2);
+    if (left < total) return { n, of, asked: left, total };
+    left -= total;
     cards = Math.ceil(cards / 2);
   }
   return null;
 }
 
 /**
- * King of the hill: the card holding the hill and how many duels in a row it
- * has won, counted back from the last answer; a skip ends a run, since
- * nobody won it. Null for the other games, during Refine, and once over.
+ * The card that won a bracket, by its final, the last duel of the game; null
+ * for the other games, before the final is answered, and when it was skipped.
  */
-export function hillStreak(game: Game): { champion: number; wins: number } | null {
-  if (game.spec.kind !== "hill" || game.refineFixed !== undefined) return null;
-  const pair = currentPair(game);
-  if (pair === null) return null;
-  const [champion] = pair;
-  let wins = 0;
-  for (let at = game.history.length - 1; at >= 0 && game.history[at]?.[2] === champion; at--) {
-    wins++;
-  }
-  return { champion, wins };
+export function winnerOf(game: Game): string | null {
+  if (game.spec.kind !== "bracket") return null;
+  const last = game.refineFixed?.from ?? game.history.length;
+  if (last < game.spec.count - 1) return null;
+  const winner = game.history[last - 1]?.[2] ?? null;
+  return winner === null ? null : (game.ids[winner] ?? null);
 }
 
 /** Duels actually answered: skips asked nothing of anybody. */
@@ -209,18 +194,24 @@ export const answered = (game: Game): number => duels(game.history).length;
 /**
  * Where the game leaves its cards: one row of ids per tier of the board, best
  * first, each best on the left. Cards kept in their tier fill that tier alone,
- * in order.
+ * in order. A game that names its tiers is cut into as many groups, one to
+ * each, and with `leaveRest` one more, which is in no row: the pool's.
  */
 export function resultOf(game: Game, board: PlayBoard): string[][] {
   const tierCount = Math.max(1, board.tiers.length);
   const idOf = (card: number): string => game.ids[card] ?? "";
   // A game drawn from a tier that is gone places nothing: never the whole board instead.
-  if (lostTier(board, game.chosen)) return Array.from({ length: tierCount }, () => []);
+  if (lostTier(board, game.chosen, game.into)) return Array.from({ length: tierCount }, () => []);
   const kept = keptTier(board, game.chosen);
   if (kept !== null) {
     const rows: string[][] = Array.from({ length: tierCount }, () => []);
     rows[kept] = standing(game.spec.count, duels(game.history)).order.map(idOf);
     return rows;
+  }
+  const { into } = game;
+  if (into !== undefined) {
+    const groups = result(game.spec, game.history, into.length + (game.leaveRest ? 1 : 0));
+    return board.tiers.map((tier) => (groups[into.indexOf(tier.id)] ?? []).map(idOf));
   }
   return result(game.spec, game.history, tierCount).map((row) => row.map(idOf));
 }
@@ -231,9 +222,26 @@ export function dashedIds(game: Game): Set<string> {
   return new Set(game.ids.filter((_, card) => (played[card] ?? 0) < SOLID_DUELS));
 }
 
-/** More than a quarter of the cards dashed: the result says it rests on little. */
-export const isThinResult = (game: Game): boolean =>
-  isThin({ played: duelsPlayed(game.spec.count, game.history) });
+/** Where a game stopped part way leaves the cards it has met. */
+export interface SoFar {
+  /** The cards with a real duel behind them, in the game's order. */
+  ids: string[];
+  /** Those cards alone, a row per tier of the board. */
+  rows: string[][];
+}
+
+/**
+ * The tiers so far, for "Paused" and Put on my list: the same result, only
+ * over the cards that have played. A card not met yet has no strength of its
+ * own, and the engine would stand it in the middle; it stays where it is
+ * instead, in its tier or in Cards left (design brief of 22.12).
+ */
+export function soFar(game: Game, board: PlayBoard): SoFar {
+  const played = duelsPlayed(game.spec.count, game.history);
+  const ids = game.ids.filter((_, card) => (played[card] ?? 0) > 0);
+  const met = new Set(ids);
+  return { ids, rows: resultOf(game, board).map((row) => row.filter((id) => met.has(id))) };
+}
 
 /**
  * A duel takes about this long to answer, for the picker's estimate: 2.2 s
@@ -261,9 +269,10 @@ export function estimate(kind: GameKind, count: number): Estimate {
 /** A session always keeps the exact participant IDs with which it began. */
 export type Resume = { kind: "ready" | "changed"; game: Game };
 
-/** A card gone from the board, or a tier the game was drawn from: the board changed, start again. */
+/** A card gone from the board, or a tier the game was drawn from or goes into: the board changed, start again. */
 export function reconcile(game: Game, board: PlayBoard): Resume {
-  const complete = game.ids.every((id) => board.cards.has(id)) && !lostTier(board, game.chosen);
+  const complete =
+    game.ids.every((id) => board.cards.has(id)) && !lostTier(board, game.chosen, game.into);
   return { kind: complete ? "ready" : "changed", game };
 }
 

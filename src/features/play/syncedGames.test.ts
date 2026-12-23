@@ -3,7 +3,8 @@ import type { SyncedPlay } from "../../api/boards";
 import { canonicalPlay } from "../boards/fingerprint";
 import { playOf } from "../boards/repository";
 import { nextPair, type Outcome } from "./engine";
-import { newGame, reconcile, startRefine, type Game } from "./game";
+import { newGame, reconcile, type Game } from "./game";
+import { withCloseCalls } from "./closeCalls.fixture";
 import {
   boardGames,
   fromSynced,
@@ -105,7 +106,7 @@ describe("a game kept in the board", () => {
 
   it("finds where Refine began again from the answers alone", () => {
     const main = played(newGame("hill", ["a", "b", "c", "d", "e"], { kind: "all" }, 11, 1));
-    const refining = startRefine(main);
+    const refining = withCloseCalls(main);
     const back = fromSynced(toSynced(refining, null, 2), null);
     expect(back.refineFixed).toEqual(refining.refineFixed);
     expect(back.spec.refine).toBe(true);
@@ -144,6 +145,29 @@ describe("a game kept in the board", () => {
   });
 
   /** A board's game held as BoardPage holds it: the game, and this device's note of its last write. */
+  it("keeps the tiers it places into there and back, and out of this device's note", () => {
+    const play = playOf({
+      ...example,
+      kind: "smart",
+      tiers: 3,
+      round: 0,
+      keepTier: undefined,
+      into: ["t-a", "t-c"],
+      leaveRest: true,
+    })!;
+    const game = fromSynced(play, "pool");
+    expect(game).toMatchObject({ into: ["t-a", "t-c"], leaveRest: true, spec: { tiers: 3 } });
+    expect(toSynced(game, "pool", play.startedAt)).toEqual(play);
+    const { into: _into, leaveRest: _rest, ...plain } = play;
+    expect(stampOf(play)).toBe(stampOf(plain));
+    expect(toSynced(fromSynced(plain, "pool"), "pool", play.startedAt)).toEqual(plain);
+  });
+
+  it("recognises a note this device made before games named their tiers", () => {
+    // The stamp the site wrote for the shared example up to 23.12.2026.
+    expect(stampOf(example)).toBe("cf19zzmsvt");
+  });
+
   function boardWith(play: SyncedPlay | null, savedHere?: GameSavedHere) {
     const slot: BoardGame = { play, ...(savedHere === undefined ? {} : { savedHere }) };
     const writes: (SyncedPlay | null)[] = [];
@@ -228,6 +252,17 @@ describe("a game kept in the board", () => {
     expect(board.games.load("b")).toBeNull();
     expect(board.slot.play).toBeNull();
     expect(board.slot.savedHere).toBeUndefined();
+  });
+
+  it("dates only the game this device wrote last", () => {
+    const board = boardWith(null);
+    expect(board.games.savedAt("b")).toBeNull();
+    board.on(TODAY);
+    board.games.save("b", begun(TODAY - DAY));
+    expect(board.games.savedAt("b")).toBe(TODAY);
+    // Answered since on the phone: the account's copy says no day.
+    board.slot.play = { ...board.slot.play!, history: [[0, 1, 0]] };
+    expect(board.games.savedAt("b")).toBeNull();
   });
 
   it("tells one game, at one answer, from another by its stamp", () => {

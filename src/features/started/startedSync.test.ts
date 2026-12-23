@@ -4,6 +4,7 @@ import {
   isTombstone,
   startedRecordOf,
   type StartedContent,
+  type StartedList,
   type StartedRecord,
 } from "../../api/started";
 import { memoryStore, type KeyValueStore } from "../../lib/storage";
@@ -11,7 +12,7 @@ import { EVERYTHING } from "../play/chosen";
 import { newGame } from "../play/game";
 import { decodeGame, encodeGame, playKey } from "../play/savedGames";
 import { KEPT_PREFIX } from "../ranking/kept";
-import { draftKey } from "../tierboard/draft";
+import { draftKey, type Draft } from "../tierboard/draft";
 import { listGameBoardKey } from "../../lib/startedKeys";
 import { discardStarted, startedLists } from "./started";
 import { startedSyncKey, syncStarted, type StartedApi } from "./startedSync";
@@ -150,6 +151,103 @@ describe("the account's Continue", () => {
     server.calls.length = 0;
     await run(site, server.api);
     expect(server.calls.filter((call) => !call.startsWith("GET"))).toEqual([]);
+  });
+
+  /** The phone's list in the account with a game over it, as the server answers it. */
+  async function phoneKept(play: Record<string, unknown>) {
+    const server = account();
+    const phone = memoryStore();
+    begin(phone, "got", 3, NOW);
+    await run(phone, server.api);
+    server.records.set("got", { ...(server.records.get("got") as StartedList), play });
+    server.calls.length = 0;
+    return server;
+  }
+  const smart = {
+    kind: "smart",
+    count: 3,
+    seed: 4,
+    refine: false,
+    ids: ["3", "4", "5"],
+    history: [[0, 1, 0]],
+    round: 0,
+    startedAt: NOW - 5,
+    tiers: 3,
+  };
+  const quick = {
+    kind: "quick",
+    count: 3,
+    seed: 4,
+    refine: false,
+    ids: ["3", "4", "5"],
+    history: [],
+    sorted: [0, -1],
+    round: 0,
+    startedAt: NOW - 5,
+    tiers: 2,
+    into: ["0", "2"],
+  };
+  /** A card more placed here, later: the list goes up again. */
+  function placeOne(site: KeyValueStore) {
+    const draft = JSON.parse(site.read(draftKey("got", UID))!) as Draft;
+    draft.rows[1]!.push(9);
+    site.write(draftKey("got", UID), JSON.stringify({ ...draft, savedAt: NOW + 10 }));
+  }
+  const gameAt = (site: KeyValueStore) => site.read(playKey(listGameBoardKey("got", UID)));
+
+  it("keeps the places a game goes into through this device and back", async () => {
+    const play = { ...smart, into: ["0", "2"], leaveRest: true };
+    const server = await phoneKept(play);
+    const site = memoryStore();
+    await run(site, server.api);
+    expect(decodeGame(gameAt(site)!)?.game).toMatchObject({ into: ["0", "2"], leaveRest: true });
+    await run(site, server.api);
+    expect(server.calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
+    placeOne(site);
+    await run(site, server.api);
+    expect(server.records.get("got")).toMatchObject({ placed: 4, play });
+  });
+
+  it("reads no game that goes into Cards left or a tier the list has not", async () => {
+    for (const into of [["0", "pool"], ["3"], ["00"], ["0", "0"]]) {
+      const site = memoryStore();
+      await run(site, (await phoneKept({ ...smart, into })).api);
+      expect(gameAt(site), into.join()).toBeNull();
+      expect(shown(site)).toEqual(["got:3"]);
+    }
+  });
+
+  it("sends a game of a kind it does not know back as it came, and Continue goes on without it", async () => {
+    const server = await phoneKept(quick);
+    const site = memoryStore();
+    await run(site, server.api);
+    expect(startedLists(site, new Set(), NOW + 60_000, UID)).toMatchObject([
+      { listId: "got", placed: 3, game: false },
+    ]);
+    await run(site, server.api);
+    expect(server.calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
+    placeOne(site);
+    await run(site, server.api);
+    const kept = server.records.get("got") as StartedList;
+    expect(kept.placed).toBe(4);
+    expect(JSON.stringify(kept.play)).toBe(JSON.stringify(quick));
+    // Gone on the phone, it goes here too.
+    server.records.set("got", { ...kept, play: null, updatedAt: kept.updatedAt + 1 });
+    await run(site, server.api);
+    expect(gameAt(site)).toBeNull();
+  });
+
+  it("agrees about such a game as a tab that reads none does, which would else send none", async () => {
+    const server = await phoneKept(quick);
+    const site = memoryStore();
+    await run(site, server.api);
+    const text = gameAt(site)!;
+    // An older tab of this browser finds no game in the text.
+    site.remove(playKey(listGameBoardKey("got", UID)));
+    await run(site, server.api);
+    expect(server.calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
+    expect(decodeGame(text)).toBeNull();
+    expect((server.records.get("got") as StartedList).play).toEqual(quick);
   });
 
   it("discards everywhere, and Undo brings the list and its game back everywhere", async () => {

@@ -33,14 +33,16 @@ interface PlaySheetProps {
   focus?: string;
   /** At the end of the title row: the picker's cards chip. */
   aside?: ReactNode;
-  /** Under the buttons: the picker's note that leaving keeps the game. */
+  /** Under the buttons: Paused's note that the game is kept. */
   after?: ReactNode;
   /** The picker's 640 instead of 520, for its four games side by side (Designer's variant B). */
   wide?: boolean;
+  /** A class of its own, for what one sheet lays out otherwise. */
+  className?: string;
 }
 
 /**
- * The one container the picker and the choice of cards share: a dialog 520
+ * The one container the picker, the choice of cards and "Paused" share: a dialog 520
  * wide on a scrim, a sheet from the bottom with a handle below 600, as the
  * app's. It comes in and goes out with the design's motion. The focus moves
  * in, stays in, and goes back to the Play button when it closes; Escape and
@@ -58,6 +60,7 @@ export function PlaySheet({
   aside,
   after,
   wide = false,
+  className,
 }: PlaySheetProps) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -94,7 +97,9 @@ export function PlaySheet({
     <div className={`scrim play-scrim${motion}`} onClick={leave}>
       <div
         ref={box}
-        className={wide ? "dialog play-sheet play-sheet--wide" : "dialog play-sheet"}
+        className={["dialog play-sheet", wide && "play-sheet--wide", className]
+          .filter(Boolean)
+          .join(" ")}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}

@@ -14,7 +14,7 @@ import {
   type Board,
 } from "./model";
 import { boardsRepository } from "./repository";
-import { fingerprintOf } from "./fingerprint";
+import { fingerprintOf, withoutSorted } from "./fingerprint";
 import { olderBase, syncBoards, type BoardsApi, type PublishedEntry } from "./sync";
 import { syncRecords } from "./syncRecords";
 
@@ -1157,6 +1157,155 @@ describe("syncBoards", () => {
 
   // Danylo's board, 29.11: a tab not read for hours began a game over the
   // phone's, and the account kept a second board of 219 cards for it.
+  it("sends the tiers a game goes into there and back, and names a copy's by its own", async () => {
+    const { repository, account, run } = setUp();
+    const { board, play } = legacyGame();
+    const [top, second] = board.tiers;
+    const placing = { ...play, into: [top!.uid, second!.uid], leaveRest: true as const };
+    account.holds({ ...board, play: placing });
+    await run();
+    const here = repository.get(board.uid)!;
+    expect(here.play).toEqual(placing);
+    repository.save(rename(here, "Renamed here", 300));
+    account.holds({ ...rename(board, "Renamed there", 300), play: placing }, 7, "Phone", "there");
+    await run();
+    expect(account.keeps.find((one) => one.uid === board.uid)?.request.play).toEqual(placing);
+    const copy = repository.all().find((one) => one.uid !== board.uid)!;
+    expect(copy.play?.into).toEqual([copy.tiers[0]!.uid, copy.tiers[1]!.uid]);
+    expect(copy.play?.leaveRest).toBe(true);
+  });
+
+  it("sends the kinds of 23.12.2026 back unchanged with an edit", async () => {
+    for (const kind of ["quick", "place", "edges"]) {
+      const { repository, account, run } = setUp();
+      const play = { kind, count: 2, sorted: [0], groups: [1, 1], into: ["s", "a"], tiers: 2 };
+      account.holds({ ...films(), play } as unknown as Board);
+      await run();
+      repository.save(rename(repository.get("films")!, "Edited", 1001));
+      await run();
+      expect(JSON.stringify(account.keeps.at(-1)?.request.play)).toBe(JSON.stringify(play));
+    }
+  });
+
+  describe("Quick sort's game under a tab from before it, in the same browser", () => {
+    const quick = (sorted: number[]) => ({
+      kind: "quick",
+      count: 4,
+      seed: 7,
+      refine: false,
+      ids: ["a", "b", "c", "d"],
+      history: [],
+      sorted,
+      round: 0,
+      startedAt: 300,
+      tiers: 2,
+      into: ["s", "a"],
+    });
+    /** The fingerprint such a tab takes: no `sorted` in it. */
+    const olderPrint = (board: Board) => fingerprintOf(withoutSorted(board) ?? board);
+    function tabs() {
+      const site = setUp();
+      let revision = 1;
+      return {
+        ...site,
+        tab: () => site.run(),
+        olderTab: () => site.run({ fingerprintOf: olderPrint }),
+        /** The phone writes the board, its fingerprint with `sorted`. */
+        phone: async (sorted: number[], over: Partial<Board> = {}) => {
+          const board = { ...films(), ...over, play: null, otherPlay: quick(sorted) } as Board;
+          revision = Math.max(revision, site.account.kept.get("films")?.revision ?? 0) + 1;
+          const { otherPlay, ...rest } = board;
+          site.account.holds(
+            { ...rest, play: otherPlay } as unknown as Board,
+            revision,
+            "Pixel 7",
+            await fingerprintOf(board),
+          );
+        },
+      };
+    }
+
+    it("sends nothing from either tab, whichever read the phone's answer first", async () => {
+      for (const order of [
+        ["tab", "olderTab"],
+        ["olderTab", "tab"],
+      ] as const) {
+        const site = tabs();
+        for (const sorted of [[], [0], [0, -1], [0, -1, 1]]) {
+          await site.phone(sorted);
+          for (let round = 0; round < 3; round++) for (const who of order) await site[who]();
+          expect(site.repository.get("films")?.otherPlay).toEqual(quick(sorted));
+        }
+        expect(site.account.keeps).toEqual([]);
+        expect(site.repository.all()).toHaveLength(1);
+      }
+    });
+
+    it("sends an edit once, from the tab that ran first, and nothing after it", async () => {
+      for (const first of ["tab", "olderTab"] as const) {
+        const site = tabs();
+        await site.phone([0]);
+        await site.tab();
+        await site.olderTab();
+        site.repository.save(rename(site.repository.get("films")!, "Edited", 1001));
+        await site[first]();
+        for (let round = 0; round < 3; round++) {
+          await site.olderTab();
+          await site.tab();
+        }
+        expect(site.account.keeps).toHaveLength(1);
+        expect(site.account.keeps[0]?.request.play).toEqual(quick([0]));
+        expect(site.repository.all()).toHaveLength(1);
+      }
+    });
+
+    it("takes the phone's edit into the one board there is, no copy beside it", async () => {
+      for (const first of ["tab", "olderTab"] as const) {
+        const site = tabs();
+        await site.phone([0]);
+        await site.tab();
+        await site.phone([0, 1], { title: "Edited on the phone" });
+        await site[first]();
+        await site.olderTab();
+        await site.tab();
+        expect(site.repository.all()).toHaveLength(1);
+        expect(site.repository.get("films")).toMatchObject({
+          title: "Edited on the phone",
+          otherPlay: quick([0, 1]),
+        });
+        expect(site.account.keeps).toEqual([]);
+      }
+    });
+
+    it("reads a board this browser agreed on before the update as unchanged", async () => {
+      const site = tabs();
+      await site.phone([0]);
+      await site.olderTab();
+      await site.phone([0, 1], { title: "Edited on the phone" });
+      await site.tab();
+      expect(site.account.keeps).toEqual([]);
+      expect(site.repository.all()).toHaveLength(1);
+      expect(site.repository.get("films")?.title).toBe("Edited on the phone");
+    });
+
+    it("keeps to itself between two devices, one of them not updated", async () => {
+      const site = tabs();
+      const other = setUp();
+      await site.phone([0]);
+      const older = () => other.run({ api: site.account.api, fingerprintOf: olderPrint });
+      await site.tab();
+      await older();
+      other.repository.save(rename(other.repository.get("films")!, "Edited there", 1001));
+      for (let round = 0; round < 3; round++) {
+        await older();
+        await site.tab();
+      }
+      expect(site.account.keeps).toHaveLength(1);
+      expect(site.repository.get("films")?.title).toBe("Edited there");
+      expect([site, other].map((one) => one.repository.all().length)).toEqual([1, 1]);
+    });
+  });
+
   describe("a game changed on two devices", () => {
     const game = (
       board: Board,

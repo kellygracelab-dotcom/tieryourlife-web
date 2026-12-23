@@ -637,8 +637,6 @@ function OpenList({
     title: list.title,
     visitOnly: true,
     theirs: true,
-    house: editorial,
-    placedByAuthor: shown === "theirs",
     games,
     notify: setNotice,
     share: () => {
