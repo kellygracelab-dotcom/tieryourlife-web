@@ -811,7 +811,7 @@ const fr: Translation = {
   },
   android: {
     title: "TierYourLife pour Android",
-    body: "Créez et classez vos listes hors ligne. Sur les Flip, parcourez-les sur l’écran externe.",
+    body: "Créez et classez vos listes hors ligne. Connectez-vous avec Google pour les retrouver ici et dans l’application.",
     get: "Disponible sur Google Play",
     soon: "Bientôt sur Google Play",
     hide: "Masquer",
@@ -819,7 +819,7 @@ const fr: Translation = {
     footerSoon: "Application Android — bientôt sur Google Play",
     menu: "Installer l’application Android",
     aboutBody:
-      "Créez, classez et partagez vos listes sur téléphone ou tablette. Elles fonctionnent hors ligne et, sur les Flip, vous pouvez les parcourir sur l’écran externe. Connectez-vous avec Google pour retrouver les mêmes listes ici et dans l’application.",
+      "Créez, classez et partagez vos listes sur téléphone ou tablette. Elles fonctionnent hors ligne. Connectez-vous avec Google pour les retrouver ici et dans l’application.",
     aboutTesting:
       "Nous testons l’application avec un petit groupe. Elle sera bientôt ouverte à tous sur Google Play.",
     aboutComputer:

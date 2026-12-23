@@ -819,7 +819,7 @@ const pl: Translation = {
   },
   android: {
     title: "TierYourLife na Androida",
-    body: "Twórz i układaj listy offline. Na telefonach Flip możesz je przeglądać na ekranie zewnętrznym.",
+    body: "Twórz i układaj listy offline. Zaloguj się przez Google, a będą takie same tutaj i w aplikacji.",
     get: "Pobierz z Google Play",
     soon: "Wkrótce w Google Play",
     hide: "Ukryj",
@@ -827,7 +827,7 @@ const pl: Translation = {
     footerSoon: "Aplikacja na Androida — wkrótce w Google Play",
     menu: "Pobierz aplikację na Androida",
     aboutBody:
-      "Twórz, układaj i udostępniaj listy na telefonie lub tablecie. Listy działają offline, a na telefonach Flip możesz je przeglądać na ekranie zewnętrznym. Zaloguj się przez Google, a będą takie same tutaj i w aplikacji.",
+      "Twórz, układaj i udostępniaj listy na telefonie lub tablecie. Listy działają offline. Zaloguj się przez Google, a będą takie same tutaj i w aplikacji.",
     aboutTesting:
       "Testujemy aplikację z niewielką grupą. Wkrótce będzie dostępna dla wszystkich w Google Play.",
     aboutComputer:

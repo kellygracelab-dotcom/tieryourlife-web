@@ -762,7 +762,7 @@ const tr: Translation = {
   },
   android: {
     title: "Android için TierYourLife",
-    body: "Listeleri çevrimdışı oluşturup sıralayın. Flip telefonlarda onlara kapak ekranında göz atabilirsiniz.",
+    body: "Listeleri çevrimdışı oluşturup sıralayın. Google ile oturum açın, listeleriniz burada ve uygulamada aynı olsun.",
     get: "Google Play’den edinin",
     soon: "Yakında Google Play’de",
     hide: "Gizle",
@@ -770,7 +770,7 @@ const tr: Translation = {
     footerSoon: "Android uygulaması — yakında Google Play’de",
     menu: "Android uygulamasını edin",
     aboutBody:
-      "Telefonunuzda veya tabletinizde listeler oluşturun, sıralayın ve paylaşın. Listeleriniz çevrimdışı çalışır; Flip telefonlarda onlara kapak ekranında göz atabilirsiniz. Google ile oturum açın, listeleriniz burada ve uygulamada aynı olsun.",
+      "Telefonunuzda veya tabletinizde listeler oluşturun, sıralayın ve paylaşın. Listeleriniz çevrimdışı çalışır. Google ile oturum açın, listeleriniz burada ve uygulamada aynı olsun.",
     aboutTesting:
       "Uygulamayı küçük bir grupla test ediyoruz. Yakında Google Play’de herkese açılacak.",
     aboutComputer:

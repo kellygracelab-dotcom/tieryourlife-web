@@ -793,7 +793,7 @@ const ptBR: Translation = {
   },
   android: {
     title: "TierYourLife para Android",
-    body: "Crie e classifique listas offline. Nos Flip, você pode vê-las na tela externa.",
+    body: "Crie e classifique listas offline. Entre com o Google e elas serão as mesmas aqui e no app.",
     get: "Disponível no Google Play",
     soon: "Em breve no Google Play",
     hide: "Ocultar",
@@ -801,7 +801,7 @@ const ptBR: Translation = {
     footerSoon: "App para Android — em breve no Google Play",
     menu: "Baixar o app para Android",
     aboutBody:
-      "Crie, classifique e compartilhe listas no celular ou tablet. Suas listas funcionam offline e, nos Flip, você pode vê-las na tela externa. Entre com o Google e elas serão as mesmas aqui e no app.",
+      "Crie, classifique e compartilhe listas no celular ou tablet. Suas listas funcionam offline. Entre com o Google e elas serão as mesmas aqui e no app.",
     aboutTesting:
       "Estamos testando o app com um grupo pequeno. Em breve ele estará aberto para todos no Google Play.",
     aboutComputer:
