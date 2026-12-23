@@ -730,6 +730,8 @@ export const en = {
   },
   /** The picture a list is shared as (artboard 40): the counts under the name, the footer's pill. */
   shareCard: {
+    // One's own arrangement, before the count: "My ranking · 22 cards" (UX review of 23.12, item 3; Marketing).
+    mine: "My ranking",
     placed: { one: "{n} placed", other: "{n} placed" },
     notPlaced: { one: "{n} more card not placed yet", other: "{n} more cards not placed yet" },
     rankIt: "Rank it yourself",
@@ -2508,6 +2510,13 @@ export const en = {
     address: "The list’s address",
     openInCommunity: "Open in Community",
     settings: "Publishing settings",
+    // The window under Share once one's own ranking is on somebody else's list (UX review of 23.12, item 2; Marketing).
+    rankingTitle: "Share your ranking",
+    savePicture: "Save picture",
+    copyPicture: "Copy picture",
+    pictureCopied: "Picture copied",
+    pictureNote: "Your rows, ready to post.",
+    linkNote: "Opens the list without your ranking",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

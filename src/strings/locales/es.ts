@@ -710,6 +710,7 @@ const es: Translation = {
     loadAgain: "Volver a cargarla",
   },
   shareCard: {
+    mine: "Mi clasificación",
     placed: { one: "{n} clasificada", many: "{n} clasificadas", other: "{n} clasificadas" },
     notPlaced: {
       one: "{n} tarjeta más aún sin clasificar",
@@ -2594,6 +2595,12 @@ const es: Translation = {
     address: "Dirección de la lista",
     openInCommunity: "Abrir en la comunidad",
     settings: "Ajustes de publicación",
+    rankingTitle: "Comparte tu clasificación",
+    savePicture: "Guardar imagen",
+    copyPicture: "Copiar imagen",
+    pictureCopied: "Imagen copiada",
+    pictureNote: "Tus niveles, listos para publicar.",
+    linkNote: "Abre la lista sin tu clasificación",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

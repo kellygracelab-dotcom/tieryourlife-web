@@ -687,6 +687,7 @@ const tr: Translation = {
     loadAgain: "Yeniden yükle",
   },
   shareCard: {
+    mine: "Sıralamam",
     placed: { one: "{n} sıralandı", other: "{n} sıralandı" },
     notPlaced: {
       one: "{n} kart daha henüz sıralanmadı",
@@ -2399,6 +2400,12 @@ const tr: Translation = {
     address: "Listenin adresi",
     openInCommunity: "Toplulukta aç",
     settings: "Yayın ayarları",
+    rankingTitle: "Sıralamanızı paylaşın",
+    savePicture: "Görseli kaydet",
+    copyPicture: "Görseli kopyala",
+    pictureCopied: "Görsel kopyalandı",
+    pictureNote: "Seviyeleriniz paylaşıma hazır.",
+    linkNote: "Listeyi sıralamanız olmadan açar",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

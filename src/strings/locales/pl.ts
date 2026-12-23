@@ -721,6 +721,7 @@ const pl: Translation = {
     loadAgain: "Wczytaj ponownie",
   },
   shareCard: {
+    mine: "Mój ranking",
     placed: {
       one: "{n} ułożona",
       few: "{n} ułożone",
@@ -2756,6 +2757,12 @@ const pl: Translation = {
     address: "Adres listy",
     openInCommunity: "Otwórz w społeczności",
     settings: "Ustawienia publikacji",
+    rankingTitle: "Udostępnij swój ranking",
+    savePicture: "Zapisz obraz",
+    copyPicture: "Kopiuj obraz",
+    pictureCopied: "Obraz skopiowany",
+    pictureNote: "Twoje poziomy, gotowe do wrzucenia.",
+    linkNote: "Otwiera listę bez Twojego rankingu",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

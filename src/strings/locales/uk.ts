@@ -733,6 +733,7 @@ const uk: Translation = {
     loadAgain: "Завантажити знову",
   },
   shareCard: {
+    mine: "Мій рейтинг",
     placed: {
       one: "{n} розкладена",
       few: "{n} розкладені",
@@ -2769,6 +2770,12 @@ const uk: Translation = {
     address: "Адреса списку",
     openInCommunity: "Відкрити у спільноті",
     settings: "Налаштування публікації",
+    rankingTitle: "Поділитися своїм рейтингом",
+    savePicture: "Зберегти картинку",
+    copyPicture: "Копіювати картинку",
+    pictureCopied: "Картинку скопійовано",
+    pictureNote: "Ваші рівні на картинці, можна викладати.",
+    linkNote: "Відкриє список без вашого рейтингу",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

@@ -713,6 +713,7 @@ const ptBR: Translation = {
     loadAgain: "Carregar de novo",
   },
   shareCard: {
+    mine: "Minha classificação",
     placed: { one: "{n} classificado", many: "{n} classificados", other: "{n} classificados" },
     notPlaced: {
       one: "Mais {n} cartão ainda sem classificar",
@@ -2578,6 +2579,12 @@ const ptBR: Translation = {
     address: "Endereço da lista",
     openInCommunity: "Abrir na comunidade",
     settings: "Configurações de publicação",
+    rankingTitle: "Compartilhe sua classificação",
+    savePicture: "Salvar imagem",
+    copyPicture: "Copiar imagem",
+    pictureCopied: "Imagem copiada",
+    pictureNote: "Seus níveis, prontos para postar.",
+    linkNote: "Abre a lista sem a sua classificação",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {
