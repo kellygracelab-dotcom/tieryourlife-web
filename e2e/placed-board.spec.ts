@@ -357,6 +357,15 @@ test("a big board has both offers and, for a new game, Quick sort chosen", async
   await expect(window(page).getByRole("radio").first()).toBeChecked();
   const start = window(page).getByRole("button", { name: /^Start Quick sort · / });
   await expect(start).toHaveClass(/btn--outlined/);
+  if ((page.viewportSize()?.width ?? 0) >= 1280) {
+    // "Place into" stands by its letters, and Start is whole without a scroll.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const label = (await window(page).locator(".play-into__label").boundingBox())!;
+    const letters = (await window(page).locator(".play-into__row").boundingBox())!;
+    expect(label.x + label.width).toBeLessThanOrEqual(letters.x);
+    expect(label.y).toBeGreaterThan(letters.y);
+    await expect(start).toBeInViewport({ ratio: 1 });
+  }
   // One card finds its place; the other fifty-two keep theirs.
   await place(page).click();
   await toTheEnd(page, ["New 1", ...big.S, ...big.A, ...big.C].join("|"), "|");

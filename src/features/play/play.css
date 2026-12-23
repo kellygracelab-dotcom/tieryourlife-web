@@ -626,6 +626,13 @@
   color: var(--ink-dim);
 }
 
+/* In the wide window the words stand by the letters, so Start is in sight under both offers at 800 px. */
+@media (min-width: 600px) {
+  .play-into__label {
+    flex: none;
+  }
+}
+
 /* More tiers than fit scroll sideways: wrapped, one outline would be cut in two. */
 .play-into__row {
   display: flex;
