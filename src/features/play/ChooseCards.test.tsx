@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { boardOf, type PlayCard, type PlayTier } from "./board";
@@ -32,9 +32,18 @@ const board = boardOf(
 
 function show(chosen: Chosen = { kind: "rows", tiers: [], pool: false, keepTier: true }) {
   const onDone = vi.fn();
+  const onPick = vi.fn();
   const onCancel = vi.fn();
-  render(<ChooseCards board={board} chosen={chosen} onDone={onDone} onCancel={onCancel} />);
-  return { onDone, onCancel };
+  render(
+    <ChooseCards
+      board={board}
+      chosen={chosen}
+      onDone={onDone}
+      onPick={onPick}
+      onCancel={onCancel}
+    />,
+  );
+  return { onDone, onPick, onCancel };
 }
 
 const continueButton = () => screen.getByRole("button", { name: "Continue" });
@@ -123,58 +132,30 @@ describe("choosing cards", () => {
     });
   });
 
-  it("picks cards one by one across the whole board", async () => {
-    const { onDone } = show();
-    await userEvent.click(
-      within(screen.getByRole("checkbox", { name: /^Everything/ }).closest("li")!).getByRole(
-        "button",
-        { name: "Pick cards" },
-      ),
-    );
-    await userEvent.type(screen.getByRole("searchbox", { name: "Find a card" }), " 0");
-    await userEvent.click(screen.getByRole("checkbox", { name: "p 0" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "a 0" }));
-    await userEvent.click(continueButton());
-    const everything = screen.getByRole("checkbox", { name: /^Everything/ });
-    expect(everything).toBeChecked();
-    expect(within(everything.closest("li")!).getByText("2 picked")).toBeInTheDocument();
-    await userEvent.click(continueButton());
-    expect(onDone).toHaveBeenLastCalledWith({
-      kind: "sample",
-      source: { kind: "all" },
-      ids: ["a0", "p0"],
-    });
-  });
-
-  it("picks cards one by one in a tier too big for a game, up to 64", async () => {
-    const { onDone } = show();
-    await userEvent.click(
-      within(screen.getByRole("checkbox", { name: /Masterpieces/ }).closest("li")!).getByRole(
-        "button",
-        { name: "Pick cards" },
-      ),
-    );
-    expect(screen.getByRole("dialog", { name: "Pick cards" })).toBeInTheDocument();
-
-    // A search narrows the grid.
-    await userEvent.type(screen.getByRole("searchbox", { name: "Find a card" }), "s 14");
-    // s 14, s 140 and s 141.
-    expect(within(screen.getByRole("list")).getAllByRole("checkbox")).toHaveLength(3);
-    await userEvent.click(screen.getByRole("checkbox", { name: "s 140" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "s 141" }));
-    expect(screen.getByText("2 selected")).toBeInTheDocument();
-    await userEvent.click(continueButton());
-
-    // Back on the rows: the tier shows its picks, and the cards stay in it.
-    expect(screen.getByText("2 picked")).toBeInTheDocument();
-    expect(screen.getByText("2 selected")).toBeInTheDocument();
-    await userEvent.click(continueButton());
-    expect(onDone).toHaveBeenCalledWith({
-      kind: "picked",
-      tier: "S",
-      ids: ["s140", "s141"],
+  it("hands what is chosen over to the board for picking", async () => {
+    const { onPick, onDone } = show();
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Tier A/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Pick on the list" }));
+    expect(onPick).toHaveBeenCalledWith({
+      kind: "rows",
+      tiers: ["A"],
+      pool: false,
       keepTier: true,
     });
+    expect(onDone).not.toHaveBeenCalled();
+    // The text list of cards is gone.
+    expect(screen.queryByRole("button", { name: "Pick cards" })).not.toBeInTheDocument();
+  });
+
+  it("shows the cards picked on the board as a part of it, and lets the whole be taken again", async () => {
+    const ids = ["a0", "s0", "p0"];
+    const { onDone } = show({ kind: "sample", source: { kind: "all" }, ids });
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+    expect(screen.getByText("3 picked")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Everything/ }));
+    expect(screen.getByText("194 selected")).toBeInTheDocument();
+    await userEvent.click(continueButton());
+    expect(onDone).toHaveBeenCalledWith({ kind: "all" });
   });
 
   it("accepts an existing manual selection above 64", async () => {
@@ -185,49 +166,18 @@ describe("choosing cards", () => {
     expect(onDone.mock.lastCall![0].ids).toEqual(ids);
   });
 
-  it("goes back from the picking without keeping it", async () => {
-    show();
-    await userEvent.click(
-      within(screen.getByRole("checkbox", { name: /Masterpieces/ }).closest("li")!).getByRole(
-        "button",
-        { name: "Pick cards" },
-      ),
-    );
-    await userEvent.click(screen.getByRole("checkbox", { name: "s 0" }));
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByText("0 selected")).toBeInTheDocument();
-  });
-
-  it("keeps the rows ticked before when nothing is picked", async () => {
-    show();
-    await userEvent.click(screen.getByRole("checkbox", { name: /^Tier A/ }));
-    expect(screen.getByText("30 selected")).toBeInTheDocument();
-    await userEvent.click(
-      within(screen.getByRole("checkbox", { name: /Masterpieces/ }).closest("li")!).getByRole(
-        "button",
-        { name: "Pick cards" },
-      ),
-    );
-    await userEvent.click(continueButton());
-    expect(screen.getByText("30 selected")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /^Tier A/ })).toBeChecked();
-  });
-
-  it("puts the focus in the search when the picking opens", async () => {
-    show();
-    await userEvent.click(
-      within(screen.getByRole("checkbox", { name: /Masterpieces/ }).closest("li")!).getByRole(
-        "button",
-        { name: "Pick cards" },
-      ),
-    );
-    expect(screen.getByRole("searchbox", { name: "Find a card" })).toHaveFocus();
-  });
-
   it("starts from everything on a board that fits, and goes on with all of it", async () => {
     const small = boardOf(a.slice(0, 5), [tier("A", "A", null, a.slice(0, 2))]);
     const onDone = vi.fn();
-    render(<ChooseCards board={small} chosen={EVERYTHING} onDone={onDone} onCancel={vi.fn()} />);
+    render(
+      <ChooseCards
+        board={small}
+        chosen={EVERYTHING}
+        onDone={onDone}
+        onPick={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
     expect(screen.getByRole("checkbox", { name: "Everything · 5 cards" })).toBeChecked();
     expect(screen.getByText("5 selected")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Everything · 5 cards" }));
@@ -243,18 +193,6 @@ describe("choosing cards", () => {
     await waitFor(() => expect(onCancel).toHaveBeenCalled());
   });
 
-  it("cancels the whole sheet from the picking too, not just the picking", async () => {
-    const { onCancel } = show();
-    await userEvent.click(
-      within(screen.getByRole("checkbox", { name: /Masterpieces/ }).closest("li")!).getByRole(
-        "button",
-        { name: "Pick cards" },
-      ),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(onCancel).toHaveBeenCalled());
-  });
-
   it("has a back arrow only when the picker opened it", async () => {
     show();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
@@ -264,6 +202,7 @@ describe("choosing cards", () => {
         board={board}
         chosen={EVERYTHING}
         onDone={vi.fn()}
+        onPick={vi.fn()}
         onBack={onBack}
         onCancel={vi.fn()}
       />,
@@ -279,19 +218,5 @@ describe("choosing cards", () => {
     expect(screen.getByRole("checkbox", { name: /^Tier A/ })).toHaveAccessibleName(
       expect.stringContaining("30 cards"),
     );
-  });
-
-  it("marks a picked card with a check", async () => {
-    show();
-    await userEvent.click(
-      within(screen.getByRole("checkbox", { name: /Masterpieces/ }).closest("li")!).getByRole(
-        "button",
-        { name: "Pick cards" },
-      ),
-    );
-    const box = screen.getByRole("checkbox", { name: "s 0" });
-    await userEvent.click(box);
-    expect(box).toBeChecked();
-    expect(box.closest(".play-pick__card")!.querySelector(".play-pick__check")).not.toBeNull();
   });
 });
