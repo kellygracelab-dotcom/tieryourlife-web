@@ -321,7 +321,7 @@ const tr: Translation = {
     linkHint: "Buraya bir görsel bağlantısı da yapıştırabilirsiniz.",
     pasteLabel: "Adlar, her satıra bir tane",
     pasteHint: "Parantez içindeki yıl aynı adlıları ayırır: Dune (2021)",
-    pasteAdd: { other: "Kart ekle: {n}" },
+    pasteAdd: { other: "{n} kart ekle" },
     pasting: "Görseller aranıyor: {done} / {total}",
     suggestions: "Öneriler",
     searching: "Katalogda aranıyor…",

@@ -2031,8 +2031,10 @@ body:has(> .tip) .pool__hint {
 }
 
 .add-sheet__title {
+  min-width: 0;
   margin: 0;
-  font: 500 20px/28px var(--font);
+  /* Beside a long "Add 14 cards" it takes two lines, and the head keeps its height. */
+  font: 500 18px/20px var(--font);
 }
 
 .add-sheet__done {
@@ -2045,6 +2047,17 @@ body:has(> .tip) .pool__hint {
   color: var(--on-primary-container);
   font: var(--text-label);
   cursor: pointer;
+}
+
+/* Pasted names wait for it: the one filled button in the window. */
+.add-sheet__done--add {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.add-sheet__done:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .add-sheet__done:focus-visible {

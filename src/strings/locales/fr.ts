@@ -338,7 +338,7 @@ const fr: Translation = {
     linkHint: "Vous pouvez aussi coller ici le lien d’une image.",
     pasteLabel: "Des noms, un par ligne",
     pasteHint: "Une année entre parenthèses distingue les homonymes : Dune (2021)",
-    pasteAdd: { other: "Ajouter des cartes : {n}" },
+    pasteAdd: { one: "Ajouter {n} carte", many: "Ajouter {n} cartes", other: "Ajouter {n} cartes" },
     pasting: "Recherche des images : {done} sur {total}",
     suggestions: "Suggestions",
     searching: "Recherche dans le catalogue…",

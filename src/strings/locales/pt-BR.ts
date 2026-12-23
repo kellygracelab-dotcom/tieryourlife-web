@@ -329,7 +329,11 @@ const ptBR: Translation = {
     linkHint: "Você também pode colar aqui o link de uma imagem.",
     pasteLabel: "Nomes, um por linha",
     pasteHint: "Um ano entre parênteses distingue os de mesmo nome: Dune (2021)",
-    pasteAdd: { other: "Adicionar cartões: {n}" },
+    pasteAdd: {
+      one: "Adicionar {n} cartão",
+      many: "Adicionar {n} cartões",
+      other: "Adicionar {n} cartões",
+    },
     pasting: "Procurando imagens: {done} de {total}",
     suggestions: "Sugestões",
     searching: "Procurando no catálogo…",

@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { LinkQuota } from "../../api/linkQuota";
 import {
   PICTURE_BATCH,
@@ -30,6 +38,7 @@ import {
   type PastedCard,
   type Wanted,
 } from "./paste";
+import { SheetNamesContext } from "../tierboard/sheetNames";
 import { batchedLookup, type FindPictureBatch } from "./pasteBatch";
 import {
   expectedArea,
@@ -407,13 +416,18 @@ export function PasteBox({
   loadQuota: () => Promise<LinkQuota | null>;
   /** Said where the box's other warnings are, since the paste box closes when it is done. */
   onNote: (note: string | null) => void;
-  onDone: (outcome: PasteOutcome) => void;
+  /** Tells whether something is left to say of it, in the note over the pool. */
+  onDone: (outcome: PasteOutcome) => boolean;
 }) {
   const review = useRef<HTMLUListElement>(null);
   const own = scopeFor(category);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [scope, setScope] = useState<PictureScope>(own);
+  // The top button was told no: the list has no room for so many.
+  const refused = useRef(false);
+  // The window's top button is adding the names, their own pictures being kept first.
+  const [atOnce, setAtOnce] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [quota, setQuota] = useState<LinkQuota | null>(null);
   // A busy picture site: the paste waits for it until this time.
@@ -452,7 +466,8 @@ export function PasteBox({
     };
   }, [counted, loadQuota]);
 
-  const wanted = wantedOf(text, Math.max(0, room), house);
+  const names = wantedOf(text, Number.POSITIVE_INFINITY, house);
+  const wanted = names.slice(0, Math.max(0, room));
   const counts = sourcesCount(wanted);
   const busy = progress !== null;
 
@@ -460,6 +475,7 @@ export function PasteBox({
     runs.current++;
     setProgress(null);
     setWaiting(null);
+    setAtOnce(false);
   };
   const close = () => {
     stop();
@@ -468,6 +484,8 @@ export function PasteBox({
     setSearching(null);
     setText("");
     kept.current.clear();
+    if (refused.current) onNote(null);
+    refused.current = false;
   };
   const back = () => {
     stop();
@@ -577,9 +595,8 @@ export function PasteBox({
           },
     );
 
-  const add = () => {
-    if (check === null) return;
-    const rows = check.rows.slice(0, Math.max(0, room));
+  /** The rows on cards, first the first; tells whether something is left to say of them. */
+  const put = (rows: readonly PasteRow[], said: (reason: MissReason) => boolean): boolean => {
     const beforeExisting = rows.length > 1 ? new Set(items.map((item) => item.key)) : undefined;
     const images = new Map(
       Array.from(
@@ -597,17 +614,118 @@ export function PasteBox({
     // What the check could not settle is said once the cards are on the
     // board: a guest's pictures from links wait for the sign-in, and the
     // house's copied pictures for their page.
-    onDone({
+    const more = onDone({
       added: rows.length,
-      missing: rows
-        .filter((row) => row.card.imageUrl === null && row.missing === "signIn")
-        .map((row) => ({ title: row.card.title, reason: "signIn" as const })),
+      missing: rows.flatMap(({ card, missing }) =>
+        card.imageUrl === null && missing !== null && !said(missing)
+          ? [{ title: card.title, reason: missing }]
+          : [],
+      ),
       pageless: rows
         .filter((row) => row.card.imageUrl !== null && row.origin === "link" && row.pageless)
         .map((row) => row.card.title),
     });
     close();
+    return more;
   };
+  // The check has said why a name has no picture, but for the sign-in it waits for.
+  const add = () =>
+    check !== null && put(check.rows.slice(0, Math.max(0, room)), (reason) => reason !== "signIn");
+
+  // The phone's window has a button of its own at the top. While names wait
+  // here it puts them on cards and closes (UX review 23.12, 16): from the check
+  // with the pictures found, else at once by their names alone. Only a line
+  // that brings its own picture's link waits for that picture, as it would be
+  // lost. More names than the list has room for: none go in, and they stay.
+  const tellSheet = useContext(SheetNamesContext);
+  const form = useRef<HTMLFormElement>(null);
+  const refuse = () => {
+    refused.current = true;
+    onNote(strings.new.tooManyCards);
+    // Said under the names, which may reach past the foot of the window.
+    requestAnimationFrame(() =>
+      (form.current ?? review.current)
+        ?.closest(".cards__add")
+        ?.querySelector(".cards__note--warn")
+        ?.scrollIntoView?.({ block: "center" }),
+    );
+  };
+  const addFromTop = (closeSheet: () => void) => {
+    const finish = (rows: readonly PasteRow[], said: (reason: MissReason) => boolean) => {
+      if (!put(rows, said)) closeSheet();
+    };
+    if (names.length > room) {
+      refuse();
+      return;
+    }
+    if (check !== null) {
+      finish(check.rows, (reason) => reason !== "signIn");
+      return;
+    }
+    onNote(null);
+    const rows = names.map((one, index): PasteRow => ({
+      index,
+      card: { title: one.title, imageUrl: null },
+      origin: null,
+      missing: one.picture !== undefined && link === undefined ? "signIn" : null,
+      chosen: false,
+      pageless: false,
+    }));
+    const linked = link === undefined ? [] : rows.filter((row) => names[row.index]?.picture);
+    if (linked.length === 0) {
+      finish(rows, () => false);
+      return;
+    }
+    const run = ++runs.current;
+    const going = () => here.current && runs.current === run;
+    const pageless = new Set<string>();
+    setAtOnce(true);
+    setProgress({ done: 0, total: linked.length });
+    void cardsFor<FoundPicture>(
+      linked.flatMap((row) => names[row.index] ?? []),
+      async () => [],
+      (card, done, from) => {
+        const row = linked[done - 1];
+        if (row === undefined) return;
+        const own = card.imageUrl !== null;
+        rows[row.index] = {
+          ...row,
+          card,
+          origin: own ? "link" : null,
+          missing: from.missing,
+          pageless: own && pageless.has(card.title),
+        };
+        setProgress({ done, total: linked.length });
+      },
+      {
+        going,
+        link,
+        ...(house ? { onPageless: (title: string) => pageless.add(title) } : {}),
+        onWaiting: (until) => {
+          if (going()) setWaiting(until);
+        },
+      },
+    ).then(() => {
+      if (going()) finish(rows, () => false);
+    });
+  };
+  const topAdd = useRef(addFromTop);
+  // Before the screen shows it: a press right after the check opens is a press on the check.
+  useLayoutEffect(() => {
+    topAdd.current = addFromTop;
+  });
+  const checking = check !== null;
+  const count = open ? names.length : 0;
+  useEffect(() => {
+    if (tellSheet === null || count === 0) return;
+    tellSheet({
+      count,
+      busy: atOnce,
+      review: checking,
+      add: (closeSheet) => topAdd.current(closeSheet),
+    });
+    return () => tellSheet(null);
+  }, [tellSheet, count, atOnce, checking]);
 
   if (!open) {
     const start = () => {
@@ -717,6 +835,7 @@ export function PasteBox({
 
   return (
     <form
+      ref={form}
       className="cards__paste cards__paste--open"
       aria-labelledby="paste-title"
       onSubmit={onSubmit}
@@ -736,7 +855,12 @@ export function PasteBox({
         placeholder={house ? undefined : strings.pasteList.example}
         aria-labelledby="paste-title"
         aria-describedby="paste-caption paste-hint"
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          if (!refused.current) return;
+          refused.current = false;
+          onNote(null);
+        }}
       />
       <div id="paste-hint" className="cards__paste-hints">
         <p className="cards__note">{strings.new.pasteHint}</p>
@@ -775,7 +899,12 @@ export function PasteBox({
       )}
       <div className="cards__paste-actions">
         <Button onClick={close}>{strings.rank.cancel}</Button>
-        <Button variant="filled" type="submit" disabled={busy || wanted.length === 0}>
+        <Button
+          // One filled button in a window: the phone's is the one at its top.
+          variant={tellSheet === null ? "filled" : "tonal"}
+          type="submit"
+          disabled={busy || wanted.length === 0}
+        >
           {busy
             ? fill(strings.new.pasting, { done: progress.done, total: progress.total })
             : plural(strings.pasteList.find, wanted.length)}

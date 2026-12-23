@@ -42,6 +42,7 @@ import { RenameCard } from "./RenameCard";
 import { DragGhost } from "./DragGhost";
 import { AboutPicture, hasAbout, openPage, pageOf, type Anchor } from "./AboutPicture";
 import { CardCredit, CardFocusing } from "./cardCredit";
+import { SheetNamesContext, type SheetNames } from "./sheetNames";
 import { flyIn } from "./flight";
 import { carried, DOUBLE_TAP_MS, type DragState } from "./drag";
 import { draftKey, loadDraft, loadPoolOrder, saveDraft, scopeOf } from "./draft";
@@ -843,6 +844,7 @@ export function RankingBoard({
     </button>
   );
   const added = list.items.length - addedFrom;
+  const [pastedNames, setPastedNames] = useState<SheetNames | null>(null);
   const toolsPanel =
     tools === undefined ? null : wide ? (
       <div className="pool__tools">{tools}</div>
@@ -867,11 +869,30 @@ export function RankingBoard({
             <h2 id="add-sheet-title" className="add-sheet__title">
               {strings.new.sheetTitle}
             </h2>
-            <button type="button" className="add-sheet__done" onClick={() => setAdding(false)}>
-              {added > 0 ? fill(strings.new.sheetDoneAdded, { n: added }) : strings.new.sheetDone}
+            {/* Names pasted and not added yet: the button that ends it adds them (UX review 23.12, 16). */}
+            <button
+              type="button"
+              className={
+                pastedNames !== null && !pastedNames.review
+                  ? "add-sheet__done add-sheet__done--add"
+                  : "add-sheet__done"
+              }
+              disabled={pastedNames?.busy === true}
+              onClick={() => {
+                if (pastedNames === null) setAdding(false);
+                else pastedNames.add(() => setAdding(false));
+              }}
+            >
+              {pastedNames !== null
+                ? plural(strings.new.pasteAdd, pastedNames.count)
+                : added > 0
+                  ? fill(strings.new.sheetDoneAdded, { n: added })
+                  : strings.new.sheetDone}
             </button>
           </div>
-          <div className="pool__tools pool__tools--sheet">{tools}</div>
+          <div className="pool__tools pool__tools--sheet">
+            <SheetNamesContext.Provider value={setPastedNames}>{tools}</SheetNamesContext.Provider>
+          </div>
         </div>,
         document.body,
       )

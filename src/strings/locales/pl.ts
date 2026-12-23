@@ -336,7 +336,12 @@ const pl: Translation = {
     linkHint: "Możesz tu też wkleić link do obrazu.",
     pasteLabel: "Nazwy, po jednej w wierszu",
     pasteHint: "Rok w nawiasie odróżnia pozycje o tej samej nazwie: Dune (2021)",
-    pasteAdd: { other: "Dodaj karty: {n}" },
+    pasteAdd: {
+      one: "Dodaj {n} kartę",
+      few: "Dodaj {n} karty",
+      many: "Dodaj {n} kart",
+      other: "Dodaj {n} karty",
+    },
     pasting: "Szukam obrazów: {done} z {total}",
     suggestions: "Podpowiedzi",
     searching: "Szukanie w katalogu…",

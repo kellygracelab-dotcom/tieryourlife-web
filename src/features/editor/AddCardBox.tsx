@@ -789,7 +789,11 @@ export function AddCardBox({
       house={house}
       loadQuota={loadQuota}
       onNote={setNote}
-      onDone={(outcome) => setPasted(worthSaying(outcome) ? outcome : null)}
+      onDone={(outcome) => {
+        const more = worthSaying(outcome);
+        setPasted(more ? outcome : null);
+        return more;
+      }}
     />
   );
   // What Enter does, said before it is pressed, and the name alone as a row of

@@ -327,7 +327,7 @@ const de: Translation = {
     linkHint: "Du kannst hier auch einen Bildlink einfügen.",
     pasteLabel: "Namen, einer pro Zeile",
     pasteHint: "Ein Jahr in Klammern unterscheidet Gleichnamige: Dune (2021)",
-    pasteAdd: { other: "Karten hinzufügen: {n}" },
+    pasteAdd: { one: "{n} Karte hinzufügen", other: "{n} Karten hinzufügen" },
     pasting: "Bilder werden gesucht: {done} von {total}",
     suggestions: "Vorschläge",
     searching: "Suche im Katalog…",

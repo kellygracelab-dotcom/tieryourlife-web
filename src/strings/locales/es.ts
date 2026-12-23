@@ -329,7 +329,11 @@ const es: Translation = {
     linkHint: "También puedes pegar aquí el enlace de una imagen.",
     pasteLabel: "Nombres, uno por línea",
     pasteHint: "Un año entre paréntesis distingue a los del mismo nombre: Dune (2021)",
-    pasteAdd: { other: "Añadir tarjetas: {n}" },
+    pasteAdd: {
+      one: "Añadir {n} tarjeta",
+      many: "Añadir {n} tarjetas",
+      other: "Añadir {n} tarjetas",
+    },
     pasting: "Buscando imágenes: {done} de {total}",
     suggestions: "Sugerencias",
     searching: "Buscando en el catálogo…",
