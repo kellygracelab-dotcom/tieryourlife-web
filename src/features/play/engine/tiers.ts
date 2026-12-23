@@ -81,7 +81,13 @@ export interface Group {
 /**
  * Exactly `count` groups of consecutive values with the least spread within
  * them, by Fisher's exact method; among equal splits the earliest wins, so
- * both platforms pick the same one.
+ * both platforms pick the same one. The values lie in [0, 1], in order.
+ *
+ * The last group is tried from its shortest up and given up once it alone
+ * spreads more than the best whole split: a longer one only spreads further.
+ * `slack` is far over what rounding can take from a spread, so every split the
+ * app's full search could pick is still tried, and the answer is the same bit
+ * for bit. Without this, ordering 400 cards in one tier took two seconds a duel.
  */
 export function groupsOf(values: readonly number[], count: number): Group[] {
   const n = values.length;
@@ -96,24 +102,28 @@ export function groupsOf(values: readonly number[], count: number): Group[] {
     const sum = at(sums, to + 1) - at(sums, from);
     return Math.max(0, at(squares, to + 1) - at(squares, from) - (sum * sum) / size);
   };
-  const cost = Array.from({ length: count + 1 }, () => zeros(n));
+  const slack = n * n * Number.EPSILON * 16;
+  let fewer = values.map((_, i) => spread(0, i));
   const start = Array.from({ length: count + 1 }, () => zeros(n));
-  for (let i = 0; i < n; i++) at(cost, 1)[i] = spread(0, i);
   for (let groups = 2; groups <= count; groups++) {
-    const fewer = at(cost, groups - 1);
-    for (let i = groups - 1; i < n; i++) {
+    const cost = zeros(n);
+    // Every group still to come takes at least one value, so no split ends this one further on.
+    for (let i = groups - 1; i < n - (count - groups); i++) {
       let best = Number.MAX_VALUE;
       let bestStart = groups - 1;
-      for (let s = groups - 1; s <= i; s++) {
-        const candidate = at(fewer, s - 1) + spread(s, i);
-        if (candidate < best) {
+      for (let s = i; s >= groups - 1; s--) {
+        const last = spread(s, i);
+        if (last > best + slack) break;
+        const candidate = at(fewer, s - 1) + last;
+        if (candidate <= best) {
           best = candidate;
           bestStart = s;
         }
       }
-      at(cost, groups)[i] = best;
+      cost[i] = best;
       at(start, groups)[i] = bestStart;
     }
+    fewer = cost;
   }
   const ranges: Group[] = [];
   let end = n - 1;
