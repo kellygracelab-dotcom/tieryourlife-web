@@ -171,22 +171,71 @@ describe("the game picker", () => {
     expect(start()).toBeEnabled();
   });
 
-  it("offers S–D to a board of one tier, and once it is asked for says where the cards go", async () => {
-    const onChange = vi.fn();
+  it("offers S–D to a board of one tier in place of the row of letters", async () => {
+    const onChoose = vi.fn();
     const at = { count: 500, placed: 500, kind: "smart" as const };
-    const offer = { from: "S", to: "D", onChange };
-    show({ ...at, placed: 0, keptIn: "Films", placeInto: { ...offer, on: false } });
-    const into = screen.getByRole("button", { name: "Place into S–D" });
-    expect(into).toHaveAttribute("aria-pressed", "false");
+    show({ ...at, into: ["Films"], keeps: true, standard: { from: "S", to: "D", onChoose } });
     expect(tile(/Smart/)).toHaveTextContent(/Fills Films · [\d,]+ duels$/);
-    expect(screen.queryByText(/rearrange/)).not.toBeInTheDocument();
-    await userEvent.click(into);
-    expect(onChange).toHaveBeenCalledWith(true);
-    cleanup();
-    show({ ...at, placeInto: { ...offer, on: true } });
-    expect(screen.getByRole("button", { name: "Place into S–D", pressed: true })).toBeVisible();
-    expect(screen.getByText("Play will rearrange 500 cards into S–D.")).toBeInTheDocument();
-    expect(tile(/Smart/)).toHaveTextContent(/Fills every tier/);
+    expect(screen.getByText("Play will rearrange all 500 cards.")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Place into" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Place into S–D" }));
+    expect(onChoose).toHaveBeenCalled();
+  });
+
+  describe("Place into", () => {
+    const row = (from: number, to: number, leaveRest: boolean | null = null) => ({
+      tiers: board.tiers,
+      run: { from, to },
+      onPress: vi.fn(),
+      leaveRest,
+      onLeaveRest: vi.fn(),
+    });
+    const letters = () => within(screen.getByRole("group", { name: "Place into" }));
+    const pressedOnes = () =>
+      letters()
+        .getAllByRole("button", { pressed: true })
+        .map((one) => one.textContent);
+
+    it("has the board's letters as buttons, the chosen ones pressed, and says the run", async () => {
+      const placeInto = row(0, 1, true);
+      show({ count: 25, placed: 12, kind: "smart", into: ["S", "A"], placeInto });
+      expect(letters().getAllByRole("button")).toHaveLength(3);
+      expect(pressedOnes()).toEqual(["S", "A"]);
+      const hint = screen.getByText("S to A · 2 tiers. Tap a letter to move the edge.");
+      expect(hint).toHaveAttribute("aria-live", "polite");
+      expect(tile(/Smart/)).toHaveTextContent("Fills S and A · 63 duels");
+      expect(screen.getByText("Play will rearrange 25 cards into S and A.")).toBeInTheDocument();
+      const b = letters().getByRole("button", { name: "Tier B" });
+      await userEvent.click(b);
+      expect(placeInto.onPress).toHaveBeenCalledWith(2);
+      expect(b).toHaveFocus();
+      const rest = screen.getByRole("switch", {
+        name: "Cards that don’t make A stay in Cards left",
+      });
+      expect(rest).toBeChecked();
+      await userEvent.click(rest);
+      expect(placeInto.onLeaveRest).toHaveBeenCalledWith(false);
+    });
+
+    it("names one tier alone, and has no switch where the run ends at the bottom", () => {
+      show({ kind: "smart", into: ["B"], placeInto: row(2, 2) });
+      expect(screen.getByText("Only B. Tap a letter to move the edge.")).toBeInTheDocument();
+      expect(screen.queryByRole("switch")).toBeNull();
+      cleanup();
+      show({ kind: "smart", placeInto: row(0, 2) });
+      expect(tile(/Smart/)).toHaveTextContent(/^.*Fills every tier/);
+      expect(screen.queryByRole("switch")).toBeNull();
+    });
+
+    it("says nothing of moving where nothing is placed, and whose version changes on another's list", () => {
+      show({ placed: 0, into: ["S", "A"], placeInto: row(0, 1, true) });
+      expect(screen.queryByText(/rearrange/)).toBeNull();
+      cleanup();
+      show({ placed: 5, theirs: true, into: ["S", "A"], placeInto: row(0, 1, true) });
+      expect(document.querySelector(".play-warning")).toHaveTextContent(
+        "Only your version changes. Play rearranges 5 cards. Undo restores their order.",
+      );
+    });
   });
 
   it("names a part with no name of its own by its number", () => {
@@ -211,7 +260,7 @@ describe("the game picker", () => {
     show({ saved: kept("hill") });
     expect(flows()).toBe(true);
     cleanup();
-    show({ placeInto: { from: "S", to: "D", on: false, onChange: vi.fn() } });
+    show({ standard: { from: "S", to: "D", onChoose: vi.fn() } });
     expect(flows()).toBe(true);
   });
 

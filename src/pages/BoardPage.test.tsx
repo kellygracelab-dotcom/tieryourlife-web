@@ -2914,9 +2914,14 @@ describe("BoardPage: Play", () => {
       await userEvent.click(screen.getByRole("button", { name: "Quit" }));
       await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
       expect(shape(repository)).toEqual([...EMPTY, ...before]);
-      // Nothing of it in what the account gets.
-      expect(Object.keys(repository.get("one")!.play!).sort()).toEqual(
-        ["count", "history", "ids", "kind", "refine", "round", "seed", "startedAt"].sort(),
+      // The game says where its cards go, the letters without the board's own tier, and no more.
+      const letters = rankedTiers(repository.get("one")!)
+        .slice(0, 5)
+        .map((row) => row.uid);
+      const kept = repository.get("one")!.play!;
+      expect(kept.into).toEqual(letters);
+      expect(Object.keys(kept).sort()).toEqual(
+        ["count", "history", "ids", "into", "kind", "refine", "round", "seed", "startedAt"].sort(),
       );
       cleanup();
 
@@ -2935,6 +2940,10 @@ describe("BoardPage: Play", () => {
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
       await screen.findByRole("heading", { name: "Duel 2 of 5" });
       expect(shape(repository)).toEqual([...EMPTY, ...before]);
+      // The very same tiers: the game knows them by their ids.
+      expect(rankedTiers(repository.get("one")!).slice(0, 5)).toMatchObject(
+        letters.map((letter) => ({ uid: letter })),
+      );
       await userEvent.click(screen.getByRole("button", { name: "Quit" }));
       await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
       // …and go when it is let go.

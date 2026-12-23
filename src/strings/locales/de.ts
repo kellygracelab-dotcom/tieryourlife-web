@@ -1840,6 +1840,14 @@ const de: Translation = {
       other: "Das Spiel ordnet {n} Karten neu. „Rückgängig“ stellt ihre Reihenfolge wieder her.",
     },
     placeIntoRange: "In {from}–{to} einordnen",
+    placeInto: "Einordnen in",
+    placeIntoHint: {
+      one: "{from} bis {to} · {n} Stufe. Tippe auf einen Buchstaben, um die Grenze zu verschieben.",
+      other:
+        "{from} bis {to} · {n} Stufen. Tippe auf einen Buchstaben, um die Grenze zu verschieben.",
+    },
+    placeIntoOne: "Nur {tier}. Tippe auf einen Buchstaben, um die Grenze zu verschieben.",
+    belowStay: "Karten, die es nicht bis {tier} schaffen, bleiben auf dem Stapel",
     progressSaved: "Nach deiner ersten Wahl wird der Fortschritt gespeichert.",
     savedToday: "Dein Spiel · heute gespeichert",
     savedYesterday: "Dein Spiel · gestern gespeichert",
@@ -1857,6 +1865,10 @@ const de: Translation = {
     paused: "Pausiert",
     pausedProgress: "Duell {n} von {total} · deine Stufen bisher",
     pausedDashed: "Gestrichelte Karten sind noch unsicher.",
+    stayInPool: {
+      one: "{n} Karte bleibt auf dem Stapel.",
+      other: "{n} Karten bleiben auf dem Stapel.",
+    },
     putOnMyList: "In meine Liste übernehmen",
     keepPlaying: "Weiterspielen",
     continueLater: "Später weiterspielen",

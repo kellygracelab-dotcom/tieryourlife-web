@@ -12,8 +12,13 @@ export interface GameTiers {
   startedAt: number;
   /** The tiers it added that its result has not filled yet. */
   added: readonly string[];
-  /** The board's own tier, when the game sorts out of it and not into it. */
+  /**
+   * The board's own tier, when the game sorts out of it and does not say so
+   * itself: one begun before the site wrote `into`.
+   */
   left: string | null;
+  /** The ids of S to D, in their order: they come back with the same ones after an Undo, which the game names. */
+  uids?: readonly string[];
 }
 
 export const gameTiersKey = (boardKey: string): string => `tyl:playTiers:${boardKey}`;
@@ -33,7 +38,13 @@ export function loadGameTiers(store: KeyValueStore, boardKey: string): GameTiers
     ) {
       return null;
     }
-    return { startedAt: value.startedAt, added, left };
+    const { uids } = value;
+    return {
+      startedAt: value.startedAt,
+      added,
+      left,
+      ...(Array.isArray(uids) && uids.every((uid) => typeof uid === "string") ? { uids } : {}),
+    };
   } catch {
     return null;
   }

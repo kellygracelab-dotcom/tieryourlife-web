@@ -1306,6 +1306,96 @@ describe("syncBoards", () => {
     });
   });
 
+  describe("a game begun here into S and A, the rest in Cards left (Place into)", () => {
+    /** The game as Play writes it, one duel answered; `board` is left as the page leaves it. */
+    async function played(board: Board, answers = 1): Promise<Board> {
+      const { newGame, currentPair, pick } = await import("../play/game");
+      const { toSynced } = await import("../play/syncedGames");
+      const ids = board.items.map((item) => item.uid);
+      const [s, a] = board.tiers;
+      const target = { into: [s!.uid, a!.uid], leaveRest: true as const };
+      let game = newGame("smart", ids, { kind: "all" }, 7, 300, 3, target);
+      for (let i = 0; i < answers; i++) game = pick(game, currentPair(game)![0]);
+      return { ...board, play: toSynced(game, null, 1000) };
+    }
+    const four = () =>
+      addToPool(
+        films(),
+        ["Alien", "Fargo"].map((title) => ({ title, imageUrl: null })),
+        100,
+        uids("more-"),
+      );
+    const targetOf = (board: Board | null | undefined) => {
+      const { into, leaveRest } = board?.play ?? {};
+      return { into, leaveRest };
+    };
+    /** The board as a tab, or an account, from before the fields reads it. */
+    const without = <T extends { play?: unknown }>(board: T): T => {
+      if (board.play === null || board.play === undefined) return board;
+      const { into: _, leaveRest: __, ...play } = board.play as NonNullable<Board["play"]>;
+      return { ...board, play };
+    };
+
+    it("goes up once an answer, with where its cards go, beside a tab that knows nothing of it", async () => {
+      for (const first of ["tab", "olderTab"] as const) {
+        const site = setUp();
+        const older = {
+          ...site.repository,
+          all: () => site.repository.all().map(without),
+          get: (uid: string) => {
+            const board = site.repository.get(uid);
+            return board === null ? null : without(board);
+          },
+        };
+        const tabs = {
+          tab: () => site.run(),
+          olderTab: () => site.run({ repository: older }),
+        };
+        const other = first === "tab" ? "olderTab" : "tab";
+        for (const answers of [1, 2, 3]) {
+          const board = await played(site.repository.get("films") ?? four(), answers);
+          site.repository.save(board);
+          for (let round = 0; round < 3; round++) {
+            await tabs[first]();
+            await tabs[other]();
+          }
+          expect(site.account.keeps, first).toHaveLength(answers);
+          expect(site.repository.all()).toHaveLength(1);
+          expect(targetOf(site.repository.get("films"))).toEqual(targetOf(board));
+          if (first === "tab") {
+            expect(site.account.keeps.at(-1)?.request.play).toEqual(board.play);
+          }
+        }
+      }
+    });
+
+    it("is not sent again to an account that keeps none of it, and stays as it is here", async () => {
+      const site = setUp();
+      const api: BoardsApi = {
+        ...site.account.api,
+        keep: async (uid, request) => {
+          const answer = await site.account.api.keep(uid, request);
+          site.account.kept.set(uid, without(site.account.kept.get(uid)!));
+          return answer;
+        },
+      };
+      const run = () => site.run({ api });
+      const board = await played(four());
+      site.repository.save(board);
+      for (let round = 0; round < 4; round++) await run();
+      expect(site.account.keeps).toHaveLength(1);
+      expect(targetOf(site.repository.get("films"))).toEqual(targetOf(board));
+      expect(site.account.kept.get("films")?.play).not.toHaveProperty("into");
+
+      // The phone's edit of what the account has comes in as an edit: no second board, nothing sent back.
+      const theirs = rename(without(board), "Edited on the phone", 1001);
+      site.account.holds(theirs, 2, "Pixel 7", await fingerprintOf(theirs));
+      for (let round = 0; round < 3; round++) await run();
+      expect(site.repository.all().map((one) => one.title)).toEqual(["Edited on the phone"]);
+      expect(site.account.keeps).toHaveLength(1);
+    });
+  });
+
   describe("a game changed on two devices", () => {
     const game = (
       board: Board,

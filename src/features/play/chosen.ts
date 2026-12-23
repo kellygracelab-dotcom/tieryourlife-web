@@ -59,13 +59,26 @@ export function placedOf(board: PlayBoard, ids: readonly string[]): number {
 export const sourceOf = (chosen: Chosen): Selection =>
   chosen.kind === "sample" ? chosen.source : chosen;
 
+/** The id of the one tier the cards come from; null for the pool, several rows or the whole board. */
+export function onlyTier(chosen: Chosen): string | null {
+  const source = sourceOf(chosen);
+  if (source.kind === "all") return null;
+  if (source.kind === "picked") return source.tier;
+  return !source.pool && source.tiers.length === 1 ? (source.tiers[0] ?? null) : null;
+}
+
 /** The id of the one tier the game only orders, whether or not it is still on the board. */
 export function keepsTier(chosen: Chosen): string | null {
   const source = sourceOf(chosen);
-  if (source.kind === "rows" && source.keepTier && !source.pool && source.tiers.length === 1) {
-    return source.tiers[0] ?? null;
-  }
-  return source.kind === "picked" && source.keepTier ? source.tier : null;
+  return source.kind !== "all" && source.keepTier ? onlyTier(chosen) : null;
+}
+
+/** The same cards, staying in the one tier they come from or not: where Place into sends them decides. */
+export function keepingTier(chosen: Chosen, keepTier: boolean): Chosen {
+  const source = sourceOf(chosen);
+  if (source.kind === "all" || source.keepTier === keepTier) return chosen;
+  const next = { ...source, keepTier };
+  return chosen.kind === "sample" ? { ...chosen, source: next } : next;
 }
 
 /** The one tier the cards stay in, by its place on the board, or null when the game re-tiers them. */
@@ -153,11 +166,13 @@ export function areaName(board: PlayBoard, chosen: Chosen): AreaName {
       return { kind: "board" };
     case "picked":
       if (source.tier === null) return { kind: "pool" };
-      return source.keepTier ? named(source.tier) : { kind: "board" };
+      return named(source.tier);
     case "rows":
       if (source.pool) return source.tiers.length === 0 ? { kind: "pool" } : { kind: "board" };
       if (source.keepTier && source.tiers.length === 1) return named(source.tiers[0]);
-      return isRanked(board, source.tiers) ? { kind: "ranked" } : { kind: "board" };
+      if (isRanked(board, source.tiers)) return { kind: "ranked" };
+      // One tier's cards sent into others are still that tier's.
+      return named(onlyTier(source));
   }
 }
 

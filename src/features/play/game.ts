@@ -35,8 +35,8 @@ export interface Game {
   refineFixed?: { from: number; pairs: Pair[] };
   chosen: Chosen;
   /**
-   * The tiers the result goes into, by id from the top; absent for the whole
-   * board. Read from a game another device began, never begun here yet.
+   * The tiers the result goes into, by id from the top ("Place into"); absent
+   * for the whole board.
    */
   into?: readonly string[];
   /** With `into` only: one group more is cut below its tiers, and goes to the pool. */
@@ -51,6 +51,8 @@ export function newGame(
   now: number,
   /** Smart only: the tiers it sorts into, fixed now; at most the cards there are. */
   tiers = 1,
+  /** Where the result goes, when it is not the whole board. */
+  { into, leaveRest }: Pick<Game, "into" | "leaveRest"> = {},
 ): Game {
   const count = ids.length;
   return {
@@ -65,6 +67,7 @@ export function newGame(
     history: [],
     startedAt: now,
     chosen,
+    ...(into === undefined ? {} : { into: [...into], ...(leaveRest ? { leaveRest } : {}) }),
   };
 }
 
@@ -222,12 +225,31 @@ export function dashedIds(game: Game): Set<string> {
   return new Set(game.ids.filter((_, card) => (played[card] ?? 0) < SOLID_DUELS));
 }
 
+/**
+ * How many cards Cards left holds once `rows` are on the board: those that
+ * missed the tiers the game goes into, those not met yet that stand there and
+ * those that were never in the game. Counted off the very rows the board gets,
+ * so what is said is what is found there (QA, 23.12). Only a game that leaves
+ * the rest says it; for the others it is 0.
+ */
+export const leftOut = (
+  game: Game,
+  board: PlayBoard,
+  ids: readonly string[],
+  rows: readonly (readonly string[])[],
+): number =>
+  game.leaveRest === true
+    ? board.cards.size - applied(board, rows, { ids: [...ids], chosen: game.chosen }).flat().length
+    : 0;
+
 /** Where a game stopped part way leaves the cards it has met. */
 export interface SoFar {
   /** The cards with a real duel behind them, in the game's order. */
   ids: string[];
   /** Those cards alone, a row per tier of the board. */
   rows: string[][];
+  /** How many cards Cards left holds once these rows are on the board. */
+  left: number;
 }
 
 /**
@@ -240,7 +262,8 @@ export function soFar(game: Game, board: PlayBoard): SoFar {
   const played = duelsPlayed(game.spec.count, game.history);
   const ids = game.ids.filter((_, card) => (played[card] ?? 0) > 0);
   const met = new Set(ids);
-  return { ids, rows: resultOf(game, board).map((row) => row.filter((id) => met.has(id))) };
+  const rows = resultOf(game, board).map((row) => row.filter((id) => met.has(id)));
+  return { ids, rows, left: leftOut(game, board, ids, rows) };
 }
 
 /**
