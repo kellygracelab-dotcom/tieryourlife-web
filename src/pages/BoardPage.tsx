@@ -99,7 +99,7 @@ import {
 } from "../lib/api";
 import { usePublishedChanges } from "../features/boards/publishedChanges";
 import { houseBoards, type BoardsRepository } from "../features/boards/repository";
-import { boards as site } from "../features/boards/owners";
+import { boards as site, owners as siteOwners, type BoardOwners } from "../features/boards/owners";
 import { usePublicAddress } from "../features/boards/publicAddress";
 import { takenDown, unpublished } from "../features/boards/takeDown";
 import {
@@ -226,10 +226,18 @@ interface BoardPageProps {
   houseRepository?: BoardsRepository;
   /** Asks whether this account is staff: the owner and moderators may read the reports. */
   loadReports?: LoadReports;
+  /** Nobody's boards, and the question about them after a sign-in. */
+  owners?: Pick<BoardOwners, "of" | "question" | "subscribeQuestion">;
 }
 
 /** The settings sheet, or what its Propose a section opened in its place: the form, or the three already waiting. */
 type Panel = "none" | "settings" | "publish" | "propose" | "tooMany";
+
+/** Where every card stood, by uid: tier by tier, and Cards left in their order. */
+interface Arranged {
+  rows: string[][];
+  pool: string[];
+}
 
 /** The board's name, edited where it stands: a press on the pencil, Enter or leaving the field keeps it. */
 function TitleEditor({
@@ -315,6 +323,31 @@ function NotFound() {
     <section className="list-page list-page--trouble">
       <h1>{strings.boards.notFound}</h1>
       <p>{strings.boards.notFoundBody}</p>
+      <Link className="btn btn--filled" to="/b">
+        <span>{strings.boards.back}</span>
+      </Link>
+    </section>
+  );
+}
+
+/**
+ * A list made here without an account, at its address while somebody is
+ * signed in: the account's boards are the ones shown then (owners.ts), and
+ * this one waits, whole, for whoever is here signed out. Nothing of it is
+ * edited meanwhile: a picture added now would go to the account's folder,
+ * which the board's owner could not open.
+ */
+function KeptWithoutAccount({ uid, title }: { uid: string; title: string }) {
+  // A guest's Publish that led to the sign-in ends here: the answer was to keep the list.
+  useEffect(() => {
+    if (sessionStorageStore.read(PUBLISH_AFTER_SIGN_IN) === uid)
+      sessionStorageStore.remove(PUBLISH_AFTER_SIGN_IN);
+  }, [uid]);
+  return (
+    <section className="list-page list-page--trouble">
+      <h1>{title.trim().length > 0 ? title : strings.boards.untitled}</h1>
+      <p>{strings.sync.mergeTitle}</p>
+      <p>{strings.sync.mergeFootnote}</p>
       <Link className="btn btn--filled" to="/b">
         <span>{strings.boards.back}</span>
       </Link>
@@ -412,6 +445,11 @@ export function BoardPage(props: BoardPageProps) {
   const moderator = useModerator(props.loadReports);
   const own = useBoard(uid, props.repository ?? site);
   const forHouse = useBoard(uid, props.houseRepository ?? houseBoards);
+  // The address may name a board made without an account, which a sign-in
+  // hides: the boards shown are the account's from that moment on.
+  const owners = props.owners ?? siteOwners;
+  const nobodys = useBoard(uid, owners.of(null));
+  const asked = useSyncExternalStore(owners.subscribeQuestion, owners.question, owners.question);
   const staff = account?.kind === "signedIn" && moderator.status === "yes";
   // A new board is made from its address (`new`), and waits for nothing.
   const fresh = Number(params.get("new")) > 0;
@@ -425,6 +463,19 @@ export function BoardPage(props: BoardPageProps) {
   }
   if (own === null && !staff && unsure && houseLinkOfParam(params.get(HOUSE_PARAM)) !== null) {
     return <ListPageLoading note={strings.new.openingList} rows={2} />;
+  }
+  if (own === null && forHouse === null && nobodys !== null) {
+    // Until it is known who is here, and while the question about these boards
+    // waits: moved into the account, this one opens.
+    if (account?.kind !== "signedIn" || asked !== null) {
+      return <ListPageLoading note={strings.new.openingList} rows={2} />;
+    }
+    // Also at the address it was begun at (`new`), which would begin another under the same uid.
+    return nobodys.deletedAt === null ? (
+      <KeptWithoutAccount uid={uid} title={nobodys.title} />
+    ) : (
+      <NotFound />
+    );
   }
   if (onItsWay) {
     // A browser where nobody was signed in is a guest's, most likely, and the
@@ -792,16 +843,17 @@ function OpenBoard({
       setArranged((round) => round + 1);
     }
   }
-  // The arrangement before the last game, by card uid, and the board drawn
-  // over its result: that board's Undo turns the game's step over, before
-  // the game and after it. Any other fresh board leaves it behind.
-  const [gameStep, setGameStep] = useState<{ round: number; rows: string[][] } | null>(null);
+  // The arrangement before the last game, Cards left in their order too (QA,
+  // 23.12), and the board drawn over its result: that board's Undo turns the
+  // game's step over, before the game and after it. Any other fresh board
+  // leaves it behind.
+  const [gameStep, setGameStep] = useState<({ round: number } & Arranged) | null>(null);
   // A game has just put its result on the board: the offer to show it may come.
   const [afterGame, setAfterGame] = useState(false);
   // The last tier taken away, with its cards, and the tiers it left: the
   // header's Undo can bring it back (night pass W15).
   const [tierStep, setTierStep] = useState<
-    | ((RemovedTier | { order: string[] } | { rows: string[][]; added: readonly string[] }) & {
+    | ((RemovedTier | { order: string[] } | (Arranged & { added: readonly string[] })) & {
         tiers: string;
       })
     | null
@@ -899,9 +951,12 @@ function OpenBoard({
     onApply: (rows, played) => {
       const before = repository.get(uid) ?? board;
       if (before === null) return;
-      const was = rankedTiers(before).map((tier) =>
-        itemsIn(before, tier.uid).map((item) => item.uid),
-      );
+      const cardsIn = (tierUid: string) => itemsIn(before, tierUid).map((item) => item.uid);
+      const waiting = poolTier(before);
+      const was: Arranged = {
+        rows: rankedTiers(before).map((tier) => cardsIn(tier.uid)),
+        pool: waiting === null ? [] : cardsIn(waiting.uid),
+      };
       if (before.takenFrom !== null) noteRankingEdit(before.uid);
       const after = arrangeItems(before, rows, now());
       // Drawn afresh here, not again as an arrangement that came from elsewhere.
@@ -910,7 +965,7 @@ function OpenBoard({
       listFinished(liveItems(after).length, poolCount(after));
       const round = arranged + 1;
       setArranged(round);
-      setGameStep({ round, rows: was });
+      setGameStep({ round, ...was });
       // The tiers the game came with are the list's now, and go with this step's Undo.
       const brought = loadGameTiers(localStorageStore, uid);
       // A Quick sort put on the list part way still names them: they stay until it is over.
@@ -918,7 +973,7 @@ function OpenBoard({
       const added = mine ? brought.added : [];
       if (brought !== null && added.length > 0) keepGameTiers({ ...brought, added: [] });
       // The game's step is the one Undo turns over now.
-      setTierStep(added.length === 0 ? null : { rows: was, added, tiers: tiersKeyOf(after) });
+      setTierStep(added.length === 0 ? null : { ...was, added, tiers: tiersKeyOf(after) });
       setAfterGame(true);
     },
   });
@@ -1274,7 +1329,7 @@ function OpenBoard({
           keep(
             "added" in tierStep
               ? withoutAddedTiers(
-                  arrangeItems(latest(), tierStep.rows, now()),
+                  arrangeItems(latest(), tierStep.rows, now(), tierStep.pool),
                   tierStep.added,
                   now(),
                 )
@@ -1450,6 +1505,8 @@ function OpenBoard({
       : (itemUid: string, given: EditorCredit | null) =>
           keep(setCardCredit(latest(), itemUid, given, now()));
 
+  const numbersOf = (uids: readonly string[]) =>
+    uids.map((itemUid) => view.uids.indexOf(itemUid)).filter((index) => index >= 0);
   // The board before the last game, by the cards' numbers on the board drawn over its result.
   const beforeGame =
     gameStep !== null &&
@@ -1457,9 +1514,7 @@ function OpenBoard({
     !(tierStep !== null && "added" in tierStep && tierStep.tiers === tiersKeyOf(board)) &&
     gameStep.round === arranged &&
     gameStep.rows.length === rankedTiers(board).length
-      ? gameStep.rows.map((row) =>
-          row.map((itemUid) => view.uids.indexOf(itemUid)).filter((index) => index >= 0),
-        )
+      ? { rows: gameStep.rows.map(numbersOf), pool: numbersOf(gameStep.pool) }
       : null;
 
   const tools = (inSheet: boolean) => (

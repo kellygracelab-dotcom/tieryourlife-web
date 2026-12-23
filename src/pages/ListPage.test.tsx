@@ -1702,6 +1702,50 @@ describe("ListPage, Play", () => {
     expect(versionTab("Yours")).toHaveAttribute("aria-selected", "true");
   });
 
+  // QA's С1 (23.12): on one's own list Undo shuffled Cards left; here it never did, and is not to.
+  it("undoes a game put on the board part way to the very board before it, Cards left in their order", async () => {
+    localStorage.clear();
+    const films = {
+      ...twoTiers,
+      itemCount: 9,
+      items: Array.from({ length: 9 }, (_, i) => ({
+        title: `Film ${i}`,
+        imageUrl: null,
+        tierIndex: null,
+      })),
+    };
+    const order = [6, 2, 8, 1, 5, 3, 7, 4];
+    saveDraft(localStorageStore, scopeOf(films), [[0], []], undefined, [...order, 0]);
+    mocks.loadList.mockResolvedValue(films);
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    const shown = () =>
+      [".tier__items", ".pool__items"].map((cards) =>
+        [...document.querySelectorAll(`${cards} button[data-item]`)].map((card) =>
+          card.textContent.replace("Film ", ""),
+        ),
+      );
+    const before = shown();
+    expect(before[1]).toEqual(order.map(String));
+    await userEvent.click(screen.getByRole("button", { name: "Play" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Losers stay/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start .+ · / }));
+    for (const key of ["{ArrowLeft}", "{ArrowRight}"]) {
+      const title = document.querySelector(".duel__title")?.textContent;
+      await userEvent.keyboard(key);
+      await waitFor(() =>
+        expect(document.querySelector(".duel__title")?.textContent).not.toBe(title),
+      );
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+    await userEvent.click(screen.getByRole("button", { name: "Put on my list" }));
+    await userEvent.click(screen.getByRole("button", { name: "See my list" }));
+    expect(shown()).not.toEqual(before);
+    await userEvent.click(barUndo());
+    expect(shown()).toEqual(before);
+    localStorage.clear();
+  });
+
   it("undoes moves made after a game first, one by one, then the game", async () => {
     saveDraft(localStorageStore, scopeOf(twoTiers), [[1], []]);
     const before = [[1], []];

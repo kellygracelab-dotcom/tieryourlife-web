@@ -107,6 +107,8 @@ export const probing = { off: false };
 /** How many sends each board started on this visit: a probe answered after one keeps nothing. */
 export const sendsStarted = new Map<string, number>();
 const controllers = new Map<string, AbortController>();
+/** The word on each run's button, to be taken off; that of an earlier Update never cuts a newer one short. */
+const words = new Map<string, ReturnType<typeof setTimeout>>();
 /** The request of each run that is with the server right now. */
 const sent = new Map<string, Promise<unknown>>();
 const listeners = new Set<() => void>();
@@ -231,13 +233,17 @@ export function beginRun(key: string, busy: PublishBusy, now = Date.now()): Abor
  */
 export function sayDone(key: string, done: RunDone): void {
   changeRun(key, { done, changedElsewhere: null });
+  const wait = (step: () => void) => {
+    clearTimeout(words.get(key));
+    words.set(key, setTimeout(step, DONE_MS));
+  };
   const then = (from: RunDone, next: RunDone | null) => () => {
     const run = runOf(key);
     if (run.done !== from || run.busy !== "idle") return;
     changeRun(key, { done: next });
-    if (next !== null) setTimeout(then(next, null), DONE_MS);
+    if (next !== null) wait(then(next, null));
   };
-  setTimeout(done === "updated" ? then("updated", "upToDate") : then("upToDate", null), DONE_MS);
+  wait(done === "updated" ? then("updated", "upToDate") : then("upToDate", null));
 }
 
 /** Every run of a board, whatever account it is kept for: its key's start. */
@@ -350,6 +356,8 @@ export const runKey = (board: string, account: string | null | undefined): strin
 export function resetRunsForTests(): void {
   for (const controller of controllers.values()) controller.abort();
   controllers.clear();
+  for (const word of words.values()) clearTimeout(word);
+  words.clear();
   sent.clear();
   runs.clear();
   presses.clear();
