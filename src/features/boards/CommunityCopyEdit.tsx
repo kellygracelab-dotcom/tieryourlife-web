@@ -5,6 +5,7 @@ import { PictureRefused, uploadPicture } from "../../lib/pictures";
 import { cardAdded } from "../../lib/usageEvents";
 import { AddCardBox } from "../editor/AddCardBox";
 import type { EditorTier } from "../editor/model";
+import { namesOnList } from "../editor/useEnteredNames";
 import type { FindPictures } from "../editor/usePictures";
 import { TierDialog } from "../editor/TierDialog";
 import { addEditorCard } from "./addEditorCard";
@@ -85,6 +86,7 @@ export function CommunityCopyEdit({
   return (
     <AddCardBox
       inSheet={inSheet}
+      {...(board.takenFrom === null ? {} : { board: namesOnList(board.takenFrom) })}
       items={liveItems(board).map((item) => ({
         key: item.uid,
         title: item.title,

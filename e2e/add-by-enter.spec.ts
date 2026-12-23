@@ -171,3 +171,120 @@ test.describe("a newcomer", () => {
     await expect(page.locator(".tip")).toBeVisible();
   });
 });
+
+/** The window of a phone's Add cards closed at once, or the wide tray's tools drawn afresh. */
+async function putAway(page: Page, touch: boolean) {
+  if (touch) {
+    await page.locator(".add-sheet__done").tap();
+    await expect(page.locator(".add-sheet")).toBeHidden({ timeout: 300 });
+  } else await page.getByRole("button", { name: "Cards beside the tiers" }).click();
+}
+
+const picturedOnce = async (page: Page, name: string) => {
+  const card = cards(page).getByRole("button", { name, exact: true });
+  await expect(card).toHaveCount(1);
+  await expect(card.locator(`img[src*="${encodeURIComponent(`igdb:${name}`)}"]`)).toHaveCount(1);
+};
+
+test("a name still being looked for gets its picture after the box is put away", async ({
+  page,
+  hasTouch,
+}) => {
+  await searches(page, 900);
+  const field = await ownList(page);
+  for (const name of ["Game 1", "Game 2"]) {
+    await field.fill(name);
+    await field.press("Enter");
+  }
+  await putAway(page, hasTouch);
+  await picturedOnce(page, "Game 1");
+  await picturedOnce(page, "Game 2");
+  await expect(cards(page).getByRole("button")).toHaveCount(2);
+});
+
+test("on somebody else's list too, one step of Undo each, with the window opened again meanwhile", async ({
+  page,
+  hasTouch,
+}) => {
+  await searches(page, 1200);
+  await page.goto(`/l/${LIST_ID}`);
+  const field = await openPoolSearch(page);
+  const names = ["Game 1", "Game 2"];
+  const before = await cards(page).getByRole("button").count();
+  for (const name of names) {
+    await field.fill(name);
+    await field.press("Enter");
+  }
+  await putAway(page, hasTouch);
+  if (hasTouch) await openPoolSearch(page);
+  // Still on their way: the box says so wherever it is drawn now.
+  await expect(page.locator(".cards__entered .cards__pill")).toHaveText(names);
+  for (const name of names) await picturedOnce(page, name);
+  if (hasTouch) {
+    await expect(page.locator(".add-sheet__done")).toHaveText("Done · 2 added");
+    await page.locator(".add-sheet__done").tap();
+  }
+  await expect(cards(page).getByRole("button")).toHaveCount(before + 2);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(cards(page).getByRole("button", { name: "Game 2", exact: true })).toHaveCount(0);
+  await picturedOnce(page, "Game 1");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(cards(page).getByRole("button")).toHaveCount(before);
+});
+
+test("a phone turned on its side, or the tiers changed, keeps the names on their way", async ({
+  page,
+  hasTouch,
+}) => {
+  await searches(page, 900);
+  const field = await ownList(page);
+  await field.fill("Game 1");
+  await field.press("Enter");
+  if (hasTouch) {
+    // Wide now: the box moves from the window into the tray.
+    await page.setViewportSize({ width: 900, height: 420 });
+  } else {
+    await page.getByRole("button", { name: "Add tier" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Add tier" }).click();
+  }
+  await picturedOnce(page, "Game 1");
+});
+
+test("leaving the board's page puts the names on their way down as text, once", async ({
+  page,
+  hasTouch,
+}) => {
+  await searches(page, 1500);
+  const field = await ownList(page);
+  await field.fill("Game 1");
+  await field.press("Enter");
+  if (hasTouch) await page.locator(".add-sheet__done").tap();
+  await page.locator(".list-head__back").click();
+  await page.getByRole("link", { name: /Games/ }).first().click();
+  const card = cards(page).getByRole("button", { name: "Game 1", exact: true });
+  await expect(card).toHaveCount(1);
+  await page.waitForTimeout(1600);
+  await expect(card).toHaveCount(1);
+  await expect(card.locator("img")).toHaveCount(0);
+});
+
+test("a look at the author's own arrangement does not cost the names their pictures", async ({
+  page,
+  hasTouch,
+}) => {
+  await searches(page, 700);
+  await page.goto(`/l/${LIST_ID}`);
+  const field = await openPoolSearch(page);
+  await field.fill("Game 1");
+  await field.press("Enter");
+  await picturedOnce(page, "Game 1");
+  await field.fill("Game 2");
+  await field.press("Enter");
+  if (hasTouch) await page.locator(".add-sheet__done").tap();
+  const tabs = page.locator(".version-tabs").getByRole("tab");
+  await tabs.first().click();
+  await expect(page.locator("#card-input")).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await tabs.last().click();
+  await picturedOnce(page, "Game 2");
+});

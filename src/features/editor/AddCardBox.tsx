@@ -89,6 +89,8 @@ function limited<T, R>(items: readonly T[], limit: number, work: (item: T) => Pr
 
 interface AddCardBoxProps {
   inSheet?: boolean;
+  /** Whose names wait for their answers here (useEnteredNames): they outlive the box while the board's page is open. */
+  board?: string;
   items: readonly EditorItem[];
   /** What the list is about: it says whose picture a pasted name takes. */
   category?: string | null;
@@ -195,6 +197,7 @@ const uploaded = ({ pictureId, previewUrl }: UploadedPicture): LinkedPicture => 
  * names at once. The owner's own board shares it with the pool.
  */
 export function AddCardBox({
+  board,
   items,
   category = null,
   inSheet = false,
@@ -418,8 +421,29 @@ export function AddCardBox({
     if (kept !== null && isLink(kept.url)) resume.current(kept);
   }, [signedIn]);
 
-  // A full board says so, and nothing goes up or is copied for a card it would drop.
-  const room = LIMITS.items - items.length;
+  // A catalogue's find goes on a card at its address.
+  const addCatalogueFind = (picture: FoundPicture, at: number) => {
+    dispatch({
+      type: "addItem",
+      title: picture.title,
+      imageUrl: picture.imageUrl,
+      key: picture.id,
+      ...(picture.credit === null ? {} : { credit: picture.credit }),
+      // Kept on the card, and sent back when it publishes (CONTRACT, PictureHit).
+      ...(picture.attribution === null ? {} : { attribution: picture.attribution }),
+    });
+    picturePicked(picture.source, at);
+  };
+  const { waiting: entered, enter } = useEnteredNames(board ?? boxId, {
+    find,
+    category,
+    has: onList,
+    addFind: addCatalogueFind,
+    addName: (title) => dispatch({ type: "addItem", title, imageUrl: null }),
+  });
+  // A full board says so, and nothing goes up or is copied for a card it would
+  // drop. Names on their way have their place on it already.
+  const room = LIMITS.items - items.length - entered.length;
   const full = () => {
     if (room > 0) return false;
     setNote(strings.new.tooManyCards);
@@ -593,39 +617,13 @@ export function AddCardBox({
     });
   };
 
-  // A catalogue's find goes on a card at its address.
-  const addCatalogueFind = (picture: FoundPicture, at: number) => {
-    dispatch({
-      type: "addItem",
-      title: picture.title,
-      imageUrl: picture.imageUrl,
-      key: picture.id,
-      ...(picture.credit === null ? {} : { credit: picture.credit }),
-      // Kept on the card, and sent back when it publishes (CONTRACT, PictureHit).
-      ...(picture.attribution === null ? {} : { attribution: picture.attribution }),
-    });
-    picturePicked(picture.source, at);
-  };
-  const { waiting: entered, enter } = useEnteredNames({
-    find,
-    category,
-    has: onList,
-    addFind: addCatalogueFind,
-    addName: (title) => dispatch({ type: "addItem", title, imageUrl: null }),
-  });
-  // Names still waiting for their answer have their place on the board already.
-  const fullWithEntered = () => {
-    if (room > entered.length) return full();
-    setNote(strings.new.tooManyCards);
-    return true;
-  };
   const nextName = () => {
     setTyped("");
     setNote(null);
     field.current?.focus();
   };
   const addName = () => {
-    if (name.length === 0 || fullWithEntered()) return;
+    if (name.length === 0 || full()) return;
     dispatch({ type: "addItem", title: name, imageUrl: null });
     nextName();
   };
@@ -634,7 +632,7 @@ export function AddCardBox({
   // open, its tile ticked, so several can be chosen in a row.
   // `at` is its place in the answers, from 0. Tells whether a card went in.
   const addFound = (picture: FoundPicture, at: number, trigger: HTMLButtonElement): boolean => {
-    if (fullWithEntered()) return false;
+    if (full()) return false;
     if (picture.source !== "web") {
       addCatalogueFind(picture, at);
       setPicked((now) => new Set(now).add(picture.id));
@@ -704,7 +702,7 @@ export function AddCardBox({
       addName();
       return;
     }
-    if (fullWithEntered()) return;
+    if (full()) return;
     enter(name, scope, web);
     nextName();
   };

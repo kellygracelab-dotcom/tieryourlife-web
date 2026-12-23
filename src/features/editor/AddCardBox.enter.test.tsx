@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundPicture, PicturePage } from "../../api/pictures";
 import { AddCardBox, type Upload } from "./AddCardBox";
 import { LIMITS, type EditorAction, type EditorItem } from "./model";
-import { ENTER_WAIT_MS } from "./useEnteredNames";
+import { ENTER_WAIT_MS } from "./enteredNames";
+import { useNamesWait } from "./useEnteredNames";
 import { LOOKUP_DEBOUNCE_MS, type FindPictures } from "./usePictures";
 
 vi.mock("../../lib/api", async () => (await import("../../test/apiMock")).apiStubs());
@@ -281,5 +282,127 @@ describe("Enter in the add box", () => {
     enter();
     expect(screen.getByRole("alert")).toHaveTextContent("At most 2000 cards.");
     expect(field()).toHaveValue("Second");
+  });
+});
+
+describe("names on their way while the board's page is open", () => {
+  const BOARD = "board:b1";
+
+  /** The board's page, whose box is taken away or drawn afresh under it. */
+  function Page({
+    find,
+    box,
+    start,
+  }: {
+    find: FindPictures;
+    box: number | null;
+    start: EditorItem[];
+  }) {
+    useNamesWait(BOARD);
+    const [items, setItems] = useState<EditorItem[]>(start);
+    return box === null ? null : (
+      <AddCardBox
+        key={box}
+        board={BOARD}
+        items={items}
+        category="games"
+        find={find}
+        upload={vi.fn<Upload>()}
+        dispatch={(action) => {
+          const { title, imageUrl, key } = action as AddItem;
+          added.push({ title, imageUrl });
+          setItems((now) => [
+            { key: key ?? `n${now.length}`, title, imageUrl, pictureId: null },
+            ...now,
+          ]);
+        }}
+      />
+    );
+  }
+  const slow: FindPictures = ({ q }) =>
+    new Promise((resolve) => setTimeout(() => resolve(page([game(q)])), q === "First" ? 900 : 300));
+  const open = (find = slow, start: EditorItem[] = []) => {
+    const at = (box: number | null) => <Page find={find} box={box} start={start} />;
+    const { rerender, unmount } = render(at(1));
+    return { show: (box: number | null) => rerender(at(box)), unmount };
+  };
+  const put = (...names: string[]) => {
+    for (const name of names) {
+      type(name);
+      enter();
+    }
+  };
+  const pictured = (title: string) => ({ title, imageUrl: `https://img.test/${title}.jpg` });
+  const pills = () => [...document.querySelectorAll(".cards__pill")].map((one) => one.textContent);
+
+  it("get their finds, in order, once the box is gone", async () => {
+    const { show } = open();
+    put("First", "Second");
+    show(null);
+    expect(added).toEqual([]);
+    await pass(1000);
+    expect(added).toEqual([pictured("First"), pictured("Second")]);
+  });
+
+  it("are shown by the box drawn meanwhile, and come once", async () => {
+    const { show } = open();
+    put("First", "Second");
+    show(null);
+    show(2);
+    expect(pills()).toEqual(["First", "Second"]);
+    put("Third");
+    expect(pills()).toEqual(["First", "Second", "Third"]);
+    await pass(ENTER_WAIT_MS + 100);
+    expect(added).toEqual([pictured("First"), pictured("Second"), pictured("Third")]);
+    expect(pills()).toEqual([]);
+  });
+
+  it("go in as text once their time is out, the box gone or not", async () => {
+    const { show } = open(() => new Promise(() => undefined));
+    put("First");
+    show(null);
+    await pass(ENTER_WAIT_MS + 10);
+    expect(added).toEqual([{ title: "First", imageUrl: null }]);
+  });
+
+  it.each([true, false])(
+    "go in as text when the page goes, once (its box drawn: %s)",
+    async (drawn) => {
+      const { show, unmount } = open();
+      put("First", "Second");
+      if (!drawn) show(null);
+      unmount();
+      const text = ["First", "Second"].map((title) => ({ title, imageUrl: null }));
+      expect(added).toEqual(text);
+      await pass(ENTER_WAIT_MS + 100);
+      expect(added).toEqual(text);
+    },
+  );
+
+  it("go in as text when the browser leaves the page with the box gone", async () => {
+    const { show } = open();
+    put("First");
+    show(null);
+    fireEvent(window, new Event("pagehide"));
+    await pass(1000);
+    expect(added).toEqual([{ title: "First", imageUrl: null }]);
+  });
+
+  it("keep their place under the list's limit in the box drawn meanwhile, for a pasted list too", async () => {
+    const start = Array.from({ length: LIMITS.items - 1 }, (_, n) => ({
+      key: `k${n}`,
+      title: `Card ${n}`,
+      imageUrl: null,
+      pictureId: null,
+    }));
+    const { show } = open(slow, start);
+    put("First");
+    show(2);
+    put("Second");
+    expect(screen.getByRole("alert")).toHaveTextContent("At most 2000 cards.");
+    fireEvent.click(screen.getByRole("button", { name: "Paste a list of names" }));
+    expect(screen.queryByRole("textbox", { name: "Paste a list" })).toBeNull();
+    await pass(1000);
+    expect(added).toEqual([pictured("First")]);
   });
 });
