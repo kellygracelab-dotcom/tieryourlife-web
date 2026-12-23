@@ -226,14 +226,21 @@ export function dashedIds(game: Game): Set<string> {
 }
 
 /**
- * How many of `ids` have played and not made the tiers the game goes into, so
- * they stay in Cards left. Only a game that leaves the rest has any.
+ * How many cards Cards left holds once `rows` are on the board: those that
+ * missed the tiers the game goes into, those not met yet that stand there and
+ * those that were never in the game. Counted off the very rows the board gets,
+ * so what is said is what is found there (QA, 23.12). Only a game that leaves
+ * the rest says it; for the others it is 0.
  */
 export const leftOut = (
   game: Game,
+  board: PlayBoard,
   ids: readonly string[],
   rows: readonly (readonly string[])[],
-): number => (game.leaveRest === true ? ids.length - rows.flat().length : 0);
+): number =>
+  game.leaveRest === true
+    ? board.cards.size - applied(board, rows, { ids: [...ids], chosen: game.chosen }).flat().length
+    : 0;
 
 /** Where a game stopped part way leaves the cards it has met. */
 export interface SoFar {
@@ -241,7 +248,7 @@ export interface SoFar {
   ids: string[];
   /** Those cards alone, a row per tier of the board. */
   rows: string[][];
-  /** How many of them stay in Cards left; a card not met yet is not counted (Designer, 23.12). */
+  /** How many cards Cards left holds once these rows are on the board. */
   left: number;
 }
 
@@ -256,7 +263,7 @@ export function soFar(game: Game, board: PlayBoard): SoFar {
   const ids = game.ids.filter((_, card) => (played[card] ?? 0) > 0);
   const met = new Set(ids);
   const rows = resultOf(game, board).map((row) => row.filter((id) => met.has(id)));
-  return { ids, rows, left: leftOut(game, ids, rows) };
+  return { ids, rows, left: leftOut(game, board, ids, rows) };
 }
 
 /**
