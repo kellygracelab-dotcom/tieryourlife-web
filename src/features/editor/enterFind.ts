@@ -1,5 +1,5 @@
 import type { FoundPicture } from "../../api/pictures";
-import { plainName } from "./paste";
+import { plainName } from "./plainName";
 
 /**
  * How many ratings make a game the one people mean by a name, in a list that

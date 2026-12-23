@@ -13,7 +13,6 @@ import {
   PASTE_PACE_MS,
   looseIn,
   pick,
-  plainName,
   preferredFor,
   sourcesCount,
   waitsForIn,
@@ -21,6 +20,7 @@ import {
   type LookedUp,
   type PastedCard,
 } from "./paste";
+import { plainName } from "./plainName";
 
 const card = (
   id: string,
