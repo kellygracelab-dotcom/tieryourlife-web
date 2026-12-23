@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { freshChunk } from "../../lib/freshChunk";
 import { gameFinished, gameStarted } from "../../lib/usageEvents";
 import { TIP_CARDS } from "../../ui/tipMemory";
@@ -119,6 +119,8 @@ export interface PlayOptions {
   onApply: (rows: string[][], played: Played) => void;
   /** Where Play's notices go: the page's snackbar. */
   notify: (notice: SnackbarNotice) => void;
+  /** Takes one of them down again, where it is still the one on the screen. */
+  withdraw?: (notice: SnackbarNotice) => void;
   /** The end window's Share as image: the board's picture as it now stands. */
   share?: () => void;
   /** The end window's Show in Rankings: somebody else's list only. */
@@ -149,6 +151,10 @@ export interface Play {
   /** Continue later: keeps the game and closes, a sheet too. For the browser's back while playing. */
   quit: () => void;
 }
+
+/** A kept game with the answers it has, whatever ids its cards and tiers have here. */
+const answersOf = (kept: Game | null): string =>
+  JSON.stringify({ ...kept, ids: null, chosen: null, into: null });
 
 /** The same cards, in whatever order. */
 const sameIds = (a: readonly string[], b: readonly string[]): boolean => {
@@ -195,6 +201,7 @@ export function usePlay(
     standardTiers = null,
     onApply,
     notify,
+    withdraw,
     beforePlay,
     share,
     rankings,
@@ -280,10 +287,20 @@ export function usePlay(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [games, boardKey, board]);
 
+  // "Game saved · Discard" while it holds: until that game goes on, is put on
+  // the list or let go, or another begins. After that its Discard does nothing.
+  const savedNotice = useRef<SnackbarNotice | null>(null);
+  const endSavedNotice = useCallback(() => {
+    const notice = savedNotice.current;
+    if (notice === null) return;
+    savedNotice.current = null;
+    withdraw?.(notice);
+  }, [withdraw]);
   const forget = useCallback(() => {
+    endSavedNotice();
     games.discard(boardKey);
     setSaved({ key: boardKey, game: null, at: null });
-  }, [games, boardKey]);
+  }, [games, boardKey, endSavedNotice]);
   const keep = useCallback(
     (next: Game) => {
       // A game with nothing answered is not worth keeping, as on the app.
@@ -340,6 +357,7 @@ export function usePlay(
   };
 
   const show = (next: Game) => {
+    endSavedNotice();
     keep(next);
     setGame(next);
     setPaused(false);
@@ -438,10 +456,21 @@ export function usePlay(
         return;
       }
       const { overall } = shown.gameProgress(game);
-      notify({
+      const stopped = answersOf(games.load(boardKey));
+      const notice: SnackbarNotice = {
         text: fill(strings.play.gameSaved, { asked: overall.asked, total: overall.total }),
-        action: { text: strings.play.discard, onClick: forget },
-      });
+        action: {
+          text: strings.play.discard,
+          onClick: () => {
+            if (savedNotice.current !== notice) return;
+            savedNotice.current = null;
+            // Played on since in another tab or on the phone: that game is not the one this says.
+            if (answersOf(games.load(boardKey)) === stopped) forget();
+          },
+        },
+      };
+      savedNotice.current = notice;
+      notify(notice);
     }
     close();
   };
@@ -527,6 +556,7 @@ export function usePlay(
    * the others stay in their tier or in Cards left.
    */
   const put = (rules: Screens, stopped: Game) => {
+    endSavedNotice();
     if (rules.isOver(stopped)) {
       end(rules, stopped);
       return;

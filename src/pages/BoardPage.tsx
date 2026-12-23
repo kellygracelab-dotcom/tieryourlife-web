@@ -564,7 +564,7 @@ function OpenBoard({
     return () => clearTimeout(timer);
   }, [me, uid]);
   // Brief, and gone at the board's next action (Friends, 16.11).
-  const { notice, setNotice, done: forget, acted } = useBoardNotice();
+  const { notice, setNotice, done: forget, acted, withdraw } = useBoardNotice();
   // Where a publish stands: the header's button and the sheet's press the same one.
   const publication = usePublicationState(`${uid}:${me ?? ""}`);
   // Opened again, the board has chosen nothing about a list that says
@@ -873,6 +873,7 @@ function OpenBoard({
     title: board?.title || strings.boards.untitled,
     games,
     notify: setNotice,
+    withdraw,
     // One's own board only: a house list is never in the account.
     ...(house === null ? { beforePlay: () => freshen(sync, now()) } : {}),
     share: () => void shareBoard(),
