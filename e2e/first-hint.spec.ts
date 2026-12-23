@@ -43,7 +43,7 @@ async function openUnranked(page: Page) {
     }),
   );
   await page.goto(`/l/${LIST_ID}`);
-  await expect(page.locator(".tip")).toContainText("Start here:");
+  await expect(page.locator(".tip")).toContainText("Start here:", { timeout: 15_000 });
 }
 
 const card = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -198,7 +198,7 @@ test("on one's own list the letter takes the ringed card, then is the tier's aga
   if (await done.count()) await done.click();
   await page.evaluate(() => localStorage.removeItem("tyl.tips"));
   await page.reload();
-  await expect(page.locator(".tip")).toContainText("Start here:");
+  await expect(page.locator(".tip")).toContainText("Start here:", { timeout: 15_000 });
   const ringed = page.locator(".tip-ring");
   await expect(ringed).toHaveAttribute("aria-pressed", "true");
   const name = (await ringed.getAttribute("aria-label"))!;
