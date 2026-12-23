@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { boardOf, cardOf, type PlayTier } from "./board";
-import { type Chosen, chosenIds, EVERYTHING, keptTier, placedOf, playable } from "./chosen";
+import {
+  type Chosen,
+  chosenIds,
+  EVERYTHING,
+  keptTier,
+  MIN_CARDS,
+  MIN_CHOSEN,
+  placedOf,
+  playable,
+  sampleIds,
+} from "./chosen";
 
 const tier = (id: string, cardIds: string[]): PlayTier => ({
   id,
@@ -80,10 +90,19 @@ describe("the chosen cards", () => {
     expect(keptTier(board, EVERYTHING)).toBeNull();
   });
 
-  it("keeps the two-card minimum for a selection of any supported size", () => {
-    expect(playable(1)).toBe(false);
-    expect(playable(2)).toBe(true);
+  it("asks three cards of a selection too, as the app does", () => {
+    expect(MIN_CHOSEN).toBe(MIN_CARDS);
+    expect(playable(2)).toBe(false);
+    expect(playable(3)).toBe(true);
     expect(playable(64)).toBe(true);
     expect(playable(65)).toBe(true);
+  });
+
+  it("draws a sample in the order it was shuffled, not the board's", () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `c${i}`);
+    let seed = 7;
+    const drawn = sampleIds(ids, 16, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+    expect(new Set(drawn).size).toBe(16);
+    expect(drawn).not.toEqual(ids.filter((id) => drawn.includes(id)));
   });
 });

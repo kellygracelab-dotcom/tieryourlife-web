@@ -621,6 +621,7 @@ function OpenList({
         id: String(i),
         name: card.title,
         imageUrl: card.imageUrl,
+        focus: card.pictureFocus,
       })),
     [drawing],
   );

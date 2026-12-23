@@ -337,6 +337,58 @@ describe("Play on a page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("picks the cards on the board, keeps them for the next look, and leaves with nothing changed", async () => {
+    const cards = cardsOf(6);
+    const tiers = [tier("s", ["c0", "c1", "c2"]), tier("a", ["c3"])];
+    render(<Page store={memoryStore()} cards={cards} tiers={tiers} />);
+    const toThePicking = async () => {
+      await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Pick on the list" }));
+      return screen.getByRole("dialog", { name: "Pick cards to play" });
+    };
+    await userEvent.click(playButton());
+    await toThePicking();
+    // The board as it opens is no choice yet: nothing is picked.
+    expect(screen.getByText("0 selected")).toBeInTheDocument();
+    for (const name of ["Card 0", "Card 3", "Card 5"])
+      await userEvent.click(screen.getByRole("button", { name }));
+    await userEvent.click(screen.getByRole("button", { name: "Play 3 cards" }));
+    expect(screen.getByRole("dialog", { name: "Play" })).toBeInTheDocument();
+    expect(screen.getByText("3 chosen cards")).toBeInTheDocument();
+
+    // The same cards are picked the next time; ✕ changes nothing and gives the focus to Play.
+    await toThePicking();
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Card 1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(playButton()).toHaveFocus();
+    await userEvent.click(playButton());
+    expect(screen.getByText("3 chosen cards")).toBeInTheDocument();
+
+    // All of the board picked by hand opens with all of it picked.
+    await toThePicking();
+    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await userEvent.click(screen.getByRole("button", { name: "Play 6 cards" }));
+    expect(screen.getByText("All 6 cards")).toBeInTheDocument();
+    await toThePicking();
+    expect(screen.getByText("6 selected")).toBeInTheDocument();
+  });
+
+  it("goes on with a two-card game kept from before, though a new one needs three", async () => {
+    const store = memoryStore();
+    const two = { kind: "picked", tier: "s", ids: ["c0", "c1"], keepTier: true } as const;
+    const old = { ...newGame("swiss", ["c0", "c1"], two, 4, NOW), history: [] };
+    localGames(store, () => NOW).save("b1", old);
+    const onApply = vi.fn<PlayOptions["onApply"]>(() => undefined);
+    const tiers = [tier("s", ["c0", "c1", "c2"]), tier("a")];
+    render(<Page store={store} tiers={tiers} onApply={onApply} />);
+    await userEvent.click(playButton());
+    await userEvent.click(screen.getByRole("button", { name: "Resume" }));
+    await userEvent.keyboard("{ArrowLeft}");
+    await waitFor(() => expect(onApply).toHaveBeenCalled());
+  });
+
   it("resumes the same participants after a card was added to the board", async () => {
     const store = memoryStore();
     const old = { ...newGame("swiss", ["c0", "c1", "c2"], EVERYTHING, 4, NOW), history: [] };

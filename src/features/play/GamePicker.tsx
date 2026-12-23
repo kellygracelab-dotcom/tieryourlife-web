@@ -45,6 +45,8 @@ interface GamePickerProps {
   from: string | null;
   /** The part is Cards left, which has words of its own. */
   fromPool?: boolean;
+  /** A part with no name of its own, such as the cards picked on the list: "8 chosen cards". */
+  part?: boolean;
   /** How many cards the game would be over: the chosen ones, or the whole board. */
   count: number;
   /** How many of them already stand in a tier, which a game would move. */
@@ -85,6 +87,7 @@ interface GamePickerProps {
 export function GamePicker({
   from,
   fromPool = false,
+  part = false,
   count,
   placed = 0,
   keptIn = null,
@@ -107,7 +110,14 @@ export function GamePicker({
   const fits = playable(count);
   const cards =
     from === null
-      ? plural(fromPool ? strings.play.cardsFromPool : strings.play.allCards, count)
+      ? plural(
+          fromPool
+            ? strings.play.cardsFromPool
+            : part
+              ? strings.play.chosenCards
+              : strings.play.allCards,
+          count,
+        )
       : fill(plural(strings.play.cardsFrom, count), { title: from });
   // A saved game that can go on is the main action; Start then begins a new one.
   const resumable = saved !== null && saved.resume.kind === "ready";

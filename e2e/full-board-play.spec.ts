@@ -41,6 +41,11 @@ async function openBoard(page: Page, fixture = board) {
     .click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 }
+/** The same with four cards in S and one in A. */
+const five = {
+  ...board,
+  items: board.items.map((item, i) => ({ ...item, tierUid: i < 4 ? "S" : i === 4 ? "A" : "Pool" })),
+};
 const play = (page: Page) => page.getByRole("button", { name: "Play", exact: true });
 const persisted = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), key);
 
@@ -72,26 +77,23 @@ for (const mode of ["Smart", "Losers stay", "King of the hill", "Bracket"]) {
   });
 }
 
-/** Card 1 and Card 2 picked by hand in the row named `row`, played to the end, on the board. */
-async function playTwo(page: Page, row: string) {
-  await openBoard(page);
+/** Three cards picked by hand on the board, played to the end, on the board. */
+async function playPicked(page: Page, cards: number[], chip: string) {
+  await openBoard(page, five);
   await play(page).click();
   await page.getByRole("button", { name: /Choose cards/ }).click();
-  await page
-    .locator("li.play-row")
-    .filter({ hasText: row })
-    .getByRole("button", { name: "Pick cards" })
-    .click();
-  await page.getByRole("checkbox", { name: "Card 1", exact: true }).check();
-  await page.getByRole("checkbox", { name: "Card 2", exact: true }).check();
-  const next = page.getByRole("button", { name: "Continue" });
-  await next.click();
-  await next.click();
+  await page.getByRole("button", { name: "Pick on the list" }).click();
+  const picking = page.getByRole("dialog", { name: "Pick cards to play" });
+  for (const n of cards)
+    await picking.getByRole("button", { name: `Card ${n}`, exact: true }).click();
+  await picking.getByRole("button", { name: "Play 3 cards" }).click();
+  await expect(page.locator(".play-cards")).toContainText(chip);
+  await page.locator("label.play-tile").filter({ hasText: "Bracket" }).click();
   await page.getByRole("button", { name: /^Start/ }).click();
-  await page
-    .getByRole("button", { name: /^Pick / })
-    .first()
-    .click();
+  const picks = page.getByRole("button", { name: /^Pick / });
+  await picks.first().click();
+  await expect(page.getByRole("heading", { name: "Duel 2 of 2" })).toBeVisible();
+  await picks.first().click();
   // The game ends on the board, its result already there and said in a window over it (artboard 35).
   const ready = page.getByRole("dialog", { name: "Your ranking is ready" });
   await expect(ready).toBeVisible();
@@ -103,34 +105,35 @@ async function playTwo(page: Page, row: string) {
 const labels = (tiles: Locator) =>
   tiles.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
 
-test("applies a ranked game with its other ranked cards left in their places", async ({ page }) => {
-  await playTwo(page, "Placed");
+test("applies a game over cards of two tiers with the other cards left in their places", async ({
+  page,
+}) => {
+  await playPicked(page, [1, 2, 4], "3 chosen cards");
   await expect.poll(async () => (await persisted(page)).play).toBeNull();
   await page.reload();
   await expect(page.locator(".ranking .tile")).toHaveCount(91);
   const ranked = await labels(page.locator(".tier .tile"));
-  expect(ranked.filter((name) => name === "Card 1" || name === "Card 2")).toHaveLength(2);
-  expect(ranked.filter((name) => name === "Card 0" || name === "Card 3")).toHaveLength(2);
+  expect([...ranked].sort()).toEqual([0, 1, 2, 3, 4].map((n) => `Card ${n}`));
   // The pool was outside the game: it keeps every card it had.
   expect(await labels(page.locator(".pool__items .tile"))).toEqual(
-    board.items.slice(4).map((i) => i.title),
+    board.items.slice(5).map((i) => i.title),
   );
 });
 
 test("orders one tier only: its unplayed card behind, the other tier and the pool untouched", async ({
   page,
 }) => {
-  await playTwo(page, "Tier S");
+  await playPicked(page, [1, 2, 3], "3 cards from S");
   await expect.poll(async () => (await persisted(page)).play).toBeNull();
   await page.reload();
   await expect(page.locator(".ranking .tile")).toHaveCount(91);
   const [s, a] = [page.locator(".tier").nth(0), page.locator(".tier").nth(1)];
   const names = await labels(s.locator(".tile"));
-  expect(new Set(names.slice(0, 2))).toEqual(new Set(["Card 1", "Card 2"]));
-  expect(names[2]).toBe("Card 0");
-  expect(await labels(a.locator(".tile"))).toEqual(["Card 3"]);
+  expect(new Set(names.slice(0, 3))).toEqual(new Set(["Card 1", "Card 2", "Card 3"]));
+  expect(names[3]).toBe("Card 0");
+  expect(await labels(a.locator(".tile"))).toEqual(["Card 4"]);
   expect(await labels(page.locator(".pool__items .tile"))).toEqual(
-    board.items.slice(4).map((i) => i.title),
+    board.items.slice(5).map((i) => i.title),
   );
 });
 
@@ -294,7 +297,7 @@ for (const scope of ["whole board", "two tiers", "one occupied tier"]) {
     await page.getByRole("button", { name: "16", exact: true }).click();
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.locator(".play-cards")).toContainText(
-      scope === "whole board" ? "All 16 cards" : "16 cards from " + areaTitle[scope],
+      scope === "whole board" ? "16 chosen cards" : "16 cards from " + areaTitle[scope],
     );
     await page.locator("label.play-tile").filter({ hasText: "Bracket" }).click();
     await page.getByRole("button", { name: /^Start/ }).click();

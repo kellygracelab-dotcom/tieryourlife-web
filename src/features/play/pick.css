@@ -1,0 +1,392 @@
+/*
+ * Picking the cards of a game on the board itself (Designer's brief of 22.12,
+ * picture 6). A layer in place of the page: its bar, the tiers that scroll
+ * between, Cards left and the foot always in reach. Over everything of the
+ * page and under the site's header (60), which a computer keeps.
+ */
+.pick {
+  --pick-side: 16px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  animation: pick-in 150ms linear;
+}
+
+@keyframes pick-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 600px) {
+  .pick {
+    --pick-side: max(var(--space-8), calc((100% - var(--width-page)) / 2));
+  }
+}
+
+/* A phone on its side has no height to give the header. */
+@media (min-width: 600px) and (min-height: 560px) {
+  .pick {
+    top: var(--top-h, var(--header-height));
+    z-index: 58;
+  }
+
+  /* The header slid away with the page's scroll: the layer has its place too. */
+  html:has(.top--away:not(:focus-within)) .pick {
+    top: 0;
+  }
+}
+
+/* ---- The bar ---- */
+
+.pick__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: calc(4px + env(safe-area-inset-top)) 8px 4px 4px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+[dir="rtl"] .pick__bar {
+  padding-inline: 4px 8px;
+}
+
+.pick__leave {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pick__leave .ms {
+  font-size: 24px;
+}
+
+.pick__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 400 20px/25px var(--font);
+  overflow-wrap: anywhere;
+}
+
+/* The focus lands on it as the board opens, for its name to be read; it is no control. */
+.pick__title:focus {
+  outline: none;
+}
+
+.btn.pick__all {
+  flex: none;
+  max-width: 45%;
+  min-height: 40px;
+  padding: 8px 12px;
+  background: transparent;
+  color: inherit;
+}
+
+.pick__leave:hover,
+.btn.pick__all:hover {
+  background: color-mix(in srgb, var(--on-primary-container) 10%, transparent);
+}
+
+.pick__bar :focus-visible {
+  outline: 2px solid var(--on-primary-container);
+  outline-offset: -2px;
+}
+
+.pick__hint {
+  flex: none;
+  margin: 0;
+  padding: 12px var(--pick-side) 8px;
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+}
+
+.pick__count {
+  flex: none;
+  margin: 0;
+  font: 400 14px/20px var(--font);
+  color: var(--ink-dim);
+}
+
+/* The app's filled button: the primary under the colour made for it. */
+.btn.pick__play {
+  min-height: 48px;
+  justify-content: center;
+  background: var(--link);
+  color: var(--play-on-primary);
+}
+
+.btn.pick__play:hover:not(:disabled) {
+  background: var(--link-hover);
+  color: var(--play-on-primary);
+}
+
+.btn.pick__play:disabled {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+  opacity: 1;
+}
+
+@media (min-width: 840px) {
+  .pick__bar {
+    gap: 14px;
+    min-height: 60px;
+    padding: 8px var(--pick-side);
+  }
+
+  [dir="rtl"] .pick__bar {
+    padding-inline: var(--pick-side);
+  }
+
+  .pick__leave {
+    width: 40px;
+    height: 40px;
+    /* Its glyph stands on the board's edge. */
+    margin-inline-start: -8px;
+  }
+
+  .pick__title {
+    margin-inline-start: -8px;
+    font: 500 16px/22px var(--font);
+  }
+
+  .pick__title:has(+ .pick__hint) {
+    flex: none;
+  }
+
+  .pick__bar .pick__hint {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    font: 400 13px/18px var(--font);
+    color: inherit;
+  }
+
+  .pick__bar .pick__count {
+    color: inherit;
+  }
+
+  .btn.pick__all {
+    max-width: none;
+    padding: 8px 16px;
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+
+  .btn.pick__play {
+    flex: none;
+    min-height: 40px;
+  }
+}
+
+/* ---- The tiers ---- */
+
+.pick__scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--pick-side) 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 840px) {
+  .pick__scroll {
+    padding-top: 16px;
+  }
+}
+
+.pick .tile,
+.pick__letter {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.pick__letter {
+  position: relative;
+  border: none;
+  cursor: pointer;
+}
+
+.pick__letter:hover {
+  background: color-mix(in srgb, var(--band-words) 10%, var(--band));
+}
+
+/* All of the tier is picked: a ring round its letter, off the band by the page's own colour. */
+.pick__letter[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--link);
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--paper);
+  pointer-events: none;
+}
+
+.pick .pick__letter {
+  border-start-start-radius: 14px;
+  border-end-start-radius: 14px;
+}
+
+.pick__letter:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -9px;
+}
+
+.pick__card {
+  position: relative;
+  flex: none;
+}
+
+.pick__tile {
+  padding: 0;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  /* Of two thousand cards only those near the screen are laid out and drawn. */
+  content-visibility: auto;
+  contain-intrinsic-size: var(--tile-w) var(--tile-h);
+}
+
+.pick__tile:hover {
+  filter: brightness(1.08);
+}
+
+.pick__tile[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--link);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.pick__tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pick__tick {
+  position: absolute;
+  inset-block-start: -5px;
+  inset-inline-end: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--link);
+  color: var(--play-on-primary);
+  pointer-events: none;
+}
+
+.pick__tick .ms {
+  font-size: 14px;
+}
+
+/* ---- Cards left ---- */
+
+.pick__pool {
+  margin-top: 12px;
+  padding: 4px 0 8px;
+}
+
+.pick__pool:first-child {
+  margin-top: 0;
+}
+
+.pick__pool-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-inline: 12px 0;
+}
+
+.pick__pool-title {
+  margin: 0;
+  font: 500 14px/20px var(--font);
+}
+
+.btn.pick__pool-all {
+  min-height: 40px;
+  padding: 8px 12px;
+  background: transparent;
+  color: var(--link);
+}
+
+.btn.pick__pool-all:hover {
+  background: var(--hover);
+}
+
+/* A place of their own under the tiers. */
+.pick__pool--below {
+  flex: none;
+  margin: 0;
+  padding: 4px 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.pick__pool--below .pick__pool-head {
+  padding-inline: var(--pick-side) calc(var(--pick-side) - 12px);
+}
+
+/* A mouse has no swipe: rows, two in sight and a little of the next. */
+.pick__pool--below .pool__items {
+  max-height: min(calc(2.3 * var(--tile-h) + 24px), 34vh);
+  padding: 8px var(--pick-side) 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* One line that is swiped sideways, as the app has it. */
+@media (max-width: 599px) {
+  .pick__pool--below .pool__items {
+    flex-wrap: nowrap;
+    max-height: none;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+}
+
+/* ---- The foot, where the bar has no room for it ---- */
+
+.pick__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  padding: 10px var(--pick-side) calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.pick__foot .pick__play {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick {
+    animation: none;
+  }
+}

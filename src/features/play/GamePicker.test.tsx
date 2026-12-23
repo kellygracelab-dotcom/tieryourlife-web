@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { boardOf } from "./board";
-import { EVERYTHING } from "./chosen";
+import { EVERYTHING, MIN_CHOSEN } from "./chosen";
 import { currentPair, newGame, pick, skip, type Game } from "./game";
 import { GamePicker, type SavedOnBoard } from "./GamePicker";
 
@@ -157,16 +157,16 @@ describe("the game picker", () => {
   });
 
   it("says a game needs more cards, and Start cannot start", () => {
-    show({ count: 1, placed: 1 });
-    // Two chosen cards are a game (MIN_CHOSEN): the words say so (QA 22.12, Д3).
-    expect(screen.getByText("Play needs at least 2 cards.")).toBeInTheDocument();
+    show({ count: 2, placed: 2 });
+    // The words take the rule's own number (MIN_CHOSEN; QA 22.12, Д3).
+    expect(screen.getByText(`Play needs at least ${MIN_CHOSEN} cards.`)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     expect(screen.queryByText("Progress is saved after your first pick.")).not.toBeInTheDocument();
     expect(screen.queryByText(/rearrange/)).not.toBeInTheDocument();
   });
 
-  it("starts a game over two chosen cards, with no word of needing more", () => {
-    show({ count: 2 });
+  it("starts a game over three chosen cards, with no word of needing more", () => {
+    show({ count: MIN_CHOSEN });
     expect(screen.queryByText(/Play needs at least/)).not.toBeInTheDocument();
     expect(start()).toBeEnabled();
   });
@@ -187,6 +187,13 @@ describe("the game picker", () => {
     expect(screen.getByRole("button", { name: "Place into S–D", pressed: true })).toBeVisible();
     expect(screen.getByText("Play will rearrange 500 cards into S–D.")).toBeInTheDocument();
     expect(tile(/Smart/)).toHaveTextContent(/Fills every tier/);
+  });
+
+  it("names a part with no name of its own by its number", () => {
+    show({ count: 8, from: null, part: true });
+    expect(screen.getByRole("button", { name: /Choose cards/ })).toHaveTextContent(
+      "8 chosen cards",
+    );
   });
 
   it("names Cards left in words of its own on the chip", () => {

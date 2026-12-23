@@ -1691,7 +1691,7 @@ export const en = {
     resetBody: "Every tier will be emptied.",
     resetConfirm: "Put them back",
     play: "Play",
-    // {n}: 3 for a whole list, 2 for cards chosen in the Play window (QA 22.12, Д3).
+    // {n} is the rule's own number (chosen.ts), for a whole list and for chosen cards alike.
     needsCards: "Play needs at least {n} cards.",
     savedGame: "A game is saved.",
     couldNotOpen: "Play could not open. Check the connection and try again.",
@@ -1700,7 +1700,21 @@ export const en = {
       one: "{n} card from Cards left",
       other: "{n} cards from Cards left",
     },
+    // A part of the board with no name of its own: picked on the list, or a sample.
+    chosenCards: { one: "{n} chosen card", other: "{n} chosen cards" },
     chooseCards: "Choose cards",
+    // Picking the cards on the board itself (Designer's brief of 22.12, picture 6).
+    pickOnList: "Pick on the list",
+    pickTitle: "Pick cards to play",
+    pickHint: "Tap cards, or a tier’s letter for all of it.",
+    // The same for a mouse, which has Shift too.
+    pickHintMouse: "Click cards, or a tier’s letter for all of it · Shift-click for a run",
+    pickAtLeast: { one: "Pick at least {n} card.", other: "Pick at least {n} cards." },
+    selectAll: "Select all",
+    selectAllN: "Select all {n}",
+    clearSelection: "Clear selection",
+    nSelected: { one: "{n} selected", other: "{n} selected" },
+    playCards: { one: "Play {n} card", other: "Play {n} cards" },
     game: "Game",
     smart: "Smart",
     swiss: "Losers stay",
@@ -1733,7 +1747,6 @@ export const en = {
     rankedArea: "Placed",
     everything: { one: "Everything · {n} card", other: "Everything · {n} cards" },
     tierNamed: "Tier {tier}",
-    pickCards: "Pick cards",
     picked: { one: "{n} picked", other: "{n} picked" },
     continue: "Continue",
     back: "Back",
