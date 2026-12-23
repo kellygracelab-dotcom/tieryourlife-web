@@ -151,6 +151,11 @@ interface VisitingArrangement {
   rows: Rows;
   pool: readonly number[];
   move: (rows: Rows, pool: readonly number[]) => void;
+  /**
+   * The rows were kept from an earlier visit and not changed since: the pool
+   * says so, with the way back to the list as it opens without them.
+   */
+  startOver?: (() => void) | undefined;
 }
 
 interface RankingBoardProps {
@@ -1303,6 +1308,24 @@ export function RankingBoard({
     ],
   );
   const keyboardTiers = Math.min(list.tiers.length, 9);
+  // Back to a board left unsaved: said until its first change, in the hint's place.
+  const startOver = arrangement?.startOver;
+  const pickedUp = startOver !== undefined && (
+    <div className="pool__picked-up">
+      <p className="pool__picked-up-text">{strings.rank.pickedUp}</p>
+      <Button
+        onClick={() => {
+          flushSync(startOver);
+          // The button went with the line: the focus goes to Undo, which brings both back.
+          barBox.current
+            ?.querySelector<HTMLElement>(".ranking__actions button")
+            ?.focus({ preventScroll: true });
+        }}
+      >
+        {strings.new.startOver}
+      </Button>
+    </div>
+  );
   // On a phone the pool is one scrolling row with dots under it; picking a card leaves it where it is.
   const { tray, page, pages, readPage } = useTray(
     !wide && rows > 1 ? Math.ceil(shown.length / 2) : shown.length,
@@ -1691,6 +1714,7 @@ export function RankingBoard({
             {/* On a phone a tray with every card placed says so, never "Cards left · 0" (mobile BRIEF 25.11). */}
             {returningToEmpty ? null : allPlaced && !wide && panel === null ? (
               <div className="pool__done">
+                {pickedUp}
                 {noneToPlace ? (
                   <p className="pool__done-title">{strings.rank.noCards}</p>
                 ) : (
@@ -1776,6 +1800,7 @@ export function RankingBoard({
                     )}
                     {wide && canDock && <DockToggle dock={dock} onChoose={choose} />}
                   </div>
+                  {pickedUp}
                   {wide && toolsPanel}
                   {emptyPool &&
                     (single && list.items.length > 0 ? (
@@ -1803,7 +1828,7 @@ export function RankingBoard({
                       }}
                     />
                   )}
-                  {single && panel !== null && selected !== null ? (
+                  {pickedUp && !single ? null : single && panel !== null && selected !== null ? (
                     // The hints stand where they stood: switching does not move the head's buttons.
                     <>
                       <p className="pool__hint pool__hint--keys">

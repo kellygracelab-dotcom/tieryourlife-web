@@ -658,6 +658,7 @@ const ja: Translation = {
     allPlacedNoteEdit: "カードをドラッグして並べ直すか、このまま保存しましょう。",
     allPlacedNoteLive: "気が変わったらカードをドラッグ。すべてその場で保存されます。",
     allPlacedHint: "気が変わったらカードをドラッグ",
+    pickedUp: "前回の続きから再開しました",
     noCards: "カードはまだありません",
     placeIn: "{name} を {tier} に置く",
     cardIn: "「{name}」を{tier}に",

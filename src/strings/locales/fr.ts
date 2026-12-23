@@ -699,6 +699,7 @@ const fr: Translation = {
     allPlacedNoteLive:
       "Vous changez d’avis ? Glissez une carte. Tout est enregistré au fur et à mesure.",
     allPlacedHint: "Faites glisser une carte si vous changez d’avis",
+    pickedUp: "Vous reprenez là où vous en étiez",
     noCards: "Aucune carte pour l’instant",
     placeIn: "Placer {name} dans {tier}",
     cardIn: "« {name} » dans {tier}",

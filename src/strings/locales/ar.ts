@@ -743,6 +743,7 @@ const ar: Translation = {
     allPlacedNoteEdit: "غيّر رأيك بسحب بطاقة، أو احفظ ما لديك.",
     allPlacedNoteLive: "غيّرت رأيك؟ اسحب بطاقة. كل شيء يُحفظ أثناء العمل.",
     allPlacedHint: "اسحب بطاقة إن غيّرت رأيك",
+    pickedUp: "نتابع من حيث توقفت",
     noCards: "لا بطاقات بعد",
     placeIn: "وضع {name} في {tier}",
     cardIn: "«{name}» في {tier}",

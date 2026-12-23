@@ -1,3 +1,5 @@
+import { giveWay } from "./unsavedKeys";
+
 /**
  * A place to keep a few strings by key: the browser's storage, or a map for
  * what must not outlive the page. Everything the site remembers on a device
@@ -7,6 +9,8 @@ export interface KeyValueStore {
   read(key: string): string | null;
   /** False when the value could not be kept; a store that cannot fail returns nothing. */
   write(key: string, value: string): boolean | void;
+  /** The same write, said nowhere when it is refused: for what a page can do without. */
+  tryWrite?(key: string, value: string): boolean;
   remove(key: string): void;
   keys?(): string[];
   /** True when the value is held for this visit only: the browser refused to keep it. */
@@ -63,7 +67,17 @@ export function resetStorageTroubleForTests(): void {
 function browserStore(storage: () => Storage): KeyValueStore {
   const held = new Map<string, string>();
   refusedWrites.add(held);
-  return {
+  const put = (key: string, value: string): boolean => {
+    try {
+      storage().setItem(key, value);
+      held.delete(key);
+      return true;
+    } catch {
+      held.set(key, value);
+      return false;
+    }
+  };
+  const store: KeyValueStore = {
     read(key) {
       const kept = held.get(key);
       if (kept !== undefined) return kept;
@@ -74,16 +88,12 @@ function browserStore(storage: () => Storage): KeyValueStore {
       }
     },
     write(key, value) {
-      try {
-        storage().setItem(key, value);
-        held.delete(key);
-        return true;
-      } catch {
-        held.set(key, value);
-        noteRefusal();
-        return false;
-      }
+      // What was never saved gives way to what is.
+      const kept = put(key, value) || giveWay(store, key, () => put(key, value));
+      if (!kept) noteRefusal();
+      return kept;
     },
+    tryWrite: put,
     remove(key) {
       held.delete(key);
       try {
@@ -103,6 +113,7 @@ function browserStore(storage: () => Storage): KeyValueStore {
     },
     heldOnly: (key) => held.has(key),
   };
+  return store;
 }
 
 /** Kept on this device until the person clears it. */
