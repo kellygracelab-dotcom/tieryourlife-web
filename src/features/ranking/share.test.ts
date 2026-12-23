@@ -9,7 +9,7 @@ import { downloadShare } from "./share";
 describe("downloadShare", () => {
   it("hands the board to the drawing code, fetched only when asked for", async () => {
     const list = { id: "abc", title: "Films" } as PublishedList;
-    await downloadShare(list, [[0], [1]], "tieryourlife.web.app/r/abcdefgh");
-    expect(drawn).toHaveBeenCalledWith(list, [[0], [1]], "tieryourlife.web.app/r/abcdefgh");
+    await downloadShare(list, [[0], [1]], "tieryourlife.com/r/abcdefgh", true);
+    expect(drawn).toHaveBeenCalledWith(list, [[0], [1]], "tieryourlife.com/r/abcdefgh", true);
   });
 });

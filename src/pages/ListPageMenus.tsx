@@ -17,6 +17,7 @@ import { useReporting } from "../features/community/useReporting";
 import { report as sendReport, unpublish as unpublishList } from "../lib/api";
 import { isEditorial } from "../lib/editorial";
 import { fill, formatCount, strings } from "../strings";
+import { ShareRanking, type OwnRanking } from "../features/ranking/ShareRanking";
 import { Button } from "../ui/Button";
 import { AboutPicture } from "../features/tierboard/AboutPicture";
 import { CardNamesItem } from "../features/boards/ViewButton";
@@ -57,34 +58,66 @@ function useListLink(list: PublishedList) {
       () => undefined,
     );
   };
-  return { copy, refused, canShare, share };
+  return { link, copy, refused, canShare, share };
 }
 
 /**
  * Share beside Play and Save (25.11.2026): the device's own share sheet where
  * there is one, the link on the clipboard where there is not. On a computer it
  * is the only link button in the head: the Copy link chip beside it did the
- * same (Designer, 25.11).
+ * same (Designer, 25.11). With one's own ranking on the board it opens a
+ * window instead, the ranking's picture first and the link under it (UX
+ * review of 23.12, item 2): the link opens the list without that ranking.
  */
-function ShareButton({ list, notify }: { list: PublishedList; notify: Notify }) {
-  const { copy, refused, canShare, share } = useListLink(list);
+function ShareButton({
+  list,
+  notify,
+  ranking = null,
+}: {
+  list: PublishedList;
+  notify: Notify;
+  /** One's own arrangement, while it is what the board shows. */
+  ranking?: OwnRanking | null;
+}) {
+  const { link, copy, refused, canShare, share } = useListLink(list);
+  // As it stood at the press: the window's picture does not change under it.
+  const [sharing, setSharing] = useState<{ ranking: OwnRanking; button: HTMLElement } | null>(null);
+  const copyLink = () => {
+    copy().then(
+      () => notify({ text: strings.list.linkCopied }),
+      () => notify(refused()),
+    );
+  };
   return (
-    <button
-      type="button"
-      className="btn btn--outlined list-head__share"
-      aria-label={strings.list.share}
-      title={strings.list.share}
-      onClick={() => {
-        if (canShare) share();
-        else
-          copy().then(
-            () => notify({ text: strings.list.linkCopied }),
-            () => notify(refused()),
-          );
-      }}
-    >
-      <Icon name="share" />
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn btn--outlined list-head__share"
+        aria-label={strings.list.share}
+        title={strings.list.share}
+        {...(ranking !== null && { "aria-haspopup": "dialog", "aria-expanded": sharing !== null })}
+        onClick={(event) => {
+          if (ranking !== null) {
+            // Safari focuses no button it presses, and the window hands the focus back to it.
+            event.currentTarget.focus();
+            setSharing({ ranking, button: event.currentTarget });
+          } else if (canShare) share();
+          else copyLink();
+        }}
+      >
+        <Icon name="share" />
+      </button>
+      {sharing !== null && (
+        <ShareRanking
+          ranking={sharing.ranking}
+          address={link}
+          anchor={sharing.button}
+          onCopyLink={copyLink}
+          onSaid={(text) => notify({ text })}
+          onClose={() => setSharing(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -430,6 +463,7 @@ export function VisitorTools({
   showMine = null,
   startFromScratch = null,
   backToAuthors = null,
+  ranking = null,
 }: {
   list: PublishedList;
   report: Report;
@@ -440,11 +474,13 @@ export function VisitorTools({
   showMine?: ShowMineEntry | null;
   startFromScratch?: (() => void) | null;
   backToAuthors?: BackToAuthors | null;
+  /** One's own arrangement, while it is what the board shows: Share hands it on. */
+  ranking?: OwnRanking | null;
 }) {
   return (
     <>
       <SaveListButton saving={saving} />
-      <ShareButton list={list} notify={notify} />
+      <ShareButton list={list} notify={notify} ranking={ranking} />
       <VisitorMenu
         list={list}
         report={report}

@@ -174,13 +174,13 @@ function AddressChip({
  * The picture, beside the board on a wide screen and under it on a phone.
  * The link is the chip in the header.
  */
-function Handout({ ranking, share }: { ranking: Ranking; share: Share }) {
+function Handout({ ranking, share, mine }: { ranking: Ranking; share: Share; mine: boolean }) {
   const [image, setImage] = useState<"idle" | "busy" | "failed">("idle");
   const address = `${siteHost()}/r/${ranking.code}`;
 
   const onDownload = () => {
     setImage("busy");
-    share(listOf(ranking), ranking.rows, address).then(
+    share(listOf(ranking), ranking.rows, address, mine).then(
       () => setImage("idle"),
       () => setImage("failed"),
     );
@@ -352,7 +352,7 @@ function Body({
             )}
           </div>
           <div className="ranking__side">
-            <Handout ranking={ranking} share={share} />
+            <Handout ranking={ranking} share={share} mine={mine} />
             <div className="list-page__views" role="group" aria-label={strings.list.views}>
               {pending ? (
                 <Skeleton width="6rem" height="32px" />
