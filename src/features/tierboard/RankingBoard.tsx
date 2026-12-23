@@ -60,6 +60,7 @@ import {
 } from "./model";
 import { useTileDrag, type HitTest } from "./useTileDrag";
 import { useTierMove, type TierEditing } from "./useTierMove";
+import { useTipPick } from "./useTipPick";
 import { BoardFrameContext } from "./boardFrame";
 import { DockToggle } from "./DockToggle";
 import { ONE_BY_ONE_KEY, OneByOne, OneByOneToggle } from "./OneByOne";
@@ -219,8 +220,8 @@ const NO_ROW: readonly number[] = [];
 interface TileProps {
   card: PublishedItem | undefined;
   /**
-   * The first card while nothing is placed: the newcomer's first tip points
-   * at it (ui/Tips), naming the tiers' number keys.
+   * The first card while nothing is placed or picked: the newcomer's first
+   * tip points at it (ui/Tips), naming the tiers' number keys.
    */
   tip?: string;
   /** The list's tiers, for the card's menu. */
@@ -314,7 +315,8 @@ const Tile = memo(function Tile({
   const classes = [
     "tile",
     !pictured && "tile--name",
-    selected && "tile--selected",
+    // Picked by the tip alone, it wears the tip's ring and no second one.
+    selected && tip === undefined && "tile--selected",
     lifted && "tile--lifted",
   ]
     .filter(Boolean)
@@ -747,13 +749,18 @@ export function RankingBoard({
   const selected = state.selected;
   const selectedTitle = selected === null ? null : (list.items[selected]?.title ?? null);
   const section = useRef<HTMLElement>(null);
+  // What a tier's press and its number key place: the card picked, or with
+  // none the one the newcomer's first tip rings. The tip's card is nobody's
+  // pick for the rest: arrows do not move it, a pasted picture is not for it.
+  const tipPick = useTipPick(section);
+  const toPlace =
+    selected ?? (tipPick !== null && !locked && tierOf(state, tipPick) === null ? tipPick : null);
   const poolBox = useRef<HTMLDivElement>(null);
   const boardEnd = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
   // On a phone the cards fill each row's width (Designer, 28.11); a strip scrolls instead.
   useRowFill(boardBox, !strip);
   const tierEditing = edit?.owner?.tiers;
-  const tierMove = useTierMove(boardBox, poolBox, tierEditing);
 
   // The pool's place on a wide screen, and what the page lends the board: a
   // slot in its header for the bar while the pool is docked under the board.
@@ -1023,15 +1030,28 @@ export function RankingBoard({
   const flight = useRef<{ item: number; from: DOMRect } | null>(null);
   const placeSelected = useCallback(
     (tier: number) => {
-      if (selected === null) return;
+      if (toPlace === null) return;
       const from = section.current
-        ?.querySelector(`.pool [data-item="${selected}"]`)
+        ?.querySelector(`.pool [data-item="${toPlace}"]`)
         ?.getBoundingClientRect();
-      if (from !== undefined) flight.current = { item: selected, from };
-      dispatch({ type: "place", item: selected, tier });
+      if (from !== undefined) flight.current = { item: toPlace, from };
+      // The tip's card is picked as it is placed, so the pool's next comes up after it.
+      if (selected === null) dispatch({ type: "select", item: toPlace });
+      dispatch({ type: "place", item: toPlace, tier });
     },
-    [dispatch, selected],
+    [dispatch, selected, toPlace],
   );
+  // A band's press opens its tier, a card picked or not (audit C1); while the
+  // newcomer's tip asks for that very press, it places the tip's card.
+  const tipPicked = selected === null && toPlace !== null;
+  const bands = useMemo(
+    () =>
+      tierEditing === undefined || !tipPicked
+        ? tierEditing
+        : { ...tierEditing, open: placeSelected },
+    [tierEditing, tipPicked, placeSelected],
+  );
+  const tierMove = useTierMove(boardBox, poolBox, bands);
   useLayoutEffect(() => {
     const planned = flight.current;
     if (planned === null) return;
@@ -1260,7 +1280,9 @@ export function RankingBoard({
     if (placed > placedBefore.current) tipSeen("place");
     placedBefore.current = placed;
   }, [placed]);
-  const placeTip = placed === 0 && !locked ? `1–${Math.min(list.tiers.length, 9)}` : null;
+  // A card picked by hand ends it too: the ring would name another one.
+  const placeTip =
+    placed === 0 && !locked && selected === null ? `1–${Math.min(list.tiers.length, 9)}` : null;
   const poolTiles = useMemo(
     () =>
       carried(shown, lifted, poolDropAt, poolLanding).map((item, index) => (
@@ -1272,7 +1294,7 @@ export function RankingBoard({
           item={item}
           board={boardSize}
           coarse={coarse}
-          selected={selected === item}
+          selected={toPlace === item}
           lifted={lifted === item}
           locked={locked}
           dispatch={dispatch}
@@ -1292,7 +1314,7 @@ export function RankingBoard({
       list.items,
       list.tiers,
       boardSize,
-      selected,
+      toPlace,
       lifted,
       locked,
       dispatch,
@@ -1551,11 +1573,11 @@ export function RankingBoard({
               tiers={list.tiers}
               items={list.items}
               row={state.rows[index] ?? NO_ROW}
-              selected={selected}
+              selected={toPlace}
               tier={index}
               board={boardSize}
               coarse={coarse}
-              selectedTitle={selectedTitle}
+              selectedTitle={toPlace === null ? null : (list.items[toPlace]?.title ?? null)}
               dispatch={dispatch}
               dropAt={
                 dropTarget?.kind === "tier" && dropTarget.tier === index ? dropTarget.index : null
@@ -2038,7 +2060,9 @@ const TierRow = memo(function TierRow({
         {held === undefined && onEditTier !== undefined && (
           <button
             type="button"
-            className="tier__edit tier__edit--visitor"
+            // While the newcomer's tip has its card picked a press places it, and this
+            // stays under it for the keyboard, with the focus it may have.
+            className={armed ? "tier__edit" : "tier__edit tier__edit--visitor"}
             aria-label={fill(strings.boards.editTierOf, { name: meta.label })}
             onClick={() => onEditTier(tier)}
           />
