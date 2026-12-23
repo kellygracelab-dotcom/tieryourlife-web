@@ -882,7 +882,10 @@ body:has(> .tip) .pool__hint {
     margin: 0;
     padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
     border-radius: 16px 16px 0 0;
-    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.16);
+    /* Its own colour 2 px past the window's foot: at a screen's fractional scale the board showed there as a hairline. */
+    box-shadow:
+      0 2px 0 var(--surface),
+      0 -6px 20px rgba(0, 0, 0, 0.16);
     transition: opacity 120ms ease-out;
   }
 

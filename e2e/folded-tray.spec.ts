@@ -476,6 +476,9 @@ test.describe("on a phone", () => {
       await whole("picked up");
       const above = (await page.locator(".pool__picked-up").boundingBox())!;
       expect(above.y + above.height).toBeLessThanOrEqual((await line(page).boundingBox())!.y);
+      // Taller by that line, the tray is clear of the last row at the page's end all the same.
+      const last = (await page.locator(".board > .tier").last().boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual((await tray(page).boundingBox())!.y);
       await page.locator(".pool__picked-up button").click();
       await expect(page.locator(".pool__picked-up")).toHaveCount(0);
       await expect(page.locator(".tray-line__undo")).toBeFocused();
