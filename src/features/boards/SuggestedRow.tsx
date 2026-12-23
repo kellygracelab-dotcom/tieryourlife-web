@@ -48,12 +48,14 @@ export function SuggestedRow({ title, titled, cards, onPress, onNone, hold }: Su
   useEffect(() => {
     if (shown.length === 0) none.current();
   }, [shown.length]);
+  const dot = title.indexOf("·") + 1;
   return (
     // Newcomers' tips wait: the row says what to do (ui/Tips).
     <li className="suggested" data-tip-hold="">
       {titled && (
         <p className="suggested__title" aria-hidden="true">
-          {title}
+          <span className="suggested__what">{title.slice(0, dot)}</span>
+          {title.slice(dot)}
         </p>
       )}
       <ul className="suggested__cards" aria-label={title}>

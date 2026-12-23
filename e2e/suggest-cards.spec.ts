@@ -69,7 +69,7 @@ test("Films offers twelve popular cards in the pool, read as the site's own and 
   await expect(row(page)).toHaveAccessibleName(
     hasTouch ? "Popular films · tap to add" : "Popular films · click to add",
   );
-  await expect(page.getByText(/^Popular films · /)).toBeVisible();
+  await expect(page.getByText(/^Popular films\s· /)).toBeVisible();
   const names = await row(page)
     .getByRole("button")
     .evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")));
