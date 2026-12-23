@@ -10,10 +10,8 @@
   gap: 8px;
 }
 
-/* Narrow, or with long words beside it, Start goes under the text and takes the whole line. */
 .placed-offer {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 10px 16px;
   padding: 12px 14px 12px 16px;
@@ -28,7 +26,7 @@
 
 .placed-offer__text {
   display: flex;
-  flex: 1 1 200px;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -48,14 +46,15 @@
 }
 
 .btn.placed-offer__start {
-  flex: 0 0 auto;
+  flex: none;
   justify-content: center;
   min-height: 44px;
 }
 
-@media (max-width: 599px) {
-  .btn.placed-offer__start {
-    flex: 1 0 auto;
-    max-width: 100%;
+/* On a narrow phone the text would be left a word a line: Start goes under it, in both rows alike. */
+@media (max-width: 379px) {
+  .placed-offer {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

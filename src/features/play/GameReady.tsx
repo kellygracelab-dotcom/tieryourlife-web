@@ -80,20 +80,18 @@ export function GameReady({
     action();
   };
   const summary =
-    ready.kind === "edges"
-      ? edgesSummary(ready)
-      : // Quick sort before its first duel, or with none to ask: cards sorted, from no duels.
-        ready.kind === "quick" && ready.duels === 0
-        ? plural(strings.play.readySorted, ready.cards)
-        : ready.of === null
-          ? fill(strings.play.readySummary, {
-              cards: plural(strings.card.items, ready.cards),
-              duels: plural(strings.play.duels, ready.duels),
-            })
-          : fill(plural(strings.play.readySummaryPartial, ready.cards), {
-              asked: ready.duels,
-              total: ready.of,
-            });
+    // Quick sort before its first duel, or with none to ask: cards sorted, from no duels.
+    ready.kind === "quick" && ready.duels === 0
+      ? plural(strings.play.readySorted, ready.cards)
+      : ready.of === null
+        ? fill(strings.play.readySummary, {
+            cards: plural(strings.card.items, ready.cards),
+            duels: plural(strings.play.duels, ready.duels),
+          })
+        : fill(plural(strings.play.readySummaryPartial, ready.cards), {
+            asked: ready.duels,
+            total: ready.of,
+          });
   const winner = ready.winner === null ? null : cardOf(board, ready.winner);
   const unsure = ready.dashed.size > 0;
   const rough = unsure && ready.of === null && ROUGH.includes(ready.kind);
@@ -111,7 +109,9 @@ export function GameReady({
         <h2 id={titleId} className="dialog__title">
           {strings.play.readyTitle}
         </h2>
-        <p className="game-ready__summary">{summary}</p>
+        <p className="game-ready__summary">
+          {ready.kind === "edges" ? edgesSummary(ready) : summary}
+        </p>
         {winner !== null && (
           <p className="game-ready__winner">
             {winner.imageUrl !== null && (

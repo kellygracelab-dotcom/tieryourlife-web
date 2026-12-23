@@ -1,0 +1,375 @@
+import { expect, test, type Page } from "@playwright/test";
+import { list, LIST_ID, mockBackend } from "./fixtures";
+import { signIn } from "./signedIn";
+
+/*
+ * The two games over a board already placed (Designer's brief of 22.12):
+ * Place the new cards and Check the tier edges.
+ */
+const uid = "qa-placed";
+const key = "tyl:board:" + uid;
+const title = "Placed fixture";
+
+// Its names say its tiers; B is empty. The strength of a card in a duel is its place in ORDER.
+const ROWS: Record<string, string[]> = {
+  S: ["Alien", "Brazil"],
+  A: ["Cabaret", "Dune", "Eraserhead"],
+  B: [],
+  C: ["Fargo", "Gravity"],
+  Pool: ["Heat", "Ikiru"],
+};
+
+const boardOf = (rows = ROWS) => ({
+  uid,
+  title,
+  tiers: Object.keys(rows).map((label, position) => ({
+    ...{ uid: label, label: label === "Pool" ? "Unranked" : label, position, caption: null },
+    ...{ colorLight: "#b03a32", colorDark: "#f1948c", isPool: label === "Pool" },
+  })),
+  items: Object.entries(rows).flatMap(([tierUid, names]) =>
+    names.map((name, position) => ({
+      ...{ uid: name, title: name, imageUrl: null, tierUid, position, deletedAt: null },
+    })),
+  ),
+});
+
+async function toTheBoard(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/b");
+  await page
+    .getByRole("link", { name: new RegExp(title) })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+}
+
+async function openBoard(page: Page, fixture = boardOf()) {
+  await mockBackend(page);
+  await page.route("**/lists/sections", (r) => r.fulfill({ json: { sections: [] } }));
+  await page.route("**/lists/stats", (r) => r.fulfill({ status: 204 }));
+  await page.addInitScript(
+    ({ name, stored }) => {
+      if (!localStorage.getItem(name)) localStorage.setItem(name, JSON.stringify(stored));
+    },
+    { name: key, stored: fixture },
+  );
+  await toTheBoard(page);
+}
+
+const stored = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), key);
+/** The board as it is kept: each tier's cards in order. */
+const kept = async (page: Page) => {
+  const { items } = (await stored(page)) as {
+    items: { title: string; tierUid: string; position: number }[];
+  };
+  const found: Record<string, string[]> = Object.fromEntries(
+    Object.keys(ROWS).map((tier) => [tier, []]),
+  );
+  for (const one of [...items].sort((a, b) => a.position - b.position))
+    found[one.tierUid]!.push(one.title);
+  return found;
+};
+
+const button = (page: Page) => page.locator(".play-button");
+const window = (page: Page) => page.getByRole("dialog", { name: "Play", exact: true });
+const place = (page: Page) => window(page).getByRole("button", { name: /^Place the .*new card/ });
+const edges = (page: Page) =>
+  window(page).getByRole("button", { name: /^Check the tier edges, Start · / });
+const heading = (page: Page) => page.locator(".duel__title");
+const line = (page: Page) => page.locator(".duel__line");
+const ready = (page: Page) => page.getByRole("dialog", { name: "Your ranking is ready" });
+const paused = (page: Page) => page.getByRole("dialog", { name: "Paused" });
+
+/** One duel answered, the card earlier in `order` winning. */
+async function answer(page: Page, order: string) {
+  const strength = order.split(" ");
+  const picks = page.locator(".duel-card");
+  await expect(picks).toHaveCount(2);
+  const names = (
+    await picks.evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")!))
+  ).map((name) => strength.indexOf(name.replace("Pick ", "")));
+  // Each is answered by its key: the names say no more than which is which.
+  const asked = async () => (await heading(page).allTextContents()).join();
+  const before = `${await asked()} ${names.join()}`;
+  await page.keyboard.press(names[0]! < names[1]! ? "ArrowLeft" : "ArrowRight");
+  await expect
+    .poll(async () => {
+      const now = await page
+        .locator(".duel-card")
+        .evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")!));
+      return `${await asked()} ${now.map((name) => strength.indexOf(name.replace("Pick ", ""))).join()}`;
+    })
+    .not.toBe(before);
+}
+
+async function toTheEnd(page: Page, order: string): Promise<number> {
+  let n = 0;
+  for (; (await heading(page).count()) > 0; n++) await answer(page, order);
+  await expect(ready(page)).toBeVisible();
+  return n;
+}
+
+test("the new cards find their places among the others, and one Undo takes them back", async ({
+  page,
+}) => {
+  await openBoard(page);
+  await button(page).click();
+  await expect(window(page)).toContainText("7 cards are placed. 2 new ones wait in Cards left.");
+  await expect(window(page)).toContainText("Up to 4 duels · each finds its place");
+  await expect(window(page)).toContainText("Up to 6 duels · a card moves only if it keeps losing");
+  await expect(window(page).getByRole("button", { name: "Start over: Smart" })).toBeVisible();
+  // The offer is the window's first and main action, reached by the keys.
+  await expect(place(page)).toHaveClass(/play-main/);
+  await place(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Place the 2 new cards" })).toBeVisible();
+  await expect(heading(page)).toHaveText("Duel 1 of 4");
+  await expect(line(page)).toHaveText("Place the 2 new cards");
+  // Heat is the best but for Alien; Ikiru the worst.
+  const duels = await toTheEnd(
+    page,
+    "Alien Heat Brazil Cabaret Dune Eraserhead Fargo Gravity Ikiru",
+  );
+  await expect(ready(page)).toContainText(`2 cards placed from ${duels} duels`);
+  await ready(page).getByRole("button", { name: "See my list" }).click();
+  expect(await kept(page)).toEqual({
+    S: ["Alien", "Heat", "Brazil"],
+    A: ["Cabaret", "Dune", "Eraserhead"],
+    B: [],
+    C: ["Fargo", "Gravity", "Ikiru"],
+    Pool: [],
+  });
+  expect((await stored(page)).play).toBeNull();
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(() => kept(page)).toEqual(ROWS);
+});
+
+test("a card put on the list part way, then undone and skipped, stays where it stands; the skipped wait on", async ({
+  page,
+}) => {
+  await openBoard(page);
+  await button(page).click();
+  await place(page).click();
+  const order = "Alien Heat Brazil Cabaret Dune Eraserhead Fargo Gravity Ikiru";
+  await answer(page, order);
+  await answer(page, order);
+  await page.keyboard.press("Escape");
+  await expect(paused(page)).toContainText("your tiers so far");
+  await paused(page).getByRole("button", { name: "Put on my list" }).click();
+  await expect(ready(page)).toContainText("1 card placed from 2 of 4 duels");
+  await ready(page).getByRole("button", { name: "See my list" }).click();
+  const withHeat = { ...ROWS, S: ["Alien", "Heat", "Brazil"], Pool: ["Ikiru"] };
+  expect(await kept(page)).toEqual(withHeat);
+
+  // Over a reload, and on from the same duel.
+  await page.reload();
+  await button(page).click();
+  await expect(window(page).locator(".play-saved__line")).toHaveText(
+    "Place the 2 new cards · 2 of 4",
+  );
+  await expect(place(page)).toHaveCount(0);
+  await window(page).getByRole("button", { name: "Continue" }).click();
+  await expect(heading(page)).toHaveText("Duel 3 of 4");
+  await page.keyboard.press("u");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: "Pick Ikiru" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(ready(page)).toBeVisible();
+  await ready(page).getByRole("button", { name: "See my list" }).click();
+  expect(await kept(page)).toEqual(withHeat);
+});
+
+test("the edges: a card that lost to all it met goes right under them, no card goes up", async ({
+  page,
+}) => {
+  await openBoard(page, boardOf({ ...ROWS, Pool: [] }));
+  await button(page).click();
+  await expect(window(page)).toContainText("7 cards are placed.");
+  await expect(place(page)).toHaveCount(0);
+  await expect(edges(page)).toHaveClass(/play-main/);
+  await edges(page).click();
+  await expect(line(page)).toHaveText("Check the tier edges");
+  await toTheEnd(page, "Alien Cabaret Dune Brazil Eraserhead Fargo Gravity");
+  await expect(ready(page)).toContainText("1 card moved one tier down");
+  await ready(page).getByRole("button", { name: "See my list" }).click();
+  const before = { ...ROWS, Pool: [] };
+  expect(await kept(page)).toEqual({
+    ...before,
+    S: ["Alien"],
+    A: ["Cabaret", "Dune", "Brazil", "Eraserhead"],
+  });
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(() => kept(page)).toEqual(before);
+
+  // Again, and every card holds: the board stays, with nothing to undo.
+  await button(page).click();
+  await edges(page).click();
+  await toTheEnd(page, "Alien Brazil Cabaret Dune Eraserhead Fargo Gravity");
+  await expect(ready(page)).toContainText("Every card held its tier");
+  await ready(page).getByRole("button", { name: "See my list" }).click();
+  expect(await kept(page)).toEqual(before);
+});
+
+for (const kind of ["place", "edges"] as const) {
+  test(`${kind}: begun on the phone, it goes on here, and the account gets the same form back`, async ({
+    page,
+  }) => {
+    const game = {
+      place: {
+        ...{ kind, count: 5, seed: 7, refine: false },
+        ids: ["Heat", "Ikiru", "Brazil", "Eraserhead", "Gravity"],
+        ...{ history: [[0, 3, 0]], round: 0, startedAt: Date.now() - 60_000 },
+        ...{ tiers: 3, into: ["S", "A", "C"] },
+      },
+      edges: {
+        ...{ kind, count: 7, seed: 7, refine: false },
+        ids: ["Alien", "Brazil", "Cabaret", "Dune", "Eraserhead", "Fargo", "Gravity"],
+        ...{ history: [[1, 2, 2]], round: 0, startedAt: Date.now() - 60_000 },
+        ...{ tiers: 3, groups: [2, 3, 2], into: ["S", "A", "C"] },
+      },
+    }[kind];
+    const board = boardOf();
+    const account = await signIn(page, {
+      boards: new Map([
+        [
+          uid,
+          {
+            ...{ uid, revision: 3, title, deleted: false },
+            body: {
+              ...board,
+              items: board.items.map((item) => ({ ...item, pictureId: null, source: "USER" })),
+              ...{ displayMode: "WRAP", category: null, coverImageUrl: null, coverImageUrls: [] },
+              ...{ authorName: null, publishedId: null, deletedAt: null, play: game },
+            },
+          },
+        ],
+      ]),
+    });
+    await page.route("**/lists/stats", (r) => r.fulfill({ status: 204 }));
+    await toTheBoard(page);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await window(page).getByRole("button", { name: "Continue" }).click();
+    await expect(heading(page)).toHaveText(kind === "place" ? "Duel 2 of 4" : "Duel 2 of 6");
+    await page.keyboard.press("ArrowLeft");
+    const sent = () => account.boards.get(uid)?.body.play as typeof game | null;
+    await expect.poll(() => sent()?.history.length, { timeout: 15_000 }).toBe(2);
+    // Key for key: every device takes its fingerprint of the same text.
+    const { history } = sent()!;
+    expect(JSON.stringify(sent())).toBe(JSON.stringify({ ...game, history }));
+    await toTheEnd(page, "Alien Brazil Cabaret Dune Eraserhead Fargo Gravity Heat Ikiru");
+    await expect.poll(sent, { timeout: 15_000 }).toBeNull();
+  });
+}
+
+/** Somebody else's list with two of its cards in no tier. */
+async function openList(page: Page) {
+  await mockBackend(page);
+  const items = Object.entries(ROWS).flatMap(([tier, names]) =>
+    names.map((name) => ({
+      ...{ title: name, imageUrl: null },
+      tierIndex: tier === "S" ? 0 : tier === "A" || tier === "C" ? 1 : null,
+    })),
+  );
+  await page.route(`**/lists/${LIST_ID}`, (route) =>
+    route.fulfill({ json: { ...list, items, itemCount: items.length } }),
+  );
+  await page.route(`**/lists/${LIST_ID}/rankings*`, (route) =>
+    route.fulfill({ json: { rankings: [], total: 0 } }),
+  );
+  await page.route("**/lists/follow/*", (route) => route.fulfill({ json: { following: false } }));
+  await page.route("**/lists/stats", (route) => route.fulfill({ status: 204 }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/l/${LIST_ID}`);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+}
+
+const row = (page: Page, at: number) =>
+  page
+    .locator(`.board > .tier >> nth=${at} >> .tile`)
+    .evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")));
+
+test("on somebody else's list they fill one's own version", async ({ page }) => {
+  const order = "Heat Alien Brazil Cabaret Dune Eraserhead Fargo Gravity Ikiru";
+  await openList(page);
+  await expect(window(page)).toContainText("Only your version changes.");
+  await place(page).click();
+  await answer(page, order);
+  await page.keyboard.press("Escape");
+  await paused(page).getByRole("button", { name: "Continue later" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(window(page).locator(".play-saved__line")).toHaveText(
+    "Place the 2 new cards · 1 of 2",
+  );
+  await window(page).getByRole("button", { name: "Continue" }).click();
+  await toTheEnd(page, order);
+  await expect(ready(page)).toContainText("2 cards placed from 2 duels");
+  await ready(page).getByRole("button", { name: "See my list" }).click();
+  expect(await row(page, 0)).toEqual(["Alien", "Heat", "Brazil"]);
+  expect((await row(page, 1)).at(-1)).toBe("Ikiru");
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(() => row(page, 0)).toEqual(["Alien", "Brazil"]);
+});
+
+test("one begun over somebody else's list on the phone goes on here", async ({ page }) => {
+  // As the account's Continue keeps it here: whole, as the phone sent it.
+  const other = {
+    ...{ kind: "edges", count: 4, seed: 7, refine: false, ids: ["0", "1", "2", "3"] },
+    ...{ history: [[1, 2, 2]], round: 0, startedAt: Date.now() - 60_000, tiers: 2 },
+    ...{ groups: [2, 2], into: ["0", "1"] },
+  };
+  await page.addInitScript(({ name, text }) => localStorage.setItem(name, text), {
+    name: `play:list:${LIST_ID}`,
+    text: JSON.stringify({
+      ...{ version: 1, savedAt: Date.now() - 60_000, other },
+      snapshot: `${list.updatedAt}:9`,
+    }),
+  });
+  await openList(page);
+  await expect(window(page).locator(".play-saved__line")).toHaveText(
+    "Check the tier edges · 1 of 3",
+  );
+  await window(page).getByRole("button", { name: "Continue" }).click();
+  await toTheEnd(page, "Alien Cabaret Dune Brazil");
+  await expect(ready(page)).toContainText("1 card moved one tier down");
+  await ready(page).getByRole("button", { name: "See my list" }).click();
+  expect(await row(page, 0)).toEqual(["Alien"]);
+  expect((await row(page, 1)).slice(0, 4)).toEqual(["Cabaret", "Dune", "Brazil", "Eraserhead"]);
+});
+
+for (const { locale, width, height } of [
+  { locale: "en-US", width: 320, height: 568 },
+  { locale: "ru-RU", width: 360, height: 740 },
+  { locale: "ar", width: 360, height: 740 },
+  { locale: "de-DE", width: 390, height: 664 },
+  { locale: "fr-FR", width: 844, height: 390 },
+]) {
+  test.describe(`${locale}, ${width} by ${height}`, () => {
+    test.use({ locale, viewport: { width, height } });
+
+    test("both offers and their buttons fit, the first in sight as the window opens", async ({
+      page,
+    }) => {
+      await openBoard(page);
+      await button(page).click();
+      const offers = page.locator(".placed-offer");
+      await expect(offers).toHaveCount(2);
+      const main = page.locator(".placed-offer__start").first();
+      await expect(main).toBeInViewport({ ratio: 1 });
+      for (const one of await page.locator(".placed-offer, .placed-offer *").all()) {
+        const spill = await one.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const sheet = el.closest(".play-sheet")!.getBoundingClientRect();
+          return {
+            out: box.left < sheet.left - 0.5 || box.right > sheet.right + 0.5,
+            cut: el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline",
+          };
+        });
+        expect(spill).toEqual({ out: false, cut: false });
+      }
+      const heights = await page
+        .locator(".placed-offer__start")
+        .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height));
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    });
+  });
+}
