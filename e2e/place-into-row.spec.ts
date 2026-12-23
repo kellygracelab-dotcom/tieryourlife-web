@@ -143,7 +143,7 @@ test("S to B with the rest left: sent with the game, played into them, and one U
 
   // The window that opens again shows the game's own letters, and Start over keeps them.
   await page.getByRole("button", { name: "Quit" }).click();
-  // Of the cards that have played, those that miss B: the same number here and on the saved game.
+  // What Cards left would hold: the same number here and on the saved game.
   const notes = await page
     .getByRole("dialog", { name: "Paused" })
     .locator(".tier-preview__note")
@@ -166,6 +166,35 @@ test("S to B with the rest left: sent with the game, played into them, and one U
 
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
   await expect.poll(() => rows(page, 5)).toEqual(before);
+});
+
+test("Paused, the saved game and the end say the number Cards left then has", async ({ page }) => {
+  await signIn(page, { boards: boards() });
+  await openBoard(page);
+  await play(page).click();
+  await letter(page, "B").click();
+  await start(page).click();
+  // Part way, with cards not met yet: on the app they were missed in the count (QA, 23.12).
+  for (let i = 0; i < 2; i++) await answer(page);
+  const number = (words: string) => Number(/(\d+) cards? stays? in Cards left/.exec(words)?.[1]);
+  const notes = (name: string) =>
+    page.getByRole("dialog", { name }).locator(".tier-preview__note").allTextContents();
+  await page.getByRole("button", { name: "Quit" }).click();
+  const paused = number((await notes("Paused")).join(" "));
+  await page.getByRole("button", { name: "Continue later" }).click();
+  await play(page).click();
+  await expect(sheet(page).locator(".play-saved__counts")).toHaveText(
+    new RegExp(`· Cards left ${paused}$`),
+  );
+  await page.getByRole("button", { name: "Put on my list now" }).click();
+  await expect(page.getByRole("dialog", { name: "Your ranking is ready" })).toBeVisible();
+  expect(number((await notes("Your ranking is ready")).join(" "))).toBe(paused);
+  await page.getByRole("button", { name: "See my list" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const pool = (await rows(page, 5))[5]!;
+  expect(pool).toHaveLength(paused);
+  // Of eight cards two duels met four at most, and one of those not met stands in a tier.
+  expect(paused).toBeGreaterThanOrEqual(3);
 });
 
 test("six cards picked on the list go into S to B: the letters and the switch wait for them", async ({

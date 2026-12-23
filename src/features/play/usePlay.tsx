@@ -632,7 +632,7 @@ export function usePlay(
         duels: played.duels,
         of: null,
         rows: result,
-        left: rules.leftOut(finished, finished.ids, result),
+        left: rules.leftOut(finished, boardFor(finished), finished.ids, result),
         dashed: rules.dashedIds(finished),
         winner: rules.winnerOf(finished),
       },
