@@ -2911,6 +2911,89 @@ describe("BoardPage: Play", () => {
     expect(await screen.findByRole("heading", { name: "Last duel" })).toBeInTheDocument();
   });
 
+  // QA's С1 (23.12): Undo brought the tiers back as they were, and the pool
+  // with the cards that had stayed in it first, those returned after them.
+  describe("Undo of a game and the order of Cards left", () => {
+    /** Two placed, the rest waiting in an order of the person's own. */
+    const waitingOf = (count: number) =>
+      Array.from({ length: count }, (_, i) => `Film ${String((i * 7) % count).padStart(2, "0")}`);
+    const waitingBoard = (waiting: readonly string[]) => {
+      const next = uids();
+      const board = addToPool(
+        newBoard("order", "Order", 100, next),
+        ["Moon", ...[...waiting].sort(), "Nope"].map((title) => ({ title, imageUrl: null })),
+        100,
+        next,
+      );
+      const uid = (title: string) => board.items.find((item) => item.title === title)!.uid;
+      return arrangeItems(board, [[uid("Moon")], [uid("Nope")]], 100, waiting.map(uid));
+    };
+    const setUp = (waiting: readonly string[]) => {
+      localStorage.clear();
+      const repository = boardsRepository(memoryStore());
+      repository.save(waitingBoard(waiting));
+      open(repository, "/b/order");
+      return () => {
+        const board = repository.get("order")!;
+        return [...rankedTiers(board), poolTier(board)!].map((tier) =>
+          itemsIn(board, tier.uid).map((item) => item.title),
+        );
+      };
+    };
+    const onScreen = () =>
+      [...document.querySelectorAll<HTMLElement>(".pool__items [data-item]")].map(
+        (card) => card.textContent,
+      );
+    const undo = async () => userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    it.each([
+      ["Quick sort", 60],
+      ["Smart", 8],
+      ["Losers stay", 8],
+      ["Bracket", 8],
+    ])(
+      "stays as it was after %s is put on the list part way, and the game's result still turns over",
+      async (game, count) => {
+        const waiting = waitingOf(count);
+        const rows = setUp(waiting);
+        const before = rows();
+        expect(before.at(-1)).toEqual(waiting);
+        const seen = onScreen();
+        await userEvent.click(screen.getByRole("button", { name: /^Play/ }));
+        await userEvent.click(screen.getByRole("radio", { name: new RegExp(game) }));
+        await userEvent.click(screen.getByRole("button", { name: /^Start/ }));
+        for (const pick of ["{ArrowLeft}", "{ArrowRight}", "{ArrowLeft}"]) {
+          const title = () =>
+            document.querySelector(".duel__title, .duel--sort [aria-live]")?.textContent;
+          const was = title();
+          await userEvent.keyboard(game === "Quick sort" ? "2" : pick);
+          await waitFor(() => expect(title()).not.toBe(was));
+        }
+        await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+        await userEvent.click(screen.getByRole("button", { name: "Put on my list" }));
+        await userEvent.click(screen.getByRole("button", { name: "See my list" }));
+        const after = rows();
+        expect(after).not.toEqual(before);
+
+        await undo();
+        expect(rows()).toEqual(before);
+        expect(onScreen()).toEqual(seen);
+        await undo();
+        expect(rows()).toEqual(after);
+        // A move made since goes first, and the pool is the game's again, then the one before it.
+        await userEvent.click(
+          document.querySelector<HTMLElement>(".pool__items button[data-item]")!,
+        );
+        await userEvent.keyboard("5");
+        expect(rows()).not.toEqual(after);
+        await undo();
+        expect(rows()).toEqual(after);
+        await undo();
+        expect(rows()).toEqual(before);
+      },
+    );
+  });
+
   describe("Place into S–D on a board of one tier", () => {
     const oneTier = () => {
       const next = uids();

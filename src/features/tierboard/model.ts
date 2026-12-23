@@ -23,7 +23,8 @@ export interface BoardState {
    * Where in the history a game's result stands as one step that Undo turns
    * over rather than spends: the entry there is the other side of it, the
    * board before the game or the game's arrangement, and Undo on it swaps the
-   * two, so pressing it again and again goes before and after the game.
+   * two, the pool's order with them, so pressing it again and again goes
+   * before and after the game.
    * Moves made since are undone first, one by one.
    */
   readonly toggleAt?: number;
@@ -85,6 +86,10 @@ const poolsOf = (state: BoardState): (readonly number[] | null)[] => {
   return [...Array.from({ length: state.history.length - pools.length }, () => null), ...pools];
 };
 
+/** The pool's order now; one that keeps none has the list's. */
+const orderOf = (state: BoardState): readonly number[] =>
+  state.poolOrder ?? Array.from({ length: state.itemCount }, (_, i) => i);
+
 const remember = (state: BoardState, rows: Rows, poolOrder?: readonly number[]): BoardState => {
   const kept = state.history.slice(-(MAX_HISTORY - 1));
   const dropped = state.history.length - kept.length;
@@ -92,9 +97,7 @@ const remember = (state: BoardState, rows: Rows, poolOrder?: readonly number[]):
   // A game's step pushed out of the history by a long evening is an ordinary past now.
   const at = toggleAt === undefined ? -1 : toggleAt - dropped;
   const reordered = poolOrder !== undefined && poolOrder !== state.poolOrder;
-  // A pool that kept no order had the list's: Undo brings that back.
-  const was = state.poolOrder ?? Array.from({ length: state.itemCount }, (_, i) => i);
-  const pools = [...poolsOf(state).slice(dropped), reordered ? was : null];
+  const pools = [...poolsOf(state).slice(dropped), reordered ? orderOf(state) : null];
   return {
     ...rest,
     ...(at >= 0 ? { toggleAt: at } : {}),
@@ -212,8 +215,9 @@ export function reduce(state: BoardState, action: BoardAction): BoardState {
       const pools = poolsOf(state);
       const order = pools[pools.length - 1] ?? null;
       const { poolHistory: _pools, ...rest } = state;
-      // A game's step turned over stays a step, with no order of its own.
-      const back = turning ? [...pools.slice(0, -1), null] : pools.slice(0, -1);
+      // A game's step turned over stays a step, the order now being its other side.
+      const other = order === null ? null : orderOf(state);
+      const back = turning ? [...pools.slice(0, -1), other] : pools.slice(0, -1);
       const restored: BoardState = {
         ...rest,
         ...(order === null ? {} : { poolOrder: order }),

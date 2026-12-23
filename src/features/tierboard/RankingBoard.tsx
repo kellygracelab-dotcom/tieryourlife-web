@@ -160,6 +160,12 @@ interface VisitingArrangement {
   startOver?: (() => void) | undefined;
 }
 
+/** The board to go back to: its rows, and its pool in order where the page knows it. */
+interface BoardBefore {
+  rows: Rows;
+  pool?: readonly number[];
+}
+
 interface RankingBoardProps {
   arrangement?: VisitingArrangement;
   list: PublishedList;
@@ -184,7 +190,7 @@ interface RankingBoardProps {
    * What the board held before the page put other rows in it (a first move
    * on Theirs, Play's result): the bar's Undo and Ctrl+Z go back to it.
    */
-  undoTo?: Rows | null;
+  undoTo?: BoardBefore | null;
   /**
    * `undoTo` is the board before a game: the game's result is one step that
    * Undo turns over, before the game and after it, as often as it is pressed.
@@ -528,7 +534,7 @@ function useBoard(
   store: KeyValueStore,
   initialRows: readonly (readonly number[])[] | null = null,
   seeded = false,
-  undoTo: Rows | null = null,
+  undoTo: BoardBefore | null = null,
   initialPool?: readonly number[],
   undoToggles = false,
   visiting?: VisitingArrangement,
@@ -543,9 +549,8 @@ function useBoard(
     (l) => {
       const start = init(l.tiers.length, l.items.length, kept() ?? initialRows, poolOrder());
       if (undoTo === null) return start;
-      return undoToggles
-        ? { ...start, history: [undoTo], toggleAt: 0 }
-        : { ...start, history: [undoTo] };
+      const before = { history: [undoTo.rows], poolHistory: [undoTo.pool ?? null] };
+      return { ...start, ...before, ...(undoToggles && { toggleAt: 0 }) };
     },
   );
   // The list changed shape under the board — the owner added or took away a
