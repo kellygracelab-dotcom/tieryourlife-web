@@ -21,3 +21,4 @@ export {
 } from "./game";
 export { GamePicker } from "./GamePicker";
 export { Paused } from "./Paused";
+export { PickOnList } from "./PickOnList";

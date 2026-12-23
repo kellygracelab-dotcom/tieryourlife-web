@@ -11,6 +11,7 @@ import {
   chosenIds,
   placedOf,
   EVERYTHING,
+  isPart,
   keepingTier,
   keptTier,
   lostTier,
@@ -25,6 +26,7 @@ import { pressed, runOf, sameRun, smartTiers, type TierRun } from "./placeInto";
 import type { PlayButtonProps } from "./PlayButton";
 import { GameReady, type Ready, type ReadyRankings } from "./GameReady";
 import { OnEnd } from "./OnEnd";
+import { choiceOf, startOf } from "./picking";
 import { SheetArrival } from "./sheet";
 import { lastGame, localGames, rememberGame, type SavedGames } from "./savedGames";
 
@@ -149,7 +151,7 @@ export interface Play {
   button: PlayButtonProps;
   /** The picker, the choice of cards and the duel layer: render it once, anywhere in the page. */
   view: ReactNode;
-  /** Play is on screen: the picker, the choice of cards, the duel layer or the end window. */
+  /** Play is on screen: the picker, the choice of cards, the board to pick them on, the duel layer or the end window. */
   playing: boolean;
   open: () => void;
   /** Straight into the saved game, as Continue in the picker; nothing without one. */
@@ -172,7 +174,7 @@ interface Start extends Pick<Game, "into" | "leaveRest"> {
   brings: boolean;
 }
 
-type Screen = "none" | "picker" | "cards" | "layer" | "ready";
+type Screen = "none" | "picker" | "cards" | "pick" | "layer" | "ready";
 
 /**
  * Play mode for one board, everything a page needs in one call.
@@ -257,12 +259,14 @@ export function usePlay(
       const to = typeof next === "function" ? next(current.screen) : next;
       return to === current.screen ? current : { screen: to, from: current.screen };
     });
-  const arriving = at.from === "none" || at.from === "layer";
+  const arriving = at.from === "none" || at.from === "layer" || at.from === "pick";
   // The game on the layer; the saved one is what the store holds for this board.
   const [game, setGame] = useState<Game | null>(null);
   const [chosen, setChosen] = useState<Chosen>(EVERYTHING);
-  // Chosen in Choose cards since the last game: then the saved game's own cards give way.
+  // Chosen in Choose cards or on the list since the last game: then the saved game's own cards give way.
   const [byHand, setByHand] = useState(false);
+  // What picking on the list starts from.
+  const [picks, setPicks] = useState<ReadonlySet<string>>(new Set());
   // "Paused" over the duel.
   const [paused, setPaused] = useState(false);
   // What the last game put on the board, and over which tiers, for the end window while it is open.
@@ -598,6 +602,8 @@ export function usePlay(
     savedGame !== null &&
     !savedLost &&
     kind === savedGame.spec.kind &&
+    // One kept over two cards goes on, but a new game asks for more: Start is over the board then.
+    playable(savedGame.ids.length) &&
     savedGame.ids.every((id) => board.cards.has(id))
       ? savedGame
       : null;
@@ -676,9 +682,24 @@ export function usePlay(
           ...(leaveRest ? { leaveRest } : {}),
           brings: offered ? sorting && !keeps : standardTiers?.here === true,
         };
+  // Ordered inside their own tier, one of several, the cards stay where they are: nothing to
+  // warn of, as on the app. A board of one tier is all of it put in another order.
+  const oneTier = board.tiers.length === 1 || standardTiers?.offered === true;
+  const placed = keeps && !oneTier ? 0 : placedOf(board, ids);
   // Every card of a board's one tier is the whole board.
   const over = mine !== null && !(offered && ids.length === board.order.length) ? source : current;
   const area = areaName(board, over).kind;
+  /** Cards chosen for a new game, in Choose cards or on the list: back to the window with them. */
+  const choose = (next: Chosen) => {
+    // The saved game's tiers, as the window showed them, stay for the cards chosen now.
+    if (mine?.into !== undefined && asked === null) {
+      setRun(into);
+      setLeaving(leaveRest);
+    }
+    setChosen(next);
+    setByHand(true);
+    setScreen("picker");
+  };
   // Until the screens are here, nothing: the button keeps the focus.
   const view =
     shown === null ? null : (
@@ -687,8 +708,9 @@ export function usePlay(
           <shown.GamePicker
             from={area === "board" || area === "pool" ? null : areaTitle(board, over, title)}
             fromPool={area === "pool"}
+            part={isPart(board, over)}
             count={ids.length}
-            placed={placedOf(board, ids)}
+            placed={placed}
             into={
               keeps || !everyTier
                 ? ground.tiers.slice(into.from, into.to + 1).map((tier) => tier.label)
@@ -728,8 +750,11 @@ export function usePlay(
                     resume: shown.reconcile(savedGame, boardFor(savedGame)),
                     board: boardFor(savedGame),
                     savedAt: saved.at,
-                    // A tier of its area is gone: the same cards cannot start again, only be let go, as on the app.
-                    canStartAgain: !savedLost,
+                    // A tier of its area is gone, or too few of its cards are left for a new
+                    // game: the same cards cannot start again, only be let go, as on the app.
+                    canStartAgain:
+                      !savedLost &&
+                      playable(chosenIds(boardFor(savedGame), savedGame.chosen).length),
                   }
             }
             startsOver={restart !== null}
@@ -757,19 +782,22 @@ export function usePlay(
           <shown.ChooseCards
             board={board}
             chosen={over}
-            onDone={(next) => {
-              // The saved game's tiers, as the window showed them, stay for the cards chosen now.
-              if (mine?.into !== undefined && asked === null) {
-                setRun(into);
-                setLeaving(leaveRest);
-              }
-              setChosen(next);
-              setByHand(true);
-              setScreen("picker");
+            onDone={choose}
+            onPick={(from) => {
+              setPicks(startOf(board, from, byHand));
+              setScreen("pick");
             }}
             // Reached from the picker, the arrow goes back to it; Cancel closes the sheet, as on the app.
             onBack={() => setScreen("picker")}
             onCancel={close}
+          />
+        )}
+        {screen === "pick" && (
+          <shown.PickOnList
+            board={board}
+            initial={picks}
+            onPlay={(cards) => choose(choiceOf(board, cards))}
+            onLeave={close}
           />
         )}
         {screen === "ready" && ready !== null && (

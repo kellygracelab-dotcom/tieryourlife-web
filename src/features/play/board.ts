@@ -1,3 +1,5 @@
+import type { CoverFocus } from "../../lib/coverFocus";
+
 /**
  * What Play needs of a board, whoever's it is: the cards by id and the ranked
  * tiers with the cards in them. One's own board (/b/) and somebody else's list
@@ -9,6 +11,8 @@ export interface PlayCard {
   id: string;
   name: string;
   imageUrl: string | null;
+  /** How its picture sits in the board's tile, where somebody placed it. */
+  focus?: CoverFocus | null;
 }
 
 /** A ranked tier and its cards, left to right. The pool is not one: it is every card no tier holds. */

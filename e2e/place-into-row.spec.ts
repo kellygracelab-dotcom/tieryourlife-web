@@ -168,6 +168,46 @@ test("S to B with the rest left: sent with the game, played into them, and one U
   await expect.poll(() => rows(page, 5)).toEqual(before);
 });
 
+test("six cards picked on the list go into S to B: the letters and the switch wait for them", async ({
+  page,
+}) => {
+  const account = await signIn(page, { boards: boards() });
+  await openBoard(page);
+  const before = await rows(page, 5);
+  await play(page).click();
+  await letter(page, "B").click();
+  await expect(rest(page)).toBeChecked();
+
+  await page.getByRole("button", { name: /Choose cards/ }).click();
+  await page.getByRole("button", { name: "Pick on the list" }).click();
+  const picking = page.getByRole("dialog", { name: "Pick cards to play" });
+  for (const name of CARDS.slice(0, 6))
+    await picking.getByRole("button", { name, exact: true }).click();
+  await picking.locator(".pick__play").click();
+
+  await expect(page.locator(".play-cards")).toHaveText(/^6 chosen cards/);
+  expect(await chosen(page)).toEqual(["S", "A", "B"]);
+  await expect(rest(page)).toBeChecked();
+  await expect(sheet(page)).toContainText("Play will rearrange 6 cards into S, A and B.");
+  await start(page).click();
+  await answer(page);
+  await expect.poll(() => keptPlay(account)?.history, { timeout: 15_000 }).toHaveLength(1);
+  expect(keptPlay(account)).toMatchObject({
+    count: 6,
+    tiers: 4,
+    into: ["t-0", "t-1", "t-2"],
+    leaveRest: true,
+  });
+  await toTheEnd(page);
+  const after = await rows(page, 5);
+  // The two not picked wait where they were, with those that did not make B.
+  expect(after.slice(3, 5)).toEqual([[], []]);
+  expect(after[5]).toEqual(expect.arrayContaining(CARDS.slice(6)));
+  expect(after.flat().sort()).toEqual(CARDS);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(() => rows(page, 5)).toEqual(before);
+});
+
 test("one tier leaves the rest by itself, and takes every card when asked to", async ({ page }) => {
   const account = await signIn(page, { boards: boards() });
   await openBoard(page);
