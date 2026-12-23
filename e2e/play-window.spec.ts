@@ -118,16 +118,21 @@ for (const locale of ["en-US", "de-DE", "ru-RU", "ar"]) {
         window.locator(".play-warning"),
         window.locator(".dialog__actions .btn").first(),
         window.locator(".play-start"),
-        ...(await window.locator(".play-tile").all()),
+        window.locator(".play-into__row"),
+        window.locator(".play-tile").nth(0),
+        window.locator(".play-tile").nth(1),
       ]) {
         await fits(part, 800);
       }
-      // Nothing of the window itself is under a scroll.
-      expect(
-        await window
-          .locator(".play-sheet__scroll")
-          .evaluate((el) => el.scrollHeight - el.clientHeight),
-      ).toBeLessThanOrEqual(1);
+      // With the letters above them the last games may run under the warning, which stays put.
+      const scroll = window.locator(".play-sheet__scroll");
+      const foot = await boxOf(window.locator(".play-warning"));
+      const second = await boxOf(window.locator(".play-tile").nth(1));
+      expect(second.y + second.height).toBeLessThanOrEqual(foot.y);
+      await window.locator(".play-tile").nth(3).scrollIntoViewIfNeeded();
+      const last = await boxOf(window.locator(".play-tile").nth(3));
+      expect(last.y + last.height).toBeLessThanOrEqual(foot.y + 1);
+      expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
     });
   });
@@ -298,7 +303,10 @@ test("a board of one tier is sorted into S–D, and one Undo takes it all back",
   await expect(sheet(page)).toContainText("Play will rearrange all 40 cards.");
   await sheet(page).getByRole("button", { name: "Place into S–D" }).click();
   await expect(sheet(page)).toContainText("Play will rearrange 40 cards into S–D.");
-  await expect(sheet(page)).toContainText("Fills every tier · 100 duels, never more");
+  await expect(sheet(page)).toContainText("Fills S–D · 100 duels");
+  // The letters took the button's place: one control for one thing.
+  await expect(sheet(page).getByRole("button", { name: "Place into S–D" })).toHaveCount(0);
+  await expect(sheet(page).getByRole("button", { name: "Tier S" })).toBeFocused();
   await expect(tiers).toHaveCount(1);
   const begin = sheet(page).getByRole("button", { name: /^Start Smart/ });
   await begin.click();

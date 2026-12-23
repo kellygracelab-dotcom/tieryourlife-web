@@ -1786,6 +1786,13 @@ export const en = {
       other: "Play rearranges {n} cards. Undo restores their order.",
     },
     placeIntoRange: "Place into {from}–{to}",
+    placeInto: "Place into",
+    placeIntoHint: {
+      one: "{from} to {to} · {n} tier. Tap a letter to move the edge.",
+      other: "{from} to {to} · {n} tiers. Tap a letter to move the edge.",
+    },
+    placeIntoOne: "Only {tier}. Tap a letter to move the edge.",
+    belowStay: "Cards that don’t make {tier} stay in Cards left",
     progressSaved: "Progress is saved after your first pick.",
     savedToday: "Your game · saved today",
     savedYesterday: "Your game · saved yesterday",

@@ -604,21 +604,180 @@
   color: inherit;
 }
 
-/* "Place into S–D", for a board whose cards all stand in one tier: pressed, it is ticked. */
-.btn.play-into {
+/* "Place into S–D", for a board whose cards all stand in one tier: pressed, it becomes the row below. */
+.btn.play-standard {
   align-self: flex-start;
   min-height: 44px;
   margin-bottom: 12px;
 }
 
-.btn.play-into[aria-pressed="true"] {
-  border-color: var(--link);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+/*
+ * "Place into" (design brief of 22.12): the board's letters, the chosen run
+ * in one outline, what it is beside them or under them where that does not
+ * fit, and the switch for the cards that do not make it.
+ */
+.play-into {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 14px;
 }
 
-.play-into .ms {
-  font-size: 20px;
+.play-choice__label + .play-into {
+  margin-top: 6px;
+}
+
+.play-into__label {
+  flex: 1 0 100%;
+  font: 500 13px/18px var(--font);
+  color: var(--ink-dim);
+}
+
+/* More tiers than fit scroll sideways: wrapped, one outline would be cut in two. */
+.play-into__row {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  /* Room for the focus ring, which the scroll would cut. */
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+/* Each cell draws its part of the outline, so the letters stay one row whatever is chosen. */
+.play-into__cell {
+  flex: none;
+  padding: 4px 2px;
+  border-block: 2px solid transparent;
+}
+
+.play-into__cell--in {
+  border-block-color: var(--link);
+}
+
+.play-into__cell--first {
+  padding-inline-start: 4px;
+  border-inline-start: 2px solid var(--link);
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+}
+
+.play-into__cell--last {
+  padding-inline-end: 4px;
+  border-inline-end: 2px solid var(--link);
+  border-start-end-radius: 12px;
+  border-end-end-radius: 12px;
+}
+
+/* Not chosen, a letter is its tier's colour barely there, with the page's own ink on it. */
+.play-into__letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  max-width: 96px;
+  height: 40px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--band) 30%, var(--surface));
+  font: 500 16px/20px var(--font);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.play-into__letter[aria-pressed="true"] {
+  background: var(--band);
+  color: var(--band-words);
+}
+
+.play-into__letter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.play-into__letter > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.play-into__hint {
+  flex: 1 1 220px;
+  font: 400 13px/18px var(--font);
+  color: var(--ink-dim);
+}
+
+.play-into__rest {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  font: 400 14px/20px var(--font);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.play-into__rest > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The app's switch: a track with a handle that crosses it. */
+.play-switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border: 2px solid var(--ink-dim);
+  border-radius: 13px;
+  appearance: none;
+  background: var(--surface-container-highest);
+  cursor: pointer;
+}
+
+.play-switch::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink-dim);
+}
+
+.play-switch:checked {
+  border-color: var(--link);
+  background: var(--link);
+}
+
+.play-switch:checked::before {
+  inset-block-start: 2px;
+  inset-inline-start: 20px;
+  width: 18px;
+  height: 18px;
+  background: var(--on-link);
+}
+
+.play-switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .play-switch::before {
+    background: ButtonText;
+  }
+
+  .play-switch:checked::before {
+    background: Highlight;
+  }
 }
 
 /*

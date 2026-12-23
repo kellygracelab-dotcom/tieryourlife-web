@@ -7,7 +7,8 @@ import type { PlayBoard } from "./board";
 import { MIN_CHOSEN, playable } from "./chosen";
 import type { GameKind } from "./engine";
 import { answered, dashedIds, gameProgress, soFar, type Resume } from "./game";
-import { gameName, minutesText, savedLine, savedNote, tileLine } from "./labels";
+import { gameName, minutesText, savedLine, savedNote, tierNames, tileLine } from "./labels";
+import { PlaceIntoRow, type PlaceInto } from "./PlaceIntoRow";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
 import { TierPreview } from "./TierPreview";
 
@@ -19,13 +20,15 @@ const GAMES: readonly { kind: GameKind; icon: IconName }[] = [
   { kind: "bracket", icon: "account_tree" },
 ];
 
-/** "Place into S–D": the standard tiers offered to a board whose cards all stand in one. */
-export interface PlaceInto {
+/**
+ * "Place into S–D": the standard tiers offered to a board whose cards all
+ * stand in one. Pressed, it gives its place to the row of those tiers.
+ */
+export interface StandardOffer {
   /** The first and the last tier's letters. */
   from: string;
   to: string;
-  on: boolean;
-  onChange: (on: boolean) => void;
+  onChoose: () => void;
 }
 
 /** What the window knows of the board's saved game. */
@@ -49,9 +52,13 @@ interface GamePickerProps {
   count: number;
   /** How many of them already stand in a tier, which a game would move. */
   placed?: number;
-  /** The one tier the cards stay in, by its name, when the game would only order it. */
-  keptIn?: string | null;
+  /** The tiers the cards go into, by their letters, when they are not all the board has. */
+  into?: readonly string[] | null;
+  /** That is the one tier they stand in already: the game would only order it. */
+  keeps?: boolean;
+  /** The board's letters to choose from; null for a board of one tier. */
   placeInto?: PlaceInto | null;
+  standard?: StandardOffer | null;
   kind: GameKind;
   onKind: (kind: GameKind) => void;
   /** The game saved for this board; null when none is. */
@@ -87,8 +94,10 @@ export function GamePicker({
   fromPool = false,
   count,
   placed = 0,
-  keptIn = null,
+  into = null,
+  keeps = false,
   placeInto = null,
+  standard = null,
   kind,
   onKind,
   saved,
@@ -119,14 +128,19 @@ export function GamePicker({
   const start = fits
     ? fill(words, { game: gameName(kind), time: minutesText(kind, count) })
     : strings.play.start;
-  const warning = fits ? warningOf({ theirs, placed, count, placeInto }) : null;
+  const tiers = into === null ? null : tierNames(into);
+  const warning = fits ? warningOf({ theirs, placed, count, into: keeps ? null : tiers }) : null;
   return (
     <PlaySheet
       title={strings.play.play}
       subtitle={strings.play.howItWorks}
       wide
       // More than the four games: where it is too tall, all of it scrolls, the warning and Start after the tiles.
-      className={resumable || placeInto !== null ? "play-sheet--flow" : undefined}
+      className={
+        resumable || standard !== null || placeInto?.focused === true
+          ? "play-sheet--flow"
+          : undefined
+      }
       onClose={onCancel}
       aside={
         <button
@@ -194,19 +208,18 @@ export function GamePicker({
             <p className="play-choice__label">{strings.play.newGame}</p>
           </>
         )}
-        {placeInto !== null && (
+        {standard !== null && (
           <button
             type="button"
-            className="btn play-outlined play-into"
-            aria-pressed={placeInto.on}
-            onClick={() => placeInto.onChange(!placeInto.on)}
+            className="btn play-outlined play-standard"
+            onClick={standard.onChoose}
           >
-            {placeInto.on && <Icon name="check" />}
             <span>
-              {fill(strings.play.placeIntoRange, { from: placeInto.from, to: placeInto.to })}
+              {fill(strings.play.placeIntoRange, { from: standard.from, to: standard.to })}
             </span>
           </button>
         )}
+        {placeInto !== null && <PlaceIntoRow {...placeInto} />}
         <div className="play-tiles" role="radiogroup" aria-label={strings.play.game}>
           {GAMES.map((game) => (
             <label key={game.kind} className="play-tile">
@@ -230,7 +243,7 @@ export function GamePicker({
               <span className="play-tile__text">
                 <span className="play-tile__name">{gameName(game.kind)}</span>
                 {fits && (
-                  <span className="play-tile__line">{tileLine(game.kind, count, keptIn)}</span>
+                  <span className="play-tile__line">{tileLine(game.kind, count, tiers)}</span>
                 )}
               </span>
             </label>
@@ -251,12 +264,12 @@ function warningOf({
   theirs,
   placed,
   count,
-  placeInto,
+  into,
 }: {
   theirs: boolean;
   placed: number;
   count: number;
-  placeInto: PlaceInto | null;
+  into: string | null;
 }): { first: string; second: string | null } | null {
   if (theirs) {
     return {
@@ -264,15 +277,13 @@ function warningOf({
       second: placed === 0 ? null : plural(strings.play.rearrangesUndo, placed),
     };
   }
-  if (placeInto?.on === true) {
+  if (placed === 0) return null;
+  if (into !== null) {
     return {
-      first: fill(plural(strings.play.rearrangeInto, count), {
-        tiers: `${placeInto.from}–${placeInto.to}`,
-      }),
+      first: fill(plural(strings.play.rearrangeInto, count), { tiers: into }),
       second: strings.play.undoRestores,
     };
   }
-  if (placed === 0) return null;
   return {
     first: plural(
       placed === count ? strings.play.rearrangeAll : strings.play.rearrangePlaced,

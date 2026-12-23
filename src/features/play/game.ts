@@ -35,8 +35,8 @@ export interface Game {
   refineFixed?: { from: number; pairs: Pair[] };
   chosen: Chosen;
   /**
-   * The tiers the result goes into, by id from the top; absent for the whole
-   * board. Read from a game another device began, never begun here yet.
+   * The tiers the result goes into, by id from the top ("Place into"); absent
+   * for the whole board.
    */
   into?: readonly string[];
   /** With `into` only: one group more is cut below its tiers, and goes to the pool. */
@@ -51,6 +51,8 @@ export function newGame(
   now: number,
   /** Smart only: the tiers it sorts into, fixed now; at most the cards there are. */
   tiers = 1,
+  /** Where the result goes, when it is not the whole board. */
+  { into, leaveRest }: Pick<Game, "into" | "leaveRest"> = {},
 ): Game {
   const count = ids.length;
   return {
@@ -65,6 +67,7 @@ export function newGame(
     history: [],
     startedAt: now,
     chosen,
+    ...(into === undefined ? {} : { into: [...into], ...(leaveRest ? { leaveRest } : {}) }),
   };
 }
 
