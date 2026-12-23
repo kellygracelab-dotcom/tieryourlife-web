@@ -48,6 +48,7 @@ interface PageProps {
   boardKey?: string;
   onApply?: PlayOptions["onApply"];
   notify?: (notice: SnackbarNotice) => void;
+  withdraw?: PlayOptions["withdraw"];
   theirs?: boolean;
   share?: PlayOptions["share"];
   standardTiers?: PlayOptions["standardTiers"];
@@ -61,6 +62,7 @@ function Page({
   boardKey = "b1",
   onApply = () => undefined,
   notify = () => undefined,
+  withdraw,
   theirs,
   share,
   standardTiers,
@@ -71,6 +73,7 @@ function Page({
     theirs,
     onApply,
     notify,
+    withdraw,
     share,
     standardTiers,
     rankings,
@@ -290,6 +293,110 @@ describe("Play on a page", () => {
     act(() => saved.action!.onClick());
     expect(store.read(playKey("b1"))).toBeNull();
     expect(playButton()).not.toHaveAttribute("aria-describedby");
+  });
+
+  describe("“Game saved · Discard” once that game is no longer just saved", () => {
+    /** A game stopped after its first duel, and what the notice's Discard would then do. */
+    async function stopped() {
+      const store = memoryStore();
+      const notify = vi.fn<(notice: SnackbarNotice) => void>();
+      const withdraw = vi.fn<(notice: SnackbarNotice) => void>();
+      const onApply = vi.fn<PlayOptions["onApply"]>();
+      render(<Page store={store} notify={notify} withdraw={withdraw} onApply={onApply} />);
+      await startGame(/King of the hill/);
+      await pickLeft(1);
+      await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+      const [notice] = notify.mock.lastCall!;
+      expect(notice.text).toBe("Game saved · 1 of 2");
+      expect(withdraw).not.toHaveBeenCalled();
+      return {
+        ...{ store, notify, withdraw, onApply, notice },
+        kept: () => localGames(store, () => NOW).load("b1"),
+        discard: () => act(() => notice.action!.onClick()),
+      };
+    }
+
+    it("goes as the game goes on, and cannot discard it", async () => {
+      const { withdraw, notice, kept, discard } = await stopped();
+      await userEvent.click(playButton());
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(withdraw.mock.calls).toEqual([[notice]]);
+      discard();
+      expect(kept()?.history).toHaveLength(1);
+      expect(screen.getByRole("heading", { name: "Last duel" })).toBeInTheDocument();
+    });
+
+    it("is gone when the game ends, and takes neither its result nor the next game", async () => {
+      const { withdraw, notice, onApply, kept, discard } = await stopped();
+      await userEvent.click(playButton());
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await pickLeft(1);
+      const ready = await screen.findByRole("dialog", { name: "Your ranking is ready" });
+      expect(withdraw.mock.calls).toEqual([[notice]]);
+      discard();
+      expect(onApply).toHaveBeenCalledTimes(1);
+      await userEvent.click(within(ready).getByRole("button", { name: "Play again" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Start (?!over|again)/ }));
+      await pickLeft(1);
+      discard();
+      expect(kept()?.history).toHaveLength(1);
+    });
+
+    it("goes as the game is put on the list, which it stays saved after", async () => {
+      const { withdraw, notice, onApply, kept, discard } = await stopped();
+      await userEvent.click(playButton());
+      await userEvent.click(screen.getByRole("button", { name: "Put on my list now" }));
+      await screen.findByRole("dialog", { name: "Your ranking is ready" });
+      expect(onApply).toHaveBeenCalledTimes(1);
+      expect(withdraw.mock.calls).toEqual([[notice]]);
+      discard();
+      expect(kept()?.history).toHaveLength(1);
+    });
+
+    it("goes as another game starts, and cannot discard that one", async () => {
+      const { notify, withdraw, notice, kept, discard } = await stopped();
+      await startGame(/Bracket/);
+      expect(withdraw.mock.calls).toEqual([[notice]]);
+      expect(notify.mock.lastCall![0].text).toBe("Saved game discarded");
+      await pickLeft(1);
+      discard();
+      expect(kept()?.spec.kind).toBe("bracket");
+    });
+
+    it("goes as the window's own Discard lets the game go", async () => {
+      const store = memoryStore();
+      const ids = ["c0", "c1", "c2"];
+      const inA = { kind: "picked", tier: "a", ids, keepTier: true } as const;
+      const game = newGame("hill", ids, inA, 4, NOW);
+      localGames(store, () => NOW).save("b1", { ...game, history: [[0, 1, 0] as const] });
+      const notify = vi.fn<(notice: SnackbarNotice) => void>();
+      const withdraw = vi.fn<(notice: SnackbarNotice) => void>();
+      const page = (tiers: PlayTier[]) => (
+        <Page store={store} notify={notify} withdraw={withdraw} tiers={tiers} />
+      );
+      const { rerender } = render(page([tier("s"), tier("a", ids)]));
+      await userEvent.click(playButton());
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+      // A is deleted: the window can only let the game go.
+      rerender(page([tier("s"), tier("b")]));
+      await userEvent.click(playButton());
+      expect(withdraw).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+      expect(withdraw.mock.calls).toEqual(notify.mock.calls);
+      expect(store.read(playKey("b1"))).toBeNull();
+    });
+
+    it("leaves a game played on in another tab meanwhile", async () => {
+      const { store, kept, discard } = await stopped();
+      const games = localGames(store, () => NOW);
+      const further = pick(kept()!, currentPair(kept()!)![0]);
+      games.save("b1", further);
+      discard();
+      expect(kept()?.history).toHaveLength(2);
+    });
   });
 
   it("discards a saved game when another starts, with a way back to it", async () => {
