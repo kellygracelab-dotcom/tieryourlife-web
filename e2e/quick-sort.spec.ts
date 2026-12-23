@@ -238,6 +238,95 @@ test("a board of one tier is sorted into S–D: put on the list part way, the ga
   await expect.poll(tiers).toEqual(["Films"]);
 });
 
+test("into S to B alone, to the result: skipped cards stay where they stood", async ({ page }) => {
+  // Ten stand in C, under the tiers chosen.
+  await openBoard(
+    page,
+    boardOf(60, LABELS, (i) => (i < 10 ? "C" : null)),
+  );
+  await page.locator(".play-button").click();
+  const letters = window(page).getByRole("group", { name: "Place into" });
+  await letters.getByRole("button", { name: "Tier B" }).click();
+  await expect(letters.locator("[aria-pressed=true]")).toHaveText(["S", "A", "B"]);
+  await expect(window(page).getByRole("radio", { name: /Quick sort/ })).toBeChecked();
+  await expect(window(page).getByRole("switch")).toHaveCount(0);
+  await expect(window(page)).toContainText("Play will rearrange 60 cards into S, A and B.");
+  // The other games still ask what becomes of the rest.
+  await window(page).locator("label.play-tile").filter({ hasText: "Losers stay" }).click();
+  await expect(window(page).getByRole("switch")).toBeChecked();
+  await window(page).locator("label.play-tile").filter({ hasText: "Quick sort" }).click();
+  await expect(window(page).getByRole("switch")).toHaveCount(0);
+  await window(page)
+    .getByRole("button", { name: /^Start Quick sort/ })
+    .click();
+  await expect(page.locator(".duel__line")).toHaveText("Quick sort · into S–B");
+  await expect(sorting(page).locator(".sort__tiers button")).toHaveCount(3);
+
+  for (const press of ["1", "2", "3"]) await page.keyboard.press(press);
+  const { play } = await stored(page);
+  expect(play).toMatchObject({ kind: "quick", tiers: 3, into: ["S", "A", "B"] });
+  expect(play).not.toHaveProperty("leaveRest");
+  // Two more in S, so there are duels; every fourth of the rest is skipped.
+  for (let i = 3; i < 60; i++)
+    await page.keyboard.press(i < 5 ? "1" : i % 4 === 0 ? "ArrowDown" : i % 2 === 0 ? "2" : "3");
+  await expect(heading(page)).toHaveText(/^Duel 1 of \d$/);
+  await duelsToTheEnd(page);
+  await expect(ready(page)).toContainText(/47 cards · \d+ duels/);
+  await expect(ready(page)).not.toContainText("Cards left");
+  const after = await counts(page);
+  expect(after).toMatchObject({ S: 3 });
+  expect((after.S ?? 0) + (after.A ?? 0) + (after.B ?? 0)).toBe(47);
+  // None is sent to Cards left: the skipped are still in C or in Cards left, where they were.
+  expect(after.D).toBeUndefined();
+  expect((after.C ?? 0) + (after.Pool ?? 0)).toBe(13);
+  const { items } = (await stored(page)) as { items: { uid: string; tierUid: string }[] };
+  for (const { uid: card, tierUid } of items)
+    if (tierUid === "C" || tierUid === "Pool")
+      expect(tierUid).toBe(Number(card.slice(1)) < 10 ? "C" : "Pool");
+});
+
+test("fifty and more cards picked on the list are sorted by Quick sort", async ({ page }) => {
+  await openBoard(
+    page,
+    boardOf(60, LABELS, (i) => (i < 4 ? "S" : null)),
+  );
+  await page.locator(".play-button").click();
+  const pick = async () => {
+    await window(page).locator(".play-cards").click();
+    await page.getByRole("button", { name: "Pick on the list" }).click();
+    return page.getByRole("dialog", { name: "Pick cards to play" });
+  };
+  let picking = await pick();
+  await picking.getByRole("button", { name: "Select all", exact: true }).click();
+  for (const n of [1, 2, 6, 7, 8]) {
+    await picking.getByRole("button", { name: `Card ${n}`, exact: true }).click();
+  }
+  await picking.getByRole("button", { name: "Play 55 cards" }).click();
+  await expect(window(page).locator(".play-cards")).toContainText("55 chosen cards");
+  await expect(window(page).getByRole("radio", { name: /Quick sort/ })).toBeChecked();
+  await expect(window(page)).toContainText("Play will rearrange your 2 placed cards.");
+
+  // Six fewer, and the knockout is back in its place.
+  picking = await pick();
+  for (const n of [9, 11, 12, 13, 14, 16]) {
+    await picking.getByRole("button", { name: `Card ${n}`, exact: true }).click();
+  }
+  await picking.getByRole("button", { name: "Play 49 cards" }).click();
+  await expect(window(page).getByRole("radio", { name: /Quick sort/ })).toHaveCount(0);
+  await expect(window(page).getByRole("radio", { name: /Bracket/ })).toHaveCount(1);
+  picking = await pick();
+  await picking.getByRole("button", { name: "Card 9", exact: true }).click();
+  await picking.getByRole("button", { name: "Play 50 cards" }).click();
+  await window(page)
+    .getByRole("button", { name: /^Start Quick sort/ })
+    .click();
+  await expect(heading(page)).toHaveText("Card 1 of 50");
+  for (let i = 0; i < 50; i++) await page.keyboard.press("5");
+  await expect(ready(page)).toContainText("50 cards sorted into tiers");
+  // The ten not picked are where they were: Card 1 and Card 2 in S, eight in Cards left.
+  expect(await counts(page)).toEqual({ S: 2, D: 50, Pool: 8 });
+});
+
 test("a game begun on the phone goes on here, and its answers go back to the account", async ({
   page,
 }) => {

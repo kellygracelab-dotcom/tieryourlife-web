@@ -1,16 +1,10 @@
-import { MediaImage } from "../../ui/MediaImage";
-import { useContext, useId, useState, type CSSProperties } from "react";
-import { sizedFor } from "../../lib/pictureSize";
+import { useId, useState, type CSSProperties } from "react";
 import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
-import { CardName } from "../tierboard/CardName";
-import { useBoardSize } from "../tierboard/useBoardSize";
 import type { PlayBoard, PlayTier } from "./board";
 import { chosenIds, playable, sampleIds, sampleSizes, type Chosen, type Selection } from "./chosen";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
-import { SheetArrival } from "./sheet";
-import "../tierboard/board.css";
 import { shownLight } from "../../lib/tierColour";
 import { cardLabel } from "../../lib/cardText";
 
@@ -19,6 +13,8 @@ interface ChooseCardsProps {
   /** What was chosen before, to start from. */
   chosen: Chosen;
   onDone: (chosen: Chosen) => void;
+  /** Pick on the list: the sheet gives way to the board, with what is chosen here. */
+  onPick: (chosen: Chosen) => void;
   /** Reached from the picker: the arrow in the title row goes back to it. Absent when it opened by itself. */
   onBack?: () => void;
   /** Cancel, Escape, the scrim: the whole sheet goes. */
@@ -38,28 +34,23 @@ const bandOf = (tier: PlayTier) =>
 /** A row of the board to choose from: a tier by its id, or the pool as null. */
 type Row = string | null;
 
-/** Where cards are picked one by one: one row, the ranked tiers, or the whole board. */
-type PickArea = { kind: "row"; row: Row } | { kind: "ranked" } | { kind: "everything" };
-
 /**
- * What is ticked: whole rows, or cards picked one by one inside one row. One
- * tier alone is only ordered, its cards staying in it (WIRE-SPEC).
+ * What is ticked: whole rows. One tier alone is only ordered, its cards
+ * staying in it (WIRE-SPEC).
  */
 interface Ticked {
   tiers: ReadonlySet<string>;
   pool: boolean;
-  picked: { row: Row; ids: ReadonlySet<string> } | null;
   /** Everything was ticked as such: on a board of one tier, not that tier alone. */
   whole?: boolean;
 }
 
-const NOTHING: Ticked = { tiers: new Set(), pool: false, picked: null };
+const NOTHING: Ticked = { tiers: new Set(), pool: false };
 
 /** Every ranked tier and the pool: the whole board. */
 const everyRow = (board: PlayBoard): Ticked => ({
   tiers: new Set(board.tiers.filter((tier) => tier.cardIds.length > 0).map((tier) => tier.id)),
   pool: board.pool.length > 0,
-  picked: null,
   whole: true,
 });
 
@@ -67,7 +58,6 @@ const everyRow = (board: PlayBoard): Ticked => ({
 const rankedRows = (board: PlayBoard): Ticked => ({
   tiers: new Set(board.tiers.filter((tier) => tier.cardIds.length > 0).map((tier) => tier.id)),
   pool: false,
-  picked: null,
 });
 
 function tickedOf(board: PlayBoard, chosen: Selection): Ticked {
@@ -75,10 +65,12 @@ function tickedOf(board: PlayBoard, chosen: Selection): Ticked {
     case "all":
       return everyRow(board);
     case "rows":
-      return { tiers: new Set(chosen.tiers), pool: chosen.pool, picked: null };
+      return { tiers: new Set(chosen.tiers), pool: chosen.pool };
     case "picked":
-      // Only the picked cards still in that row: one moved out since is no longer picked.
-      return { ...NOTHING, picked: { row: chosen.tier, ids: new Set(chosenIds(board, chosen)) } };
+      // Its row; the cards picked in it are a part of it.
+      return chosen.tier === null
+        ? { ...NOTHING, pool: true }
+        : { ...NOTHING, tiers: new Set([chosen.tier]) };
   }
 }
 
@@ -88,16 +80,11 @@ const cardsOf = (board: PlayBoard, row: Row): readonly string[] =>
 
 /** Every ranked tier with a card is ticked, and the pool is not. */
 const rankedTicked = (board: PlayBoard, ticked: Ticked): boolean =>
-  ticked.picked === null &&
   !ticked.pool &&
   board.tiers.some((tier) => tier.cardIds.length > 0) &&
   board.tiers.every((tier) => tier.cardIds.length === 0 || ticked.tiers.has(tier.id));
 
 function chosenOf(board: PlayBoard, ticked: Ticked): Selection {
-  if (ticked.picked !== null) {
-    const { row, ids } = ticked.picked;
-    return { kind: "picked", tier: row, ids: [...ids], keepTier: row !== null };
-  }
   const rows = board.tiers.filter((tier) => tier.cardIds.length > 0);
   const tiers = board.tiers.filter((tier) => ticked.tiers.has(tier.id)).map((tier) => tier.id);
   const every =
@@ -117,223 +104,142 @@ function chosenOf(board: PlayBoard, ticked: Ticked): Selection {
   return { kind: "rows", tiers, pool: ticked.pool, keepTier: one };
 }
 
+/** The members of a part of the ticked rows still in it (QA W-GS1); null for all of their cards. */
+function partOf(board: PlayBoard, chosen: Chosen): readonly string[] | null {
+  if (chosen.kind !== "sample" && chosen.kind !== "picked") return null;
+  const ids = chosenIds(board, chosen);
+  const from = tickedOf(board, chosen.kind === "sample" ? chosen.source : chosen);
+  return ids.length === chosenIds(board, chosenOf(board, from)).length ? null : ids;
+}
+
 /**
  * Choose an area: everything, the ranked tiers, the pool, one tier or
- * several; then all of it, a random part, or cards one by one.
+ * several; then all of it or a random part. Cards one by one are picked on
+ * the board itself (PickOnList).
  */
-export function ChooseCards({ board, chosen, onDone, onBack, onCancel }: ChooseCardsProps) {
+export function ChooseCards({ board, chosen, onDone, onPick, onBack, onCancel }: ChooseCardsProps) {
   const id = useId();
   const [ticked, setTicked] = useState(() =>
     tickedOf(board, chosen.kind === "sample" ? chosen.source : chosen),
   );
-  // A sample's members still in its area; one moved out of it since is gone from it (QA W-GS1).
-  const [sample, setSample] = useState<readonly string[] | null>(
-    chosen.kind === "sample" ? chosenIds(board, chosen) : null,
-  );
-  // Cards picked one by one over the ranked tiers or the whole board, kept as that area's sample.
-  const [byHand, setByHand] = useState<"ranked" | "everything" | null>(null);
-  // Where cards are being picked one by one, if anywhere.
-  const [picking, setPickingNow] = useState<PickArea | null>(null);
-  // Once a page has turned, the sheet is open: the next page comes without the sheet's entrance.
-  const arriving = useContext(SheetArrival);
-  const [turned, setTurned] = useState(false);
-  const setPicking = (next: PickArea | null) => {
-    setTurned(true);
-    setPickingNow(next);
-  };
-
-  if (picking !== null) {
-    const area =
-      picking.kind === "ranked"
-        ? rankedRows(board)
-        : picking.kind === "everything"
-          ? everyRow(board)
-          : null;
-    const ids =
-      area === null
-        ? cardsOf(board, picking.kind === "row" ? picking.row : null)
-        : chosenIds(board, chosenOf(board, area));
-    const initial: ReadonlySet<string> =
-      picking.kind === "row"
-        ? ticked.picked?.row === picking.row
-          ? ticked.picked.ids
-          : new Set()
-        : byHand === picking.kind && sample !== null
-          ? new Set(sample)
-          : new Set();
-    const tier =
-      picking.kind === "row" ? board.tiers.find((one) => one.id === picking.row) : undefined;
-    const where =
-      picking.kind === "ranked"
-        ? plural(strings.play.rankedRow, ids.length)
-        : picking.kind === "everything"
-          ? plural(strings.play.everything, ids.length)
-          : tier === undefined
-            ? plural(strings.play.thePool, ids.length)
-            : `${tierTitle(tier)} · ${plural(strings.boards.cards, ids.length)}`;
-    return (
-      <SheetArrival.Provider value={false}>
-        <PickCards
-          board={board}
-          ids={ids}
-          where={where}
-          initial={initial}
-          onBack={() => setPicking(null)}
-          onDone={(picked) => {
-            // Nothing picked leaves what was ticked before as it was, as Back does.
-            if (picking.kind === "row") {
-              if (picked.size > 0) {
-                setSample(null);
-                setByHand(null);
-                setTicked({ ...NOTHING, picked: { row: picking.row, ids: picked } });
-              } else if (ticked.picked?.row === picking.row) {
-                setTicked({ ...ticked, picked: null });
-              }
-            } else if (picked.size > 0 && area !== null) {
-              const all = picked.size === ids.length;
-              setTicked(area);
-              setSample(all ? null : ids.filter((card) => picked.has(card)));
-              setByHand(all ? null : picking.kind);
-            }
-            setPicking(null);
-          }}
-          onCancel={onCancel}
-        />
-      </SheetArrival.Provider>
-    );
-  }
+  const [sample, setSample] = useState(() => partOf(board, chosen));
 
   const source = chosenOf(board, ticked);
   const candidates = chosenIds(board, source);
   const count = sample?.length ?? candidates.length;
+  const choice: Chosen = sample === null ? source : { kind: "sample", source, ids: sample };
   const rows = board.tiers.filter((tier) => tier.cardIds.length > 0);
   const total = board.order.length;
   const everything = source.kind === "all";
 
-  const clear = () => {
-    setSample(null);
-    setByHand(null);
-  };
+  const clear = () => setSample(null);
   const toggle = (row: Row, on: boolean) => {
     clear();
-    const tiers = new Set(ticked.picked === null ? ticked.tiers : []);
-    let pool = ticked.picked === null ? ticked.pool : false;
+    const tiers = new Set(ticked.tiers);
+    let pool = ticked.pool;
     if (row === null) pool = on;
     else if (on) tiers.add(row);
     else tiers.delete(row);
-    setTicked({ tiers, pool, picked: null });
+    setTicked({ tiers, pool });
   };
   const toggleArea = (area: Ticked, on: boolean) => {
     clear();
     setTicked(on ? area : NOTHING);
   };
-  const isTicked = (row: Row) =>
-    ticked.picked === null && (row === null ? ticked.pool : ticked.tiers.has(row));
-  const pickedHere = (row: Row) =>
-    ticked.picked !== null && ticked.picked.row === row ? ticked.picked.ids.size : null;
-  const byHandHere = (area: "ranked" | "everything") =>
-    byHand === area && sample !== null ? sample.length : null;
+  const isTicked = (row: Row) => (row === null ? ticked.pool : ticked.tiers.has(row));
 
   return (
-    <SheetArrival.Provider value={arriving && !turned}>
-      <PlaySheet
-        title={strings.play.chooseCards}
-        onBack={onBack}
-        onClose={onCancel}
-        footer={<Counter count={count} />}
-        actions={
-          <>
-            <SheetCancel />
-            <Button
-              variant="tonal"
-              className="play-tonal"
-              onClick={() =>
-                onDone(sample === null ? source : { kind: "sample", source, ids: sample })
-              }
-              disabled={!playable(count)}
-            >
-              {strings.play.continue}
-            </Button>
-          </>
-        }
+    <PlaySheet
+      title={strings.play.chooseCards}
+      onBack={onBack}
+      onClose={onCancel}
+      footer={<Counter count={count} />}
+      actions={
+        <>
+          <SheetCancel />
+          <Button
+            variant="tonal"
+            className="play-tonal"
+            onClick={() => onDone(choice)}
+            disabled={!playable(count)}
+          >
+            {strings.play.continue}
+          </Button>
+        </>
+      }
+    >
+      <button
+        type="button"
+        className="btn play-outlined play-pick-on-list"
+        onClick={() => onPick(choice)}
       >
-        <ul className="play-rows">
+        <span>{strings.play.pickOnList}</span>
+      </button>
+      <ul className="play-rows">
+        <RowItem
+          id={`${id}-everything`}
+          title={plural(strings.play.everything, total)}
+          checked={everything}
+          onToggle={(on) => toggleArea(everyRow(board), on)}
+        />
+        {/* Without a pool, or with one tier, Ranked would only repeat a row. */}
+        {rows.length > 1 && board.pool.length > 0 && (
           <RowItem
-            id={`${id}-everything`}
-            title={plural(strings.play.everything, total)}
-            checked={everything}
-            picked={byHandHere("everything")}
-            onToggle={(on) => toggleArea(everyRow(board), on)}
-            onPick={() => setPicking({ kind: "everything" })}
+            id={`${id}-ranked`}
+            title={plural(strings.play.rankedRow, total - board.pool.length)}
+            checked={rankedTicked(board, ticked)}
+            onToggle={(on) => toggleArea(rankedRows(board), on)}
           />
-          {/* Without a pool, or with one tier, Ranked would only repeat a row. */}
-          {rows.length > 1 && board.pool.length > 0 && (
-            <RowItem
-              id={`${id}-ranked`}
-              title={plural(strings.play.rankedRow, total - board.pool.length)}
-              checked={rankedTicked(board, ticked)}
-              picked={byHandHere("ranked")}
-              onToggle={(on) => toggleArea(rankedRows(board), on)}
-              onPick={() => setPicking({ kind: "ranked" })}
-            />
-          )}
-          {board.pool.length > 0 && (
-            <RowItem
-              id={`${id}-pool`}
-              title={plural(strings.play.thePool, board.pool.length)}
-              checked={isTicked(null)}
-              picked={pickedHere(null)}
-              onToggle={(on) => toggle(null, on)}
-              onPick={() => setPicking({ kind: "row", row: null })}
-            />
-          )}
-          {rows.map((tier) => (
-            <RowItem
-              key={tier.id}
-              id={`${id}-${tier.id}`}
-              title={tierTitle(tier)}
-              sub={plural(strings.boards.cards, tier.cardIds.length)}
-              band={tier}
-              checked={isTicked(tier.id)}
-              picked={pickedHere(tier.id)}
-              onToggle={(on) => toggle(tier.id, on)}
-              onPick={() => setPicking({ kind: "row", row: tier.id })}
-            />
-          ))}
-        </ul>
-        {candidates.length > 16 && (
-          <fieldset className="play-sampling">
-            <legend>{strings.play.randomSample}</legend>
-            <button type="button" aria-pressed={sample === null} onClick={clear}>
-              {plural(strings.play.everything, candidates.length)}
+        )}
+        {board.pool.length > 0 && (
+          <RowItem
+            id={`${id}-pool`}
+            title={plural(strings.play.thePool, board.pool.length)}
+            checked={isTicked(null)}
+            onToggle={(on) => toggle(null, on)}
+          />
+        )}
+        {rows.map((tier) => (
+          <RowItem
+            key={tier.id}
+            id={`${id}-${tier.id}`}
+            title={tierTitle(tier)}
+            sub={plural(strings.boards.cards, tier.cardIds.length)}
+            band={tier}
+            checked={isTicked(tier.id)}
+            onToggle={(on) => toggle(tier.id, on)}
+          />
+        ))}
+      </ul>
+      {(candidates.length > 16 || sample !== null) && (
+        <fieldset className="play-sampling">
+          <legend>{strings.play.randomSample}</legend>
+          <button type="button" aria-pressed={sample === null} onClick={clear}>
+            {plural(strings.play.everything, candidates.length)}
+          </button>
+          {sampleSizes(candidates.length).map((size) => (
+            <button
+              type="button"
+              key={size}
+              aria-pressed={sample?.length === size}
+              onClick={() => setSample(sampleIds(candidates, size))}
+            >
+              {size}
             </button>
-            {sampleSizes(candidates.length).map((size) => (
-              <button
-                type="button"
-                key={size}
-                aria-pressed={byHand === null && sample?.length === size}
-                onClick={() => {
-                  setByHand(null);
-                  setSample(sampleIds(candidates, size));
-                }}
-              >
-                {size}
-              </button>
+          ))}
+        </fieldset>
+      )}
+      {sample !== null && (
+        <details className="play-members">
+          <summary>{plural(strings.play.picked, sample.length)}</summary>
+          <ul>
+            {sample.map((card) => (
+              <li key={card}>{cardLabel(board.cards.get(card)?.name ?? "")}</li>
             ))}
-          </fieldset>
-        )}
-        {sample !== null && (
-          <details className="play-members">
-            <summary>{plural(strings.play.picked, sample.length)}</summary>
-            <ul>
-              {sample.map((card) => (
-                <li key={card}>{cardLabel(board.cards.get(card)?.name ?? "")}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </PlaySheet>
-    </SheetArrival.Provider>
+          </ul>
+        </details>
+      )}
+    </PlaySheet>
   );
 }
 
@@ -371,7 +277,7 @@ function Check({
 function Counter({ count }: { count: number }) {
   return (
     <p className="play-counter" aria-live="polite">
-      {plural(strings.boards.selected, count)}
+      {plural(strings.play.nSelected, count)}
     </p>
   );
 }
@@ -383,16 +289,13 @@ interface RowItemProps {
   /** A tier: its band colour as a swatch, its letter on it. */
   band?: PlayTier;
   checked: boolean;
-  /** Cards picked one by one in this row, or null when none are. */
-  picked: number | null;
   onToggle: (on: boolean) => void;
-  onPick: () => void;
 }
 
-function RowItem({ id, title, sub, band, checked, picked, onToggle, onPick }: RowItemProps) {
+function RowItem({ id, title, sub, band, checked, onToggle }: RowItemProps) {
   return (
     <li className="play-row">
-      <Check id={id} checked={checked || picked !== null} onChange={onToggle} />
+      <Check id={id} checked={checked} onChange={onToggle} />
       <label htmlFor={id} className="play-row__text">
         {band !== undefined && (
           // Inside the label, the letter is read with the caption; "Tier S" says it already.
@@ -408,107 +311,8 @@ function RowItem({ id, title, sub, band, checked, picked, onToggle, onPick }: Ro
         <span className="play-row__words">
           <span className="play-row__title">{title}</span>
           {sub !== undefined && <span className="play-row__sub">{sub}</span>}
-          {picked !== null && (
-            <span className="play-row__sub">{plural(strings.play.picked, picked)}</span>
-          )}
         </span>
       </label>
-      <button type="button" className="play-link play-row__pick" onClick={onPick}>
-        {strings.play.pickCards}
-      </button>
     </li>
-  );
-}
-
-interface PickCardsProps {
-  board: PlayBoard;
-  /** The cards to pick from, in the board’s order. */
-  ids: readonly string[];
-  /** Where they are, under the title: "The pool · 22 cards". */
-  where: string;
-  initial: ReadonlySet<string>;
-  onBack: () => void;
-  onDone: (ids: ReadonlySet<string>) => void;
-  onCancel: () => void;
-}
-
-/** The area’s cards can be searched and selected individually. */
-function PickCards({ board, ids: from, where, initial, onBack, onDone, onCancel }: PickCardsProps) {
-  const id = useId();
-  const size = useBoardSize();
-  const [query, setQuery] = useState("");
-  const [ids, setIds] = useState<ReadonlySet<string>>(initial);
-  const cards = from.flatMap((card) => board.cards.get(card) ?? []);
-  const words = query.trim().toLocaleLowerCase();
-  const shown =
-    words === "" ? cards : cards.filter((card) => card.name.toLocaleLowerCase().includes(words));
-
-  const flip = (card: string, on: boolean) => {
-    const next = new Set(ids);
-    if (on) next.add(card);
-    else next.delete(card);
-    setIds(next);
-  };
-
-  return (
-    <PlaySheet
-      title={strings.play.pickCards}
-      onBack={onBack}
-      subtitle={where}
-      onClose={onCancel}
-      focus=".play-search"
-      footer={<Counter count={ids.size} />}
-      actions={
-        <>
-          <SheetCancel />
-          <Button variant="tonal" className="play-tonal" onClick={() => onDone(ids)}>
-            {strings.play.continue}
-          </Button>
-        </>
-      }
-    >
-      <input
-        type="search"
-        className="play-search"
-        aria-label={strings.rank.search}
-        placeholder={strings.rank.search}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {shown.length === 0 ? (
-        <p className="play-sheet__subtitle">{strings.rank.searchNone}</p>
-      ) : (
-        <ul className="play-pick">
-          {shown.map((card) => {
-            const on = ids.has(card.id);
-            return (
-              <li key={card.id}>
-                <label className="tile play-pick__card" htmlFor={`${id}-${card.id}`}>
-                  <input
-                    id={`${id}-${card.id}`}
-                    type="checkbox"
-                    className="play-pick__input"
-                    checked={on}
-                    onChange={(event) => flip(card.id, event.target.checked)}
-                  />
-                  {card.imageUrl !== null ? (
-                    <MediaImage
-                      {...sizedFor(card.imageUrl, { width: 64, height: 90 })}
-                      alt={cardLabel(card.name)}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <CardName title={card.name} board={size} />
-                  )}
-                  <span className="play-pick__check" aria-hidden="true">
-                    <Icon name="check" />
-                  </span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </PlaySheet>
   );
 }

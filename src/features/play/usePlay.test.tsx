@@ -344,6 +344,98 @@ describe("Play on a page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("picks the cards on the board, keeps them for the next look, and leaves with nothing changed", async () => {
+    const cards = cardsOf(6);
+    const tiers = [tier("s", ["c0", "c1", "c2"]), tier("a", ["c3"])];
+    render(<Page store={memoryStore()} cards={cards} tiers={tiers} />);
+    const toThePicking = async () => {
+      await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Pick on the list" }));
+      return screen.getByRole("dialog", { name: "Pick cards to play" });
+    };
+    await userEvent.click(playButton());
+    await toThePicking();
+    // The board as it opens is no choice yet: nothing is picked.
+    expect(screen.getByText("0 selected")).toBeInTheDocument();
+    for (const name of ["Card 0", "Card 3", "Card 5"])
+      await userEvent.click(screen.getByRole("button", { name }));
+    await userEvent.click(screen.getByRole("button", { name: "Play 3 cards" }));
+    expect(screen.getByRole("dialog", { name: "Play" })).toBeInTheDocument();
+    expect(screen.getByText("3 chosen cards")).toBeInTheDocument();
+
+    // The same cards are picked the next time; ✕ changes nothing and gives the focus to Play.
+    await toThePicking();
+    expect(screen.getByText("3 selected")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Card 1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(playButton()).toHaveFocus();
+    await userEvent.click(playButton());
+    expect(screen.getByText("3 chosen cards")).toBeInTheDocument();
+
+    // All of the board picked by hand opens with all of it picked.
+    await toThePicking();
+    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await userEvent.click(screen.getByRole("button", { name: "Play 6 cards" }));
+    expect(screen.getByText("All 6 cards")).toBeInTheDocument();
+    await toThePicking();
+    expect(screen.getByText("6 selected")).toBeInTheDocument();
+  });
+
+  it("goes on with a two-card game kept from before, though a new one needs three", async () => {
+    const store = memoryStore();
+    const two = { kind: "picked", tier: "s", ids: ["c0", "c1"], keepTier: true } as const;
+    const old = { ...newGame("swiss", ["c0", "c1"], two, 4, NOW), history: [] };
+    localGames(store, () => NOW).save("b1", old);
+    const onApply = vi.fn<PlayOptions["onApply"]>(() => undefined);
+    const tiers = [tier("s", ["c0", "c1", "c2"]), tier("a")];
+    render(<Page store={store} tiers={tiers} onApply={onApply} />);
+    await userEvent.click(playButton());
+    await pickGame(/Losers stay/);
+    // Beside it Start is a new game over the board, not a dead "Start over" of two cards.
+    expect(screen.getByRole("button", { name: /^Start new · Losers stay/ })).toBeEnabled();
+    expect(screen.getByText("All 3 cards")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.keyboard("{ArrowLeft}");
+    await waitFor(() => expect(onApply).toHaveBeenCalled());
+  });
+
+  it("counts the cards picked on the board in what Start does and what it will move", async () => {
+    const store = memoryStore();
+    const old = {
+      ...newGame("bracket", ["c0", "c1", "c2"], EVERYTHING, 4, NOW),
+      history: [[0, 1, 0] as const],
+    };
+    localGames(store, () => NOW).save("b1", old);
+    // Eight in S, two in A, two left.
+    const cards = cardsOf(12);
+    const ids = cards.map((card) => card.id);
+    const tiers = [tier("s", ids.slice(0, 8)), tier("a", ids.slice(8, 10))];
+    render(<Page store={store} cards={cards} tiers={tiers} />);
+    await userEvent.click(playButton());
+    await pickGame(/Bracket/);
+    // The saved game's kind and cards: Start is that game over.
+    expect(screen.getByRole("button", { name: "Start over: Bracket" })).toBeInTheDocument();
+
+    const pickOnBoard = async (toggle: string[], start: string) => {
+      await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Pick on the list" }));
+      for (const name of toggle) await userEvent.click(screen.getByRole("button", { name }));
+      await userEvent.click(screen.getByRole("button", { name: start }));
+    };
+    // Eight across both tiers, every one placed: the same kind of game, but a new one.
+    await pickOnBoard(["Select all", "Card 6", "Card 7", "Card 10", "Card 11"], "Play 8 cards");
+    expect(screen.getByText("8 chosen cards")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Bracket/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: /^Start new · Bracket · / })).toBeEnabled();
+    expect(screen.getByText("Play will rearrange all 8 cards.")).toBeInTheDocument();
+
+    // One of them for one of Cards left: only the placed ones are counted.
+    await pickOnBoard(["Card 0", "Card 10"], "Play 8 cards");
+    expect(screen.getByText("Play will rearrange your 7 placed cards.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Start new · Bracket · / })).toBeEnabled();
+  });
+
   it("resumes the same participants after a card was added to the board", async () => {
     const store = memoryStore();
     const old = { ...newGame("swiss", ["c0", "c1", "c2"], EVERYTHING, 4, NOW), history: [] };
@@ -1008,24 +1100,65 @@ describe("Play on a page", () => {
     });
   });
 
-  it("warns of a new order inside the one tier chosen", async () => {
-    render(
-      <Page
-        store={memoryStore()}
-        cards={cardsOf(5)}
-        tiers={[tier("s", ["c0", "c1", "c2"]), tier("a", ["c3"])]}
-      />,
-    );
-    await userEvent.click(playButton());
-    expect(screen.getByText("Play will rearrange your 4 placed cards.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
-    await userEvent.click(screen.getByRole("checkbox", { name: /Everything/ }));
-    await userEvent.click(screen.getByRole("checkbox", { name: /^Tier S/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByText(inSummary("3 cards from S"))).toBeInTheDocument();
-    expect(screen.getByText(/^Fills S · /)).toBeInTheDocument();
-    expect(screen.getByText("Play will rearrange all 3 cards.")).toBeInTheDocument();
-    expect(screen.getByText("Use Undo to restore your ranking.")).toBeInTheDocument();
+  describe("what it says of the cards it will move", () => {
+    const five = cardsOf(5);
+    const several = [tier("s", ["c0", "c1", "c2"]), tier("a", ["c3"])];
+    const chooseTierS = async () => {
+      await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+      await userEvent.click(screen.getByRole("checkbox", { name: /Everything/ }));
+      await userEvent.click(screen.getByRole("checkbox", { name: /^Tier S/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(screen.getByText(inSummary("3 cards from S"))).toBeInTheDocument();
+      expect(screen.getByText(/^Fills S · /)).toBeInTheDocument();
+    };
+    const note = () => document.querySelector(".play-warning")?.textContent ?? null;
+
+    it("is nothing when it only orders one tier of several", async () => {
+      render(<Page store={memoryStore()} cards={five} tiers={several} />);
+      await userEvent.click(playButton());
+      expect(screen.getByText("Play will rearrange your 4 placed cards.")).toBeInTheDocument();
+      await chooseTierS();
+      expect(note()).toBeNull();
+    });
+
+    it("is nothing for that tier picked on the board, and all of it with a card from another", async () => {
+      render(<Page store={memoryStore()} cards={five} tiers={several} />);
+      await userEvent.click(playButton());
+      const pickOnBoard = async (name: RegExp | string, start: string) => {
+        await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Pick on the list" }));
+        await userEvent.click(screen.getByRole("button", { name }));
+        await userEvent.click(screen.getByRole("button", { name: start }));
+      };
+      await pickOnBoard(/^Tier S/, "Play 3 cards");
+      expect(note()).toBeNull();
+      await pickOnBoard("Card 3", "Play 4 cards");
+      expect(note()).toContain("Play will rearrange all 4 cards.");
+    });
+
+    it("is only whose version changes when it orders one tier of somebody else's list", async () => {
+      render(<Page store={memoryStore()} cards={five} tiers={several} theirs />);
+      await userEvent.click(playButton());
+      expect(note()).toContain("Play rearranges 4 cards.");
+      await chooseTierS();
+      expect(note()).toContain("Only your version changes.");
+      expect(note()).not.toMatch(/rearrange/);
+    });
+
+    it("is all of them when they stand in one tier and go over every tier", async () => {
+      const inS = [tier("s", ["c0", "c1", "c2", "c3", "c4"]), tier("a"), tier("b")];
+      render(<Page store={memoryStore()} cards={five} tiers={inS} />);
+      await userEvent.click(playButton());
+      expect(note()).toContain("Play will rearrange all 5 cards.");
+    });
+
+    it("is the new order of a board that has one tier", async () => {
+      render(<Page store={memoryStore()} cards={five} tiers={several.slice(0, 1)} />);
+      await userEvent.click(playButton());
+      await chooseTierS();
+      expect(note()).toContain("Play will rearrange all 3 cards.");
+      expect(note()).toContain("Use Undo to restore your ranking.");
+    });
   });
 
   it("ends a bracket on its winner and rough tiers", async () => {
@@ -1259,6 +1392,109 @@ describe("Play on a page", () => {
         expect(screen.queryByRole("radio", { name: /Quick sort/ })).toBeNull();
         cleanup();
       }
+    });
+
+    describe("into the tiers chosen", () => {
+      const FIVE = ["s", "a", "b", "c", "d"].map((id) => tier(id));
+      const press = (letter: string) =>
+        userEvent.click(within(letters()!).getByRole("button", { name: `Tier ${letter}` }));
+      const quick = () => screen.queryByRole("radio", { name: /Quick sort/ });
+      const kept = (store: KeyValueStore) => localGames(store, () => NOW).load("b1")!;
+
+      it("sorts into them alone, with no word on the rest: a skipped card stays where it is", async () => {
+        const store = memoryStore();
+        const onApply = vi.fn<PlayOptions["onApply"]>();
+        const tiers = FIVE.map((one) => (one.id === "d" ? tier("d", ["c0", "c1"]) : one));
+        render(<Page store={store} cards={fifty} tiers={tiers} onApply={onApply} />);
+        await userEvent.click(playButton());
+        await press("B");
+        expect(chosenLetters()).toEqual(["S", "A", "B"]);
+        expect(quick()).toBeChecked();
+        // The rest stays by Skip, a card at a time: the switch is the other games'.
+        expect(screen.queryByRole("switch")).toBeNull();
+        expect(screen.getByText("Play will rearrange 50 cards into S, A and B.")).toBeVisible();
+        await pickGame(/Smart(?! inside)/);
+        expect(screen.getByRole("switch")).toBeChecked();
+        await pickGame(/Quick sort/);
+        expect(screen.queryByRole("switch")).toBeNull();
+
+        await userEvent.click(screen.getByRole("button", { name: /^Start Quick sort/ }));
+        expect(screen.getByText("Quick sort · into S–B")).toBeInTheDocument();
+        await sortAll(["2", "3", "{ArrowDown}"], 6);
+        expect(kept(store)).toMatchObject({
+          spec: { kind: "quick", tiers: 3 },
+          into: ["s", "a", "b"],
+          sorted: [1, 2, -1, 1, 2, -1],
+        });
+        expect(kept(store)).not.toHaveProperty("leaveRest");
+        // Neither Paused, nor the saved game, nor the end counts anything out into Cards left.
+        await userEvent.keyboard("{Escape}");
+        expect(screen.getByRole("dialog", { name: "Paused" })).not.toHaveTextContent(/Cards left/);
+        await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+        await userEvent.click(playButton());
+        expect(chosenLetters()).toEqual(["S", "A", "B"]);
+        expect(document.querySelector(".play-saved__counts")).toHaveTextContent(
+          /^So far: A 2 · B 2$/,
+        );
+        await userEvent.click(screen.getByRole("button", { name: "Start over: Quick sort" }));
+        await sortAll(["{ArrowDown}", "2"], 50);
+        const ready = await shownReady();
+        expect(ready).toHaveTextContent("25 cards sorted into tiers");
+        expect(ready).not.toHaveTextContent(/Cards left/);
+        const [rows] = onApply.mock.lastCall!;
+        expect(rows[1]).toHaveLength(25);
+        const inD = ["c0", "c1"].filter((id) => !rows[1]!.includes(id));
+        expect(rows).toEqual([[], rows[1], [], [], inD]);
+      });
+
+      it("is offered by how many they are, and its line names the first of them", async () => {
+        const seven = ["s", "a", "b", "c", "d", "e", "f"].map((id) => tier(id));
+        render(<Page store={memoryStore()} cards={fifty} tiers={seven} />);
+        await userEvent.click(playButton());
+        // Seven are more than it has buttons for.
+        expect(quick()).toBeNull();
+        await press("E");
+        expect(quick()).toBeChecked();
+        await press("A");
+        expect(chosenLetters()).toEqual(["A", "B", "C", "D", "E"]);
+        expect(screen.getByText("One tap a card: its tier. Then Smart inside A.")).toBeVisible();
+        await press("A");
+        expect(chosenLetters()).toEqual(["A"]);
+        expect(quick()).toBeNull();
+        expect(screen.getByRole("radio", { name: /Bracket/ })).toBeInTheDocument();
+      });
+
+      it("goes over cards picked on the list by the same rule, and is not there to order one tier", async () => {
+        const store = memoryStore();
+        const cards = cardsOf(110);
+        const ids = cards.map((card) => card.id);
+        const tiers = [tier("s", ids.slice(0, 55)), tier("a", ids.slice(55, 60)), tier("b")];
+        render(<Page store={store} cards={cards} tiers={tiers} />);
+        await userEvent.click(playButton());
+        const pickOnBoard = async (names: (string | RegExp)[], start: string) => {
+          await userEvent.click(screen.getByRole("button", { name: /Choose cards/ }));
+          await userEvent.click(screen.getByRole("button", { name: "Pick on the list" }));
+          for (const name of names) await userEvent.click(screen.getByRole("button", { name }));
+          await userEvent.click(screen.getByRole("button", { name: start }));
+        };
+        await pickOnBoard([/^Tier S/], "Play 55 cards");
+        expect(chosenLetters()).toEqual(["S"]);
+        expect(quick()).toBeNull();
+        expect(document.querySelector(".play-warning")).toBeNull();
+
+        await pickOnBoard(["Card 0", "Card 57"], "Play 55 cards");
+        expect(screen.getByText("55 chosen cards")).toBeInTheDocument();
+        expect(quick()).toBeChecked();
+        expect(screen.getByText("Play will rearrange all 55 cards.")).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: /^Start Quick sort/ }));
+        expect(screen.getByRole("heading", { name: "Card 1 of 55" })).toBeInTheDocument();
+        await userEvent.keyboard("1");
+        const game = kept(store);
+        expect(game.into).toEqual(["s", "a", "b"]);
+        expect(game.ids).toHaveLength(55);
+        expect(game.ids).toContain("c57");
+        expect(game.ids).not.toContain("c0");
+      });
     });
 
     it("starts a saved one over into the tiers it named", async () => {
@@ -1497,6 +1733,15 @@ describe("Play on a page", () => {
       await userEvent.click(playButton());
       expect(chosenLetters()).toEqual(["S", "A", "B", "C", "D"]);
       expect(screen.getByText("Play will rearrange 4 cards into S–D.")).toBeInTheDocument();
+      // Its empty tiers don't make it a board of several: the one is still all of it.
+      const press = (letter: string) =>
+        userEvent.click(within(letters()!).getByRole("button", { name: `Tier ${letter}` }));
+      await press("OWN");
+      await press("OWN");
+      expect(screen.getByText("Play will rearrange all 4 cards.")).toBeInTheDocument();
+      await press("S");
+      await press("D");
+      expect(chosenLetters()).toEqual(["S", "A", "B", "C", "D"]);
       await userEvent.click(startOver()!);
       expect(add).toHaveBeenCalledTimes(2);
       await pickLeft(1);

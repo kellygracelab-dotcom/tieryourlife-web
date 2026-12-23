@@ -138,22 +138,6 @@
   color: var(--on-link);
 }
 
-/* A link inside a line of text: "Choose cards", "Pick cards". */
-.play-link {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-weight: 500;
-  color: var(--link);
-  cursor: pointer;
-}
-
-.play-link:hover {
-  color: var(--link-hover);
-  text-decoration: underline;
-}
-
 /* ---- The sheet: picker and choice of cards ---- */
 
 .dialog.play-sheet {
@@ -1062,6 +1046,10 @@
 
 /* ---- The rows to choose from ---- */
 
+.play-pick-on-list {
+  align-self: flex-start;
+}
+
 .play-rows {
   display: flex;
   flex-direction: column;
@@ -1195,11 +1183,6 @@
   color: var(--ink-dim);
 }
 
-.play-row__pick {
-  flex: none;
-  font-size: 14px;
-}
-
 /* "36 of 64 selected", pinned under what scrolls. */
 .play-counter {
   padding: 10px 24px 0;
@@ -1210,101 +1193,6 @@
 
 .play-counter--over {
   color: var(--error);
-}
-
-.play-search {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font: var(--text-body);
-  color: var(--ink);
-}
-
-/* The cards of a row too big for a game, at the board's own tile sizes (board.css). */
-.play-pick {
-  --tile-w: 64px;
-  --tile-h: 90px;
-
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--tile-w));
-  gap: 10px;
-  margin: 0;
-  padding: 3px;
-  list-style: none;
-}
-
-@media (max-width: 1199px) {
-  .play-pick {
-    --tile-w: 52px;
-    --tile-h: 76px;
-
-    gap: 8px;
-  }
-}
-
-@media (max-width: 599px) {
-  .play-pick {
-    --tile-w: 44px;
-    --tile-h: 64px;
-
-    gap: 7px;
-  }
-}
-
-.play-pick__card {
-  position: relative;
-  cursor: pointer;
-}
-
-.play-pick__card:has(:checked) {
-  box-shadow: 0 0 0 3px var(--link);
-}
-
-.play-pick__card:has(:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
-}
-
-/* Sixty-four ticked: the others wait, faded. */
-.play-pick__card:has(:disabled) {
-  cursor: default;
-  opacity: 0.38;
-}
-
-.play-pick__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: inherit;
-}
-
-.play-pick__check {
-  position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 4px;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--link);
-  color: var(--play-on-primary);
-  pointer-events: none;
-}
-
-.play-pick__check .ms {
-  font-size: 14px;
-}
-
-.play-pick__card:has(:checked) .play-pick__check {
-  display: flex;
 }
 
 /* ---- The duel layer ---- */
@@ -1825,7 +1713,8 @@
  * The snackbar over Play: during a duel 96 up, clear of Skip. The board's
  * tray rule (ranking.css) still matches under the layer, hence the weight.
  */
-body:has(.duel) .snackbar {
+body:has(.duel) .snackbar,
+body:has(.pick__foot) .snackbar {
   bottom: calc(96px + env(safe-area-inset-bottom) + var(--snackbar-lift, 0px)) !important;
 }
 
