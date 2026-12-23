@@ -532,9 +532,12 @@ html:has(.top--away:not(:focus-within)) .ranking__bar {
   color: var(--ink);
 }
 
-.pool__picked-up .btn {
+.pool__picked-up .btn,
+.pool__picked-up .btn:hover:not(:disabled) {
   flex: none;
   margin-inline-end: -12px;
+  /* The theme's own colour, as Skip and Follow: in grey it read as spent beside a dimmed Undo. */
+  color: var(--link);
 }
 
 /* The owner's empty pool says what to do, on a line of its own under its head. */
