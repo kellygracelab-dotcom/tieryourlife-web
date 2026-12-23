@@ -330,7 +330,7 @@ describe("Play on a page", () => {
       await userEvent.click(playButton());
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
       await pickLeft(1);
-      const ready = await shownReady();
+      const ready = await screen.findByRole("dialog", { name: "Your ranking is ready" });
       expect(withdraw.mock.calls).toEqual([[notice]]);
       discard();
       expect(onApply).toHaveBeenCalledTimes(1);
@@ -345,7 +345,7 @@ describe("Play on a page", () => {
       const { withdraw, notice, onApply, kept, discard } = await stopped();
       await userEvent.click(playButton());
       await userEvent.click(screen.getByRole("button", { name: "Put on my list now" }));
-      await shownReady();
+      await screen.findByRole("dialog", { name: "Your ranking is ready" });
       expect(onApply).toHaveBeenCalledTimes(1);
       expect(withdraw.mock.calls).toEqual([[notice]]);
       discard();
@@ -360,6 +360,31 @@ describe("Play on a page", () => {
       await pickLeft(1);
       discard();
       expect(kept()?.spec.kind).toBe("bracket");
+    });
+
+    it("goes as the window's own Discard lets the game go", async () => {
+      const store = memoryStore();
+      const ids = ["c0", "c1", "c2"];
+      const inA = { kind: "picked", tier: "a", ids, keepTier: true } as const;
+      const game = newGame("hill", ids, inA, 4, NOW);
+      localGames(store, () => NOW).save("b1", { ...game, history: [[0, 1, 0] as const] });
+      const notify = vi.fn<(notice: SnackbarNotice) => void>();
+      const withdraw = vi.fn<(notice: SnackbarNotice) => void>();
+      const page = (tiers: PlayTier[]) => (
+        <Page store={store} notify={notify} withdraw={withdraw} tiers={tiers} />
+      );
+      const { rerender } = render(page([tier("s"), tier("a", ids)]));
+      await userEvent.click(playButton());
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await userEvent.click(screen.getByRole("button", { name: "Quit" }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue later" }));
+      // A is deleted: the window can only let the game go.
+      rerender(page([tier("s"), tier("b")]));
+      await userEvent.click(playButton());
+      expect(withdraw).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+      expect(withdraw.mock.calls).toEqual(notify.mock.calls);
+      expect(store.read(playKey("b1"))).toBeNull();
     });
 
     it("leaves a game played on in another tab meanwhile", async () => {
