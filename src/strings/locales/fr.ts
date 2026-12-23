@@ -387,9 +387,9 @@ const fr: Translation = {
       book: "Livre",
       animal: "Animal",
     },
-    addAsName: "Ajouter « {name} » comme carte",
-    pickHint:
-      "Cliquez sur un résultat pour l’ajouter. Entrée ajoute « {name} » comme carte avec son seul nom.",
+    addAsName: "Ajouter « {name} » comme texte",
+    enterAdds: "Entrée ajoute : {what}",
+    enterAddsText: "Entrée ajoute « {name} » comme texte",
     add: "Ajouter",
     firstTitle: "Ajoutez vos premières cartes",
     firstCaption: "Cherchez films, jeux, anime, musique : l’image vient avec le nom.",

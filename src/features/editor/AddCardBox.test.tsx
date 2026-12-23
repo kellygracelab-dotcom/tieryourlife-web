@@ -526,7 +526,7 @@ describe("AddCardBox", () => {
       "cards__way--icon",
     );
     // The name alone is still added as it was, by its own button or Enter.
-    expect(screen.getByRole("button", { name: "Add “naruto” as a card" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add “naruto” as text" })).toBeInTheDocument();
 
     // Emptied, the rows come back; the paste opens its box from either.
     await userEvent.clear(field);
@@ -963,7 +963,10 @@ describe("AddCardBox", () => {
     const field = screen.getByRole("textbox", { name: "Add a card" });
     fireEvent.change(field, { target: { value: "Totoro" } });
     fireEvent.submit(field.closest("form")!);
-    expect(dispatch).toHaveBeenCalledWith({ type: "addItem", title: "Totoro", imageUrl: null });
+    // Nothing is found by it: once that is known, the name is the card.
+    await vi.waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({ type: "addItem", title: "Totoro", imageUrl: null }),
+    );
 
     // Sign in from the prompt asks for the account; the picker waits for the next press.
     await userEvent.click(button);

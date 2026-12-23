@@ -398,9 +398,9 @@ const uk: Translation = {
       book: "Книжка",
       animal: "Тварина",
     },
-    addAsName: "Додати «{name}» карткою",
-    pickHint:
-      "Натисніть на результат, щоб додати його. Enter додасть «{name}» карткою лише з назвою.",
+    addAsName: "Додати «{name}» текстом",
+    enterAdds: "Enter додасть: {what}",
+    enterAddsText: "Enter додасть «{name}» текстом",
     add: "Додати",
     firstTitle: "Додайте перші картки",
     firstCaption: "Шукайте фільми, ігри, аніме, музику — картинка прийде з назвою.",

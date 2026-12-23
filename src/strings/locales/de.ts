@@ -374,9 +374,9 @@ const de: Translation = {
       book: "Buch",
       animal: "Tier",
     },
-    addAsName: "„{name}“ als Karte hinzufügen",
-    pickHint:
-      "Klicke auf ein Ergebnis, um es hinzuzufügen. Enter fügt „{name}“ als Karte nur mit Namen hinzu.",
+    addAsName: "„{name}“ als Text hinzufügen",
+    enterAdds: "Enter fügt hinzu: {what}",
+    enterAddsText: "Enter fügt „{name}“ als Text hinzu",
     add: "Hinzufügen",
     firstTitle: "Füge deine ersten Karten hinzu",
     firstCaption: "Suche Filme, Spiele, Anime, Musik – das Bild kommt mit dem Namen.",

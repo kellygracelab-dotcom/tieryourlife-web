@@ -378,9 +378,9 @@ const ptBR: Translation = {
       book: "Livro",
       animal: "Animal",
     },
-    addAsName: "Adicionar “{name}” como cartão",
-    pickHint:
-      "Clique em um resultado para adicioná-lo. Enter adiciona “{name}” como cartão só com o nome.",
+    addAsName: "Adicionar “{name}” como texto",
+    enterAdds: "Enter adiciona: {what}",
+    enterAddsText: "Enter adiciona “{name}” como texto",
     add: "Adicionar",
     firstTitle: "Adicione seus primeiros cards",
     firstCaption: "Busque filmes, jogos, anime, música — a imagem vem com o nome.",
