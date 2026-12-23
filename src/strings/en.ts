@@ -1712,7 +1712,7 @@ export const en = {
     bracketLine: "Pairs play, winners go on until one is left. Quick; tiers come out rough.",
     bracketShort: "Knockout · rough tiers",
     duels: { one: "{n} duel", other: "{n} duels" },
-    duelsAbout: { one: "about {n} duel", other: "about {n} duels" },
+    duelsAtMost: { one: "{n} duel, never more", other: "{n} duels, never more" },
     minutes: { one: "{n} min", other: "{n} min" },
     estimate: "{duels} · {time}",
     // The Play window's one line under its title (audit B4, the phone's artboard 8).
@@ -1760,7 +1760,6 @@ export const en = {
     quit: "Quit",
     undoPick: "Undo last pick",
     duelOf: "Duel {n} of {total}",
-    duelOfAbout: "Duel {n} of about {total}",
     roundOf: "Round {n} of {total}",
     refineOf: "Refine · {n} of {total}",
     // A bracket's round by the cards still in it, {n} of them; the last three have names.

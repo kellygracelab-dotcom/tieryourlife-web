@@ -2013,13 +2013,13 @@ const ar: Translation = {
       many: "{n} مواجهة",
       other: "{n} مواجهة",
     },
-    duelsAbout: {
-      zero: "نحو {n} مواجهة",
-      one: "نحو مواجهة واحدة",
-      two: "نحو مواجهتين",
-      few: "نحو {n} مواجهات",
-      many: "نحو {n} مواجهة",
-      other: "نحو {n} مواجهة",
+    duelsAtMost: {
+      zero: "{n} مواجهة على الأكثر",
+      one: "مواجهة واحدة على الأكثر",
+      two: "مواجهتان على الأكثر",
+      few: "{n} مواجهات على الأكثر",
+      many: "{n} مواجهة على الأكثر",
+      other: "{n} مواجهة على الأكثر",
     },
     minutes: {
       zero: "{n} دقيقة",
@@ -2110,7 +2110,6 @@ const ar: Translation = {
     quit: "خروج",
     undoPick: "التراجع عن آخر اختيار",
     duelOf: "المواجهة {n} من {total}",
-    duelOfAbout: "المواجهة {n} من نحو {total}",
     roundOf: "الجولة {n} من {total}",
     refineOf: "التحسين · {n} من {total}",
     roundOfLast: "دور الـ{n}",

@@ -1769,10 +1769,10 @@ const ptBR: Translation = {
       "Os pares jogam e os vencedores avançam até sobrar um. Rápido; os níveis saem aproximados.",
     bracketShort: "Eliminatório · níveis aproximados",
     duels: { one: "{n} duelo", many: "{n} duelos", other: "{n} duelos" },
-    duelsAbout: {
-      one: "cerca de {n} duelo",
-      many: "cerca de {n} duelos",
-      other: "cerca de {n} duelos",
+    duelsAtMost: {
+      one: "{n} duelo no máximo",
+      many: "{n} duelos no máximo",
+      other: "{n} duelos no máximo",
     },
     minutes: { other: "{n} min" },
     estimate: "{duels} · {time}",
@@ -1834,7 +1834,6 @@ const ptBR: Translation = {
     quit: "Sair",
     undoPick: "Desfazer a última escolha",
     duelOf: "Duelo {n} de {total}",
-    duelOfAbout: "Duelo {n} de cerca de {total}",
     roundOf: "Rodada {n} de {total}",
     refineOf: "Refinar · {n} de {total}",
     roundOfLast: "Fase de {n}",

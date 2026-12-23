@@ -6,7 +6,7 @@ import type { IconName } from "../../ui/icons";
 import { MIN_CHOSEN, playable } from "./chosen";
 import type { GameKind } from "./engine";
 import { estimate, gameProgress, type Resume } from "./game";
-import { gameName, startedText } from "./labels";
+import { duelsText, gameName, startedText } from "./labels";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
 
 /**
@@ -168,7 +168,6 @@ export function GamePicker({
         )}
         <div className="play-tiles" role="radiogroup" aria-label={strings.play.game}>
           {GAMES.map((game) => {
-            const { duels, rough } = estimate(game.kind, count);
             return (
               <label key={game.kind} className="play-tile">
                 <input
@@ -191,11 +190,7 @@ export function GamePicker({
                   </span>
                   <span className="play-tile__line play-tile__line--long">{game.line()}</span>
                   <span className="play-tile__line play-tile__line--short">{game.short()}</span>
-                  {fits && (
-                    <span className="play-tile__duels">
-                      {plural(rough ? strings.play.duelsAbout : strings.play.duels, duels)}
-                    </span>
-                  )}
+                  {fits && <span className="play-tile__duels">{duelsText(game.kind, count)}</span>}
                 </span>
               </label>
             );

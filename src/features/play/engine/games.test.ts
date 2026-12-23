@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   duels,
   duelsPlayed,
+  estimatedDuels,
+  expectedDuels,
+  firstRound,
   isOver,
   nextPair,
   outcomeOf,
   progress,
   refinePairs,
   result,
+  smartLimit,
   swissRounds,
   type GameKind,
   type GameProgress,
@@ -182,5 +186,63 @@ describe("progress", () => {
       if (step > 0) expect(total).toBeLessThanOrEqual(progressions[step - 1]!.total);
     });
     expect(progressions.at(-1)).toEqual({ asked: history.length, total: history.length });
+  });
+});
+
+// The app's #575 (design brief of 22.12), as its ProgressTest checks it.
+describe("the short game", () => {
+  it("opens losers stay and smart with the shuffle, not the board's order", () => {
+    const pairs = firstRound(20, 4);
+    const order = shuffled(20, 4);
+    expect(pairs).toEqual(pairs.map((_, i) => [order[2 * i], order[2 * i + 1]]));
+    expect(pairs.some(([a, b]) => Math.abs(a - b) !== 1)).toBe(true);
+    for (const kind of ["swiss", "smart"] as const) {
+      const spec: GameSpec = { kind, count: 20, seed: 4, refine: false, tiers: 5 };
+      const history: Outcome[] = [];
+      for (const pair of pairs) {
+        expect(nextPair(spec, history)).toEqual(pair);
+        history.push([pair[0], pair[1], pair[0]]);
+      }
+    }
+    // The odd card out sits the round out.
+    expect(firstRound(7, 7)).toHaveLength(3);
+  });
+
+  it("stops smart at two and a half duels a card, however its answers go", () => {
+    expect(smartLimit(25)).toBe(63);
+    expect(smartLimit(7)).toBe(15);
+    for (const tiers of [5, 30]) {
+      const spec: GameSpec = { kind: "smart", count: 30, seed: 30, refine: false, tiers };
+      const history: Outcome[] = [];
+      for (let pair = nextPair(spec, history); pair !== null; pair = nextPair(spec, history)) {
+        expect(expectedDuels(spec, history)).toBe(75);
+        const [first, second] = pair;
+        const lower = Math.min(first, second);
+        history.push([first, second, history.length % 3 === 0 ? Math.max(first, second) : lower]);
+      }
+      expect(history.length).toBeLessThanOrEqual(estimatedDuels("smart", 30));
+    }
+  });
+
+  it("ends an older smart game already past its count, with the result of every answer", () => {
+    const spec: GameSpec = { kind: "smart", count: 7, seed: 7, refine: false, tiers: 7 };
+    const all: Outcome[] = [];
+    for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) all.push([a, b, b]);
+    expect(nextPair(spec, all)).toBeNull();
+    expect(result(spec, all, 7).flat()).toEqual([6, 5, 4, 3, 2, 1, 0]);
+  });
+
+  it("places every card from a game stopped part way, and goes on from there", () => {
+    const spec: GameSpec = { kind: "smart", count: 12, seed: 5, refine: false, tiers: 4 };
+    const history: Outcome[] = [];
+    for (let step = 0; step < 9; step++) {
+      const [first, second] = nextPair(spec, history)!;
+      history.push([first, second, Math.min(first, second)]);
+    }
+    expect(new Set(result(spec, history, 4).flat())).toEqual(
+      new Set(Array.from({ length: 12 }, (_, i) => i)),
+    );
+    expect(expectedDuels(spec, history)).toBe(30);
+    expect(nextPair(spec, history)).not.toBeNull();
   });
 });

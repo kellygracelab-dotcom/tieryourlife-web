@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EVERYTHING } from "./chosen";
-import { currentPair, newGame, pick, skip } from "./game";
+import { currentPair, gameProgress, newGame, pick, skip } from "./game";
 import {
   bracketRoundText,
   duelText,
@@ -16,7 +16,6 @@ const main = {
   phase: "main" as const,
   round: null,
   overall: { asked: 0, total: 0 },
-  about: false,
 };
 
 describe("the words of a game", () => {
@@ -26,9 +25,11 @@ describe("the words of a game", () => {
     expect(gameName("bracket")).toBe("Bracket");
   });
 
-  it("says the estimate, about for the games that adapt, the minutes plain", () => {
-    expect(estimateText("swiss", 34)).toBe("about 136 duels · 9 min");
-    expect(estimateText("smart", 34)).toBe("about 85 duels · 6 min");
+  // Design brief of 22.12: an exact count in every game, smart's "never more".
+  it("says the estimate exactly, smart's never more, the minutes plain", () => {
+    expect(estimateText("swiss", 34)).toBe("136 duels · 9 min");
+    expect(estimateText("smart", 34)).toBe("85 duels, never more · 6 min");
+    expect(estimateText("smart", 25)).toBe("63 duels, never more · 4 min");
     expect(estimateText("hill", 34)).toBe("33 duels · 2 min");
   });
 
@@ -36,8 +37,12 @@ describe("the words of a game", () => {
     expect(duelText({ ...main, asked: 11, total: 136 })).toBe("Duel 12 of 136");
     expect(duelText({ ...main, asked: 136, total: 136 })).toBe("Duel 136 of 136");
     expect(duelText({ ...main, phase: "refine", asked: 3, total: 17 })).toBe("Refine · 4 of 17");
-    // The same D as the Play window said, while it is still a guess (audit B3).
-    expect(duelText({ ...main, about: true, asked: 0, total: 85 })).toBe("Duel 1 of about 85");
+    // No "about" in any game: the count the Play window said never grows (design brief of 22.12).
+    const cards = Array.from({ length: 25 }, (_, card) => `c${card}`);
+    const smart = newGame("smart", cards, EVERYTHING, 1, 0, 5);
+    expect(duelText(gameProgress(smart))).toBe("Duel 1 of 63");
+    // Nor a second count under it: smart's batches are no rounds, as in the app.
+    expect(secondLine(smart, String)).toBe("Smart");
   });
 
   it("says the round of losers stay only", () => {
