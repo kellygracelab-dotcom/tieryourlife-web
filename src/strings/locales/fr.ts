@@ -695,10 +695,10 @@ const fr: Translation = {
       many: "Les {n} cartes sont placées",
       other: "Les {n} cartes sont placées",
     },
-    allPlacedNoteEdit: "Changez d’avis en glissant une carte, ou enregistrez ce que vous avez.",
-    allPlacedNoteLive:
-      "Vous changez d’avis ? Glissez une carte. Tout est enregistré au fur et à mesure.",
     allPlacedHint: "Faites glisser une carte si vous changez d’avis",
+    trayAllPlaced: "Toutes placées",
+    trayRankIt: "Classez-la vous-même",
+    trayDragAny: "Faites glisser une carte",
     pickedUp: "Vous reprenez là où vous en étiez",
     noCards: "Aucune carte pour l’instant",
     placeIn: "Placer {name} dans {tier}",

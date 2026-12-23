@@ -132,7 +132,11 @@ code is `src/features/play`.
 - **The pool is a tray, not a sheet.** On a wide window the cards sit beside
   the board or under it, resizable; on a phone-wide window they sit under the
   board. A finger-pulled sheet is a touch idiom; a tray that follows the mouse
-  and the width is the browser's. Kept, after the look is checked in stage 7.
+  and the width is the browser's. Kept, after the look is checked in stage 7. With
+  every card placed a phone's tray folds to one line, the same as the app's:
+  "All placed" with no number, Undo while there is something to undo, a plus,
+  and Share only while the head's own is out of sight; somebody else's list
+  nobody has touched says "Rank it yourself · Drag any card" there.
 - **The cover picker has no search tab.** On the site the cover is pressed
   from the board's own pictures; a search for a picture that is on no card
   would need the catalogue's hosts whitelisted for covers, which the proxy's

@@ -1530,6 +1530,19 @@ function OpenBoard({
       ? { rows: gameStep.rows.map(numbersOf), pool: numbersOf(gameStep.pool) }
       : null;
 
+  // In the head, and once more in a phone's folded tray while the head's is out of sight.
+  const shareButton = (inTray: boolean) =>
+    outPublicly && board.publishedId !== null && !publishBusy ? (
+      <ShareButton
+        inTray={inTray}
+        board={board}
+        listId={board.publishedId}
+        filled={publishKind === "published"}
+        onShareImage={() => void shareBoard()}
+        onSettings={() => openPublish()}
+      />
+    ) : undefined;
+
   const tools = (inSheet: boolean) => (
     <AddCardBox
       inSheet={inSheet}
@@ -1658,15 +1671,7 @@ function OpenBoard({
               />
             )}
           {/* Out: Share where Published stood, filled; beside a filled Update, outlined. */}
-          {outPublicly && board.publishedId !== null && !publishBusy && (
-            <ShareButton
-              board={board}
-              listId={board.publishedId}
-              filled={publishKind === "published"}
-              onShareImage={() => void shareBoard()}
-              onSettings={() => openPublish()}
-            />
-          )}
+          {shareButton(false)}
           <PlayButton {...play.button} />
           <Menu label={strings.boards.more} button={<Icon name="more_vert" />}>
             <>
@@ -1866,6 +1871,7 @@ function OpenBoard({
               undoTo={beforeGame}
               undoToggles
               undoPast={undoPast}
+              trayShare={shareButton(true)}
               strip={board.displayMode === "HORIZONTAL_SCROLL"}
               edit={{
                 rows: view.rows,

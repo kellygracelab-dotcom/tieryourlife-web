@@ -366,7 +366,8 @@ test("a board of one tier is sorted into S–D, and one Undo takes it all back",
   await sheet(page).getByRole("button", { name: "Put on my list now" }).click();
   await ready(page).getByRole("button", { name: "See my list" }).click();
   await expect(tiers.nth(5).locator(".tile")).not.toHaveCount(40);
-  await page.locator(".list-head").getByRole("button", { name: "Undo" }).click();
+  // On a phone the board is full now, and Undo stands in the folded tray.
+  await page.locator(".ranking__undo").click();
   await expect(tiers).toHaveCount(1);
   await expect.poll(() => placesOf(page)).toEqual(before);
   // And the game goes on, into S–D again.
