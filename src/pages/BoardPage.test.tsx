@@ -24,6 +24,7 @@ import {
   setPictureFocus,
   type Board,
 } from "../features/boards/model";
+import { boardOwners, type BoardOwners } from "../features/boards/owners";
 import { boardsRepository, type BoardsRepository } from "../features/boards/repository";
 import type { PublishingDeps } from "../features/boards/BoardSettings";
 import type { Share } from "../features/ranking/share";
@@ -115,6 +116,7 @@ const open = (
     houseStore?: KeyValueStore;
     houseRepository?: BoardsRepository;
     loadReports?: LoadReports;
+    owners?: BoardOwners;
     /** Holds the page under a session of the test's own, in place of a fixed account. */
     session?: (page: ReactElement) => ReactElement;
   } = {},
@@ -141,6 +143,7 @@ const open = (
             houseStore={extra.houseStore ?? memoryStore()}
             houseRepository={extra.houseRepository ?? boardsRepository(memoryStore())}
             loadReports={extra.loadReports}
+            owners={extra.owners}
           />
         ),
       },
@@ -772,6 +775,86 @@ describe("BoardPage: a board that may still come", () => {
     expect(opening()).toBeNull();
     expect(screen.getByRole("list", { name: "S" })).toBeInTheDocument();
   });
+});
+
+// QA's Б3 (23.12): a guest signed in over their own list, and "List not found"
+// stood under the question and after "Keep them in this browser only". The page
+// reads the account's boards from the sign-in on, and its address names one
+// that belongs to nobody.
+describe("BoardPage: a list made without an account, once somebody is signed in", () => {
+  const guest: Session["account"] = { kind: "guest", uid: "g1" };
+  const arrive = (path = "/b/films") => {
+    const owners = boardOwners(memoryStore());
+    owners.arrived({ owner: null, guestUid: "g1" });
+    owners.boards.save(filmBoard());
+    let set: (next: Session["account"]) => void;
+    function Held({ page }: { page: ReactElement }) {
+      const [account, setAccount] = useState(guest);
+      useEffect(() => {
+        set = setAccount;
+      }, []);
+      const session: Session = {
+        account,
+        signIn: () => Promise.resolve({ kind: "cancelled" }),
+        signOut: () => Promise.resolve(),
+        refresh: () => undefined,
+      };
+      return <SessionContext.Provider value={session}>{page}</SessionContext.Provider>;
+    }
+    open(owners.boards, path, { owners, session: (page) => <Held page={page} /> });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Films");
+    const kept = owners.of(null).get("films");
+    // The boards change hands a moment before the page hears who is here.
+    act(() => owners.arrived({ owner: "me", guestUid: null }));
+    expect(notFound()).toBeNull();
+    act(() => set(member));
+    return {
+      owners,
+      kept,
+      signOut: () =>
+        act(() => {
+          owners.arrived({ owner: null, guestUid: "g2" });
+          set({ kind: "guest", uid: "g2" });
+        }),
+    };
+  };
+  const opening = () => screen.queryByText("Opening the list…");
+  const notFound = () => screen.queryByRole("heading", { name: "List not found." });
+
+  it("is on its way while the question waits, and opens once it is moved in", () => {
+    const { owners, kept } = arrive();
+    expect(owners.question()).not.toBeNull();
+    expect(opening()).toBeInTheDocument();
+    expect(notFound()).toBeNull();
+    act(() => owners.moveIn("me"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Films");
+    expect(screen.getByRole("list", { name: "S" })).toHaveTextContent("Ex Machina");
+    expect(owners.of("me").all()).toEqual([kept]);
+    expect(owners.of(null).all()).toEqual([]);
+  });
+
+  it.each(["/b/films", "/b/films?new=100"])(
+    "says at %s that it stays in this browser once kept there, and opens again signed out",
+    (path) => {
+      window.sessionStorage.setItem("tyl:publishAfterSignIn", "films");
+      const { owners, kept, signOut } = arrive(path);
+      act(() => owners.keepHere());
+      expect(opening()).toBeNull();
+      expect(notFound()).toBeNull();
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Films");
+      expect(screen.getByText(/^Kept in this browser, they show whenever/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Your lists" })).toHaveAttribute("href", "/b");
+      // Nobody's board is no board of the account's: not to edit, not to begin again under its uid.
+      expect(screen.queryByRole("list", { name: "S" })).toBeNull();
+      expect(owners.of("me").all()).toEqual([]);
+      expect(owners.of(null).all()).toEqual([kept]);
+      // The Publish a guest signed in for is over: kept here, it is not to go out by itself later.
+      expect(window.sessionStorage.getItem("tyl:publishAfterSignIn")).toBeNull();
+      signOut();
+      expect(screen.getByRole("list", { name: "S" })).toHaveTextContent("Ex Machina");
+      expect(owners.of(null).all()).toEqual([kept]);
+    },
+  );
 });
 
 describe("BoardPage: tiers and settings", () => {

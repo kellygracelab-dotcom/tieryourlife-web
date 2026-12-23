@@ -99,7 +99,7 @@ import {
 } from "../lib/api";
 import { usePublishedChanges } from "../features/boards/publishedChanges";
 import { houseBoards, type BoardsRepository } from "../features/boards/repository";
-import { boards as site } from "../features/boards/owners";
+import { boards as site, owners as siteOwners, type BoardOwners } from "../features/boards/owners";
 import { usePublicAddress } from "../features/boards/publicAddress";
 import { takenDown, unpublished } from "../features/boards/takeDown";
 import {
@@ -226,6 +226,8 @@ interface BoardPageProps {
   houseRepository?: BoardsRepository;
   /** Asks whether this account is staff: the owner and moderators may read the reports. */
   loadReports?: LoadReports;
+  /** Nobody's boards, and the question about them after a sign-in. */
+  owners?: Pick<BoardOwners, "of" | "question" | "subscribeQuestion">;
 }
 
 /** The settings sheet, or what its Propose a section opened in its place: the form, or the three already waiting. */
@@ -315,6 +317,31 @@ function NotFound() {
     <section className="list-page list-page--trouble">
       <h1>{strings.boards.notFound}</h1>
       <p>{strings.boards.notFoundBody}</p>
+      <Link className="btn btn--filled" to="/b">
+        <span>{strings.boards.back}</span>
+      </Link>
+    </section>
+  );
+}
+
+/**
+ * A list made here without an account, at its address while somebody is
+ * signed in: the account's boards are the ones shown then (owners.ts), and
+ * this one waits, whole, for whoever is here signed out. Nothing of it is
+ * edited meanwhile: a picture added now would go to the account's folder,
+ * which the board's owner could not open.
+ */
+function KeptWithoutAccount({ uid, title }: { uid: string; title: string }) {
+  // A guest's Publish that led to the sign-in ends here: the answer was to keep the list.
+  useEffect(() => {
+    if (sessionStorageStore.read(PUBLISH_AFTER_SIGN_IN) === uid)
+      sessionStorageStore.remove(PUBLISH_AFTER_SIGN_IN);
+  }, [uid]);
+  return (
+    <section className="list-page list-page--trouble">
+      <h1>{title.trim().length > 0 ? title : strings.boards.untitled}</h1>
+      <p>{strings.sync.mergeTitle}</p>
+      <p>{strings.sync.mergeFootnote}</p>
       <Link className="btn btn--filled" to="/b">
         <span>{strings.boards.back}</span>
       </Link>
@@ -412,6 +439,11 @@ export function BoardPage(props: BoardPageProps) {
   const moderator = useModerator(props.loadReports);
   const own = useBoard(uid, props.repository ?? site);
   const forHouse = useBoard(uid, props.houseRepository ?? houseBoards);
+  // The address may name a board made without an account, which a sign-in
+  // hides: the boards shown are the account's from that moment on.
+  const owners = props.owners ?? siteOwners;
+  const nobodys = useBoard(uid, owners.of(null));
+  const asked = useSyncExternalStore(owners.subscribeQuestion, owners.question, owners.question);
   const staff = account?.kind === "signedIn" && moderator.status === "yes";
   // A new board is made from its address (`new`), and waits for nothing.
   const fresh = Number(params.get("new")) > 0;
@@ -425,6 +457,19 @@ export function BoardPage(props: BoardPageProps) {
   }
   if (own === null && !staff && unsure && houseLinkOfParam(params.get(HOUSE_PARAM)) !== null) {
     return <ListPageLoading note={strings.new.openingList} rows={2} />;
+  }
+  if (own === null && forHouse === null && nobodys !== null) {
+    // Until it is known who is here, and while the question about these boards
+    // waits: moved into the account, this one opens.
+    if (account?.kind !== "signedIn" || asked !== null) {
+      return <ListPageLoading note={strings.new.openingList} rows={2} />;
+    }
+    // Also at the address it was begun at (`new`), which would begin another under the same uid.
+    return nobodys.deletedAt === null ? (
+      <KeptWithoutAccount uid={uid} title={nobodys.title} />
+    ) : (
+      <NotFound />
+    );
   }
   if (onItsWay) {
     // A browser where nobody was signed in is a guest's, most likely, and the
