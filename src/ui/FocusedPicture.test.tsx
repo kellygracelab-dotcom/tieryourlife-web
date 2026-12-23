@@ -1,4 +1,5 @@
 import { fireEvent, render } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FocusedPicture } from "./FocusedPicture";
 
@@ -17,6 +18,20 @@ describe("FocusedPicture", () => {
     Object.defineProperty(picture, "naturalHeight", { value: 900 });
     fireEvent.load(picture);
     expect(picture.style.opacity).toBe("");
+  });
+
+  it("is drawn once until its picture comes, whatever shape its box takes", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      width: 160,
+      height: 100,
+    } as DOMRect);
+    const draws = vi.fn();
+    render(
+      <Profiler id="picture" onRender={draws}>
+        <FocusedPicture src="https://img/c.jpg" focus={null} />
+      </Profiler>,
+    );
+    expect(draws).toHaveBeenCalledTimes(1);
   });
 
   it("covers its box as before without a focus, a wide picture in the middle", () => {

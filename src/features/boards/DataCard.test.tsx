@@ -13,6 +13,7 @@ const show = (sync: Partial<BoardSyncControls>) => {
     backUp: true,
     setBackUp: () => Promise.resolve(),
     status: "idle",
+    settled: true,
     lastSyncedAt: null,
     refusals: [],
     syncNow: vi.fn(() => Promise.resolve()),
