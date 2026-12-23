@@ -6314,6 +6314,157 @@
                 ],
                 "thin": false
             }
+        },
+        {
+            "name": "smart of three into five tiers",
+            "kind": "smart",
+            "count": 3,
+            "seed": 3,
+            "refine": false,
+            "tierCount": 5,
+            "answers": "lowerWins",
+            "expect": {
+                "history": [
+                    [
+                        1,
+                        0,
+                        0
+                    ],
+                    [
+                        0,
+                        2,
+                        0
+                    ]
+                ],
+                "tiers": [
+                    [
+                        0
+                    ],
+                    [],
+                    [],
+                    [],
+                    [
+                        1,
+                        2
+                    ]
+                ],
+                "thin": true
+            }
+        },
+        {
+            "name": "smart of three into five tiers, the rest left: the sixth group",
+            "kind": "smart",
+            "count": 3,
+            "seed": 3,
+            "refine": false,
+            "tierCount": 6,
+            "answers": "lowerWins",
+            "expect": {
+                "history": [
+                    [
+                        1,
+                        0,
+                        0
+                    ],
+                    [
+                        0,
+                        2,
+                        0
+                    ]
+                ],
+                "tiers": [
+                    [
+                        0
+                    ],
+                    [],
+                    [],
+                    [],
+                    [],
+                    [
+                        1,
+                        2
+                    ]
+                ],
+                "thin": true
+            }
+        },
+        {
+            "name": "smart of eight into one tier, the rest left: the second group",
+            "kind": "smart",
+            "count": 8,
+            "seed": 8,
+            "refine": false,
+            "tierCount": 2,
+            "answers": "higherWins",
+            "expect": {
+                "history": [
+                    [
+                        0,
+                        6,
+                        6
+                    ],
+                    [
+                        5,
+                        2,
+                        5
+                    ],
+                    [
+                        3,
+                        7,
+                        7
+                    ],
+                    [
+                        4,
+                        1,
+                        4
+                    ],
+                    [
+                        4,
+                        5,
+                        5
+                    ],
+                    [
+                        6,
+                        7,
+                        7
+                    ],
+                    [
+                        0,
+                        1,
+                        1
+                    ],
+                    [
+                        2,
+                        3,
+                        3
+                    ],
+                    [
+                        5,
+                        3,
+                        5
+                    ],
+                    [
+                        7,
+                        4,
+                        7
+                    ]
+                ],
+                "tiers": [
+                    [
+                        7,
+                        5
+                    ],
+                    [
+                        6,
+                        4,
+                        3,
+                        1,
+                        2,
+                        0
+                    ]
+                ],
+                "thin": false
+            }
         }
     ],
     "refine": [
