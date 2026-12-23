@@ -175,6 +175,38 @@ describe("board model", () => {
     expect(reduce(twice, { type: "undo" })).toBe(twice);
   });
 
+  it("turns a game's step over with the pool in its order on either side", () => {
+    // Before the game: 3 1 0 2 waiting. The game put 1 and 3 in tiers.
+    const played: BoardState = {
+      ...init(2, 4, [[3], [1]], [2, 0]),
+      history: [[[], []]],
+      poolHistory: [[3, 1, 0, 2]],
+      toggleAt: 0,
+    };
+    const undo: BoardAction = { type: "undo" };
+    const before = reduce(played, undo);
+    expect(pool(before)).toEqual([3, 1, 0, 2]);
+    const again = reduce(before, undo);
+    expect([again.rows, pool(again)]).toEqual([
+      [[3], [1]],
+      [2, 0],
+    ]);
+    expect(pool(reduce(again, undo))).toEqual([3, 1, 0, 2]);
+    // Moves made since are undone first, and leave both sides as they were.
+    const moved = run(
+      again,
+      { type: "unplace", item: 3, index: 1 },
+      { type: "place", item: 2, tier: 1 },
+      undo,
+      undo,
+    );
+    expect([moved.rows, pool(moved)]).toEqual([
+      [[3], [1]],
+      [2, 0],
+    ]);
+    expect(pool(reduce(moved, undo))).toEqual([3, 1, 0, 2]);
+  });
+
   it("undoes a move between tiers without picking anything", () => {
     const state = run(
       init(2, 2),

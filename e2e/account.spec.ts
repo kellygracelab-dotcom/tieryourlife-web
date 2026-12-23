@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { gate, list, nameNewList } from "./fixtures";
-import { FACE_URL, PIXEL, shot, signIn } from "./signedIn";
+import { gate, list, mockBackend, nameNewList } from "./fixtures";
+import { FACE_URL, ME, PIXEL, shot, signIn, signInOver } from "./signedIn";
 
 /*
  * What a signed-in person does, against the mocks in `signedIn.ts`: the
@@ -221,6 +221,74 @@ for (const kept of [true, false]) {
       await expect(page.getByRole("button", { name: "Heat", exact: true })).toBeVisible();
       expect(await headings()).not.toContain("List not found.");
     }
+  });
+}
+
+/** Every heading the page wears from now on, however short. */
+const watchHeadings = (page: Page) =>
+  page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { headingsSeen: seen });
+    new MutationObserver(() => {
+      const heading = document.querySelector("h1")?.textContent ?? null;
+      if (heading !== null && seen.at(-1) !== heading) seen.push(heading);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+
+// QA's Б3 (23.12): "List not found" of a list that was whole, under the
+// question about a guest's lists and after "Keep them in this browser only".
+for (const answer of ["keep", "move"] as const) {
+  test(`a sign-in over a guest's own list never says it is not found: ${answer}`, async ({
+    page,
+    hasTouch,
+  }) => {
+    await mockBackend(page);
+    // A page that asks the proxy for something, so the site makes its guest.
+    await page.goto("/l/abc");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(list.title);
+    await newBoard(page, hasTouch, "Films of a guest");
+    const address = page.url();
+    await watchHeadings(page);
+    const keptBoards = () =>
+      page.evaluate(() => Object.keys(localStorage).filter((key) => /^tyl:board[@:]/.test(key)));
+    const [asGuest, ...none] = await keptBoards();
+    expect(none).toEqual([]);
+
+    const account = await signInOver(page);
+    const question = page.getByRole("dialog", { name: "Lists made without an account" });
+    await expect(question).toBeVisible();
+    const heading = page.getByRole("heading", { level: 1, name: "Films of a guest" });
+    const board = page.getByRole("button", { name: "Ex Machina", exact: true });
+    const said = page.getByText("Kept in this browser, they show whenever you’re signed out.");
+    if (answer === "move") {
+      await press(question.getByRole("button", { name: "Move them into your account" }), hasTouch);
+      await expect(question).toHaveCount(0);
+      await expect(heading).toBeVisible();
+      await expect(board).toBeVisible();
+      await expect.poll(() => account.boards.size, { timeout: 15_000 }).toBe(1);
+      expect(await keptBoards()).toEqual([asGuest!.replace("tyl:board:", `tyl:board@${ME.uid}:`)]);
+    } else {
+      await press(
+        question.getByRole("button", { name: "Keep them in this browser only" }),
+        hasTouch,
+      );
+      await expect(question).toHaveCount(0);
+      await expect(heading).toBeVisible();
+      await expect(said).toBeVisible();
+      await expect(board).toHaveCount(0);
+      await shot(page, `kept-here-${test.info().project.name}`);
+      // The guest's still, and nothing begun in the account under its address.
+      expect(await keptBoards()).toEqual([asGuest]);
+      await page.goto(address);
+      await expect(heading).toBeVisible();
+      await expect(said).toBeVisible();
+      expect(await keptBoards()).toEqual([asGuest]);
+      expect([...account.boards.keys()]).toEqual([]);
+    }
+    const seen = await page.evaluate(
+      () => (window as unknown as { headingsSeen?: string[] }).headingsSeen ?? [],
+    );
+    expect(seen).not.toContain("List not found.");
   });
 }
 

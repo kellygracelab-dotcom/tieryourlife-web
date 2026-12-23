@@ -517,6 +517,32 @@ html:has(.top--away:not(:focus-within)) .ranking__bar {
 }
 
 /*
+ * The keys' line (KeysHint.tsx) takes the room of its own words at their
+ * longest, written over each other unseen, so no card picked moves the rest.
+ */
+.pool__hint--room {
+  position: relative;
+  display: grid;
+}
+
+.pool__hint--room::before,
+.pool__hint--room::after {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  content: attr(data-rest);
+}
+
+.pool__hint--room::after {
+  content: attr(data-picked);
+}
+
+.pool__hint-words {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/*
  * Back to a board left unsaved: in the hint's place until its first change
  * (item 13 of the review of 23.12). The words may take two lines, "Start over" one.
  */
@@ -1819,6 +1845,19 @@ body:has(> .tip) .pool__hint {
   .ranking--under .pool__hint--touch {
     order: 3;
     margin-inline-start: auto;
+  }
+
+  /* In the dock: as wide as the line with no card picked, two lines of words in its row's height. */
+  .ranking--under .pool__hint--room::after {
+    display: none;
+  }
+
+  .ranking--under .pool__hint-words {
+    inset-block: -8px;
+    display: grid;
+    align-content: center;
+    text-align: end;
+    text-wrap: balance;
   }
 
   .ranking--under .pool__picked-up {

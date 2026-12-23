@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { LIST_ID, mockBackend, nameNewList } from "./fixtures";
 import { startFromScratch } from "./listVersion";
+import { signIn } from "./signedIn";
 
 // Artboard 13: on a phone somebody else's list keeps its whole title on a row
 // of its own with ⋮ beside it, and Play and Save my list, 48 high, below.
@@ -24,6 +25,76 @@ test("a phone gives the list's title its own row, and Play and Save the row unde
   expect(play!.height).toBeGreaterThanOrEqual(48);
   expect(save!.height).toBeGreaterThanOrEqual(48);
 });
+
+// The Designer, 23.12.2026: Play, Save and Share where they fit one row; where
+// they do not, Share keeps to Play and Save goes under them, as in the app.
+// It was Share that went down, alone, at 320 in English and at 390 in German.
+for (const locale of ["en-US", "ru-RU", "de-DE", "pl-PL", "fr-FR", "ar"]) {
+  test.describe(`a phone's head in ${locale}`, () => {
+    test.use({ locale });
+
+    for (const account of ["a guest", "an account"] as const) {
+      test(`Share stays beside Play where the three do not fit, for ${account}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 390, height: 700 });
+        if (account === "a guest") await mockBackend(page);
+        else await signIn(page);
+        await page.goto(`/l/${LIST_ID}`);
+        const save = page.locator(".list-head__save");
+        await expect(save).toBeVisible();
+        // A guest's button says where the copy goes, on a second line.
+        await expect(save.locator(".save-label__where")).toHaveCount(account === "a guest" ? 1 : 0);
+        const rtl = locale === "ar";
+        let rows = 0;
+        // 260 is no phone: Arabic's short words fit every one, and it has to turn over too.
+        for (const width of [260, 320, 360, 390, 430]) {
+          await page.setViewportSize({ width, height: 700 });
+          // Every place from the side the reading starts at, so Arabic reads as the rest.
+          const at = await page.evaluate((mirrored) => {
+            const head = document.querySelector(".list-head")!.getBoundingClientRect();
+            const box = (query: string) => {
+              const one = document.querySelector(`.list-head ${query}`)!.getBoundingClientRect();
+              return {
+                start: mirrored ? head.right - one.right : one.left - head.left,
+                end: mirrored ? head.right - one.left : one.right - head.left,
+                top: one.top,
+                bottom: one.bottom,
+                width: one.width,
+              };
+            };
+            return {
+              room: head.width,
+              title: box(".list-head__title"),
+              play: box(".play-button"),
+              save: box(".list-head__save"),
+              share: box(".list-head__share"),
+              more: box(".menu"),
+              scrolls: document.documentElement.scrollWidth > window.innerWidth,
+            };
+          }, rtl);
+          const { play, share } = at;
+          const fits = play.width + 10 + at.save.width + 10 + share.width <= at.room;
+          expect(play.start, `${width}`).toBeCloseTo(0, 0);
+          expect(share.top, `${width}`).toBeCloseTo(play.top, 0);
+          expect(share.start, `${width}`).toBeCloseTo((fits ? at.save : play).end + 10, 0);
+          expect(at.save.top, `${width}`).toBeCloseTo(fits ? play.top : play.bottom + 8, 0);
+          expect(at.save.start, `${width}`).toBeCloseTo(fits ? play.end + 10 : 0, 0);
+          // ⋮ at the end of the title's row, the buttons under both.
+          expect(at.more.end, `${width}`).toBeCloseTo(at.room, 0);
+          expect(at.more.top, `${width}`).toBeLessThan(at.title.bottom);
+          expect(at.more.start, `${width}`).toBeGreaterThanOrEqual(at.title.end - 1);
+          expect(play.top, `${width}`).toBeGreaterThanOrEqual(at.more.bottom);
+          expect(at.scrolls, `${width}`).toBe(false);
+          if (!fits) rows++;
+        }
+        // Both ways were seen.
+        expect(rows).toBeGreaterThan(0);
+        expect(rows).toBeLessThan(5);
+      });
+    }
+  });
+}
 
 // Artboard 38 (on 18): one's own list on a phone has no site bar; back,
 // Publish, Play and ⋮ in the first row, the name whole under them, then the

@@ -736,7 +736,7 @@ describe("RankingBoard", () => {
     );
     render(
       <MemoryRouter>
-        <RankingBoard list={list} store={store} undoTo={[[], []]} undoToggles />
+        <RankingBoard list={list} store={store} undoTo={{ rows: [[], []] }} undoToggles />
       </MemoryRouter>,
     );
     expect(progress()).toHaveTextContent("3 of 3 placed");
