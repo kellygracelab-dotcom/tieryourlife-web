@@ -189,6 +189,12 @@ interface RankingBoardProps {
    * board's own moves are undone, the bar's Undo and Ctrl+Z take it back.
    */
   undoPast?: (() => void | number | null) | null;
+  /**
+   * Start from scratch, in the place of Undo while it has nothing to take
+   * back: somebody else's filled board before one's first move (Codex review
+   * 22.12, point 4; Designer).
+   */
+  undoStandIn?: (() => void) | null;
 }
 
 type SaveState = { status: "idle" } | { status: "saving" } | { status: "failed"; error: ApiError };
@@ -648,6 +654,7 @@ export function RankingBoard({
   undoTo = null,
   undoToggles = false,
   undoPast = null,
+  undoStandIn = null,
 }: RankingBoardProps) {
   const entryHint = seed?.hint ?? arrangement?.hint;
   const seeded = seed !== undefined;
@@ -1451,13 +1458,19 @@ export function RankingBoard({
         )}
       </p>
       <div className="ranking__actions">
-        <Button
-          icon="undo"
-          onClick={() => undo(canUndo(state))}
-          disabled={locked || (!canUndo(state) && undoPast === null)}
-        >
-          {strings.rank.undo}
-        </Button>
+        {undoStandIn !== null && !locked && !canUndo(state) && undoPast === null ? (
+          <Button className="ranking__stand-in" onClick={undoStandIn}>
+            {strings.list.startFromScratch}
+          </Button>
+        ) : (
+          <Button
+            icon="undo"
+            onClick={() => undo(canUndo(state))}
+            disabled={locked || (!canUndo(state) && undoPast === null)}
+          >
+            {strings.rank.undo}
+          </Button>
+        )}
         {barAdd && (
           <Button variant="outlined" icon="add" className="ranking__add" onClick={addFromBar}>
             {strings.new.add}

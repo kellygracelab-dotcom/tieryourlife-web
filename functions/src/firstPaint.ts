@@ -248,7 +248,13 @@ export function listFirstPaint(
 
   // The head's lines as ListPage draws them for a visitor; their words are the app's.
   // Unseen, in English: as wide as the app's words, near enough, so the title wraps where the app's does.
-  const countRow = `<p class="ranking__progress">${list.items.length - pool.length} of ${list.items.length} placed</p><div class="ranking__actions"><span class="btn btn--text"><span class="ms btn__icon"></span><span>Undo</span></span></div>`;
+  // Before the first move the author's filled board has Start from scratch where Undo stands (Codex 4).
+  const authorsRows = rows.some((row) => row.length > 0);
+  const countRow = `<p class="ranking__progress">${list.items.length - pool.length} of ${list.items.length} placed</p><div class="ranking__actions">${
+    authorsRows
+      ? `<span class="btn btn--text ranking__stand-in"><span>Start from scratch</span></span>`
+      : `<span class="btn btn--text"><span class="ms btn__icon"></span><span>Undo</span></span>`
+  }</div>`;
   const named = !editorial;
   const credit =
     list.basedOn !== null && typeof list.basedOn === "object"
@@ -258,7 +264,6 @@ export function listFirstPaint(
   const head =
     `<header class="list-head list-head--visitor"><div class="list-head__text">` +
     `<h1 class="list-head__title"><bdi>${escapeHtml(words.title(list.title))}</bdi></h1>` +
-    (rows.some((row) => row.length > 0) ? held("p", "list-head__start") : "") +
     held(
       "p",
       editorial
@@ -279,10 +284,14 @@ export function listFirstPaint(
       "span",
       "list-head__tools",
       `<span class="btn play-button"><span class="ms btn__icon play-button__icon"></span><span class="play-button__word">Play</span></span>` +
-        `<span class="btn btn--tonal list-head__save"><span class="ms btn__icon"></span><span>Save author’s list</span></span>` +
+        `<span class="btn btn--tonal list-head__save"><span class="ms btn__icon"></span><span><span class="save-label"><span class="save-label__words">Save a copy</span><span class="save-label__words save-label__room">Save my version</span></span></span></span>` +
         `<span class="btn btn--outlined list-head__share"><span class="ms"></span></span>` +
         `<span class="menu"><span class="menu__button"><span class="ms"></span></span></span>`,
     ) +
+    // How to start, in the row the version tabs take after the first move (ListPage, Codex 4).
+    (authorsRows
+      ? `<div class="version-tabs version-tabs--start">${held("p", "list-head__start")}</div>`
+      : "") +
     // The board's count row, which a wide window shows in the head (index.css keeps one of the two).
     `<span class="list-head__bar">${held("div", "ranking__bar ranking__bar--head", countRow)}</span></header>`;
 

@@ -124,9 +124,17 @@ const openAs = (
 
 /** The menu's line, pressed: "Start from scratch", "Back to danylo’s ranking". */
 const fromMenu = async (line: string) => {
-  await userEvent.click(screen.getByLabelText("More about this list"));
-  await userEvent.click(screen.getByRole("button", { name: line }));
+  const more = screen.getByLabelText("More about this list");
+  await userEvent.click(more);
+  // The menu's own: on the author's board the bar has a Start from scratch too.
+  await userEvent.click(within(more.closest("details")!).getByRole("button", { name: line }));
 };
+
+/** The version tabs' one named so (Coordinator 22.12, Codex 4: as the app). */
+const versionTab = (name: string) =>
+  within(screen.getByRole("tablist", { name: "Whose arrangement to show" })).getByRole("tab", {
+    name,
+  });
 
 /** One's own version with every card in the deck, as the menu's Start from scratch makes it. */
 const fromScratch = () => fromMenu("Start from scratch");
@@ -240,10 +248,10 @@ describe("ListPage save to my lists", () => {
     openAs(member);
     // The head's button and the menu's row are the same; the head's is pressed here.
     await screen.findByLabelText("More about this list");
-    expect(screen.queryByRole("button", { name: "Save to my lists" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save my version" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
-    // On Author it saves the author's arrangement, and asks nothing.
-    await userEvent.click(screen.getAllByRole("button", { name: "Save author’s list" })[0]!);
+    // On Author it saves the author's arrangement, a copy, and asks nothing.
+    await userEvent.click(screen.getAllByRole("button", { name: "Save a copy" })[0]!);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Saved to your lists.")).toBeInTheDocument();
 
@@ -258,22 +266,38 @@ describe("ListPage save to my lists", () => {
     const [s] = rankedTiers(saved!);
     expect(itemsIn(saved!, s!.uid).map((item) => item.title)).toEqual(["Ex Machina"]);
     expect(itemsIn(saved!, poolTier(saved!)!.uid).map((item) => item.title)).toEqual(["The Witch"]);
-    expect(screen.getAllByRole("button", { name: "Saved" })).not.toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Open saved copy" })).not.toHaveLength(0);
 
-    // Once there is a version of one's own, the same button saves it, over the same board.
+    // Once there is a version of one's own, the same button updates the copy with it.
     await fromScratch();
-    await userEvent.click(screen.getAllByRole("button", { name: "Save to my lists" })[0]!);
+    await userEvent.click(screen.getAllByRole("button", { name: "Update saved copy" })[0]!);
     expect(boards.all()).toHaveLength(1);
     const mine = boards.get(saved!.uid)!;
     expect(rankedTiers(mine).flatMap((tier) => itemsIn(mine, tier.uid))).toEqual([]);
     expect(itemsIn(mine, poolTier(mine)!.uid)).toHaveLength(2);
 
-    // Saved, the button opens the board.
-    await userEvent.click(screen.getAllByRole("button", { name: "Saved" })[0]!);
+    // Saved, the button opens the copy.
+    await userEvent.click(screen.getAllByRole("button", { name: "Open saved copy" })[0]!);
     // The board page is a separate chunk; its first load in a test takes a moment.
     expect(await screen.findByText("0 of 2 placed", {}, { timeout: 4000 })).toBeVisible();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Every A24 film, ranked");
     expect(boards.all()).toHaveLength(1);
+  });
+});
+
+describe("ListPage save button for a guest", () => {
+  it("says On this device under its words, as the app does without an account", async () => {
+    mocks.loadList.mockResolvedValue(list);
+    openAs({ kind: "guest", uid: "g1" });
+    await screen.findByLabelText("More about this list");
+    const save = document.querySelector<HTMLElement>(".list-head__save")!;
+    expect(save.querySelector(".save-label__words")).toHaveTextContent("Save a copy");
+    expect(save.querySelector(".save-label__where")).toHaveTextContent("On this device");
+    expect(save).toHaveAccessibleName(/^Save a copy\s*On this device$/);
+    cleanup();
+    openAs(member);
+    await screen.findByLabelText("More about this list");
+    expect(document.querySelector(".save-label__where")).toBeNull();
   });
 });
 
@@ -287,14 +311,14 @@ describe("ListPage and the board the list was saved to", () => {
     uid: "copy-1",
   });
 
-  it("starts Mine from it when this device placed nothing, and the button says Saved", async () => {
+  it("starts Mine from it when this device placed nothing, and the button opens the saved copy", async () => {
     mocks.loadList.mockResolvedValue(unarranged);
     // This device only opened the list once: its draft places nothing.
     saveDraft(localStorageStore, scopeOf(unarranged), [[]]);
     boards.save(savedCopy());
     openAs(member);
     expect(await screen.findByText("1 of 2 placed")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Saved" })).not.toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Open saved copy" })).not.toHaveLength(0);
     expect(loadDraft(localStorageStore, scopeOf(unarranged))).toEqual([[]]);
     expect(boards.all()).toHaveLength(1);
   });
@@ -305,7 +329,7 @@ describe("ListPage and the board the list was saved to", () => {
     expect(await screen.findByText("0 of 2 placed")).toBeInTheDocument();
     act(() => void boards.save(savedCopy()));
     expect(await screen.findByText("1 of 2 placed")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Saved" })).not.toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Open saved copy" })).not.toHaveLength(0);
   });
 
   it("leaves what this device placed itself", async () => {
@@ -315,7 +339,8 @@ describe("ListPage and the board the list was saved to", () => {
     openAs(member);
     expect(await screen.findByText("1 of 2 placed")).toBeInTheDocument();
     expect(loadDraft(localStorageStore, scopeOf(unarranged))).toEqual([[0]]);
-    expect(screen.getAllByRole("button", { name: "Save my list" })).not.toHaveLength(0);
+    // A version of its own over the copy: the button updates the copy with it.
+    expect(screen.getAllByRole("button", { name: "Update saved copy" })).not.toHaveLength(0);
   });
 });
 
@@ -568,7 +593,7 @@ describe("ListPage menu", () => {
       "Names on cards",
       "View danylo",
       "Copy link",
-      "Save author’s list",
+      "Save a copy",
       "Hide this list",
       "—",
       "Report this list",
@@ -620,7 +645,9 @@ describe("ListPage", () => {
       expect(head.getByRole("button", { name: "Undo" })).toBeInTheDocument();
       // Nothing to finish: the head's one Save is what keeps it.
       expect(head.queryByRole("button", { name: "Finish" })).toBeNull();
-      expect(head.getAllByRole("button", { name: "Save to my lists" })).not.toHaveLength(0);
+      expect(head.getAllByRole("button", { name: "Save my version" })).not.toHaveLength(0);
+      // The version tabs take a row of the sticky header too.
+      expect(head.getByRole("tab", { name: "Yours · Unsaved" })).toBeInTheDocument();
 
       // Moving the pool does not move the buttons: they stay in the header.
       await userEvent.click(screen.getByRole("button", { name: "Cards beside the tiers" }));
@@ -661,7 +688,7 @@ describe("ListPage", () => {
     // board's pool, and how to start; no tray and no Finish.
     expect(screen.queryByRole("group", { name: "Whose arrangement to show" })).toBeNull();
     expect(screen.queryByText(/Your version/)).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Save author’s list" })).not.toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Save a copy" })).not.toHaveLength(0);
     const theirs = screen.getByRole("region", { name: "Their ranking" });
     expect(within(theirs).getByRole("list", { name: "S" })).toHaveTextContent("Ex Machina");
     expect(theirs.querySelector(".board")).not.toHaveTextContent("The Witch");
@@ -735,10 +762,13 @@ describe("ListPage", () => {
       const yours = screen.getByRole("region", { name: "Your ranking" });
       expect(document.querySelector(".list-head")).toHaveTextContent("0 of 2 placed");
       expect(yours).toHaveTextContent("2 cards left");
-      expect(document.querySelector(".list-head__version")).toHaveTextContent(
-        "Your version · not saved",
-      );
-      expect(screen.getAllByRole("button", { name: "Save to my lists" })).not.toHaveLength(0);
+      expect(versionTab("Yours · Unsaved")).toHaveAttribute("aria-selected", "true");
+      expect(screen.getAllByRole("button", { name: "Save my version" })).not.toHaveLength(0);
+      // Filled while one's unsaved version is on the board, and as wide as Save a copy would be.
+      const save = document.querySelector(".list-head__save")!;
+      expect(save).toHaveClass("btn--filled");
+      expect(save.querySelector(".save-label__room")).toHaveTextContent("Save a copy");
+      expect(save.querySelector(".save-label__room")).toHaveAttribute("aria-hidden", "true");
       expect(document.querySelector(".ranking")).toBe(yours);
 
       await userEvent.click(
@@ -746,7 +776,11 @@ describe("ListPage", () => {
       );
       expect(screen.getByRole("region", { name: "Their ranking" })).toHaveTextContent("Ex Machina");
       expect(localStorageStore.read(draftKey("abc"))).toBeNull();
-      expect(screen.queryByText(/Your version/)).toBeNull();
+      expect(screen.queryByRole("tablist")).toBeNull();
+      expect(document.querySelector(".list-head__save")).not.toHaveClass("btn--filled");
+      // Undo has nothing to take back again: Start from scratch stands in its place.
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+      expect(document.querySelector(".ranking__stand-in")).toHaveTextContent("Start from scratch");
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, "animate");
     }
@@ -780,31 +814,58 @@ describe("ListPage", () => {
     expect(screen.getByRole("region", { name: "Your ranking" })).toBeInTheDocument();
   });
 
-  it("looks at the author's ranking read-only from the line under the title, and goes back to one's own", async () => {
+  it("looks at the author's ranking read-only from its tab, and goes back to one's own from Yours", async () => {
     saveDraft(localStorageStore, scopeOf(list), [[1]]);
     mocks.loadList.mockResolvedValue(list);
     open();
     await screen.findByRole("heading", { level: 1 });
-    const see = screen.getByRole("button", { name: "see danylo’s" });
-    expect(see.closest(".list-head__version")).toHaveTextContent("Your version · see danylo’s");
-    await userEvent.click(see);
-    const strip = screen.getByRole("region", { name: "danylo’s ranking" });
-    expect(strip).toHaveTextContent("danylo’s ranking");
-    const back = within(strip).getByRole("button", { name: "Back to yours" });
-    expect(back).toHaveFocus();
-    // Read-only: the author's cards, no Undo, no version line; Save still keeps one's own.
+    // The author's is never named on its tab: the byline names them. A version begun on this
+    // device and kept nowhere else is Yours, as before; Unsaved is for one changed on this visit.
+    const authors = versionTab("Author’s ranking");
+    const yours = versionTab("Yours");
+    expect(yours).toHaveAttribute("aria-selected", "true");
+    expect(yours).toHaveAttribute("tabindex", "0");
+    expect(authors).toHaveAttribute("aria-selected", "false");
+    expect(authors).toHaveAttribute("tabindex", "-1");
+    await userEvent.click(authors);
+    expect(authors).toHaveAttribute("aria-selected", "true");
+    expect(authors).toHaveFocus();
+    // Read-only: the author's cards, no Undo, no strip over them; Save still keeps one's own.
     const theirs = screen.getByRole("region", { name: "Their ranking" });
     expect(theirs).toHaveTextContent("Ex Machina");
     expect(screen.queryByRole("region", { name: "Your ranking" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-    expect(screen.queryByText(/Your version/)).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Save my list" })).not.toHaveLength(0);
+    expect(document.querySelector(".list-strip")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Save a copy" })).not.toHaveLength(0);
+    // One's version waited where it was.
+    expect(versionTab("Yours")).toHaveAttribute("aria-selected", "false");
 
-    await userEvent.click(back);
+    await userEvent.click(versionTab("Yours"));
     expect(screen.getByRole("region", { name: "Your ranking" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "danylo’s ranking" })).toBeNull();
-    expect(screen.getByRole("button", { name: "see danylo’s" })).toHaveFocus();
+    expect(versionTab("Yours")).toHaveFocus();
     expect(loadPlacedDraft(localStorageStore, scopeOf(list))).toEqual([[1]]);
+  });
+
+  it("moves between the version tabs from the keyboard: arrows, Home and End", async () => {
+    saveDraft(localStorageStore, scopeOf(list), [[1]]);
+    mocks.loadList.mockResolvedValue(list);
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    versionTab("Yours").focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(versionTab("Author’s ranking")).toHaveFocus();
+    expect(versionTab("Author’s ranking")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("region", { name: "Their ranking" })).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(versionTab("Yours")).toHaveFocus();
+    expect(screen.getByRole("region", { name: "Your ranking" })).toBeInTheDocument();
+    await userEvent.keyboard("{Home}");
+    expect(versionTab("Author’s ranking")).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{End}");
+    expect(versionTab("Yours")).toHaveAttribute("aria-selected", "true");
+    // The arrows go round.
+    await userEvent.keyboard("{ArrowRight}");
+    expect(versionTab("Author’s ranking")).toHaveFocus();
   });
 
   it("says the author’s for a list without the author's name, everywhere it would name them", async () => {
@@ -812,12 +873,9 @@ describe("ListPage", () => {
     mocks.loadList.mockResolvedValue({ ...list, authorName: "" });
     open();
     await screen.findByRole("heading", { level: 1 });
-    expect(document.querySelector(".list-head__version")).toHaveTextContent(
-      "Your version · see the author’s",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "see the author’s" }));
-    const strip = screen.getByRole("region", { name: "The author’s ranking" });
-    await userEvent.click(within(strip).getByRole("button", { name: "Back to yours" }));
+    await userEvent.click(versionTab("Author’s ranking"));
+    expect(screen.getByRole("region", { name: "Their ranking" })).toBeInTheDocument();
+    await userEvent.click(versionTab("Yours"));
     await fromMenu("Back to the author’s ranking");
     expect(screen.getByText("Replaced your version with the author’s ranking")).toBeInTheDocument();
   });
@@ -829,9 +887,7 @@ describe("ListPage", () => {
     await screen.findByRole("heading", { level: 1 });
     expect(screen.getByRole("region", { name: "Your ranking" })).toBeInTheDocument();
     expect(document.querySelector(".list-head")).toHaveTextContent("1 of 2 placed");
-    expect(document.querySelector(".list-head__version")).toHaveTextContent(
-      "Your version · see danylo’s",
-    );
+    expect(versionTab("Yours")).toHaveAttribute("aria-selected", "true");
   });
 
   it("opens on Mine where this device finished a ranking of the list, and not for an untouched board", async () => {
@@ -854,8 +910,9 @@ describe("ListPage", () => {
     open();
     await screen.findByRole("heading", { level: 1 });
     expect(screen.getByRole("region", { name: "Your ranking" })).toHaveTextContent("2 cards left");
-    // No author's arrangement to look at or go back to, and nothing placed to clear.
-    expect(screen.queryByText(/Your version/)).toBeNull();
+    // No author's arrangement to look at or go back to, and nothing placed to clear or save.
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(document.querySelector(".list-head__save")).toBeNull();
     await userEvent.click(screen.getByLabelText("More about this list"));
     expect(menuLines()).not.toContain("Start from scratch");
     expect(menuLines().some((line) => line.startsWith("Back to"))).toBe(false);
@@ -1000,15 +1057,13 @@ describe("ListPage, starting Mine from Theirs", () => {
     );
     expect(onTheirs()).toBe(true);
     expect(localStorage.getItem(draftKey("abc"))).toBeNull();
-    expect(screen.queryByText("Your version · not saved")).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
 
     await userEvent.keyboard("2");
     // Nothing of one's own to lose: no question, and the version is one's own now.
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onTheirs()).toBe(false);
-    expect(document.querySelector(".list-head__version")).toHaveTextContent(
-      "Your version · not saved",
-    );
+    expect(versionTab("Yours · Unsaved")).toHaveAttribute("aria-selected", "true");
     const yours = screen.getByRole("region", { name: "Your ranking" });
     expect(within(yours).getByRole("list", { name: "A" })).toHaveTextContent("The WitchEx Machina");
     expect(within(yours).getByRole("list", { name: "S" })).toHaveTextContent("Climax");
@@ -1018,7 +1073,7 @@ describe("ListPage, starting Mine from Theirs", () => {
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(localStorage.getItem(draftKey("abc"))).toBeNull();
     expect(onTheirs()).toBe(true);
-    expect(screen.queryByText(/Your version ·/)).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
     expect(
       within(screen.getByRole("region", { name: "Their ranking" })).getByRole("list", {
         name: "S",
@@ -1033,7 +1088,7 @@ describe("ListPage, starting Mine from Theirs", () => {
     open();
     await screen.findByRole("heading", { level: 1 });
     expect(onTheirs()).toBe(false);
-    await userEvent.click(screen.getByRole("button", { name: "see danylo’s" }));
+    await userEvent.click(versionTab("Author’s ranking"));
     const theirs = screen.getByRole("region", { name: "Their ranking" });
     // Read-only: a card opens what its picture says, and nothing moves.
     await userEvent.dblClick(within(theirs).getByRole("button", { name: "Climax" }));
@@ -1070,7 +1125,7 @@ describe("ListPage, starting Mine from Theirs", () => {
     await userEvent.keyboard("2");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(visibleRows(twoTiers)).toEqual([[0], [1, 2]]);
-    expect(screen.getByText("Your version · not saved")).toBeVisible();
+    expect(versionTab("Yours · Unsaved")).toBeVisible();
   });
 
   it("puts the author's back for a signed-in reader with no question, names nobody without the author's name, and goes on", async () => {
@@ -1099,7 +1154,7 @@ describe("ListPage, starting Mine from Theirs", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(onTheirs()).toBe(false);
     expect(visibleRows(twoTiers)).toEqual([[2, 0], [1]]);
-    expect(screen.getByText("Your version · not saved")).toBeVisible();
+    expect(versionTab("Yours · Unsaved")).toBeVisible();
   });
 });
 
@@ -1644,7 +1699,7 @@ describe("ListPage, Play", () => {
     expect(rowsNow()).toEqual(before);
     expect(mineS()).toHaveTextContent("The Witch");
     expect(barUndo()).toBeDisabled();
-    expect(screen.queryByText("Your version · not saved")).toBeNull();
+    expect(versionTab("Yours")).toHaveAttribute("aria-selected", "true");
   });
 
   it("undoes moves made after a game first, one by one, then the game", async () => {
@@ -1694,7 +1749,7 @@ describe("ListPage, Play", () => {
       screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
     ).toBeNull();
     await userEvent.click(within(ready).getByRole("button", { name: "See my list" }));
-    expect(screen.getByText("Your version · not saved")).toBeVisible();
+    expect(versionTab("Yours · Unsaved")).toBeVisible();
     expect(boards.all()).toHaveLength(0);
     expect(
       screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
