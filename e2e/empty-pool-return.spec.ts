@@ -76,9 +76,14 @@ test("the first card from S can pause at the empty tray and drop without scrolli
     };
     requestAnimationFrame(tick);
   });
+  // The finger crosses the band at one speed whatever stands above the board: 18 steps
+  // over the last 322 px. Counted from the card, a taller head put the card nearer the
+  // tray and slowed the finger in the band, and the same board scrolled further.
+  const away = lip - 322;
+  await travel(y + 9, away);
   const start = await scroll();
   const firstFrame = await frames();
-  await travel(y + 9, lip);
+  await travel(away, lip);
   const atLip = await scroll();
   const approach = (await frames()) - firstFrame;
   await page.waitForTimeout(850);

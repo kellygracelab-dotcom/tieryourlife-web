@@ -188,6 +188,11 @@ describe("listFirstPaint", () => {
         assert.ok(hidden.includes('style="visibility: hidden"'), hidden);
       }
       assert.ok(html.includes('class="list-head__start" aria-hidden="true"'));
+      // In the version tabs' row, as ListPage draws it, with Start from scratch where Undo stands.
+      assert.ok(
+        html.includes('<div class="version-tabs version-tabs--start"><p class="list-head__start"'),
+      );
+      assert.ok(html.includes("ranking__stand-in"));
     }
     assert.ok(person.includes('class="list-head__lines"'));
     assert.ok(!house.includes('class="list-head__lines"'));
@@ -202,6 +207,7 @@ describe("listFirstPaint", () => {
       "",
     );
     assert.ok(!html.includes("list-head__start"));
+    assert.ok(!html.includes("ranking__stand-in"));
     assert.match(html, /<ul class="tier__items" aria-label="S"><\/ul>/);
   });
 });

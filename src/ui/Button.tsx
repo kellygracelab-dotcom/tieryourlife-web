@@ -22,6 +22,10 @@ interface ClickProps extends CommonProps {
   /** The press, its button the event's currentTarget (Safari does not focus it). */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
+  /** A tooltip, for a button that may show its icon alone. */
+  title?: string;
+  /** The whole name, when the words on the button say less of it or are not shown. */
+  "aria-label"?: string;
   /** The element that says more about the press, such as a status line. */
   "aria-describedby"?: string;
   /** Pressable still, so its reason is heard, but it does nothing. */
@@ -63,6 +67,8 @@ export function Button(props: ButtonProps) {
       type={props.type ?? "button"}
       onClick={props.onClick}
       disabled={props.disabled}
+      title={props.title}
+      aria-label={props["aria-label"]}
       aria-describedby={props["aria-describedby"]}
       aria-disabled={props["aria-disabled"]}
     >

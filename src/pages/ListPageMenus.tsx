@@ -339,11 +339,13 @@ function VisitorMenu({
           <CoverAboutItem list={list} onOpen={() => setCoverAbout(true)} />
           {inFeed(list) && <PinToTopItem listId={list.id} notify={notify} />}
           {/* The head's own Save button, where a phone's head has no room for it. */}
-          <li className="list-menu__narrow">
-            <button type="button" className="menu__action" onClick={saving.start}>
-              {saving.saved ? strings.list.saved : saving.label}
-            </button>
-          </li>
+          {saving.visible && (
+            <li className="list-menu__narrow">
+              <button type="button" className="menu__action" onClick={saving.start}>
+                {saving.label}
+              </button>
+            </li>
+          )}
           <li>
             <button type="button" className="menu__action" onClick={hideNow}>
               {strings.list.hide}
@@ -374,23 +376,43 @@ function VisitorMenu({
 }
 
 /**
- * The one Save, with the words for what it keeps: "Save my list" once there
- * is a version of one's own, "Save author’s list" before, "Saved" once one's
- * lists hold it.
+ * The one Save, in the app's words for what it does (Coordinator 22.12,
+ * Codex 4; Android's table): Save a copy, Save my version once one's own
+ * differs, Open saved copy once one's lists hold it, Update saved copy once
+ * one's own differs from it. Filled while one's unsaved version is on the
+ * board; as wide as the longer of its pair, so Share beside it stays put at
+ * the first change; "On this device" under it for a guest. The bookmark
+ * stands only before there is a copy, as in the app.
  */
 export interface SaveButton extends SaveToMine {
   label: string;
+  /** The other label of the pair, whose room the button keeps. */
+  room: string;
+  /** One's lists hold a copy of this list already. */
+  hasCopy: boolean;
+  primary: boolean;
+  /** False while there is nothing to keep yet (the app's nothingToSaveYet). */
+  visible: boolean;
+  /** A guest's copy stays in this browser. */
+  onDevice: boolean;
 }
 
 function SaveListButton({ saving }: { saving: SaveButton }) {
+  if (!saving.visible) return null;
   return (
     <Button
-      variant="tonal"
-      icon={saving.saved ? "check" : "bookmark"}
-      className="list-head__save"
+      variant={saving.primary ? "filled" : "tonal"}
+      {...(!saving.hasCopy && { icon: "bookmark" as const })}
+      className={saving.primary ? "list-head__save list-head__save--primary" : "list-head__save"}
       onClick={saving.start}
     >
-      {saving.saved ? strings.list.saved : saving.label}
+      <span className="save-label">
+        <span className="save-label__words">{saving.label}</span>
+        <span className="save-label__words save-label__room" aria-hidden="true">
+          {saving.room}
+        </span>
+        {saving.onDevice && <span className="save-label__where">{strings.list.onDevice}</span>}
+      </span>
     </Button>
   );
 }

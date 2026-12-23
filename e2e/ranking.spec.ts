@@ -44,9 +44,9 @@ test.describe("ranking a list", () => {
     await expect(tier(page, "A").getByRole("button", { name: "The Witch" })).toBeVisible();
     await expect(page.getByText("2 of 3 placed")).toBeVisible();
 
-    await page.getByRole("button", { name: "Save to my lists" }).first().click();
+    await page.getByRole("button", { name: "Save my version" }).first().click();
     await expect(page.getByText("Saved to your lists.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Saved" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open saved copy" }).first()).toBeVisible();
     // Saved as a board of one's own: no shared ranking is made by it.
     expect(backend.rankRequests).toHaveLength(0);
     // Saving the list to one's own is a take, as in the app.
@@ -67,11 +67,11 @@ test.describe("ranking a list", () => {
     const [first, second] = (await names()) as [string, string];
 
     // A guest's first Save says the copy is in this browser.
-    await page.getByRole("button", { name: "Save to my lists" }).first().click();
+    await page.getByRole("button", { name: "Save my version" }).first().click();
     await expect(page.locator(".snackbar")).toContainText(
       "Saved to your lists. Only this browser has it: sign in to keep it on every device.",
     );
-    await expect(page.getByRole("button", { name: "Saved" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open saved copy" }).first()).toBeVisible();
 
     // The second card carried in front of the first, nothing else: the copy does not hold that yet.
     await page.waitForFunction(() => document.getAnimations().length === 0);
@@ -83,8 +83,8 @@ test.describe("ranking a list", () => {
     await page.mouse.move(before.x + 4, before.y + before.height / 2, { steps: 12 });
     await page.mouse.up();
     await expect.poll(names).toEqual([second, first]);
-    await page.getByRole("button", { name: "Save to my lists" }).first().click();
-    const saved = page.getByRole("button", { name: "Saved" }).first();
+    await page.getByRole("button", { name: "Update saved copy" }).first().click();
+    const saved = page.getByRole("button", { name: "Open saved copy" }).first();
     await expect(saved).toBeVisible();
 
     // The copy opened: Ex Machina in S, and the pool in the order saved.
@@ -116,8 +116,11 @@ test.describe("starting from the author's ranking", () => {
     await expect(page.getByText("Drop it to start your version.")).toBeVisible();
     expect((await theirs.getByRole("list", { name: "A" }).boundingBox())?.y).toBe(to.y);
     await page.mouse.up();
-    // The version is one's own now, and the line under the title says so.
-    await expect(page.locator(".list-head__version")).toContainText("Your version · not saved");
+    // The version is one's own now, and its tab says so.
+    await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     // Mine now: the author's arrangement with that one card moved, and Climax still to place.
     const yours = page.getByRole("region", { name: "Your ranking" });
@@ -150,7 +153,7 @@ test.describe("starting from the author's ranking", () => {
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
     await expect(pool).toHaveClass(/pool--target/);
     await page.mouse.up();
-    await expect(page.locator(".list-head__version")).toBeVisible();
+    await expect(page.getByRole("tablist")).toBeVisible();
     // Mine: The Witch where the author put it, Ex Machina back with Climax.
     const yours = page.getByRole("region", { name: "Your ranking" });
     await expect(yours.getByRole("list", { name: "S" }).getByRole("button")).toHaveCount(0);
@@ -205,7 +208,7 @@ test("an empty editable Community pool can add cards and receive a card to start
   await expect(pool).toHaveClass(/pool--target/);
   await expect(pool.getByRole("status")).toHaveText(/Release here/);
   await page.mouse.up();
-  await expect(page.locator(".list-head__version")).toContainText("Your version · not saved");
+  await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeVisible();
   await expect(page.getByText("2 of 3 placed")).toBeVisible();
 });
 
@@ -233,13 +236,14 @@ test("a begun version opens as one's own, the author's only to look at, and Back
   const yours = page.getByRole("region", { name: "Your ranking" });
   await expect(yours.getByRole("list", { name: "S" })).toContainText("Climax");
 
-  // A look at the author's, read-only, and back.
-  await page.getByRole("button", { name: "see danylo’s" }).click();
-  const strip = page.getByRole("region", { name: "danylo’s ranking" });
-  await expect(strip).toBeVisible();
+  // A look at the author's from its tab, read-only, and back from Yours (Coordinator 22.12, Codex 4).
+  const tabs = page.getByRole("tablist", { name: "Whose arrangement to show" });
+  const authors = tabs.getByRole("tab", { name: "Author’s ranking" });
+  await authors.click();
+  await expect(authors).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("region", { name: "Their ranking" })).toContainText("Ex Machina");
   await expect(yours).toHaveCount(0);
-  await strip.getByRole("button", { name: "Back to yours" }).click();
+  await tabs.getByRole("tab", { name: "Yours", exact: true }).click();
   await expect(yours.getByRole("list", { name: "S" })).toContainText("Climax");
 
   await page.getByLabel("More about this list").click();

@@ -115,6 +115,7 @@ import {
 import { usePlay } from "../features/play/usePlay";
 import type { PlayCard, PlayTier } from "../features/play/board";
 import { AuthorTools, VisitorTools, type Report, type Unpublish } from "./ListPageMenus";
+import { VersionTabs } from "./ListPageVersionTabs";
 import { useReporting, type ReportSubject } from "../features/community/useReporting";
 import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
 import "./ListPage.css";
@@ -244,26 +245,21 @@ interface StripProps {
   /** The way back: to one's own version, or from a reader's placing to the author's. */
   back: string;
   onBack: () => void;
-  backRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /**
- * Somebody else's arrangement on show in place of one's own, or a reader's
- * in place of the author's: a strip over the board says whose it is, and its
- * one button goes back (Danylo and Android, 25.11.2026: no Author | Mine).
+ * A reader's placing on show in place of the author's, or on one's own list
+ * in place of one's own: a strip over the board says whose it is, and its one
+ * button goes back. Somebody else's over one's own version is the version
+ * tabs' (Coordinator 22.12, Codex 4).
  */
-function WhoseStrip({ title, back, onBack, backRef }: StripProps) {
+function WhoseStrip({ title, back, onBack }: StripProps) {
   return (
     <div className="list-strip" role="region" aria-label={title}>
       <p className="list-strip__title">
         <bdi>{title}</bdi>
       </p>
-      <button
-        type="button"
-        className="btn btn--tonal list-strip__back"
-        onClick={onBack}
-        ref={backRef}
-      >
+      <button type="button" className="btn btn--tonal list-strip__back" onClick={onBack}>
         <span>{back}</span>
       </button>
     </div>
@@ -549,6 +545,7 @@ function OpenList({
       ),
     [board, list.title],
   );
+  const arranged = drawing.rows.some((row) => row.length);
   const undo = () => {
     acted();
     const restored = trial.undo();
@@ -577,22 +574,14 @@ function OpenList({
       setPeek(false);
     }
   };
-  const stripBack = useRef<HTMLButtonElement>(null);
-  const seeTheirs = useRef<HTMLButtonElement>(null);
-  const focusNext = useRef<RefObject<HTMLButtonElement | null> | null>(null);
-  useEffect(() => {
-    focusNext.current?.current?.focus({ preventScroll: true });
-    focusNext.current = null;
-  });
+  // The version tabs: the author's arrangement looked at, read-only, or one's own back as it was left.
   const lookAtAuthors = () => {
     remember();
-    focusNext.current = stripBack;
     keepChosen(null);
     setPeek(true);
   };
   const backToYours = () => {
     remember();
-    focusNext.current = seeTheirs;
     keepChosen(null);
     setPeek(false);
   };
@@ -717,18 +706,31 @@ function OpenList({
       visitOpen.current = false;
     };
   }, []);
-  const isSaved = !trial.dirty && savedCopy !== null && board === savedCopy;
+  // Android's "unsaved": one's own version changed on this visit, or, brought back from this
+  // device's draft, is not what the copy in one's lists holds.
+  const hasCopy = savedCopy !== null;
+  const unsaved =
+    !own && (trial.dirty || (shown === "mine" && savedCopy !== null && board !== savedCopy));
+  // The app's table (ReaderBar.saveLabel; Android's word to the Coordinator, 22.12): the
+  // label, and the other one of its pair, whose room the button keeps.
+  const [savedWords, editedWords] = hasCopy
+    ? [strings.list.openSavedCopy, strings.list.updateSavedCopy]
+    : [strings.list.saveCopy, strings.list.saveMyVersion];
   const saving = {
-    saved: isSaved,
-    label: trial.dirty
-      ? strings.list.saveToMyLists
-      : shown === "theirs" && !chosen
-        ? strings.list.saveAuthors
-        : strings.list.saveMyList,
+    saved: hasCopy && !unsaved,
+    hasCopy,
+    label: unsaved ? editedWords : savedWords,
+    room: unsaved ? savedWords : editedWords,
+    // Filled while one's own unsaved version is on the board, outlined otherwise.
+    primary: unsaved && shown === "mine" && !peeking,
+    // Nothing to keep yet (the app's nothingToSaveYet): one's own board, no card placed,
+    // no copy, nothing changed. The author's arrangement on show is always something.
+    visible: own || hasCopy || unsaved || shown === "theirs" || arranged,
+    onDevice: account?.kind === "guest",
     start: () => {
       const current = trial.read();
       const existing = copyOfList(boards.all(), list.id);
-      if (isSaved && existing?.uid === current.uid) {
+      if (existing && !unsaved) {
         void navigate(`/b/${encodeURIComponent(existing.uid)}`);
         return;
       }
@@ -782,13 +784,9 @@ function OpenList({
     ? null
     : own && chosen !== null
       ? { title: theirsTitle, back: strings.list.backToYours, onBack: () => choose(null) }
-      : peeking
-        ? {
-            title: theirsTitle,
-            back: strings.list.backToYours,
-            onBack: backToYours,
-            backRef: stripBack,
-          }
+      : peeking && !author.known
+        ? // No author's arrangement to set one's own against: no tabs, a way back.
+          { title: theirsTitle, back: strings.list.backToYours, onBack: backToYours }
         : shown === "theirs" && chosen !== null
           ? {
               title: theirsTitle,
@@ -798,8 +796,17 @@ function OpenList({
               onBack: () => choose(null),
             }
           : null;
-  const versionLine =
-    !own && !outOfSight && shown === "mine" && !peeking && (trial.dirty || author.known);
+  // Two tabs once there is a version of one's own and somebody else's to set it against.
+  const versionTabs = !own && !outOfSight && shown === "mine" && author.known;
+  // The author's is never named on its tab, a reader's placing chosen in Rankings is (as the app).
+  const theirsTab =
+    peeking && chosen !== null
+      ? chosen.mine
+        ? strings.list.viewYours
+        : chosen.authorName
+          ? fill(strings.list.authorsRanking, { name: chosen.authorName })
+          : strings.list.authorsRankingUnnamed
+      : strings.list.authorsRankingUnnamed;
   const seeding = !outOfSight && !own && shown === "theirs";
   const startFromScratch =
     own || outOfSight || !drawing.rows.some((row) => row.length)
@@ -840,7 +847,6 @@ function OpenList({
         open: () => setSheet(true),
       };
   const [showing, setShowing] = useState(false);
-  const arranged = drawing.rows.some((row) => row.length);
   const signedIn = account?.kind === "signedIn";
   const showToOthers = async () => {
     if (!signedIn) {
@@ -995,36 +1001,6 @@ function OpenList({
           <h1 className="list-head__title">
             <bdi>{list.title}</bdi>
           </h1>
-          {/* How to start one's own, under the title where it is read first: under the
-              last tier it stood at the page's foot (Danylo, 25.11). */}
-          {seeding && (
-            <p className="list-head__start">
-              <span>{theirsTitle}</span>
-              {" · "}
-              <span>{strings.list.seedStart}</span>
-            </p>
-          )}
-          {/* "Your version · see danylo’s": the board is one's own, and the author's is a press away. */}
-          {versionLine && (
-            <p className="list-head__version">
-              {trial.dirty && <span>{strings.list.trialUnsaved}</span>}
-              {(!trial.dirty || author.known) &&
-                fillNodes(trial.dirty ? " · {see}" : strings.list.yourVersion, {
-                  see: (
-                    <button
-                      type="button"
-                      className="list-head__see"
-                      ref={seeTheirs}
-                      onClick={lookAtAuthors}
-                    >
-                      {authorName === null
-                        ? strings.list.seeAuthorsUnnamed
-                        : fill(strings.list.seeAuthors, { name: authorName })}
-                    </button>
-                  ),
-                })}
-            </p>
-          )}
           {/* Its section and how many cards it has: "Anime · 25 cards" (artboard 21),
               then how many others ranked it, a way into their rankings (artboard 36). */}
           {/* On a phone the count stands in the author's line; a list without one keeps it here. */}
@@ -1149,6 +1125,25 @@ function OpenList({
             </>
           )}
         </span>
+        {/* Before the first move, how to start, in the row the tabs take after it, as tall:
+            the head keeps its height and the board stays where it was (as the app). */}
+        {seeding && (
+          <div className="version-tabs version-tabs--start">
+            <p className="list-head__start">
+              <span>{chosen === null ? theirsTab : theirsTitle}</span>
+              {" · "}
+              <span>{strings.list.seedStart}</span>
+            </p>
+          </div>
+        )}
+        {versionTabs && (
+          <VersionTabs
+            theirs={theirsTab}
+            yours={unsaved ? strings.list.yoursTabUnsaved : strings.list.yoursTab}
+            showing={peeking ? "theirs" : "yours"}
+            onShow={(whose) => (whose === "theirs" ? lookAtAuthors() : backToYours())}
+          />
+        )}
         <span className="list-head__bar" ref={setHeadSlot} />
       </header>
       {outOfSight && <HiddenView list={list} />}
@@ -1184,6 +1179,7 @@ function OpenList({
               communityTools={poolTools}
               {...(editableTiers && { editableTiers })}
               undoPast={trial.dirty ? undo : null}
+              undoStandIn={seeding ? startFromScratch : null}
             />
           </BoardFrameContext.Provider>
         ))}
