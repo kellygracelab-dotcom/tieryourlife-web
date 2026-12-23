@@ -5,15 +5,18 @@ import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import type { PlayBoard } from "./board";
 import { MIN_CHOSEN, playable } from "./chosen";
-import { dashedIds, gameProgress, hasResult, soFar, type PlayKind, type Resume } from "./game";
+import type { PlacedOffer } from "./engine";
+import { dashedIds, gameProgress, hasResult, soFar, type Resume, type TileKind } from "./game";
 import { gameName, minutesText, savedLine, savedNote, tileLine } from "./labels";
+import { placedLine, PlacedOffers } from "./PlacedOffers";
+import type { PlacedKind } from "./placedSound";
 import { PlaySheet, SheetCancel } from "./PlaySheet";
 import type { QuickOffer } from "./quickGame";
 import { QuickIcon, QuickStages } from "./QuickParts";
 import { TierPreview } from "./TierPreview";
 
 /** The games in the window's order, smart first, with the app's icons; Quick sort's is drawn here. */
-const GAMES: readonly { kind: PlayKind; icon: IconName | "quick" }[] = [
+const GAMES: readonly { kind: TileKind; icon: IconName | "quick" }[] = [
   { kind: "smart", icon: "auto_awesome" },
   { kind: "swiss", icon: "autorenew" },
   { kind: "hill", icon: "crown" },
@@ -58,8 +61,11 @@ interface GamePickerProps {
   placeInto?: PlaceInto | null;
   /** Quick sort is among the games, first, and what it would sort into; null where it is not. */
   quick?: QuickOffer | null;
-  kind: PlayKind;
-  onKind: (kind: PlayKind) => void;
+  /** The board is placed already, with no game saved: its new cards and its edges come first. */
+  placedOffer?: PlacedOffer | null;
+  onStartPlaced?: (kind: PlacedKind) => void;
+  kind: TileKind;
+  onKind: (kind: TileKind) => void;
   /** The game saved for this board; null when none is. */
   saved: SavedOnBoard | null;
   /** Start would begin the saved game again: the same kind over the same cards. */
@@ -86,7 +92,7 @@ interface GamePickerProps {
  * are all there is, what the game will move,
  * that it is kept, and Start, which says what it starts. A saved game comes
  * first, as the window's main action; Start is then outlined and starts that
- * one over, or a new one.
+ * one over, or a new one. So do the two games over a board already placed.
  */
 export function GamePicker({
   from,
@@ -96,6 +102,8 @@ export function GamePicker({
   keptIn = null,
   placeInto = null,
   quick = null,
+  placedOffer = null,
+  onStartPlaced,
   kind,
   onKind,
   saved,
@@ -118,11 +126,16 @@ export function GamePicker({
       : fill(plural(strings.play.cardsFrom, count), { title: from });
   // A saved game that can go on is the main action; Start then begins a new one.
   const resumable = saved !== null && saved.resume.kind === "ready";
-  const words = !resumable
-    ? strings.play.startGame
-    : startsOver
+  // Over a whole board already placed, the new game is that ranking from the start.
+  const again =
+    placedOffer !== null ? count === placedOffer.placed + placedOffer.fresh : startsOver;
+  const second = resumable || placedOffer !== null;
+  const words =
+    second && again
       ? strings.play.startOverGame
-      : strings.play.startNew;
+      : resumable
+        ? strings.play.startNew
+        : strings.play.startGame;
   const start = fits
     ? fill(words, { game: gameName(kind), time: minutesText(kind, count, quick) })
     : strings.play.start;
@@ -130,10 +143,10 @@ export function GamePicker({
   return (
     <PlaySheet
       title={strings.play.play}
-      subtitle={strings.play.howItWorks}
+      subtitle={placedOffer === null ? strings.play.howItWorks : placedLine(placedOffer)}
       wide
       // More than the four games: where it is too tall, all of it scrolls, the warning and Start after the tiles.
-      className={resumable || placeInto !== null ? "play-sheet--flow" : undefined}
+      className={second || placeInto !== null ? "play-sheet--flow" : undefined}
       onClose={onCancel}
       aside={
         <button
@@ -176,8 +189,8 @@ export function GamePicker({
         <>
           <SheetCancel />
           <Button
-            variant={resumable ? "outlined" : "filled"}
-            className={resumable ? "play-start play-start--new" : "play-start play-main"}
+            variant={second ? "outlined" : "filled"}
+            className={second ? "play-start play-start--new" : "play-start play-main"}
             onClick={onStart}
             disabled={!fits}
             aria-describedby={!fits || warning !== null ? `${id}-note` : undefined}
@@ -200,6 +213,9 @@ export function GamePicker({
             />
             <p className="play-choice__label">{strings.play.newGame}</p>
           </>
+        )}
+        {placedOffer !== null && onStartPlaced !== undefined && (
+          <PlacedOffers offer={placedOffer} onStart={onStartPlaced} />
         )}
         {placeInto !== null && (
           <button

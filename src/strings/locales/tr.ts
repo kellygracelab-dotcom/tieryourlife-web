@@ -1794,6 +1794,17 @@ const tr: Translation = {
     stageDuels: "{tier} içinde düellolar",
     pausedCard: "Kart {n}/{total} · şimdilik seviyeleriniz",
     readySorted: { other: "{n} kart seviyelere ayrıldı" },
+    boardPlaced: { other: "{n} kart yerleştirildi." },
+    newWaiting: { other: "{n} yeni kart destede bekliyor." },
+    placeNew: { other: "{n} yeni kartı yerleştir" },
+    placeNewLine: {
+      other: "En fazla {n} düello · her yeni kart yerini bulur, diğerleri yerinde kalır",
+    },
+    checkEdges: "Seviye sınırlarını kontrol et",
+    checkEdgesLine: { other: "En fazla {n} düello · kart yalnızca hep kaybederse yer değiştirir" },
+    startMinutes: "Başla · {time}",
+    readyEdgesMoved: { other: "{n} kart bir seviye aşağı indi" },
+    readyEdgesHeld: "Her kart seviyesini korudu",
   },
   boards: {
     onlyHere: "Yalnızca bu tarayıcıda",

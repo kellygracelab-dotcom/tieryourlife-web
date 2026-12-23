@@ -1,0 +1,61 @@
+/*
+ * What a board already placed is offered over the games' tiles (design brief
+ * of 22.12, picture 9): a row a game, its words and its Start. Its colours are
+ * the chosen tile's and the other tiles'.
+ */
+
+.placed-offers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Narrow, or with long words beside it, Start goes under the text and takes the whole line. */
+.placed-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 16px;
+  background: var(--surface-container-highest);
+}
+
+.placed-offer--main {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.placed-offer__text {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.placed-offer__name {
+  font: 500 16px/22px var(--font);
+}
+
+.placed-offer__line {
+  font: 400 13px/18px var(--font);
+  color: var(--ink-dim);
+}
+
+.placed-offer--main .placed-offer__line {
+  color: inherit;
+}
+
+.btn.placed-offer__start {
+  flex: 0 0 auto;
+  justify-content: center;
+  min-height: 44px;
+}
+
+@media (max-width: 599px) {
+  .btn.placed-offer__start {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+}

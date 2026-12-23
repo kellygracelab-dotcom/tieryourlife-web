@@ -6,16 +6,23 @@ import {
   gameProgress,
   type Game,
   type GameProgress,
-  type PlayKind,
+  type TileKind,
 } from "./game";
+import { newCards } from "./placedGame";
 import type { QuickOffer } from "./quickGame";
 
-/** A game's name, as the picker, the header and the saved line say it. */
-export const gameName = (kind: PlayKind): string => strings.play[kind];
+/** A game's name on its tile. */
+export const gameName = (kind: TileKind): string => strings.play[kind];
+
+/** A game's name, as its header and its saved line say it: "Place the 8 new cards" by its own number. */
+export function nameOf({ spec }: Pick<Game, "spec">): string {
+  if (spec.kind === "place") return plural(strings.play.placeNew, newCards(spec));
+  return spec.kind === "edges" ? strings.play.checkEdges : gameName(spec.kind);
+}
 
 /** "4 min": the time a game over `count` cards takes; Quick sort's by the tiers it sorts into, too. */
 export const minutesText = (
-  kind: PlayKind,
+  kind: TileKind,
   count: number,
   quick: QuickOffer | null = null,
 ): string =>
@@ -31,7 +38,7 @@ export const minutesText = (
  * of its tiers, the one its duels are inside.
  */
 export function tileLine(
-  kind: PlayKind,
+  kind: TileKind,
   count: number,
   keptIn: string | null = null,
   quick: QuickOffer | null = null,
@@ -77,7 +84,7 @@ export const roundText = (progress: GameProgress): string | null =>
  * sort's duels say where they are, "Quick sort · Duels inside S", the last too.
  */
 export function secondLine(game: Game, top: string | null = null): string {
-  const name = gameName(game.spec.kind);
+  const name = nameOf(game);
   if (game.spec.kind === "quick") {
     return `${name} · ${fill(strings.play.stageDuels, { tier: top ?? "" })}`;
   }
@@ -90,7 +97,7 @@ export function secondLine(game: Game, top: string | null = null): string {
 
 /** A saved game in one line: "Smart · 12 of 63", "Bracket · round 2 of 3 · 5 of 12". */
 export function savedLine(game: Game): string {
-  const name = gameName(game.spec.kind);
+  const name = nameOf(game);
   const round = bracketRound(game);
   if (round !== null) {
     return fill(strings.play.savedRound, {

@@ -9,6 +9,7 @@ import {
 } from "../../api/started";
 import type { KeyValueStore } from "../../lib/storage";
 import { otherPlayOf, playOf } from "../boards/repository";
+import { keptWhole } from "../play/placedSound";
 import {
   decodeGame,
   decodeOtherGame,
@@ -141,7 +142,7 @@ function localOf(
   let play: StartedContent["play"] = null;
   let gameAt = 0;
   const text = store.read(gameKey(listId, uid));
-  // One kept whole goes back whole, Quick sort too, which is played on the list's page all the same.
+  // One kept whole goes back whole, a kind of 23.12 too, which is played on the list's page all the same.
   const game = text === null ? null : (decodeOtherGame(text) ?? decodeGame(text));
   if (
     game !== null &&
@@ -183,14 +184,14 @@ function localOf(
 
 /**
  * The text the account's game over a list is kept as here, whole when this
- * site cannot play it, and when it is Quick sort; null for none. Tiers to
+ * site cannot play it, and when it is of a kind of 23.12; null for none. Tiers to
  * place into are places in the list, never the pool: the account refuses
  * anything else.
  */
 function gameTextOf(list: StartedList): string | null {
   const snapshot = `${list.listVersion}:${list.itemCount}`;
   const play = playOf(list.play);
-  const whole = play?.kind === "quick" ? { ...list.play } : otherPlayOf(list.play);
+  const whole = play !== null && keptWhole(play.kind) ? { ...list.play } : otherPlayOf(list.play);
   if (whole !== null) return encodeOtherGame(whole, list.changedAt, snapshot);
   if (play === null) return null;
   const isPlace = (tier: string) => String(Number(tier)) === tier && Number(tier) < list.tierCount;

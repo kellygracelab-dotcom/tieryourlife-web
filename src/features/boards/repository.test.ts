@@ -132,6 +132,33 @@ describe("parseBoard", () => {
     expect(parseBoard({ ...board, play: { kind: 7 } })).not.toHaveProperty("otherPlay");
   });
 
+  it("plays the games over a placed board that hold together, and keeps others as they came", () => {
+    const board = newBoard("b1", "Films", 1, uids());
+    const base = { count: 4, seed: 1, refine: false, ids: ["a", "b", "c", "d"] };
+    const rest = { history: [[0, 2, null]], round: 0, startedAt: 9, tiers: 2 };
+    const place = { kind: "place", ...base, ...rest, into: ["t-s", "t-a"] };
+    const edges = { kind: "edges", ...base, ...rest, groups: [2, 2], into: ["t-s", "t-a"] };
+    for (const game of [place, edges]) {
+      const read = (over: object) => parseBoard({ ...board, play: { ...game, ...over } })!;
+      expect(JSON.stringify(read({}).play)).toBe(JSON.stringify(game));
+      expect(read({})).not.toHaveProperty("otherPlay");
+      const older = parseBoard({ ...board, play: null, otherPlay: game });
+      expect(older?.play).toEqual(game);
+      for (const wrong of [
+        { tiers: 3 },
+        { into: undefined },
+        { refine: true },
+        { leaveRest: true },
+        { scope: ["t-s"], keepTier: true },
+        ...(game === edges ? [{ groups: [1, 2] }, { groups: undefined }] : [{ into: ["t-s"] }]),
+      ]) {
+        const kept = read(wrong);
+        expect(kept.play, JSON.stringify(wrong)).toBeNull();
+        expect(kept.otherPlay).toEqual({ ...game, ...wrong });
+      }
+    }
+  });
+
   it("plays a Quick sort that holds together, and keeps one that does not as it came", () => {
     const board = newBoard("b1", "Films", 1, uids());
     // The first, third and fourth cards shown went into the first tier.

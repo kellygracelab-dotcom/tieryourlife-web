@@ -17,11 +17,12 @@ import {
   playable,
   type Chosen,
 } from "./chosen";
-import type { Game, PlayKind } from "./game";
+import type { Game, PlayKind, TileKind } from "./game";
 import type { PlayButtonProps } from "./PlayButton";
 import { GameReady, type Ready, type ReadyRankings } from "./GameReady";
 import { OnEnd } from "./OnEnd";
 import { SheetArrival } from "./sheet";
+import { isPlacedKind, type PlacedKind } from "./placedSound";
 import { offersQuick, type QuickOffer } from "./quickGame";
 import { answersGiven, lastGame, localGames, rememberGame, type SavedGames } from "./savedGames";
 
@@ -159,6 +160,14 @@ const sameIds = (a: readonly string[], b: readonly string[]): boolean => {
   return a.length === b.length && b.every((id) => has.has(id));
 };
 
+/** The rows put the board's cards where they stand already. */
+const sameRows = (rows: readonly (readonly string[])[], board: PlayBoard): boolean =>
+  board.tiers.every(
+    (tier, at) =>
+      tier.cardIds.length === rows[at]?.length &&
+      tier.cardIds.every((id, place) => rows[at]?.[place] === id),
+  );
+
 /** With fewer cards than this in a tier there is nothing for duels to put in order there. */
 const TIER_TOO_CARDS = 3;
 
@@ -267,7 +276,7 @@ export function usePlay(
     /** Quick sort's next tier, which can be played too. */
     next?: string;
   } | null>(null);
-  const [kind, setKind] = useState<PlayKind>(() => lastGame(store));
+  const [kind, setKind] = useState<TileKind>(() => lastGame(store));
   // Chosen by a tap since the window opened: a big board starts on Quick sort each time otherwise, as on the app.
   const [tapped, setTapped] = useState(false);
   const readSaved = () => {
@@ -387,7 +396,7 @@ export function usePlay(
    */
   const begin = (
     rules: Screens,
-    gameKind: PlayKind,
+    gameKind: TileKind,
     from: Chosen,
     {
       members,
@@ -441,11 +450,30 @@ export function usePlay(
     });
   };
 
+  /**
+   * Place the new cards or Check the tier edges, over the board as it stands.
+   * Offered with no game saved: one another tab kept since is shown instead of
+   * being put aside. Neither is the game the window opens on next time.
+   */
+  const beginPlaced = (rules: Screens, gameKind: PlacedKind) => {
+    const next = rules.newPlacedGame(gameKind, board, rules.seedOf(random), now());
+    if (next === null || games.load(boardKey) !== null) {
+      setSaved(readSaved());
+      return;
+    }
+    setPlacing(null);
+    setByHand(false);
+    standardTiers?.takeBack();
+    show(next);
+    gameStarted(gameKind);
+  };
+
   const resume = (rules: Screens) => {
     if (savedGame === null) return;
     const resumed = rules.reconcile(savedGame, board);
     if (resumed.kind !== "ready") return;
-    setKind(resumed.game.spec.kind);
+    const { kind: resumedKind } = resumed.game.spec;
+    if (!isPlacedKind(resumedKind)) setKind(resumedKind);
     // Undo took its tiers away with its result: they come back with it.
     show(sortsOut(resumed.game) ? withLetters(resumed.game) : resumed.game);
   };
@@ -521,7 +549,9 @@ export function usePlay(
       startedAt: played.startedAt,
       ...(kept && played.spec.kind === "quick" ? { keepsTiers: true as const } : {}),
     };
-    onApply(rules.applied(onto, placed, { ids: [...ids], chosen: played.chosen }), said);
+    const after = rules.applied(onto, placed, { ids: [...ids], chosen: played.chosen });
+    // Every card held its tier: nothing on the board to change, or to undo.
+    if (!isPlacedKind(said.kind) || !sameRows(after, onto)) onApply(after, said);
     return said;
   };
 
@@ -537,8 +567,10 @@ export function usePlay(
       notify({ text: strings.play.changed });
       return;
     }
-    // Quick sort's skipped cards stay where they stand; every other game places all of its own.
-    const moved = finished.spec.kind === "quick" ? result.flat() : finished.ids;
+    // Quick sort's skipped cards stay where they stand, and a game over a placed
+    // board gives its tiers whole; every other game places all of its own.
+    const { kind: over } = finished.spec;
+    const moved = over === "quick" || isPlacedKind(over) ? result.flat() : finished.ids;
     const played = place(rules, finished, moved, result);
     // Played to its result, which is on the board now: once, as OnEnd runs it once.
     gameFinished(played.kind);
@@ -557,7 +589,7 @@ export function usePlay(
       ...(next === undefined ? {} : { next }),
       ready: {
         kind: played.kind,
-        cards: result.flat().length,
+        cards: rules.movedCount(finished, board) ?? result.flat().length,
         duels: played.duels,
         of: null,
         rows: result,
@@ -596,7 +628,7 @@ export function usePlay(
       board: ground,
       ready: {
         kind: played.kind,
-        cards: rows.flat().length,
+        cards: rules.movedCount(stopped, board) ?? rows.flat().length,
         duels: played.duels,
         of: rules.gameProgress(stopped).overall.total,
         rows,
@@ -629,7 +661,7 @@ export function usePlay(
   const own = offered ? board.tiers.find((tier) => tier.cardIds.length > 0) : undefined;
 
   /** What Start plays with a kind of game chosen, and so what the window counts and warns of. */
-  const startOf = (one: PlayKind) => {
+  const startOf = (one: TileKind) => {
     // The saved game's kind is chosen, and it can go on: Start is that game over.
     const again =
       savedGame !== null &&
@@ -703,6 +735,8 @@ export function usePlay(
                 : null
             }
             quick={quick}
+            placedOffer={savedGame === null ? shown.offerOf(board) : null}
+            onStartPlaced={(one) => beginPlaced(shown, one)}
             kind={picked}
             onKind={(next) => {
               setKind(next);
@@ -716,7 +750,8 @@ export function usePlay(
                     board: boardFor(savedGame),
                     savedAt: saved.at,
                     // A tier of its area is gone: the same cards cannot start again, only be let go, as on the app.
-                    canStartAgain: !savedLost,
+                    // Nor can a game over a board as it was placed: the window offers it anew.
+                    canStartAgain: !savedLost && !isPlacedKind(savedGame.spec.kind),
                   }
             }
             startsOver={restart !== null}
@@ -727,6 +762,7 @@ export function usePlay(
             onPutSaved={() => savedGame !== null && put(shown, savedGame)}
             onStartAgain={() =>
               savedGame !== null &&
+              !isPlacedKind(savedGame.spec.kind) &&
               begin(shown, savedGame.spec.kind, savedGame.chosen, {
                 out: sortsOut(savedGame),
                 into: savedGame.into,

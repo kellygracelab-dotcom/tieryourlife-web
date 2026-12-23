@@ -20,11 +20,16 @@ import {
   type Pair,
   type QuickSpec,
 } from "./engine";
+import { isPlaced, placedPair, placedProgress, placedResult, type PlacedSpec } from "./placedGame";
+import type { PlacedKind } from "./placedSound";
 import { answersOf, quickRows } from "./quickGame";
 import { answersGiven } from "./savedGames";
 
-/** Every game the site plays: the duel games, and Quick sort, which sorts cards before its duels. */
-export type PlayKind = GameKind | "quick";
+/** The games with a tile of their own: the duel games, and Quick sort, which sorts cards before its duels. */
+export type TileKind = GameKind | "quick";
+
+/** Every game the site plays: those, and the two over a board already placed. */
+export type PlayKind = TileKind | PlacedKind;
 
 /**
  * A game as the site keeps it: the engine's spec and answers, and the cards
@@ -32,7 +37,7 @@ export type PlayKind = GameKind | "quick";
  * from this, so a saved game is this and nothing else.
  */
 export interface Game {
-  spec: GameSpec | QuickSpec;
+  spec: GameSpec | QuickSpec | PlacedSpec;
   ids: string[];
   history: readonly Outcome[];
   /** Quick sort only, and always there: an answer a card shown, in the order the seed shuffles them. */
@@ -47,7 +52,7 @@ export interface Game {
   chosen: Chosen;
   /**
    * The tiers the result goes into, by id from the top; absent for the whole
-   * board. A duel game's come from another device; Quick sort's always there.
+   * board. A duel game's come from another device; always there in Quick sort and over a placed board.
    */
   into?: readonly string[];
   /** With `into` only: one group more is cut below its tiers, and goes to the pool. */
@@ -85,6 +90,7 @@ export const seedOf = (random: () => number): number => Math.floor(random() * 0x
 /** The pair to ask now, first on the left, or null when the game is over. */
 export function currentPair(game: Game): Pair | null {
   if (game.spec.kind === "quick") return quickPair(game.spec, answersOf(game));
+  if (isPlaced(game.spec)) return placedPair(game.spec, game.history);
   const fixed = game.refineFixed;
   if (fixed !== undefined) return fixed.pairs[game.history.length - fixed.from] ?? null;
   return nextPair({ ...game.spec, refine: false }, game.history);
@@ -120,7 +126,9 @@ export function undo(game: Game): Game {
   const fixed = game.refineFixed;
   if (fixed === undefined || history.length >= fixed.from) return { ...game, history };
   const { refineFixed: _, ...rest } = game;
-  return { ...rest, spec: { ...game.spec, refine: false }, history };
+  return isPlaced(game.spec)
+    ? { ...rest, history }
+    : { ...rest, spec: { ...game.spec, refine: false }, history };
 }
 
 /** Where a game stands, for its header, its bar and its saved line. */
@@ -140,6 +148,11 @@ export function gameProgress(game: Game): GameProgress {
   if (game.spec.kind === "quick") {
     const { phase, asked, total } = quickProgress(game.spec, answersOf(game));
     return { phase, asked, total, round: null, overall: { asked, total } };
+  }
+  if (isPlaced(game.spec)) {
+    // The most it can still take: it only falls, as cards settle early.
+    const { asked, total } = placedProgress(game.spec, game.history);
+    return { phase: "main", asked, total, round: null, overall: { asked, total } };
   }
   const fixed = game.refineFixed;
   if (fixed !== undefined) {
@@ -218,7 +231,8 @@ export const hasResult = (game: Game): boolean =>
   answered(game) > 0 || (game.sorted?.some((tier) => tier >= 0) ?? false);
 
 /**
- * Where the game leaves its cards: one row of ids per tier of the board, best
+ * Where the game leaves its cards (over a placed board, its tiers whole, the
+ * cards it leaves alone among them): one row of ids per tier of the board, best
  * first, each best on the left. Cards kept in their tier fill that tier alone,
  * in order. A game that names its tiers is cut into as many groups, one to
  * each, and with `leaveRest` one more, which is in no row: the pool's.
@@ -229,6 +243,7 @@ export function resultOf(game: Game, board: PlayBoard): string[][] {
   // A game drawn from a tier that is gone places nothing: never the whole board instead.
   if (lostTier(board, game.chosen, game.into)) return Array.from({ length: tierCount }, () => []);
   if (game.spec.kind === "quick") return quickRows(game.spec, game, board);
+  if (isPlaced(game.spec)) return placedResult(game.spec, game, board);
   const kept = keptTier(board, game.chosen);
   if (kept !== null) {
     const rows: string[][] = Array.from({ length: tierCount }, () => []);
@@ -245,17 +260,18 @@ export function resultOf(game: Game, board: PlayBoard): string[][] {
 
 /**
  * The cards that played fewer than SOLID_DUELS real duels: drawn dashed, and
- * a guess. None in Quick sort: a person named each card's tier.
+ * a guess. None in Quick sort: a person named each card's tier. None over a
+ * placed board: a card is where it was put, or where its duels sent it.
  */
 export function dashedIds(game: Game): Set<string> {
-  if (game.spec.kind === "quick") return new Set();
+  if (game.spec.kind === "quick" || isPlaced(game.spec)) return new Set();
   const played = duelsPlayed(game.spec.count, game.history);
   return new Set(game.ids.filter((_, card) => (played[card] ?? 0) < SOLID_DUELS));
 }
 
 /** Where a game stopped part way leaves the cards it has met. */
 export interface SoFar {
-  /** The cards with a real duel behind them, in the game's order; Quick sort's, those given a tier. */
+  /** The cards with a real duel behind them, in the game's order; Quick sort's, those given a tier; over a placed board, all of its tiers'. */
   ids: string[];
   /** Those cards alone, a row per tier of the board. */
   rows: string[][];
@@ -268,7 +284,7 @@ export interface SoFar {
  * instead, in its tier or in Cards left (design brief of 22.12).
  */
 export function soFar(game: Game, board: PlayBoard): SoFar {
-  if (game.spec.kind === "quick") {
+  if (game.spec.kind === "quick" || isPlaced(game.spec)) {
     const rows = resultOf(game, board);
     return { ids: rows.flat(), rows };
   }
@@ -297,9 +313,12 @@ export interface Estimate {
  */
 export function estimate(kind: GameKind, count: number): Estimate {
   const asked = estimatedDuels(kind, count);
-  const minutes = Math.max(1, Math.round((asked * SECONDS_PER_DUEL) / 60));
-  return { duels: asked, minutes };
+  return { duels: asked, minutes: minutesOf(asked) };
 }
+
+/** How long so many duels take, in whole minutes, never under one. */
+export const minutesOf = (duels: number): number =>
+  Math.max(1, Math.round((duels * SECONDS_PER_DUEL) / 60));
 
 /** A session always keeps the exact participant IDs with which it began. */
 export type Resume = { kind: "ready" | "changed"; game: Game };

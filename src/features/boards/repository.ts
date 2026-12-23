@@ -5,6 +5,7 @@ import { MAX_PLAY_ANSWERS, placeIntoOf, type SyncedPlay } from "../../api/boards
 import { collageSrcOf, updateRefusalOf } from "../../api/lists";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { cardTitleOf, hasPicture } from "../../lib/cardText";
+import { isPlacedKind, keptWhole, placedPartsOf } from "../play/placedSound";
 import { quickSortedOf } from "../play/quickSound";
 import {
   creditOf,
@@ -97,7 +98,7 @@ function displayModeOf(raw: unknown): DisplayMode {
   return DISPLAY_MODES.find((mode) => mode === raw) ?? "WRAP";
 }
 
-const KINDS: readonly string[] = ["smart", "swiss", "hill", "bracket", "quick"];
+const KINDS: readonly string[] = ["smart", "swiss", "hill", "bracket", "quick", "place", "edges"];
 const isInt = (value: unknown): value is number => Number.isInteger(value);
 
 /**
@@ -167,6 +168,15 @@ export function playOf(raw: unknown): SyncedPlay | null {
       })
     : [];
   if (sorted === null) return null;
+  const placed = isPlacedKind(kind);
+  const parts = placed
+    ? placedPartsOf({
+        ...{ kind, count, refine, tiers, groups: play.groups },
+        ...target,
+        keepTier: rows?.length === 1 && keepTier === true,
+      })
+    : { groups: undefined };
+  if (parts === null) return null;
   return {
     kind: kind as SyncedPlay["kind"],
     count,
@@ -177,7 +187,8 @@ export function playOf(raw: unknown): SyncedPlay | null {
     ...(quick ? { sorted } : {}),
     round,
     startedAt,
-    ...(smart || quick ? { tiers: tiers as number } : {}),
+    ...(smart || quick || placed ? { tiers: tiers as number } : {}),
+    ...(parts.groups === undefined ? {} : { groups: parts.groups }),
     ...(rows === null ? {} : { scope: rows }),
     ...(rows !== null && rows.length === 1 && keepTier === true ? { keepTier: true as const } : {}),
     ...target,
@@ -193,7 +204,7 @@ export function playOf(raw: unknown): SyncedPlay | null {
 export function otherPlayOf(raw: unknown): Readonly<Record<string, unknown>> | null {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { kind } = raw as Record<string, unknown>;
-  const known = typeof kind !== "string" || (KINDS.includes(kind) && kind !== "quick");
+  const known = typeof kind !== "string" || (KINDS.includes(kind) && !keptWhole(kind));
   return !known && playOf(raw) === null ? (raw as Readonly<Record<string, unknown>>) : null;
 }
 

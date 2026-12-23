@@ -20,7 +20,7 @@ export const USAGE_STEPS = [
 ] as const;
 export type UsageStep = (typeof USAGE_STEPS)[number];
 
-export type GameMode = "smart" | "king" | "bracket" | "losers" | "quick";
+export type GameMode = "smart" | "king" | "bracket" | "losers" | "quick" | "place" | "edges";
 
 /** Where a picture chosen from search came from, as the server counts it. */
 const PICK_SOURCES = [

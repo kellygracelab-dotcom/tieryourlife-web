@@ -28,9 +28,9 @@ const smart = {
   leaveRest: true,
 };
 
-/** The new cards into a placed board: a kind this site has no screen for. */
+/** A kind of a later app, which this site has no screen for. */
 const foreign = {
-  kind: "place",
+  kind: "elo",
   count: 5,
   seed: 7,
   refine: false,

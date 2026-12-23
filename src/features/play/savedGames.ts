@@ -2,8 +2,9 @@ import type { KeyValueStore } from "../../lib/storage";
 import { sourceOf, type Chosen, type Selection } from "./chosen";
 import { MAX_BOARD_ITEMS, MAX_PLAY_ANSWERS, placeIntoOf } from "../../api/boards";
 import type { Outcome, Pair } from "./engine";
-import type { Game, PlayKind } from "./game";
+import type { Game, TileKind } from "./game";
 import { EXPIRES_AFTER } from "./lasting";
+import { isPlacedKind, keptWhole, placedPartsOf } from "./placedSound";
 import { quickSortedOf } from "./quickSound";
 import { chosenOfScope } from "./syncedGames";
 
@@ -38,8 +39,8 @@ export function encodeGame(game: Game, savedAt: number, snapshot?: string): stri
 
 /**
  * A saved game, or null for anything that is not one: a stored text is
- * checked, not trusted. A Quick sort the account sent for a list is kept
- * whole (encodeOtherGame), and read here all the same.
+ * checked, not trusted. A game of a kind of 23.12 the account sent for a list
+ * is kept whole (encodeOtherGame), and read here all the same.
  */
 export function decodeGame(
   text: string,
@@ -47,7 +48,7 @@ export function decodeGame(
   try {
     const value: unknown = JSON.parse(text);
     if (!isRecord(value) || value.version !== 1 || !isNumber(value.savedAt)) return null;
-    const game = isRecord(value.other) ? quickOfOther(value.other) : gameOf(value.game);
+    const game = isRecord(value.other) ? gameOfOther(value.other) : gameOf(value.game);
     const snapshot = typeof value.snapshot === "string" ? value.snapshot : null;
     return game === null ? null : { game, savedAt: value.savedAt, snapshot };
   } catch {
@@ -55,16 +56,16 @@ export function decodeGame(
   }
 }
 
-/** A game kept as the account sent it: of a kind this site does not know, or Quick sort. */
+/** A game kept as the account sent it: of a kind this site does not know, or of one of 23.12 (keptWhole). */
 export type OtherPlay = Readonly<Record<string, unknown>>;
 
 /**
  * The text such a game over somebody else's list is kept as, whole, under the
  * key of a game this site can play. One it cannot play is no game to
- * decodeGame, so Play offers none, and another game takes its place. Quick
- * sort stays in this form too, though it is played: a tab of the site from
- * before its screens looks for it here, and would tell the account the game
- * is gone if it found another.
+ * decodeGame, so Play offers none, and another game takes its place. The
+ * kinds of 23.12 stay in this form too, though they are played: a tab of the
+ * site from before their screens looks for them here, and would tell the
+ * account the game is gone if it found another.
  */
 export const encodeOtherGame = (other: OtherPlay, savedAt: number, snapshot: string): string =>
   JSON.stringify({ version: 1, savedAt, snapshot, other });
@@ -131,16 +132,16 @@ export const answersGiven = (game: Pick<Game, "history" | "sorted">): number =>
 // A new key since smart came: everyone starts on smart once, then their own choice again (SPEC).
 export const LAST_GAME_KEY = "tyl:playKind";
 
-const KINDS: readonly PlayKind[] = ["smart", "swiss", "hill", "bracket", "quick"];
+const TILES: readonly TileKind[] = ["smart", "swiss", "hill", "bracket", "quick"];
 
-const isKind = (value: unknown): value is PlayKind => KINDS.some((kind) => kind === value);
+const isTile = (value: unknown): value is TileKind => TILES.some((kind) => kind === value);
 
-export function lastGame(store: KeyValueStore): PlayKind {
+export function lastGame(store: KeyValueStore): TileKind {
   const kind = store.read(LAST_GAME_KEY);
-  return isKind(kind) ? kind : "smart";
+  return isTile(kind) ? kind : "smart";
 }
 
-export const rememberGame = (store: KeyValueStore, kind: PlayKind): void =>
+export const rememberGame = (store: KeyValueStore, kind: TileKind): void =>
   void store.write(LAST_GAME_KEY, kind);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -224,13 +225,13 @@ function refineOf(value: unknown, count: number, asked: number): Game["refineFix
   return pairs === null ? null : { from: value.from, pairs };
 }
 
-/** A Quick sort over a list as the account sent it: read by the rules of any saved game. */
-function quickOfOther(other: OtherPlay): Game | null {
-  const { kind, count, seed, refine, tiers, ids, history, sorted, startedAt } = other;
+/** A game over a list as the account sent it: read by the rules of any saved game. */
+function gameOfOther(other: OtherPlay): Game | null {
+  const { kind, count, seed, refine, tiers, groups, ids, history, sorted, startedAt } = other;
   const { into, leaveRest, scope, keepTier } = other;
-  if (kind !== "quick" || keepTier === true) return null;
+  if (!keptWhole(kind) || keepTier === true) return null;
   const game = gameOf({
-    spec: { kind, count, seed, refine, tiers },
+    spec: { kind, count, seed, refine, tiers, groups },
     ids,
     history,
     sorted,
@@ -245,10 +246,11 @@ function quickOfOther(other: OtherPlay): Game | null {
 
 function gameOf(value: unknown): Game | null {
   if (!isRecord(value) || !isRecord(value.spec)) return null;
-  const { kind, count, seed, tiers } = value.spec;
-  // Quick sort has no close calls: its own form says nothing of them.
-  const refine = value.spec.refine ?? (kind === "quick" ? false : undefined);
-  if (!isKind(kind) || !isInteger(seed) || typeof refine !== "boolean") return null;
+  const { kind, count, seed, tiers, groups } = value.spec;
+  // The kinds of 23.12 have no close calls: their own form says nothing of them.
+  const refine = value.spec.refine ?? (keptWhole(kind) ? false : undefined);
+  if (!(isTile(kind) || isPlacedKind(kind)) || !isInteger(seed) || typeof refine !== "boolean")
+    return null;
   if (!isInteger(count) || count < 2 || count > MAX_BOARD_ITEMS) return null;
   const smart = kind === "smart";
   if (smart && (!isInteger(tiers) || tiers < 1 || tiers > count)) return null;
@@ -281,6 +283,19 @@ function gameOf(value: unknown): Game | null {
     return sorted === null
       ? null
       : { spec: { kind, count, seed, tiers: tiers as number }, ...kept, sorted };
+  }
+  if (isPlacedKind(kind)) {
+    const parts = placedPartsOf({
+      ...{ kind, count, refine, tiers, groups },
+      ...target,
+      keepTier: source.kind !== "all" && source.keepTier,
+    });
+    if (parts === null) return null;
+    const spec: Game["spec"] =
+      kind === "place"
+        ? { kind, count, seed, tiers: parts.tiers }
+        : { kind, count, seed, tiers: parts.tiers, groups: parts.groups ?? [] };
+    return { spec, ...kept };
   }
   const game: Game = {
     spec: { kind, count, seed, refine, ...(smart ? { tiers: tiers as number } : {}) },

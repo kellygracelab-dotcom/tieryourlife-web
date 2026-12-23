@@ -1818,6 +1818,28 @@ export const en = {
     stageDuels: "Duels inside {tier}",
     pausedCard: "Card {n} of {total} · your tiers so far",
     readySorted: { one: "{n} card sorted into tiers", other: "{n} cards sorted into tiers" },
+    // The two games over a board already placed (Marketing's strings of 23.12): the numbers of duels are ceilings.
+    boardPlaced: { one: "{n} card is placed.", other: "{n} cards are placed." },
+    newWaiting: {
+      one: "{n} new one waits in Cards left.",
+      other: "{n} new ones wait in Cards left.",
+    },
+    placeNew: { one: "Place the new card", other: "Place the {n} new cards" },
+    placeNewLine: {
+      one: "Up to {n} duel · each finds its place; the rest stay put",
+      other: "Up to {n} duels · each finds its place; the rest stay put",
+    },
+    checkEdges: "Check the tier edges",
+    checkEdgesLine: {
+      one: "Up to {n} duel · a card moves only if it keeps losing",
+      other: "Up to {n} duels · a card moves only if it keeps losing",
+    },
+    startMinutes: "Start · {time}",
+    readyEdgesMoved: {
+      one: "{n} card moved one tier down",
+      other: "{n} cards moved one tier down",
+    },
+    readyEdgesHeld: "Every card held its tier",
   },
   boards: {
     // A guest's lists, after their count (Codex review 22.12, 3).

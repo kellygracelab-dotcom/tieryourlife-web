@@ -8,7 +8,7 @@ import { CardFace } from "./CardFace";
 import type { Pair } from "./engine";
 import { canUndo, currentPair, gameProgress, pick, skip, undo, type Game } from "./game";
 import { typing, undoChord, undoKey } from "./keys";
-import { duelTitle, gameName, secondLine } from "./labels";
+import { duelTitle, nameOf, secondLine } from "./labels";
 import { DUEL_CARDS, duelPictureUrl, usePicturesAhead } from "./duelPictures";
 import { lessMotion, SIDEWAYS, useMedia } from "./media";
 import { topLabel } from "./quickGame";
@@ -283,7 +283,7 @@ export function DuelLayer({
       className={sideways ? "duel duel--side" : "duel"}
       role="dialog"
       aria-modal="true"
-      aria-label={gameName(game.spec.kind)}
+      aria-label={nameOf(game)}
     >
       {showResult ? (
         <div className="duel__result">{children}</div>

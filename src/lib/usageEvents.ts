@@ -9,7 +9,7 @@ import { pickedAt, pickedFrom, type GameMode } from "./usageLedger";
  */
 
 /** The site's games by its own names (features/play's PlayKind). */
-export type SiteGame = "smart" | "hill" | "bracket" | "swiss" | "quick";
+export type SiteGame = "smart" | "hill" | "bracket" | "swiss" | "quick" | "place" | "edges";
 
 /** As the server and the phone name them: Hill is King of the hill, Swiss is Losers stay. */
 export const GAME_MODES: Readonly<Record<SiteGame, GameMode>> = {
@@ -18,6 +18,8 @@ export const GAME_MODES: Readonly<Record<SiteGame, GameMode>> = {
   bracket: "bracket",
   swiss: "losers",
   quick: "quick",
+  place: "place",
+  edges: "edges",
 };
 
 /** A list is finished with this many cards and more, none left unplaced. */
