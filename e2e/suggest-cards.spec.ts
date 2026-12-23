@@ -408,6 +408,8 @@ test("the tray's head holds its count, Add and One by one in every language at 3
   await page.setViewportSize({ width: 320, height: 640 });
   await popularBackend(page);
   await page.goto("/b");
+  // Drawn first: WebKit is still arriving when goto returns, and would drop the next address.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   for (const locale of ["en", "ru", "uk", "de", "es", "fr", "ja", "pl", "pt-BR", "tr", "ar"]) {
     await page.evaluate((to) => localStorage.setItem("tyl:locale", to), locale);
     // Your lists has one by now, and no Start with: the address it leads to.
