@@ -827,7 +827,7 @@ const pl: Translation = {
     footerSoon: "Aplikacja na Androida — wkrótce w Google Play",
     menu: "Pobierz aplikację na Androida",
     aboutBody:
-      "Twórz, układaj i udostępniaj listy na telefonie lub tablecie. Listy działają offline. Zaloguj się przez Google, a będą takie same tutaj i w aplikacji.",
+      "Twórz, układaj i udostępniaj listy na telefonie lub tablecie. Listy działają offline. Zaloguj się przez Google, a będą takie same tutaj i w aplikacji. Na Galaxy Z Flip możesz dodać aplikację do ekranu zewnętrznego za pomocą Good Lock od Samsunga i przeglądać tam swoje listy.",
     aboutTesting:
       "Testujemy aplikację z niewielką grupą. Wkrótce będzie dostępna dla wszystkich w Google Play.",
     aboutComputer:

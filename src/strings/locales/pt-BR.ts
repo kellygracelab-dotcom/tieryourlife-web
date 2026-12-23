@@ -801,7 +801,7 @@ const ptBR: Translation = {
     footerSoon: "App para Android — em breve no Google Play",
     menu: "Baixar o app para Android",
     aboutBody:
-      "Crie, classifique e compartilhe listas no celular ou tablet. Suas listas funcionam offline. Entre com o Google e elas serão as mesmas aqui e no app.",
+      "Crie, classifique e compartilhe listas no celular ou tablet. Suas listas funcionam offline. Entre com o Google e elas serão as mesmas aqui e no app. No Galaxy Z Flip, você pode adicionar o app à tela externa com o Good Lock da Samsung e ver suas listas por lá.",
     aboutTesting:
       "Estamos testando o app com um grupo pequeno. Em breve ele estará aberto para todos no Google Play.",
     aboutComputer:

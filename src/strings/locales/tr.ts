@@ -770,7 +770,7 @@ const tr: Translation = {
     footerSoon: "Android uygulaması — yakında Google Play’de",
     menu: "Android uygulamasını edin",
     aboutBody:
-      "Telefonunuzda veya tabletinizde listeler oluşturun, sıralayın ve paylaşın. Listeleriniz çevrimdışı çalışır. Google ile oturum açın, listeleriniz burada ve uygulamada aynı olsun.",
+      "Telefonunuzda veya tabletinizde listeler oluşturun, sıralayın ve paylaşın. Listeleriniz çevrimdışı çalışır. Google ile oturum açın, listeleriniz burada ve uygulamada aynı olsun. Galaxy Z Flip’te uygulamayı Samsung’un Good Lock uygulamasıyla kapak ekranına ekleyip listelerinize orada göz atabilirsiniz.",
     aboutTesting:
       "Uygulamayı küçük bir grupla test ediyoruz. Yakında Google Play’de herkese açılacak.",
     aboutComputer:

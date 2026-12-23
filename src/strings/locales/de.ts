@@ -789,7 +789,7 @@ const de: Translation = {
     footerSoon: "Android-App — bald bei Google Play",
     menu: "Android-App holen",
     aboutBody:
-      "Erstelle, ordne und teile Listen auf Handy oder Tablet. Deine Listen funktionieren offline. Melde dich mit Google an, dann sind sie hier und in der App gleich.",
+      "Erstelle, ordne und teile Listen auf Handy oder Tablet. Deine Listen funktionieren offline. Melde dich mit Google an, dann sind sie hier und in der App gleich. Auf dem Galaxy Z Flip kannst du die App mit Good Lock von Samsung zum Coverdisplay hinzufügen und deine Listen dort ansehen.",
     aboutTesting:
       "Wir testen die App gerade mit einer kleinen Gruppe. Bald ist sie für alle bei Google Play verfügbar.",
     aboutComputer:

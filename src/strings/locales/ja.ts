@@ -772,7 +772,7 @@ const ja: Translation = {
     footerSoon: "Androidアプリ — Google Play で近日公開",
     menu: "Androidアプリを入手",
     aboutBody:
-      "スマホやタブレットでリストを作り、ランク付けして共有できます。リストはオフラインでも使えます。Googleでログインすると、サイトとアプリで同じリストを使えます。",
+      "スマホやタブレットでリストを作り、ランク付けして共有できます。リストはオフラインでも使えます。Googleでログインすると、サイトとアプリで同じリストを使えます。Galaxy Z Flipでは、SamsungのGood Lockを使ってアプリをカバー画面に追加し、そこでリストを見られます。",
     aboutTesting:
       "現在、少人数のグループでアプリをテストしています。まもなくGoogle Playで誰でも利用できるようになります。",
     aboutComputer:

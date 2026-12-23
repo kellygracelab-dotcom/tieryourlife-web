@@ -778,7 +778,7 @@ export const en = {
     footerSoon: "Android app — coming soon to Google Play",
     menu: "Get the Android app",
     aboutBody:
-      "Make, rank and share lists on your phone or tablet. Your lists work offline. Sign in with Google and they are the same here and in the app.",
+      "Make, rank and share lists on your phone or tablet. Your lists work offline. Sign in with Google and they are the same here and in the app. On Galaxy Z Flip, you can add the app to the cover screen with Samsung’s Good Lock and look through your lists there.",
     aboutTesting:
       "We’re testing the app with a small group. It opens to everyone on Google Play soon.",
     aboutComputer: "On a computer? Open the Play page and install it to your phone from there.",
