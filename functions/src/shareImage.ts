@@ -21,9 +21,11 @@ import {
   shareCardOf,
   shareImageFolder,
   shareImagePath,
+  SHARE_PICTURES,
   SHARE_HEIGHT,
   SHARE_LOOK,
   SHARE_WIDTH,
+  largestTile,
   tileSizeOf,
   type Pictures,
   type ShareCard,
@@ -39,10 +41,16 @@ export const PICTURE_MAX_BYTES = 2 * 1024 * 1024;
 
 type Satori = (element: unknown, options: unknown) => Promise<string>;
 
+/** What resvg makes in its own memory, which only `free` gives back at once. */
+interface Drawing {
+  render(): { asPng(): Uint8Array; free(): void };
+  free(): void;
+}
+
 interface Renderer {
   satori: Satori;
   fonts: { name: string; data: Buffer; weight: number; style: "normal" }[];
-  Resvg: new (svg: string, options?: unknown) => { render(): { asPng(): Uint8Array } };
+  Resvg: new (svg: string, options?: unknown) => Drawing;
 }
 
 let renderer: Promise<Renderer> | null = null;
@@ -328,7 +336,8 @@ export async function fetchPictureBytes(
   readPublic?: PictureDeps["read"],
   sized: (url: string) => string = tileSizeOf,
 ): Promise<FetchedPicture | null> {
-  const signal = AbortSignal.timeout(PICTURE_TIMEOUT_MS);
+  const clock = new AbortController();
+  const { signal } = clock;
   const attempt = async (): Promise<FetchedPicture | null> => {
     const path = storedPublicMedia(url);
     if (path !== null && readPublic) {
@@ -356,22 +365,90 @@ export async function fetchPictureBytes(
     }
   };
   // The name lookup takes no signal: the clock covers it as well as the fetch.
-  const late = new Promise<null>((done) =>
-    signal.addEventListener("abort", () => done(null), { once: true }),
-  );
-  return Promise.race([attempt().catch(() => null), late]);
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<null>((done) => {
+    timer = setTimeout(() => {
+      clock.abort();
+      done(null);
+    }, PICTURE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([attempt().catch(() => null), late]);
+  } finally {
+    // A clock left running held the picture's bytes for its whole three seconds.
+    clearTimeout(timer);
+  }
 }
 
-/** One picture as a data URI, or nothing: a tile with the name is fine. */
+/** The box a picture is drawn in. */
+export interface Tile {
+  width: number;
+  height: number;
+}
+
+/** A picture of more pixels than this is not decoded; its card has a tile with the name. */
+const PICTURE_PIXEL_LIMIT = 50_000_000;
+
+const shrinking = limiter(2);
+
+/**
+ * A picture just big enough to fill [tile], or nothing when it cannot be
+ * read. The card used to be drawn from the pictures as they came: resvg
+ * decodes each whole in memory it never gives back, 24 pictures of 1200×800
+ * took 100 MB and 24 of 3000×2000 over 600 MB, where the function has 512
+ * (it ran out on 17.12), and satori keeps the last 500 pictures it was given.
+ * An SVG goes as it is: satori draws it.
+ */
+export async function pictureForTile(
+  picture: FetchedPicture,
+  tile: Tile,
+): Promise<FetchedPicture | null> {
+  if (rasterType(picture.bytes) === null) return picture;
+  return shrinking(async () => {
+    // Loaded here, not with the module: the other pages never wait for it.
+    const { default: sharp } = await import("sharp");
+    try {
+      const small = sharp(picture.bytes, {
+        autoOrient: true,
+        limitInputPixels: PICTURE_PIXEL_LIMIT,
+      }).resize({
+        width: tile.width,
+        height: tile.height,
+        fit: "outside",
+        withoutEnlargement: true,
+      });
+      const { hasAlpha } = await small.metadata();
+      return hasAlpha
+        ? { type: "image/png", bytes: await small.png().toBuffer() }
+        : {
+            type: "image/jpeg",
+            bytes: await small.jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer(),
+          };
+    } catch {
+      return null;
+    }
+  });
+}
+
+/** One picture as a data URI, no bigger than [tile] needs, or nothing: a tile with the name is fine. */
 export async function fetchPicture(
   url: string,
   fetchImpl: Fetcher = pictureFetch,
   resolve: Resolver = resolveHost,
   readPublic?: PictureDeps["read"],
+  tile?: Tile,
 ): Promise<string | null> {
   const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic);
-  return found === null ? null : `data:${found.type};base64,${found.bytes.toString("base64")}`;
+  const drawn = found === null || tile === undefined ? found : await pictureForTile(found, tile);
+  return drawn === null ? null : `data:${drawn.type};base64,${drawn.bytes.toString("base64")}`;
 }
+
+/**
+ * Pictures on their way at once in this instance, each up to PICTURE_MAX_BYTES
+ * until it is made small: a card's own never wait for one another, several
+ * cards' do.
+ */
+const fetching = limiter(SHARE_PICTURES);
 
 export async function fetchPictures(
   card: ShareCard,
@@ -380,8 +457,9 @@ export async function fetchPictures(
   readPublic?: PictureDeps["read"],
 ): Promise<Pictures> {
   const wanted = picturesWanted(card);
+  const tile = largestTile(card);
   const found = await Promise.all(
-    wanted.map((url) => fetchPicture(url, fetchImpl, resolve, readPublic)),
+    wanted.map((url) => fetching(() => fetchPicture(url, fetchImpl, resolve, readPublic, tile))),
   );
   const pictures = new Map<string, string>();
   wanted.forEach((url, index) => {
@@ -421,8 +499,19 @@ export async function renderShareImage(
 ): Promise<Buffer> {
   const { Resvg } = await loadRenderer();
   const svg = await renderShareSvg(card, pictures, fetchImpl);
-  const png = new Resvg(svg, { fitTo: { mode: "width", value: SHARE_WIDTH } }).render().asPng();
-  return Buffer.from(png);
+  // Given back at once: left to the garbage collector, which sees none of
+  // resvg's memory, each card's pixels pushed that memory up for good.
+  const drawing = new Resvg(svg, { fitTo: { mode: "width", value: SHARE_WIDTH } });
+  try {
+    const image = drawing.render();
+    try {
+      return Buffer.from(image.asPng());
+    } finally {
+      image.free();
+    }
+  } finally {
+    drawing.free();
+  }
 }
 
 interface KeptCopy {
