@@ -20,14 +20,17 @@ async function observeFrames(page: Page) {
     const sample = () => {
       if (!active) return;
       for (const node of document.querySelectorAll(selector + ", .ghost")) {
-        const picture = node.querySelector("img");
+        const pictures = [...node.querySelectorAll("img")];
         const preview = node.querySelector("canvas");
         const stage = node.matches(".ghost") ? "ghost" : node.closest(".tier") ? "tier" : "pool";
         const painted = Boolean(
           (preview && preview.width && preview.height && preview.getBoundingClientRect().width) ||
-          (picture?.complete &&
-            picture.naturalWidth &&
-            Number(getComputedStyle(picture).opacity) > 0),
+          pictures.some(
+            (picture) =>
+              picture.complete &&
+              picture.naturalWidth &&
+              Number(getComputedStyle(picture).opacity) > 0,
+          ),
         );
         log.push({ stage, painted });
       }
@@ -363,4 +366,110 @@ for (const community of [false, true]) {
       await expect.poll(() => screenshotColour(page, dropped, "file-reopened")).toBe("original");
     },
   );
+}
+
+/*
+ * Danylo, live, 24.12.2026: a card just added, taken up, went black for a
+ * second. The account answers the board's write that it shows a catalogue's
+ * picture from our shared copy, and the card changes to that address while the
+ * person has it in hand; the copy's first read may take seconds.
+ */
+for (const when of ["before", "during", "after"] as const) {
+  test(`a card keeps its picture when the account's copy of it comes ${when} it is carried`, async ({
+    page,
+  }) => {
+    await signIn(page);
+    const poster = "https://images.igdb.com/igdb/image/upload/t_cover_big/handoff.jpg";
+    const copy = "https://tieryourlife.com/img/original/published/shared/handoff";
+    const answer = gate();
+    const slow = gate();
+    await page.route("**/lists/pictures?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [{ id: "igdb:1", title, source: "igdb", kind: "game", imageUrl: poster }],
+          hasMore: false,
+          notices: [],
+        },
+      }),
+    );
+    await page.route(poster, (route) =>
+      route.fulfill({ contentType: "image/svg+xml", body: svg("red") }),
+    );
+    await page.route("**/img/*/published/shared/handoff*", async (route) => {
+      await slow.promise;
+      await route.fulfill({ contentType: "image/svg+xml", body: svg("lime") });
+    });
+    let named = 0;
+    await page.route(/\/boards\/(?!started)[^/?]+$/, async (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      if (!(route.request().postData() ?? "").includes(poster)) return route.fallback();
+      await answer.promise;
+      named++;
+      await route.fulfill({
+        json: {
+          uid: route.request().url().split("/").pop(),
+          revision: named,
+          copies: { [poster]: copy },
+        },
+      });
+    });
+    try {
+      await page.goto("/b");
+      await page.getByRole("link", { name: "New list" }).first().click();
+      await nameNewList(page, "Handoff board");
+      const field = await openPoolSearch(page);
+      await field.fill(title);
+      const pick = page.locator(".cards__pick").first();
+      await pick.locator("img").evaluate((img: HTMLImageElement) => img.decode());
+      const frames = await observeFrames(page);
+      await pick.click();
+      const tile = page.locator(card);
+      await expect(tile).toBeVisible();
+      await field.fill("");
+      const moved = () =>
+        expect(page.locator(`${card} img[src*="shared/handoff"]`)).toHaveCount(1, {
+          timeout: 15_000,
+        });
+      const snapshots: string[] = [];
+      if (when === "before") {
+        answer.resolve();
+        await moved();
+        snapshots.push(await screenshotColour(page, tile, "pool"));
+      }
+      const tier = await liftToFirstTier(page, tile);
+      if (when === "during") {
+        answer.resolve();
+        await moved();
+      }
+      snapshots.push(await screenshotColour(page, page.locator(".ghost"), "lift"));
+      await page.mouse.up();
+      const dropped = tier.locator(card);
+      if (when === "after") {
+        answer.resolve();
+        await moved();
+      }
+      snapshots.push(await screenshotColour(page, dropped, "drop"));
+      // And back to the pool, the copy still on its way.
+      const from = (await dropped.boundingBox())!;
+      const pool = (await page.locator('[data-drop="pool"]').boundingBox())!;
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(pool.x + pool.width / 2, pool.y + pool.height / 2, { steps: 8 });
+      snapshots.push(await screenshotColour(page, page.locator(".ghost"), "lift-back"));
+      await page.mouse.up();
+      const back = page.locator('[data-drop="pool"]').locator(card);
+      snapshots.push(await screenshotColour(page, back, "back"));
+      slow.resolve();
+      await expect.poll(() => screenshotColour(page, back, "resolved")).toBe("original");
+      const log = await frames.evaluate((record) => {
+        record.stop();
+        return record.log;
+      });
+      expect.soft([...new Set(snapshots)]).toEqual(["thumbnail"]);
+      expect(log.filter((frame) => !frame.painted)).toEqual([]);
+    } finally {
+      answer.resolve();
+      slow.resolve();
+    }
+  });
 }

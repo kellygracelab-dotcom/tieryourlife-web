@@ -97,10 +97,16 @@ export function DraftCard({
   const busy = busyUntil !== undefined;
   const busyOver = busy && waited === busyUntil;
 
+  const add = () => {
+    if (picture.status === "ready" && image.current) {
+      rememberPickedPicture(picture.picture.imageUrl, image.current);
+    }
+    onAdd();
+  };
   const onEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    if (canAdd) onAdd();
+    if (canAdd) add();
   };
 
   const host =
@@ -227,17 +233,7 @@ export function DraftCard({
           </Button>
         ) : (
           picture.status !== "failed" && (
-            <Button
-              variant="filled"
-              icon="add"
-              onClick={() => {
-                if (picture.status === "ready" && image.current) {
-                  rememberPickedPicture(picture.picture.imageUrl, image.current);
-                }
-                onAdd();
-              }}
-              disabled={!canAdd}
-            >
+            <Button variant="filled" icon="add" onClick={add} disabled={!canAdd}>
               {strings.link.addCard}
             </Button>
           )

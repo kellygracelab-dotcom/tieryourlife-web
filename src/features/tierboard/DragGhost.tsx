@@ -1,6 +1,6 @@
 import { FocusedPicture } from "../../ui/FocusedPicture";
 import { PrivatePictureOwner } from "../../ui/privatePictureOwner";
-import { pickedPicture } from "../../lib/pickedPictures";
+import { pickedPicture, pictureBefore } from "../../lib/pickedPictures";
 import { useContext, useSyncExternalStore, type CSSProperties } from "react";
 import type { PublishedItem } from "../../api/types";
 import type { DragState } from "./drag";
@@ -26,6 +26,7 @@ export function DragGhost({ now, subscribe, items, board }: DragGhostProps) {
   const card = items[state.item];
   if (card === undefined) return null;
   const { at, grab } = state;
+  const before = pictureBefore(card.imageUrl);
   // The ghost sits exactly where the card was, so the card appears to be the
   // thing moving. The tilt lives here rather than in CSS `rotate`/`scale`:
   // those apply before `transform`, which would spin the card around a point
@@ -40,6 +41,7 @@ export function DragGhost({ now, subscribe, items, board }: DragGhostProps) {
         <FocusedPicture
           {...sizedFor(card.imageUrl, TILE_BOX)}
           preview={pickedPicture(card.imageUrl, owner)}
+          before={before === undefined ? undefined : sizedFor(before, TILE_BOX)}
           focus={card.pictureFocus}
         />
       ) : (

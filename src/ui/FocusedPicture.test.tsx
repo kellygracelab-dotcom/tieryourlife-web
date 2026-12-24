@@ -14,10 +14,12 @@ describe("FocusedPicture", () => {
     fireEvent.error(picture);
     expect(picture.style.opacity).toBe("0");
     rerender(<FocusedPicture src="https://img/b.jpg" focus={null} />);
-    Object.defineProperty(picture, "naturalWidth", { value: 600 });
-    Object.defineProperty(picture, "naturalHeight", { value: 900 });
-    fireEvent.load(picture);
-    expect(picture.style.opacity).toBe("");
+    const next = container.querySelector("img")!;
+    expect(next.style.opacity).toBe("0");
+    Object.defineProperty(next, "naturalWidth", { value: 600 });
+    Object.defineProperty(next, "naturalHeight", { value: 900 });
+    fireEvent.load(next);
+    expect(next.style.opacity).toBe("");
   });
 
   it("is drawn once until its picture comes, whatever shape its box takes", () => {
@@ -112,8 +114,9 @@ describe("FocusedPicture", () => {
     expect(drawn).not.toHaveAttribute("loading");
     // Another address waits for its own load as before.
     again.rerender(<FocusedPicture src="https://img/e.jpg" focus={null} loading="lazy" />);
-    expect(drawn.style.opacity).toBe("0");
-    expect(drawn).toHaveAttribute("loading", "lazy");
+    const other = again.container.querySelector("img")!;
+    expect(other.style.opacity).toBe("0");
+    expect(other).toHaveAttribute("loading", "lazy");
   });
 
   it("waits again for a picture that failed after it had come", () => {
@@ -126,5 +129,31 @@ describe("FocusedPicture", () => {
     again.unmount();
     const third = render(<FocusedPicture src="https://img/f.jpg" focus={null} />);
     expect(third.container.querySelector("img")!.style.opacity).toBe("0");
+  });
+
+  // Danylo, live, 24.12: a card just added went black for a second as its address changed.
+  it("goes on showing the picture from its old address until the new one has come", () => {
+    const old = { src: "https://img/moved-from.jpg" };
+    const { container, rerender } = render(<FocusedPicture {...old} focus={null} />);
+    const first = container.querySelector("img")!;
+    Object.defineProperty(first, "naturalWidth", { value: 600 });
+    Object.defineProperty(first, "naturalHeight", { value: 900 });
+    fireEvent.load(first);
+    rerender(<FocusedPicture src="https://img/moved-to.jpg" before={old} focus={null} />);
+    const [still, next] = container.querySelectorAll("img");
+    expect(still).toBe(first);
+    expect(still!.style.opacity).toBe("");
+    expect(next!.style.opacity).toBe("0");
+    fireEvent.load(next!);
+    expect([...container.querySelectorAll("img")]).toEqual([next]);
+    expect(next!.style.opacity).toBe("");
+  });
+
+  it("draws nothing from an old address that never came", () => {
+    const before = { src: "https://img/never-came.jpg" };
+    const { container } = render(
+      <FocusedPicture src="https://img/new.jpg" before={before} focus={null} />,
+    );
+    expect(container.querySelectorAll("img")).toHaveLength(1);
   });
 });
