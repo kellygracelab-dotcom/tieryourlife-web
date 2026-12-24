@@ -106,7 +106,7 @@
  * A phone's first screen holds a list one can open, under the search
  * (Danylo's release walk, 07.11.2026). The hero is tighter, and the
  * sections are one row of tiles that scrolls sideways rather than a grid of
- * ten that filled the screen; the app card waits at the page's foot.
+ * ten that filled the screen.
  */
 @media (max-width: 599px) {
   .home {
