@@ -291,34 +291,45 @@ test("round stays round in the picture: a square, a wide and a tall photo", asyn
   await placeTall(page);
   await share(page).click();
   await expect(picture(page)).toBeVisible();
-  const plates = await picture(page).evaluate(async (element) => {
-    const image = element as HTMLImageElement;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext("2d")!;
-    context.drawImage(image, 0, 0);
-    // The first tier's first three cards (SHARE in shareImage.ts): 96 × 136, 106 apart.
-    return [0, 1, 2].map((at) => {
-      const { data } = context.getImageData(178 + at * 106, 190, 96, 136);
-      const xs: number[] = [];
-      const ys: number[] = [];
-      for (let y = 0; y < 136; y++) {
-        for (let x = 0; x < 96; x++) {
-          const i = (y * 96 + x) * 4;
-          if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! > 200) {
-            xs.push(x);
-            ys.push(y);
+  const read = () =>
+    picture(page).evaluate(async (element) => {
+      const image = element as HTMLImageElement;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      // The first tier's first three cards (SHARE in shareImage.ts): 96 × 136, 106 apart.
+      return [0, 1, 2].map((at) => {
+        const { data } = context.getImageData(178 + at * 106, 190, 96, 136);
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (let y = 0; y < 136; y++) {
+          for (let x = 0; x < 96; x++) {
+            const i = (y * 96 + x) * 4;
+            if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! > 200) {
+              xs.push(x);
+              ys.push(y);
+            }
           }
         }
-      }
-      return {
-        width: Math.max(...xs) - Math.min(...xs) + 1,
-        height: Math.max(...ys) - Math.min(...ys) + 1,
-      };
+        return {
+          width: Math.max(...xs) - Math.min(...xs) + 1,
+          height: Math.max(...ys) - Math.min(...ys) + 1,
+        };
+      });
     });
-  });
+  // Safari now and then draws a finished picture blank on the test's canvas
+  // (CI, 24.12: the picture itself was right). A blank is read again; a plate
+  // that is really missing still fails.
+  let plates: Awaited<ReturnType<typeof read>> = [];
+  await expect
+    .poll(async () => {
+      plates = await read();
+      return plates.map(({ width }) => width > 30);
+    })
+    .toEqual([true, true, true]);
   for (const { width, height } of plates) {
     expect(width).toBeGreaterThan(30);
     expect(Math.abs(width - height)).toBeLessThanOrEqual(2);
