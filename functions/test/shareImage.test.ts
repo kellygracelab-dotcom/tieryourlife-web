@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Response as ExpressResponse } from "express";
-import { SHARE_HEIGHT, SHARE_WIDTH, type ShareList, type ShareRanking } from "../src/share";
+import sharp from "sharp";
+import {
+  largestTile,
+  SHARE_HEIGHT,
+  SHARE_WIDTH,
+  type ShareList,
+  type ShareRanking,
+} from "../src/share";
 import { resetAssetsForTests } from "../src/shareFonts";
 import {
   discardOlderCopies,
   fetchPicture,
   fetchPictures,
   isPublicAddress,
+  pictureForTile,
   pinnedFetch,
   PICTURE_MAX_BYTES,
   publicOnlyLookup,
@@ -325,7 +333,100 @@ describe("fetchPicture", () => {
   });
 });
 
+/** A plain picture of this size, see-through when asked. */
+const plain = (width: number, height: number, alpha = 1) =>
+  sharp({
+    create: { width, height, channels: 4, background: { r: 200, g: 40, b: 40, alpha } },
+  });
+
+describe("largestTile", () => {
+  it("is the tile each kind of card draws its pictures in", () => {
+    assert.deepEqual(largestTile(list), { width: 96, height: 140 });
+    const items = list.items.map((item) => ({ ...item, tierIndex: 0 }));
+    assert.deepEqual(largestTile({ ...list, items }), { width: 134, height: 188 });
+  });
+});
+
+describe("pictureForTile", () => {
+  const box = { width: 96, height: 140 };
+
+  it("makes a big picture just big enough to fill its tile", async () => {
+    const bytes = await plain(3000, 2000).flatten().jpeg().toBuffer();
+    const small = await pictureForTile({ type: "image/jpeg", bytes }, box);
+    const { width, height, format } = await sharp(small?.bytes).metadata();
+    assert.equal(small?.type, "image/jpeg");
+    assert.deepEqual({ width, height, format }, { width: 210, height: 140, format: "jpeg" });
+  });
+
+  it("turns a photo as its camera meant before it is made small", async () => {
+    const bytes = await plain(2000, 1000)
+      .flatten()
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    const small = await pictureForTile({ type: "image/jpeg", bytes }, box);
+    const { width, height } = await sharp(small?.bytes).metadata();
+    assert.deepEqual({ width, height }, { width: 96, height: 192 });
+  });
+
+  it("keeps a see-through picture see-through and a small one its size", async () => {
+    const bytes = await plain(40, 30, 0.5).png().toBuffer();
+    const small = await pictureForTile({ type: "image/png", bytes }, box);
+    const { width, height, hasAlpha } = await sharp(small?.bytes).metadata();
+    assert.equal(small?.type, "image/png");
+    assert.deepEqual({ width, height, hasAlpha }, { width: 40, height: 30, hasAlpha: true });
+  });
+
+  it("leaves an SVG alone and gives nothing for a picture that does not open", async () => {
+    const svg = { type: "image/svg+xml", bytes: Buffer.from("<svg/>") };
+    assert.equal(await pictureForTile(svg, box), svg);
+    const broken = { type: "image/jpeg", bytes: Buffer.from([255, 216, 255, 219, 0, 0]) };
+    assert.equal(await pictureForTile(broken, box), null);
+  });
+});
+
+/** The memory of every wasm module made from here on, resvg's among them. */
+const wasmMemories: { buffer: ArrayBuffer }[] = [];
+interface Made {
+  exports?: { memory?: { buffer: ArrayBuffer } };
+  instance?: Made;
+}
+// This project's types have no WebAssembly: they leave the browser's out.
+const wasm = (
+  globalThis as unknown as {
+    WebAssembly: { instantiate: (...given: unknown[]) => Promise<Made> };
+  }
+).WebAssembly;
+const instantiate = wasm.instantiate.bind(wasm);
+wasm.instantiate = async (...given) => {
+  const made = await instantiate(...given);
+  const memory = (made.instance ?? made).exports?.memory;
+  if (memory !== undefined) wasmMemories.push(memory);
+  return made;
+};
+
 describe("renderShareImage", () => {
+  it("draws big pictures over and over in the same small memory (17.12)", async () => {
+    const poster = await plain(3000, 2000).flatten().jpeg().toBuffer();
+    const items = Array.from({ length: 10 }, (_, i) => ({
+      title: `Card ${i}`,
+      imageUrl: `https://image.tmdb.org/t/p/w500/${i}.jpg`,
+    }));
+    const card: ShareList = { ...list, title: "Big pictures", itemCount: 10, items };
+    const fetchImpl: Fetcher = async () =>
+      new Response(new Uint8Array(poster), { headers: { "content-type": "image/jpeg" } });
+    const taken = () => wasmMemories.reduce((all, one) => all + one.buffer.byteLength, 0);
+    const draw = async () =>
+      renderShareImage(card, await fetchPictures(card, fetchImpl), fetchImpl);
+    await draw();
+    const first = taken();
+    assert.ok(wasmMemories.length > 0, "resvg's memory is watched");
+    // Ten such pictures decoded whole are 240 MB.
+    assert.ok(first < 32 * 1024 * 1024, `${first} bytes after one card`);
+    for (let i = 0; i < 10; i++) await draw();
+    assert.equal(taken(), first);
+  });
+
   it("draws a 1200×630 PNG with the bundled fonts, pictures or not", async () => {
     const png = await renderShareImage(list, new Map());
     assert.deepEqual(sizeOf(png), { width: SHARE_WIDTH, height: SHARE_HEIGHT });
