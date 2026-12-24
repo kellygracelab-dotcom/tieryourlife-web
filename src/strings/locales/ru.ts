@@ -835,9 +835,7 @@ const ru: Translation = {
   },
   android: {
     title: "TierYourLife для Android",
-    body: "Создавайте и раскладывайте списки офлайн. Войдите через Google, и они будут и на сайте, и в приложении.",
     get: "Скачать в Google Play",
-    soon: "Скоро в Google Play",
     hide: "Скрыть",
     footer: "Приложение для Android",
     footerSoon: "Приложение для Android — скоро в Google Play",

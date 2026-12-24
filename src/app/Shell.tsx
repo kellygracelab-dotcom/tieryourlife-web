@@ -19,6 +19,7 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
+import { AppStrip } from "../features/android/AppStrip";
 import { useAdminCounts } from "../features/admin/useAdminCounts";
 import { useModerator } from "../features/moderation/useModerator";
 import { PHONE, useMedia } from "../features/play/media";
@@ -572,6 +573,7 @@ export function Shell() {
       <a className="skip-link" href="#main" onClick={skipToMain}>
         {strings.nav.skipToContent}
       </a>
+      {phone && <AppStrip pathname={location.pathname} />}
       <header
         ref={top}
         className={[
@@ -615,6 +617,19 @@ export function Shell() {
             >
               <Icon name="search" />
             </Link>
+          )}
+          {/* The app, quiet beside New list (Designer, 24.12.2026); a phone has the strip over the bar. */}
+          {!phone && appIsLive() && !onApple() && (
+            <a
+              className="top__app"
+              href={playUrl("header")}
+              target="_blank"
+              rel="noopener"
+              title={strings.android.footer}
+            >
+              <Icon name="install_mobile" />
+              <span className="top__app-text">{strings.android.footer}</span>
+            </a>
           )}
           {/* Not on a phone: there New list is the round button alone (walkthrough item 10, Danylo, 25.11). */}
           {!phone && (

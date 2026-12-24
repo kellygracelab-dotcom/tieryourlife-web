@@ -4,7 +4,7 @@ import { list, mockBackend } from "./fixtures";
 /*
  * A section's or a topic's page searches inside itself first, as the app
  * does: a chip in the field says where, and its cross searches everywhere.
- * The bar's field from 720 px; below that the bar's icon leads to the search
+ * The bar's field from 960 px; below that the bar's icon leads to the search
  * page, whose own box carries the chip.
  */
 

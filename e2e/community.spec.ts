@@ -246,7 +246,7 @@ test("a section's topics are low tiles, two rows at most, then the lists under t
   await expect(page).toHaveURL("/s/games");
 });
 
-test("opens on a list one can open, a phone's first screen too, and keeps the app card small under the lists", async ({
+test("opens on a list one can open, a phone's first screen too, the app's strip over it included", async ({
   page,
 }, testInfo) => {
   await mockBackend(page);
@@ -259,16 +259,9 @@ test("opens on a list one can open, a phone's first screen too, and keeps the ap
   const first = popular.getByRole("link", { name: /Every A24 film, ranked/ }).first();
   await expect(first).toBeInViewport();
   await expect(page.getByRole("searchbox")).toBeInViewport();
-  const card = page.getByRole("complementary", { name: "TierYourLife for Android" });
-  // Never on an iPhone or iPad: the app is Android's only.
-  if (testInfo.project.name === "iphone") {
-    await expect(card).toHaveCount(0);
-    return;
-  }
-  // Under the lists, not above them.
-  const [cardBox, listBox] = await Promise.all([card.boundingBox(), first.boundingBox()]);
-  expect(cardBox!.y).toBeGreaterThan(listBox!.y + listBox!.height);
-  expect(cardBox!.height).toBeLessThanOrEqual(140);
+  // The app's strip is an Android phone's alone.
+  const strip = page.getByRole("complementary", { name: "TierYourLife for Android" });
+  await expect(strip).toHaveCount(testInfo.project.name === "phone" ? 1 : 0);
 });
 
 // Artboard 20, then Danylo's 2560 walk (25.11): the home stands in the one

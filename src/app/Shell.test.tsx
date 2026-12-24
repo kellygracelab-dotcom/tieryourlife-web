@@ -874,6 +874,44 @@ describe("Shell's bar on a list's page in a narrow window (audit C2)", () => {
     expect(document.querySelector(".fab")).toBeNull();
   });
 
+  it("leads to the Android app from the bar, just before New list, on every page", () => {
+    open({}, "/s/films");
+    const bar = within(screen.getByRole("banner"));
+    const app = bar.getByRole("link", { name: "Android app" });
+    expect(app).toHaveAttribute("href", playUrl("header"));
+    expect(app).toHaveAttribute("target", "_blank");
+    expect(app).toHaveAttribute("rel", "noopener");
+    expect(app).toHaveAttribute("title", "Android app");
+    expect(app.nextElementSibling).toBe(bar.getByRole("link", { name: "New list" }));
+    // The strip is a phone's.
+    expect(document.querySelector(".app-strip")).toBeNull();
+  });
+
+  it("offers no app in the bar of an iPad", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPad; CPU OS 18_0)");
+    try {
+      open({}, "/s/films");
+      expect(document.querySelector("a[href*='play.google.com']")).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("has the app's strip over the bar of an Android phone, and not in the bar", () => {
+    vi.stubGlobal("matchMedia", narrowWindow);
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 14)");
+    try {
+      open({}, "/l/a1");
+      const bar = screen.getByRole("banner");
+      const strip = screen.getByRole("complementary", { name: "TierYourLife for Android" });
+      expect(strip.nextElementSibling).toBe(bar);
+      expect(bar.querySelector(".top__app")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("has the foot's short words on a phone, and the way to the app", () => {
     vi.stubGlobal("matchMedia", narrowWindow);
     try {

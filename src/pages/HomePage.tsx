@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { usePageTitle } from "../app/pageTitle";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useSession } from "../app/session";
-import { AppCard } from "../features/android/AppCard";
 import { MadeBanner } from "../features/asked/MadeBanner";
 import { FeedGrid } from "../features/feed/FeedGrid";
 import {
@@ -193,15 +192,7 @@ export function HomePage({
           store={store}
         />
       ) : (
-        <>
-          <Explore load={load} loadFresh={loadFresh} store={store} signedIn={tabs} />
-          {/*
-           * The app card after the lists, small: the first screen is for a board
-           * one can open, a phone's too, not for an app.
-           * Explore's only: under Following's late lists it would jump.
-           */}
-          <AppCard slot="home" />
-        </>
+        <Explore load={load} loadFresh={loadFresh} store={store} signedIn={tabs} />
       )}
     </div>
   );
