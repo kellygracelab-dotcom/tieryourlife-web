@@ -26,6 +26,7 @@ import {
 import { sendPicture, storagePictures, storedCopies, type PictureDeps } from "./pictures";
 import { collageScaleOf, collageSizeOf, sendCollage, type CollageDeps } from "./collage";
 import { sendHomeFirst, type HomeFirst } from "./homeFirst";
+import { noteMemory } from "./memory";
 import { discardOlderCopies, fetchPictureBytes } from "./shareImage";
 import {
   APP_CHECK_TOKEN_KEPT_MS,
@@ -210,7 +211,10 @@ export const web = onRequest(
     minInstances: 1,
     maxInstances: 10,
   },
-  (request, response) => route(request, response),
+  (request, response) => {
+    noteMemory(Date.now());
+    return route(request, response);
+  },
 );
 
 const reportRoom = reportLimiter();

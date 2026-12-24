@@ -33,22 +33,41 @@ const valueOf = (value: unknown): unknown =>
 
 /**
  * Enough of Firestore for the first screen's reads: where (==, >=, in),
- * orderBy, startAfter, limit, count, getAll. Ties keep the order the
- * documents were put in, as document ids would.
+ * orderBy, startAfter, limit, count, getAll, and only the fields asked for by
+ * select or a field mask. Ties keep the order the documents were put in, as
+ * document ids would. `reads.whole` names the lists read whole.
  */
-function fakeDb(tables: Record<string, [string, Data][]>) {
-  const snapshotOf = (id: string, data: Data | undefined) => ({
-    id,
-    exists: data !== undefined,
-    data: () => data,
-    get: (field: string) => data?.[field],
-  });
+function fakeDb(
+  tables: Record<string, [string, Data][]>,
+  reads: { whole: string[] } = { whole: [] },
+) {
+  // A document put in place of another is a changed one, as Firestore's update time says.
+  const versions = new WeakMap<Data, number>();
+  let version = 0;
+  const changed = (data: Data) => {
+    if (!versions.has(data)) versions.set(data, ++version);
+    return { seconds: versions.get(data)!, nanoseconds: 0 };
+  };
+  const snapshotOf = (id: string, whole: Data | undefined, fields?: readonly string[]) => {
+    const data =
+      whole === undefined || fields === undefined
+        ? whole
+        : Object.fromEntries(Object.entries(whole).filter(([field]) => fields.includes(field)));
+    return {
+      id,
+      exists: whole !== undefined,
+      updateTime: whole === undefined ? undefined : changed(whole),
+      data: () => data,
+      get: (field: string) => data?.[field],
+    };
+  };
   type Snap = ReturnType<typeof snapshotOf>;
   interface Query {
     filters: ((data: Data) => boolean)[];
     orders: [string, "asc" | "desc"][];
     after: string | null;
     max: number;
+    fields?: readonly string[];
   }
   const run = (name: string, query: Query): Snap[] => {
     // As Firestore: a document without a field it is ordered by is not in the answer.
@@ -69,7 +88,9 @@ function fakeDb(tables: Record<string, [string, Data][]>) {
       })
       .map(({ row }) => row);
     const from = query.after === null ? 0 : sorted.findIndex(([id]) => id === query.after) + 1;
-    return sorted.slice(from, from + query.max).map(([id, data]) => snapshotOf(id, data));
+    return sorted
+      .slice(from, from + query.max)
+      .map(([id, data]) => snapshotOf(id, data, query.fields));
   };
   const builder = (name: string, query: Query) => ({
     where: (field: string, op: string, value: unknown) =>
@@ -88,21 +109,34 @@ function fakeDb(tables: Record<string, [string, Data][]>) {
       }),
     orderBy: (field: string, direction: "asc" | "desc" = "asc") =>
       builder(name, { ...query, orders: [...query.orders, [field, direction]] }),
-    startAfter: (doc: Snap) => builder(name, { ...query, after: doc.id }),
+    startAfter: (doc: Snap) => {
+      // As Firestore: the document has to hold what the query is ordered by.
+      for (const [field] of query.orders) assert.notEqual(doc.get(field), undefined, field);
+      return builder(name, { ...query, after: doc.id });
+    },
+    select: (...fields: string[]) => builder(name, { ...query, fields }),
     limit: (max: number) => builder(name, { ...query, max }),
     get: async () => ({ docs: run(name, query) }),
     count: () => ({
       get: async () => ({ data: () => ({ count: run(name, { ...query, max: Infinity }).length }) }),
     }),
     doc: (id: string) => ({
-      get: async () => snapshotOf(id, (tables[name] ?? []).find(([one]) => one === id)?.[1]),
+      get: async (fields?: readonly string[]) => {
+        if (name === "publishedLists" && fields === undefined) reads.whole.push(id);
+        return snapshotOf(id, (tables[name] ?? []).find(([one]) => one === id)?.[1], fields);
+      },
     }),
   });
   const db = {
     collection: (name: string) =>
       builder(name, { filters: [], orders: [], after: null, max: Infinity }),
-    getAll: async (...refs: { get: () => Promise<Snap> }[]) =>
-      Promise.all(refs.map((ref) => ref.get())),
+    getAll: async (...asked: unknown[]) => {
+      const last = asked.at(-1) as { fieldMask?: string[] };
+      const refs = (last.fieldMask === undefined ? asked : asked.slice(0, -1)) as {
+        get: (fields?: readonly string[]) => Promise<Snap>;
+      }[];
+      return Promise.all(refs.map((ref) => ref.get(last.fieldMask)));
+    },
   };
   return db as unknown as Firestore;
 }
@@ -468,10 +502,12 @@ describe("Community's first screen", () => {
               ? (by: string, direction: "asc" | "desc") =>
                   by === "popularKey"
                     ? {
-                        limit: () => ({
-                          get: async () => {
-                            throw Object.assign(new Error("index building"), { code: 9 });
-                          },
+                        select: () => ({
+                          limit: () => ({
+                            get: async () => {
+                              throw Object.assign(new Error("index building"), { code: 9 });
+                            },
+                          }),
                         }),
                       }
                     : target.orderBy(by, direction)
@@ -652,6 +688,165 @@ describe("Community's first screen", () => {
     });
   });
 
+  describe("what an instance keeps of the lists (Coordinator, 24.12.2026)", () => {
+    const lists = () => [
+      list("a", { takeCount: 9 }),
+      list("b", { takeCount: 8, authorUid: "u2" }),
+      list("c", { takeCount: 7, authorUid: "u3", publishedAt: at(NOW - 40 * DAY) }),
+      list("waits", { takeCount: 6, authorUid: "u4", awaitingApproval: true }),
+    ];
+    /** The site over [tables], which a test changes as people and staff do. */
+    const site = (tables: Record<string, [string, Data][]>) => {
+      forgetHomeFirstForTests();
+      const reads = { whole: [] as string[] };
+      const db = fakeDb(tables, reads);
+      return {
+        reads,
+        change: (id: string, over: Data | null) => {
+          const rows = tables.publishedLists!;
+          const row = rows.findIndex(([one]) => one === id);
+          if (over === null) rows.splice(row, 1);
+          else rows[row] = [id, { ...rows[row]![1], ...over }];
+        },
+        answer: async (after = 0) => {
+          reads.whole = [];
+          const { at: _at, ...rest } = await readHomeFirst(db, NOW + after);
+          return rest;
+        },
+        /** The same tables read by an instance that keeps nothing. */
+        anew: async (after = 0) => {
+          forgetHomeFirstForTests();
+          const { at: _at, ...rest } = await readHomeFirst(fakeDb(tables), NOW + after);
+          return rest;
+        },
+      };
+    };
+    const popular = (answer: Omit<HomeFirst, "at">) => answer.popular.lists.map((one) => one.id);
+    const fresh = (answer: Omit<HomeFirst, "at">) => answer.fresh.map((one) => one.id);
+
+    it("answers a visitor hours later without reading any list whole again, and the same", async () => {
+      const home = site({ publishedLists: lists() });
+      const first = await home.answer();
+      assert.ok(home.reads.whole.length > 0);
+      const later = await home.answer(3 * 60 * 60 * 1000);
+      assert.deepEqual(home.reads.whole, []);
+      assert.deepEqual(later, first);
+      assert.deepEqual(popular(later), ["a", "b", "c"]);
+    });
+
+    it("reads whole only the list that changed, and gives it as it now is", async () => {
+      const home = site({ publishedLists: lists() });
+      await home.answer();
+      home.change("b", { title: "Renamed", takeCount: 20 });
+      const answer = await home.answer(DAY / 24);
+      assert.deepEqual([...new Set(home.reads.whole)], ["b"]);
+      assert.deepEqual(popular(answer), ["b", "a", "c"]);
+      assert.equal(answer.popular.lists[0]?.title, "Renamed");
+      assert.equal(answer.fresh.find((one) => one.id === "b")?.title, "Renamed");
+      assert.deepEqual(answer, await home.anew(DAY / 24));
+    });
+
+    it("has no list taken down, held, kept off the home page or deleted, in the very next answer", async () => {
+      for (const over of [
+        { underReview: true },
+        { awaitingApproval: true },
+        { offHome: true },
+        null,
+      ]) {
+        const home = site({ publishedLists: lists() });
+        assert.ok(popular(await home.answer()).includes("a"));
+        home.change("a", over);
+        const answer = await home.answer(1);
+        assert.equal(JSON.stringify(answer).includes('"a"'), false, JSON.stringify(over));
+        assert.deepEqual(popular(answer), ["b", "c"]);
+        assert.deepEqual(answer, await home.anew(1));
+      }
+    });
+
+    it("leaves out a list held between the look at the order and the reading of it", async () => {
+      // The score has run, as on the live site: the order is asked for at once, before the hold.
+      const tables: Record<string, [string, Data][]> = {
+        publishedLists: lists().map(([id, data]) => [
+          id,
+          { ...data, popularKey: `${data.takeCount}` },
+        ]),
+        config: [["popularScore", { ready: true }]],
+      };
+      forgetHomeFirstForTests();
+      const db = fakeDb(tables);
+      const getAll = db.getAll.bind(db);
+      (db as unknown as { getAll: unknown }).getAll = async (...asked: never[]) => {
+        const [first] = tables.publishedLists!;
+        tables.publishedLists![0] = ["a", { ...first![1], underReview: true }];
+        return getAll(...asked);
+      };
+      const answer = await readHomeFirst(db, NOW);
+      assert.deepEqual(popular(answer), ["b", "c"]);
+      assert.deepEqual(fresh(answer), ["b"]);
+    });
+
+    it("shows what staff and people do in the next answer: approval, a pin, a ban, a new list", async () => {
+      const tables: Record<string, [string, Data][]> = {
+        publishedLists: lists(),
+        config: [],
+        bans: [],
+      };
+      const home = site(tables);
+      assert.deepEqual(fresh(await home.answer()), ["a", "b"]);
+      home.change("waits", { awaitingApproval: false });
+      assert.deepEqual(fresh(await home.answer(1)), ["a", "b", "waits"]);
+      tables.config!.push(["feedTop", { lists: [{ id: "c", untilMs: null }] }]);
+      const pinned = await home.answer(2);
+      assert.deepEqual(popular(pinned), ["c", "a", "b", "waits"]);
+      assert.equal(pinned.popular.lists[0]?.featured, true);
+      tables.bans!.push(["u2", { until: null }]);
+      assert.deepEqual(fresh(await home.answer(3)), ["a", "waits"]);
+      tables.publishedLists!.push(list("new", { authorUid: "u9", publishedAt: at(NOW) }));
+      const last = await home.answer(4);
+      assert.deepEqual(fresh(last), ["new", "a", "waits"]);
+      assert.deepEqual(last, await home.anew(4));
+    });
+
+    it("waits for a section's count once, then asks for it again beside the answer", async () => {
+      forgetHomeFirstForTests();
+      const tables: Record<string, [string, Data][]> = {
+        sections: [["film_tv", { status: "approved", name: "Film" }]],
+        publishedLists: lists(),
+      };
+      const db = fakeDb(tables);
+      const tile = async (after: number) =>
+        (await readHomeFirst(db, NOW + after)).sections[0]?.lists30d;
+      assert.equal(await tile(0), 4);
+      tables.publishedLists!.push(list("more"));
+      assert.equal(await tile(9 * 60_000), 4);
+      await tile(10 * 60_000);
+      await new Promise((done) => setTimeout(done, 5));
+      assert.equal(await tile(10 * 60_000 + 1), 5);
+
+      // A count that never comes, or fails, holds no answer up.
+      const collection = db.collection.bind(db);
+      let asked = 0;
+      (db as unknown as { collection: (name: string) => unknown }).collection = (name) => {
+        const real = collection(name) as unknown as Record<string, unknown>;
+        if (name !== "publishedLists") return real;
+        const stuck: Record<string, unknown> = {
+          where: () => stuck,
+          count: () => ({ get: () => ((asked += 1), new Promise(() => undefined)) }),
+        };
+        return {
+          ...real,
+          where: (field: string, op: string, value: unknown) =>
+            field === "category"
+              ? stuck
+              : (real.where as (...of: unknown[]) => unknown)(field, op, value),
+        };
+      };
+      assert.equal(await tile(30 * 60_000), 5);
+      assert.ok(asked > 0);
+      forgetHomeFirstForTests();
+    });
+  });
+
   it("tells a guest nothing of an Update held for staff or a refusal's reason", () => {
     const [, data] = list("L1", {
       title: "Pizza styles",
@@ -818,7 +1013,7 @@ describe("Community's first screen", () => {
     assert.equal(freshRow(many).length, 12);
   });
 
-  it("answers everybody with one read for half a minute, and reads again after a failure", async () => {
+  it("answers everybody with one read for ten seconds, and reads again after a failure", async () => {
     forgetHomeFirstForTests();
     const db = fakeDb({});
     let reads = 0;
@@ -840,7 +1035,12 @@ describe("Community's first screen", () => {
 });
 
 describe("GET /api/home", () => {
-  const answerOf = async (deps: WebDeps, method: string, query: Record<string, string> = {}) => {
+  const answerOf = async (
+    deps: WebDeps,
+    method: string,
+    query: Record<string, string> = {},
+    headers: Record<string, string> = {},
+  ) => {
     const answer = { status: 0, body: undefined as unknown, headers: {} as Record<string, string> };
     const response = {
       status(code: number) {
@@ -856,7 +1056,16 @@ describe("GET /api/home", () => {
         return response;
       },
     };
-    const request = { method, path: "/api/home", query, header: () => undefined };
+    const lower = Object.fromEntries(
+      Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]),
+    );
+    const request = {
+      method,
+      path: "/api/home",
+      query,
+      headers: lower,
+      header: (name: string) => lower[name.toLowerCase()],
+    };
     await route(request as unknown as Request, response as unknown as Response, deps);
     return answer;
   };
@@ -891,9 +1100,11 @@ describe("GET /api/home", () => {
     assert.equal(answer.status, 200);
     assert.deepEqual(answer.body, empty);
     assert.equal(answer.headers["Cache-Control"], HOME_FIRST_CACHE);
-    // With the half minute kept in memory, a takedown reaches nobody new within a minute.
-    assert.equal(HOME_FIRST_CACHE, "public, max-age=0, s-maxage=30");
-    assert.ok(HOME_FIRST_MS + 30_000 <= 60_000);
+    // With what is kept in memory, a takedown reaches nobody new within a minute, purge or no
+    // purge: no stale-while-revalidate, which would give out a copy as old as the last visit.
+    assert.equal(HOME_FIRST_CACHE, "public, max-age=0, s-maxage=50");
+    assert.ok(HOME_FIRST_MS + 50_000 <= 60_000);
+    assert.match(answer.headers["Server-Timing"] ?? "", /^read;dur=\d+$/);
     assert.equal(
       (
         await answerOf(
@@ -903,6 +1114,27 @@ describe("GET /api/home", () => {
       ).status,
       405,
     );
+    forgetHomeFirstForTests();
+  });
+
+  it("gives the site and the Android app one answer, whatever either sends with it", async () => {
+    const answers = [];
+    for (const headers of [
+      {},
+      { Origin: "https://tieryourlife.com", Cookie: "a=b" },
+      { "User-Agent": "okhttp/4.12.0", Authorization: "Bearer x", "Accept-Language": "ru" },
+    ] as Record<string, string>[]) {
+      forgetHomeFirstForTests();
+      const real = deps(undefined);
+      real.db = () => fakeDb({ publishedLists: [list("a"), list("b", { authorUid: "u2" })] });
+      answers.push(await answerOf(real, "GET", {}, headers));
+    }
+    const [plain, site, android] = answers;
+    assert.equal((plain!.body as HomeFirst).popular.lists.length, 2);
+    assert.deepEqual(site!.body, plain!.body);
+    assert.deepEqual(android!.body, plain!.body);
+    assert.equal(android!.headers["Cache-Control"], HOME_FIRST_CACHE);
+    assert.equal(android!.headers.Vary, plain!.headers.Vary);
     forgetHomeFirstForTests();
   });
 
