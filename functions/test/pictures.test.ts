@@ -234,6 +234,22 @@ describe("pictures through the site's address", () => {
     assert.deepEqual(fake.shrunk, [480]);
   });
 
+  it("makes the three widths a phone's tile chooses from, sections and topics alike", async () => {
+    for (const width of ["480", "800", "1600"]) {
+      for (const kind of ["sections", "topics"]) {
+        const fake = {
+          ...deps(),
+          read: async (path: string) =>
+            path === `${kind}/anime/a07ab72c-b533` ? Buffer.from("anime") : null,
+        };
+        const answer = await ask([width, kind, "anime", "a07ab72c-b533"], fake);
+        assert.equal(answer.status, 200, `${width} ${kind}`);
+        assert.equal(String(answer.body), `anime@${width}`);
+        assert.deepEqual(fake.shrunk, [Number(width)]);
+      }
+    }
+  });
+
   it("answers 404, kept a minute, for a width it does not make or a picture not there", async () => {
     for (const segments of [
       ["300", "sections", "anime", "a07ab72c-b533"],
