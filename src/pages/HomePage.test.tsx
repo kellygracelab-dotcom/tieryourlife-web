@@ -114,7 +114,6 @@ describe("HomePage", () => {
     expect(screen.getByRole("link", { name: "Following" })).toHaveAttribute("aria-current", "page");
     // Whose Following it is, Firebase has not said yet: a ring, not Explore.
     expect(screen.getByRole("progressbar", { name: "Following" })).toBeInTheDocument();
-    // The app card is Explore's: under Following's late lists it would jump.
   });
 
   // Danylo's walk, 25.11: "No account needed" under Popular is a guest's line.
