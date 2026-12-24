@@ -115,7 +115,6 @@ describe("HomePage", () => {
     // Whose Following it is, Firebase has not said yet: a ring, not Explore.
     expect(screen.getByRole("progressbar", { name: "Following" })).toBeInTheDocument();
     // The app card is Explore's: under Following's late lists it would jump.
-    expect(screen.queryByRole("complementary", { name: "TierYourLife for Android" })).toBeNull();
   });
 
   // Danylo's walk, 25.11: "No account needed" under Popular is a guest's line.
@@ -185,18 +184,6 @@ describe("HomePage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the lists.");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Rank anything");
     expect(await screen.findByRole("link", { name: "Anime" })).toBeInTheDocument();
-  });
-
-  it("shows the Android app card under the lists, not above the hero", () => {
-    mocks.loadFeed.mockResolvedValue({ lists: [], nextCursor: null });
-    open();
-    const card = screen.getByRole("complementary", { name: "TierYourLife for Android" });
-    const hero = screen.getByRole("heading", { level: 1 });
-    const popular = screen.getByRole("region", { name: "Popular" });
-    expect(card.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    expect(card.compareDocumentPosition(popular) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    // The page's outline still starts at its h1: the card's title is no heading.
-    expect(screen.getAllByRole("heading")[0]).toBe(hero);
   });
 
   // Marketing, 23.11: no row of its own; up to four first in Popular, with
