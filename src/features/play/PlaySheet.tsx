@@ -94,7 +94,17 @@ export function PlaySheet({
 
   const motion = leaving ? " play-scrim--leaving" : arriving ? " play-scrim--arriving" : "";
   return createPortal(
-    <div className={`scrim play-scrim${motion}`} onClick={leave}>
+    <div
+      className={`scrim play-scrim${motion}`}
+      onClick={leave}
+      // Closed is closed: a press meant for the page behind, while the sheet
+      // goes out, chose cards or started a game on the control under it.
+      onClickCapture={(event) => {
+        if (!leaving) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
       <div
         ref={box}
         className={["dialog play-sheet", wide && "play-sheet--wide", className]

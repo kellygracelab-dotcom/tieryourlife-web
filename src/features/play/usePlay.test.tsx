@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import { PlayButton } from "./PlayButton";
 import { newPlacedGame } from "./placedGame";
 import { newQuickGame, sortInto } from "./quickGame";
 import { localGames, playKey } from "./savedGames";
+import { LEAVE_MS } from "./sheet";
 import { loadPlayScreens, usePlay, type PlayOptions } from "./usePlay";
 
 /**
@@ -706,6 +707,40 @@ describe("Play on a page", () => {
     expect(notify).not.toHaveBeenCalled();
     expect(store.read(playKey("b1"))).toBeNull();
     expect(playButton()).not.toHaveAttribute("aria-describedby");
+  });
+
+  // Pressed in the 200 ms the window goes out in, Play did nothing: the press was
+  // lost with the old window (one run in 56 of the unsaved lists' test, 24.12.2026).
+  it("opens again when pressed while its window is still going out", async () => {
+    render(<Page store={memoryStore()} />);
+    await userEvent.click(playButton());
+    const old = screen.getByRole("dialog", { name: "Play" });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(old).toBeInTheDocument();
+    fireEvent.click(playButton());
+    expect(old).not.toBeInTheDocument();
+    const again = screen.getByRole("dialog", { name: "Play" });
+    expect(again).toContainElement(document.activeElement as HTMLElement);
+    // The old window's own end takes nothing with it.
+    await new Promise((done) => setTimeout(done, LEAVE_MS + 50));
+    expect(again).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(again).not.toBeInTheDocument());
+    expect(playButton()).toHaveFocus();
+  });
+
+  it("takes no press on its window going out: nothing starts, no cards to choose", async () => {
+    render(<Page store={memoryStore()} />);
+    for (const name of [/^Start /, /Choose cards/i]) {
+      await userEvent.click(playButton());
+      const control = screen.getByRole("button", { name });
+      const old = screen.getByRole("dialog", { name: "Play" });
+      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.click(control);
+      await waitFor(() => expect(old).not.toBeInTheDocument());
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByText("playing")).toBeNull();
+    }
   });
 
   it("sees a game kept in another tab, and Start says it goes", async () => {

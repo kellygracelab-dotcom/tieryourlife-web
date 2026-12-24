@@ -281,12 +281,17 @@ export function usePlay(
 
   // Where Play is, and where it came from: a sheet that opens from nothing or
   // from the layer comes in; one page of it after another does not.
-  const [at, setAt] = useState<{ screen: Screen; from: Screen }>({ screen: "none", from: "none" });
+  // `opened` counts the times the picker was asked for: each is a window of its own.
+  const [at, setAt] = useState<{ screen: Screen; from: Screen; opened: number }>({
+    screen: "none",
+    from: "none",
+    opened: 0,
+  });
   const screen = at.screen;
   const setScreen = (next: Screen | ((current: Screen) => Screen)) =>
     setAt((current) => {
       const to = typeof next === "function" ? next(current.screen) : next;
-      return to === current.screen ? current : { screen: to, from: current.screen };
+      return to === current.screen ? current : { ...current, screen: to, from: current.screen };
     });
   const arriving = at.from === "none" || at.from === "layer" || at.from === "pick";
   // The game on the layer; the saved one is what the store holds for this board.
@@ -391,7 +396,7 @@ export function usePlay(
         if (!live) return;
         // Nothing was played yet: Play closes, and says why.
         setGame(null);
-        setAt((current) => ({ screen: "none", from: current.screen }));
+        setAt((current) => ({ ...current, screen: "none", from: current.screen }));
         notify({ text: strings.play.couldNotOpen });
       },
     );
@@ -424,7 +429,13 @@ export function usePlay(
   const pickAgain = () => {
     resetInto();
     setTapped(false);
-    setScreen("picker");
+    // The window before may still be going out, and "picker" the screen already:
+    // this press opens another in its place, or it would be lost with the old one.
+    setAt(({ screen: current, opened }) => ({
+      screen: "picker",
+      from: current === "picker" ? "none" : current,
+      opened: opened + 1,
+    }));
   };
 
   /**
@@ -834,6 +845,7 @@ export function usePlay(
       <SheetArrival.Provider value={arriving}>
         {screen === "picker" && !resuming && (
           <shown.GamePicker
+            key={at.opened}
             from={area === "board" || area === "pool" ? null : areaTitle(board, over, title)}
             fromPool={area === "pool"}
             part={isPart(board, over)}
