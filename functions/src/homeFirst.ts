@@ -59,12 +59,18 @@ const TRANSLATION_LOCALES = ["en", "ru", "uk", "de", "es", "fr", "ja", "pl", "pt
 /**
  * One answer for every visitor for this long, so the CDN's misses, and any
  * number of them, read the lists at most once in that time on an instance.
- * With the edge's half minute on top, a list taken down by moderation reaches
- * nobody new within a minute, as with the pictures (Coordinator, 27.11).
+ * With the edge's fifty seconds on top, a list taken down by moderation
+ * reaches nobody new within a minute, as with the pictures (Coordinator,
+ * 27.11), whether the CDN's purge goes through or not.
  */
-export const HOME_FIRST_MS = 30_000;
-/** At the edge: half a minute, which with HOME_FIRST_MS makes the takedown's minute. */
-export const HOME_FIRST_CACHE = "public, max-age=0, s-maxage=30";
+export const HOME_FIRST_MS = 10_000;
+/**
+ * At the edge: with HOME_FIRST_MS, the takedown's minute. Not kept past it to
+ * be given stale while a new one is made: visitors came 19 minutes apart
+ * (24.12.2026), so the copy given would be that old, a list taken down since
+ * among them. What makes the answer quick is what is kept below (Kept).
+ */
+export const HOME_FIRST_CACHE = "public, max-age=0, s-maxage=50";
 
 interface StoredList {
   title?: string;
@@ -272,6 +278,78 @@ export function guestSummary(id: string, data: StoredList) {
   };
 }
 
+/**
+ * What an instance keeps of the lists it has read whole. Read anew for every
+ * answer, sixty lists and more with all their cards and translations took
+ * 2.3 to 2.8 s, and nearly every visitor waited for it (Coordinator,
+ * 24.12.2026). Now each answer asks Firestore which lists stand where and when
+ * each last changed, a few fields a list, and reads whole only those that
+ * changed since. So the answer is as true as before: any change to a list, its
+ * takedown and staff's marks included, changes the time its document carries.
+ */
+interface Kept {
+  /** The document's update time this was read at. */
+  changed: string;
+  /** freshEligible, once it was asked. */
+  fresh?: boolean;
+  summary?: ReturnType<typeof guestSummary>;
+}
+
+const keptLists = new Map<string, Kept>();
+
+/** Any more than an answer names go: the row's 300 newest and Popular's page. */
+const KEPT_LISTS_MAX = 600;
+
+/** When the document last changed; null where that is not known, and nothing kept answers for it. */
+function changedAt(doc: FirebaseFirestore.DocumentSnapshot): string | null {
+  const time = doc.updateTime;
+  return time === undefined ? null : `${time.seconds}.${time.nanoseconds}`;
+}
+
+/** What is kept of the list as [doc] has it; undefined once it changed. */
+function keptOf(doc: FirebaseFirestore.DocumentSnapshot): Kept | undefined {
+  const kept = inDemoEmulator() ? undefined : keptLists.get(doc.id);
+  return kept !== undefined && kept.changed === changedAt(doc) ? kept : undefined;
+}
+
+function keepList(doc: FirebaseFirestore.DocumentSnapshot, what: Omit<Kept, "changed">): void {
+  const changed = changedAt(doc);
+  if (changed === null) return;
+  const before = keptOf(doc);
+  // Put last again: the ones read longest ago go first.
+  keptLists.delete(doc.id);
+  keptLists.set(doc.id, { ...before, ...what, changed });
+  for (const id of keptLists.keys()) {
+    if (keptLists.size <= KEPT_LISTS_MAX) break;
+    keptLists.delete(id);
+  }
+}
+
+/**
+ * The lists' cards by id: kept ones as they are, the rest read whole. One that
+ * went or left the feed between the two reads has none.
+ */
+async function summariesOf(
+  db: Firestore,
+  docs: readonly FirebaseFirestore.DocumentSnapshot[],
+): Promise<Map<string, ReturnType<typeof guestSummary>>> {
+  const summaries = new Map<string, ReturnType<typeof guestSummary>>();
+  const changed: FirebaseFirestore.DocumentReference[] = [];
+  for (const doc of docs) {
+    const summary = keptOf(doc)?.summary;
+    if (summary === undefined) changed.push(db.collection(PUBLISHED).doc(doc.id));
+    else summaries.set(doc.id, summary);
+  }
+  for (const doc of changed.length === 0 ? [] : await db.getAll(...changed)) {
+    const data = doc.data() as StoredList | undefined;
+    if (data === undefined || !inFeeds(data) || data.offHome === true) continue;
+    const summary = guestSummary(doc.id, data);
+    summaries.set(doc.id, summary);
+    keepList(doc, { summary });
+  }
+  return summaries;
+}
+
 /** The proxy's publicMedia.ts: pictures go out at the site's own address. */
 const BUCKET = "tieryourlife.firebasestorage.app";
 const STORAGE = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/`;
@@ -348,7 +426,9 @@ export async function feedTopFor(
 ): Promise<FirebaseFirestore.DocumentSnapshot[]> {
   const active = activeFeedTop(entries, nowMs);
   if (active.length === 0) return [];
-  const docs = await db.getAll(...active.map((entry) => db.collection(PUBLISHED).doc(entry.id)));
+  const docs = await db.getAll(...active.map((entry) => db.collection(PUBLISHED).doc(entry.id)), {
+    fieldMask: ["underReview", "awaitingApproval", "offHome", "category"],
+  });
   return docs.filter((doc) => {
     if (!doc.exists) return false;
     const data = doc.data() as StoredList;
@@ -401,40 +481,70 @@ const INDEX_NOT_READY = 9;
  * the home page.
  */
 async function readPopular(db: Firestore, nowMs: number) {
-  const top = await feedTopFor(db, await readFeedTop(db), null, nowMs);
-  const topIds = new Set(top.map((doc) => doc.id));
-  const shown = (doc: QueryDocumentSnapshot) => {
-    const data = doc.data() as StoredList;
-    return !topIds.has(doc.id) && inFeeds(data) && data.offHome !== true;
+  const pageOf = (byKey: boolean, last: QueryDocumentSnapshot | null) => {
+    const ordered = popularOrder(db, byKey).select(
+      ...["underReview", "awaitingApproval", "offHome"],
+      // What it is ordered by, for the next page to start after.
+      ...(byKey ? ["popularKey"] : ["takeCount", "updatedAt"]),
+    );
+    return (last ? ordered.startAfter(last) : ordered)
+      .limit(FEED_PAGE_SIZE)
+      .get()
+      .then((page) => page.docs);
   };
-  const fill = (ordered: FirebaseFirestore.Query) =>
-    fillVisible<QueryDocumentSnapshot>(
-      async (last) =>
-        (await (last ? ordered.startAfter(last) : ordered).limit(FEED_PAGE_SIZE).get()).docs,
-      shown,
+  // The first page is asked for with the rest, in the order of the last answer.
+  const guess = popularReady?.ready ?? true;
+  const guessed = pageOf(guess, null);
+  guessed.catch(() => undefined);
+  const [entries, byKey] = await Promise.all([readFeedTop(db), popularOrderReady(db, nowMs)]);
+  const reading = feedTopFor(db, entries, null, nowMs);
+  reading.catch(() => undefined);
+  const fill = async (keyed: boolean) => {
+    const first = keyed === guess ? await guessed : await pageOf(keyed, null);
+    const topIds = new Set((await reading).map((doc) => doc.id));
+    return fillVisible<QueryDocumentSnapshot>(
+      async (last) => (last === null ? first : pageOf(keyed, last)),
+      (doc) => {
+        const data = doc.data() as StoredList;
+        return !topIds.has(doc.id) && inFeeds(data) && data.offHome !== true;
+      },
       FEED_PAGE_SIZE,
     );
-  const byKey = await popularOrderReady(db, nowMs);
+  };
   let page: Awaited<ReturnType<typeof fill>>;
   try {
-    page = await fill(popularOrder(db, byKey));
+    page = await fill(byKey);
   } catch (error) {
     if (!byKey || (error as { code?: unknown }).code !== INDEX_NOT_READY) throw error;
     // An index still building: the order before the score, this once, as the proxy reads it then.
     console.warn("Popular read by takes: the score's index is not ready");
-    page = await fill(popularOrder(db, false));
+    page = await fill(false);
   }
+  const top = await reading;
+  const summaries = await summariesOf(db, [...top, ...page.rows]);
+  const cards = (docs: readonly FirebaseFirestore.DocumentSnapshot[]) =>
+    docs.flatMap((doc) => summaries.get(doc.id) ?? []);
   return {
     lists: [
-      ...top.map((doc) => ({
-        ...guestSummary(doc.id, doc.data() as StoredList),
-        featured: true as const,
-      })),
-      ...page.rows.map((doc) => guestSummary(doc.id, doc.data() as StoredList)),
+      ...cards(top).map((card) => ({ ...card, featured: true as const })),
+      ...cards(page.rows),
     ],
     nextCursor: page.next?.id ?? null,
   };
 }
+
+/** What freshEligible reads of a list, without its translations. */
+const ELIGIBLE_FIELDS = [
+  "authorUid",
+  "anonymous",
+  "underReview",
+  "awaitingApproval",
+  "offNew",
+  "offHome",
+  "items",
+  "coverImageUrl",
+  "previewImages",
+];
 
 /** The row of people's new lists, as GET /lists?fresh=1 answers a guest. */
 async function readFresh(db: Firestore, nowMs: number) {
@@ -443,16 +553,31 @@ async function readFresh(db: Firestore, nowMs: number) {
     .collection(PUBLISHED)
     .where("publishedAt", ">=", since)
     .orderBy("publishedAt", "desc");
-  const eligible: QueryDocumentSnapshot[] = [];
-  let last: QueryDocumentSnapshot | null = null;
-  for (let page = 0; page < FRESH_PAGES; page++) {
-    const docs: QueryDocumentSnapshot[] = (
-      await (last ? ordered.startAfter(last) : ordered).limit(FRESH_READ).get()
-    ).docs;
-    eligible.push(...docs.filter((doc) => freshEligible(doc.data() as StoredList)));
-    if (docs.length < FRESH_READ) break;
-    last = docs[docs.length - 1]!;
+  const newest = (
+    await ordered
+      .select("authorUid")
+      .limit(FRESH_PAGES * FRESH_READ)
+      .get()
+  ).docs;
+  const fits = new Map<string, boolean>();
+  const changed: FirebaseFirestore.DocumentReference[] = [];
+  for (const doc of newest) {
+    const known = keptOf(doc)?.fresh;
+    if (known === undefined) changed.push(db.collection(PUBLISHED).doc(doc.id));
+    else fits.set(doc.id, known);
   }
+  // A few at a time: the first answer of an instance reads every one of them.
+  for (let at = 0; at < changed.length; at += FRESH_READ) {
+    const read = await db.getAll(...changed.slice(at, at + FRESH_READ), {
+      fieldMask: ELIGIBLE_FIELDS,
+    });
+    for (const doc of read) {
+      const fresh = doc.exists && freshEligible(doc.data() as StoredList);
+      fits.set(doc.id, fresh);
+      if (doc.exists) keepList(doc, { fresh });
+    }
+  }
+  const eligible = newest.filter((doc) => fits.get(doc.id) === true);
   const authorOf = (doc: QueryDocumentSnapshot) => doc.get("authorUid") as string;
   const authors = [...new Set(eligible.map(authorOf))];
   const bans =
@@ -467,7 +592,11 @@ async function readFresh(db: Firestore, nowMs: number) {
       .filter((doc) => !banned.has(authorOf(doc)))
       .map((doc) => ({ authorUid: authorOf(doc), doc })),
   );
-  return row.map((one) => guestSummary(one.doc.id, one.doc.data() as StoredList));
+  const summaries = await summariesOf(
+    db,
+    row.map((one) => one.doc),
+  );
+  return row.flatMap((one) => summaries.get(one.doc.id) ?? []);
 }
 
 interface StoredSection {
@@ -525,21 +654,46 @@ async function activityOf(db: Firestore, id: string, nowMs: number): Promise<num
   return Math.max(0, active.data().count - hidden.data().count);
 }
 
-let counts: { at: number; byId: Map<string, number> } | null = null;
+/** Each section's count and when it was read; `askedAt` while it is read again. */
+const counts = new Map<string, { count: number; at: number; askedAt: number }>();
+/** An answer to a count asked for longer ago than this is not coming. */
+const COUNT_LOST_MS = 10_000;
+
+/**
+ * Counts older than SECTION_COUNTS_MS are asked for again beside the answer
+ * and never waited for: two counts a section, all at once, were a good part of
+ * every answer after a quiet ten minutes. They only order the tiles by thirty
+ * days of lists, and one that comes late is in the next answer.
+ */
+function refreshCounts(db: Firestore, nowMs: number): void {
+  for (const [id, one] of counts) {
+    if (nowMs - one.at < SECTION_COUNTS_MS || nowMs - one.askedAt < COUNT_LOST_MS) continue;
+    one.askedAt = nowMs;
+    activityOf(db, id, nowMs).then(
+      (count) => counts.set(id, { count, at: nowMs, askedAt: 0 }),
+      () => undefined,
+    );
+  }
+}
 
 async function readSectionTiles(db: Firestore, nowMs: number) {
-  const docs = (await db.collection(SECTIONS).where("status", "in", ["approved"]).get()).docs
+  // In the emulators the counts are read every time: the smokes compare them with the proxy's.
+  if (inDemoEmulator()) counts.clear();
+  const reading = db.collection(SECTIONS).where("status", "in", ["approved"]).get();
+  refreshCounts(db, nowMs);
+  const docs = (await reading).docs
     .map((doc) => ({ id: doc.id, data: doc.data() as StoredSection }))
     .filter((one) => one.data.status === "approved" && one.data.hidden !== true);
-  // In the emulators the counts are read every time: the smokes compare them with the proxy's.
-  const kept =
-    counts !== null && nowMs - counts.at < SECTION_COUNTS_MS && !inDemoEmulator() ? counts : null;
-  const byId = new Map(kept?.byId ?? []);
-  const missing = docs.filter((one) => !byId.has(one.id));
-  const read = await Promise.all(missing.map((one) => activityOf(db, one.id, nowMs)));
-  missing.forEach((one, at) => byId.set(one.id, read[at]!));
-  if (kept === null) counts = { at: nowMs, byId };
-  return docs.map((one) => sectionTile(one.id, one.data, byId.get(one.id) ?? 0));
+  // A section never counted here is waited for.
+  await Promise.all(
+    docs
+      .filter((one) => !counts.has(one.id))
+      .map(async (one) => {
+        const count = await activityOf(db, one.id, nowMs);
+        counts.set(one.id, { count, at: nowMs, askedAt: 0 });
+      }),
+  );
+  return docs.map((one) => sectionTile(one.id, one.data, counts.get(one.id)?.count ?? 0));
 }
 
 export interface HomeFirst {
@@ -553,10 +707,10 @@ export interface HomeFirst {
 }
 
 export async function readHomeFirst(db: Firestore, nowMs: number): Promise<HomeFirst> {
-  const [sections, fresh, popular] = await Promise.all([
-    readSectionTiles(db, nowMs),
+  const [fresh, popular, sections] = await Promise.all([
     readFresh(db, nowMs),
     readPopular(db, nowMs),
+    readSectionTiles(db, nowMs),
   ]);
   return publicMediaJson({ sections, fresh, popular, at: nowMs }) as HomeFirst;
 }
@@ -583,18 +737,22 @@ export function homeFirst(
 
 export function forgetHomeFirstForTests(): void {
   kept = null;
-  counts = null;
+  counts.clear();
+  keptLists.clear();
   popularReady = null;
 }
 
-/** GET /api/home: no token, no account, the same for everybody, kept at the edge half a minute. */
+/** GET /api/home: no token, no account, the same for everybody, kept at the edge fifty seconds. */
 export async function sendHomeFirst(
   response: Response,
   db: Firestore,
   nowMs: number,
   read?: (db: Firestore, nowMs: number) => Promise<HomeFirst>,
 ): Promise<void> {
+  const startedAt = performance.now();
   const answer = await homeFirst(db, nowMs, read);
+  // How long the reads took, for whoever measures the live site.
+  response.setHeader("Server-Timing", `read;dur=${Math.round(performance.now() - startedAt)}`);
   response.setHeader("Cache-Control", HOME_FIRST_CACHE);
   response.status(200).json(answer);
 }
