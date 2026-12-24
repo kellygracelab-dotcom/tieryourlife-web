@@ -293,6 +293,29 @@
   }
 }
 
+/*
+ * One signed in has their face there instead, and with the way to the app the
+ * name was cut to "TierY…" in seven of the site's languages (Designer,
+ * 24.12.2026): the icon alone for them too.
+ */
+@media (min-width: 600px) and (max-width: 719px) {
+  .brand__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Where New list is a plus with no margin of its own, the face stands a little off it. */
+@media (min-width: 720px) and (max-width: 839px) {
+  .top__actions .menu__button--face {
+    margin-inline-start: 4px;
+  }
+}
+
 @media (max-width: 599px) {
   .top--titled .brand__name {
     display: none;

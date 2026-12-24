@@ -74,11 +74,16 @@ async function barHolds(page: Page, width: number) {
       cut: parts
         .filter((one) => one.matches(".site-tabs__tab, .top__app, .btn"))
         .some((one) => one.scrollWidth > one.clientWidth + 1),
+      name: [...top.querySelectorAll<HTMLElement>(".brand__name")].some(
+        // One pixel wide, it is hidden for the eye and not cut.
+        (one) => one.clientWidth > 1 && one.scrollWidth > one.clientWidth + 1,
+      ),
       field: top.querySelector(".top__search")?.getBoundingClientRect().width ?? null,
     };
   });
   expect(bar.over, `${width}: parts over each other`).toBe(false);
   expect(bar.cut, `${width}: words cut`).toBe(false);
+  expect(bar.name, `${width}: the site's name cut`).toBe(false);
   if (bar.field !== null) {
     if (width < 960) expect(bar.field).toBe(0);
     else expect(bar.field, `${width}: the search field`).toBeGreaterThan(130);
@@ -217,13 +222,25 @@ test("the account's menu leads to the app, and not on an iPhone", async ({ page 
   await expect(app).toHaveAttribute("href", href("menu"));
   await fits(page, "menu");
   await shot(page, `${info.project.name}-menu`);
-  if (info.project.name === "phone") return;
-  // A face in place of Settings and Sign in: the bar holds the same.
-  await page.keyboard.press("Escape");
-  for (const width of [600, 768, 960, 1200]) {
-    await page.setViewportSize({ width, height: 900 });
-    await fits(page, "header");
-    await barHolds(page, width);
-    await shot(page, `${info.project.name}-face-${width}`);
-  }
 });
+
+// A face in place of Settings and Sign in. With the way to the app beside it the
+// site's name was cut to "TierY…" in seven languages at 600 px (Designer, 24.12).
+for (const locale of LOCALES) {
+  test(`the bar of one signed in holds its parts, in ${locale}`, async ({ page }, info) => {
+    test.skip(
+      info.project.name !== "desktop",
+      "A bar narrower than 600 px has no link to the app.",
+    );
+    await signIn(page);
+    await page.addInitScript((to) => localStorage.setItem("tyl:locale", to), locale);
+    await page.goto("/settings");
+    await expect(page.locator(".top__app")).toBeVisible();
+    for (const width of [600, 719, 720, 839, 959, 960, 1200]) {
+      await page.setViewportSize({ width, height: 900 });
+      await fits(page, "header");
+      await barHolds(page, width);
+      await shot(page, `${info.project.name}-face-${locale}-${width}`);
+    }
+  });
+}
