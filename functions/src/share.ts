@@ -17,6 +17,9 @@ export const SHARE_TIERS = 5;
 export const ROW_TILES = 9;
 /** Pictures on a list card, in two rows of five. */
 export const LIST_TILES = 10;
+/** The tile of a list's row of pictures, and of a ranking's rows. */
+const LIST_TILE = { width: 96, height: 140 } as const;
+const ROW_TILE = { width: 43, height: 64 } as const;
 /** Pictures fetched for one card, at most. */
 export const SHARE_PICTURES = 24;
 
@@ -124,6 +127,16 @@ export function picturesWanted(card: ShareCard): string[] {
     }
   }
   return wanted;
+}
+
+/**
+ * The biggest tile the card draws its pictures in, in pixels: a picture is
+ * made this small before it is drawn (shareImage.ts), so no card holds a
+ * poster's millions of pixels for a stamp of it.
+ */
+export function largestTile(card: ShareCard): { width: number; height: number } {
+  if (card.kind === "ranking") return ROW_TILE;
+  return authorTop(card) === null ? LIST_TILE : { width: TOP.width, height: TOP.height };
 }
 
 /** The catalogue's smaller size is plenty for a tile; a full poster is slow to fetch. */
@@ -491,7 +504,7 @@ function listCard(card: ShareList, pictures: Pictures): Node {
       : bylineOf(words.by, author, ` · ${rest}`);
   const shown = card.items.filter((item) => item.imageUrl !== null).slice(0, LIST_TILES);
   const tiles = (shown.length > 0 ? shown : card.items.slice(0, LIST_TILES)).map((item) =>
-    tile(item, pictures, 96, 140),
+    tile(item, pictures, LIST_TILE.width, LIST_TILE.height),
   );
   return frame([
     heading(card, line),
@@ -946,7 +959,7 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
     const more = row.length - items.length;
     return el("div", { display: "flex", alignItems: "center", gap: 8, height: 64 }, [
       band(tier, 64),
-      ...items.map((item) => tile(item, pictures, 43, 64)),
+      ...items.map((item) => tile(item, pictures, ROW_TILE.width, ROW_TILE.height)),
       ...(more > 0
         ? [
             el(

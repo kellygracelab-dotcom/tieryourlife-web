@@ -189,7 +189,8 @@ export const web = onRequest(
     // A takedown's CDN purge (POST /api/cdn-purge) takes 10-20 s, a minute
     // when Hosting has to be asked again; every other answer is far shorter.
     timeoutSeconds: 120,
-    // Drawing a share card holds the fonts, the layout engine and a few posters at once.
+    // Drawing a share card holds the fonts, the layout engine and its pictures, each
+    // made as small as its tile first (shareImage.ts): drawn whole they passed this.
     memory: "512MiB",
     // A whole processor, so one instance answers many requests at once: with
     // a third of one it took one at a time, and a page of collages asked for
