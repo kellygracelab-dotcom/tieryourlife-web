@@ -764,9 +764,7 @@ const ja: Translation = {
   },
   android: {
     title: "TierYourLife Android版",
-    body: "オフラインでもリストを作ってランク付け。Googleでログインすると、サイトとアプリで同じリストを使えます。",
     get: "Google Play で手に入れよう",
-    soon: "Google Play で近日公開",
     hide: "非表示",
     footer: "Androidアプリ",
     footerSoon: "Androidアプリ — Google Play で近日公開",

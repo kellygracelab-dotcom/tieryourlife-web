@@ -762,9 +762,7 @@ const tr: Translation = {
   },
   android: {
     title: "Android için TierYourLife",
-    body: "Listeleri çevrimdışı oluşturup sıralayın. Google ile oturum açın, listeleriniz burada ve uygulamada aynı olsun.",
     get: "Google Play’den edinin",
-    soon: "Yakında Google Play’de",
     hide: "Gizle",
     footer: "Android uygulaması",
     footerSoon: "Android uygulaması — yakında Google Play’de",

@@ -811,9 +811,7 @@ const fr: Translation = {
   },
   android: {
     title: "TierYourLife pour Android",
-    body: "Créez et classez vos listes hors ligne. Connectez-vous avec Google pour les retrouver ici et dans l’application.",
     get: "Disponible sur Google Play",
-    soon: "Bientôt sur Google Play",
     hide: "Masquer",
     footer: "Application Android",
     footerSoon: "Application Android — bientôt sur Google Play",

@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { list, mockBackend } from "./fixtures";
+import { list, LIST_ID, mockBackend } from "./fixtures";
 import { shot, signIn } from "./signedIn";
 
 /*
- * The way to the Android app, open to everyone on Google Play: the card under
- * the home page's lists, the foot, About, Settings and the account's menu, in
- * every language and at a phone's, a tablet's and a computer's width. An
- * iPhone and an iPad are offered no app: there is none for them.
+ * The way to the Android app, open to everyone on Google Play: quiet in the
+ * bar beside New list from 600 px, a strip over the bar on an Android phone,
+ * then the foot, About, Settings and the account's menu, in every language and
+ * at a phone's, a tablet's and a computer's width. An iPhone and an iPad are
+ * offered no app: there is none for them.
  */
 
 const LOCALES = ["en", "ru", "uk", "de", "es", "fr", "ja", "pl", "pt-BR", "tr", "ar"];
@@ -38,7 +39,8 @@ async function fits(page: Page, slot: string) {
   const at = await way.evaluate(async (link) => {
     // In the site's own font, not the one before it.
     await document.fonts.ready;
-    const holder = link.closest(".app-card, .about__card, .settings__card, .foot") ?? link;
+    const holder =
+      link.closest(".app-strip, .menu__list, .top, .about__card, .settings__card, .foot") ?? link;
     const inside = (outer: DOMRect, inner: DOMRect) =>
       inner.left >= outer.left - 0.5 &&
       inner.right <= outer.right + 0.5 &&
@@ -46,32 +48,73 @@ async function fits(page: Page, slot: string) {
       inner.bottom <= outer.bottom + 0.5;
     const box = link.getBoundingClientRect();
     const words = [...link.querySelectorAll("*")].map((one) => one.getBoundingClientRect());
-    const card = holder.getBoundingClientRect();
-    const text = holder.querySelector(".app-card__text")?.getBoundingClientRect();
-    const close = holder.querySelector(".app-card__close")?.getBoundingClientRect();
     return {
       inWindow: box.left >= 0 && box.right <= document.documentElement.clientWidth,
-      inHolder: inside(card, box),
-      // German's button once ended a pixel from the card's edge at 320.
-      offTheEdge:
-        !holder.matches(".app-card") ||
-        [box.left - card.left, card.right - box.right].every((gap) => gap >= 8),
+      inHolder: inside(holder.getBoundingClientRect(), box),
       whole: words.every((one) => inside(box, one)),
-      clearOfClose:
-        close === undefined ||
-        [box, text!].every(
-          (one) => one.right <= close.left || one.left >= close.right || one.top >= close.bottom,
-        ),
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   });
-  expect(at, slot).toEqual({
-    inWindow: true,
-    inHolder: true,
-    offTheEdge: true,
-    whole: true,
-    clearOfClose: true,
-    sideways: 0,
+  expect(at, slot).toEqual({ inWindow: true, inHolder: true, whole: true, sideways: 0 });
+}
+
+/** The bar's parts side by side, none over another or cut, and its field, where drawn, wide enough to read. */
+async function barHolds(page: Page, width: number) {
+  const bar = await page.locator(".top").evaluate((top) => {
+    const parts = [
+      ...top.querySelectorAll<HTMLElement>(
+        ".brand, .site-tabs__tab, .top__search, .top__actions > *",
+      ),
+    ].filter((one) => one.getClientRects().length > 0);
+    const boxes = parts
+      .map((one) => one.getBoundingClientRect())
+      .sort((one, other) => one.left - other.left);
+    return {
+      over: boxes.some((box, n) => n > 0 && box.left < boxes[n - 1]!.right - 0.5),
+      cut: parts
+        .filter((one) => one.matches(".site-tabs__tab, .top__app, .btn"))
+        .some((one) => one.scrollWidth > one.clientWidth + 1),
+      field: top.querySelector(".top__search")?.getBoundingClientRect().width ?? null,
+    };
+  });
+  expect(bar.over, `${width}: parts over each other`).toBe(false);
+  expect(bar.cut, `${width}: words cut`).toBe(false);
+  if (bar.field !== null) {
+    if (width < 960) expect(bar.field).toBe(0);
+    else expect(bar.field, `${width}: the search field`).toBeGreaterThan(130);
+  }
+}
+
+/** The strip's own shape: 48 px, its name in two lines at most, and the bar right under it. */
+async function stripHolds(page: Page, locale: string) {
+  await fits(page, "strip");
+  const strip = await page.locator(".app-strip").evaluate((aside) => {
+    const box = (selector: string) => aside.querySelector(selector)!.getBoundingClientRect();
+    const [text, get, close] = [
+      box(".app-strip__text"),
+      box(".app-strip__get"),
+      box(".app-strip__close"),
+    ];
+    const name = aside.querySelector<HTMLElement>(".app-strip__text")!;
+    return {
+      top: aside.getBoundingClientRect().top,
+      height: aside.getBoundingClientRect().height,
+      lines: Math.round(text.height / 16),
+      cut: name.scrollWidth > name.clientWidth,
+      apart: text.right <= get.left || text.left >= get.right,
+      close: [close.width, close.height >= 47],
+      bar: document.querySelector(".top")!.getBoundingClientRect().top,
+    };
+  });
+  expect(strip.lines, locale).toBeLessThanOrEqual(2);
+  expect({ ...strip, lines: 0 }, locale).toEqual({
+    top: 0,
+    height: 48,
+    lines: 0,
+    cut: false,
+    apart: true,
+    close: [48, true],
+    bar: 48,
   });
 }
 
@@ -80,6 +123,7 @@ for (const locale of LOCALES) {
     page,
     hasTouch,
   }, info) => {
+    test.slow();
     await mockBackend(page);
     await page.route("**/lists?**", (route) =>
       route.fulfill({ json: { lists: [summary], nextCursor: null } }),
@@ -87,31 +131,77 @@ for (const locale of LOCALES) {
     await page.addInitScript((to) => localStorage.setItem("tyl:locale", to), locale);
     const apple = info.project.name === "iphone";
     for (const [path, slot] of [
-      ["/", "home"],
+      ["/", null],
+      [`/l/${LIST_ID}`, null],
       ["/about", "about"],
       ["/settings", "settings"],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-      const foot = page.getByRole("contentinfo");
-      await expect(foot).toBeVisible();
+      const name = path === "/" ? "home" : path.startsWith("/l/") ? "list" : path.slice(1);
       if (apple) {
         await expect(ways(page)).toHaveCount(0);
-        await shot(page, `${info.project.name}-${locale}-${slot}`);
+        await shot(page, `${info.project.name}-${locale}-${name}`);
         continue;
       }
-      for (const width of hasTouch ? [320, 412] : [820, 1440]) {
+      for (const width of hasTouch ? [320, 360, 412] : [600, 768, 959, 960, 1199, 1200, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        await fits(page, slot);
-        await fits(page, "footer");
-        await page
-          .locator(`a[href="${href(slot)}"]`)
-          .evaluate((way) => way.scrollIntoView({ block: "center" }));
-        await shot(page, `${info.project.name}-${locale}-${width}-${slot}`);
+        // A list's page on a narrow window has no foot.
+        if (name !== "list") await fits(page, "footer");
+        if (slot !== null) await fits(page, slot);
+        if (hasTouch) {
+          await expect(page.locator(".top__app")).toHaveCount(0);
+          if (slot === null) await stripHolds(page, locale);
+          else await expect(page.locator(".app-strip")).toHaveCount(0);
+        } else {
+          await expect(page.locator(".app-strip")).toHaveCount(0);
+          await fits(page, "header");
+          await barHolds(page, width);
+        }
+        await shot(page, `${info.project.name}-${locale}-${width}-${name}`);
       }
     }
   });
 }
+
+test("the strip scrolls away under a bar that sticks, and closed it stays away", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone", "an Android phone's");
+  await mockBackend(page);
+  await page.route("**/lists?**", (route) =>
+    route.fulfill({
+      json: {
+        lists: Array.from({ length: 16 }, (_, n) => ({ ...summary, id: `l${n}` })),
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.goto("/");
+  const strip = page.getByRole("complementary", { name: "TierYourLife for Android" });
+  const bar = page.locator(".top");
+  const topOf = async () => Math.round((await bar.boundingBox())!.y);
+  await expect(page.locator(".home .feed > li")).toHaveCount(16);
+  expect(await topOf()).toBe(48);
+  await page.evaluate(() => window.scrollTo(0, 100));
+  await expect(strip).not.toBeInViewport();
+  await expect.poll(topOf).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(strip).toBeInViewport();
+
+  await strip.getByRole("button", { name: "Hide" }).click();
+  await expect(strip).toHaveCount(0);
+  expect(await topOf()).toBe(0);
+  // The keyboard goes on from the bar, not from the page's top.
+  expect(await bar.evaluate((top) => top.contains(document.activeElement))).toBe(true);
+  for (const path of ["/", `/l/${LIST_ID}`]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await expect(strip).toHaveCount(0);
+    // Nor is its room kept for a page's first paint.
+    await expect(page.locator("html")).not.toHaveAttribute("data-app-strip");
+  }
+});
 
 test("the account's menu leads to the app, and not on an iPhone", async ({ page }, info) => {
   await signIn(page);
@@ -127,4 +217,13 @@ test("the account's menu leads to the app, and not on an iPhone", async ({ page 
   await expect(app).toHaveAttribute("href", href("menu"));
   await fits(page, "menu");
   await shot(page, `${info.project.name}-menu`);
+  if (info.project.name === "phone") return;
+  // A face in place of Settings and Sign in: the bar holds the same.
+  await page.keyboard.press("Escape");
+  for (const width of [600, 768, 960, 1200]) {
+    await page.setViewportSize({ width, height: 900 });
+    await fits(page, "header");
+    await barHolds(page, width);
+    await shot(page, `${info.project.name}-face-${width}`);
+  }
 });

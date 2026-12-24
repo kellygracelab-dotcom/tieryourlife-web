@@ -11,7 +11,7 @@ interface SearchBoxProps {
   onChange: (value: string) => void;
   onSubmit: (value: string) => void;
   /**
-   * Takes the focus on arrival, but only where it is drawn: from 720 px the
+   * Takes the focus on arrival, but only where it is drawn: from 960 px the
    * search page hides its box for the bar's field (SearchPage.css).
    */
   autoFocus?: boolean;
@@ -35,7 +35,7 @@ export function SearchBox({
     onSubmit(value.trim());
   };
   // The field CSS draws is the one the typing goes to, at every width: a
-  // breakpoint copied here was 600 against the CSS's 720, and on a tablet the
+  // breakpoint copied here was 600 against the CSS's then 720, and on a tablet the
   // first letters went nowhere (audit WU15, 03.12). Before paint, as the
   // autofocus attribute did.
   useLayoutEffect(() => {

@@ -889,9 +889,7 @@ const ar: Translation = {
   },
   android: {
     title: "TierYourLife لنظام Android",
-    body: "أنشئ قوائمك ورتّبها دون اتصال. سجّل الدخول عبر Google لتكون قوائمك نفسها هنا وفي التطبيق.",
     get: "احصل عليه من Google Play",
-    soon: "قريبًا على Google Play",
     hide: "إخفاء",
     footer: "تطبيق Android",
     footerSoon: "تطبيق Android — قريبًا على Google Play",

@@ -10,7 +10,7 @@ export const APP_STATUS: AppStatus = "live";
 export const appIsLive = (status: AppStatus = APP_STATUS): boolean => status === "live";
 
 /** Where a link to the app stands, so Play Console can tell which place brings installs. */
-export type PlaySlot = "home" | "boards" | "result" | "footer" | "about" | "menu" | "settings";
+export type PlaySlot = "header" | "strip" | "footer" | "about" | "menu" | "settings";
 
 /** The developer's public address, as the privacy policy gives it: where Send feedback writes. */
 export const FEEDBACK_EMAIL = "kellygracelab@gmail.com";
@@ -42,6 +42,10 @@ const PACKAGE = "com.artiuillab.tieryourlife";
 export const playUrl = (slot: PlaySlot): string =>
   `https://play.google.com/store/apps/details?id=${PACKAGE}` +
   `&referrer=utm_source%3Dweb%26utm_medium%3D${slot}`;
+
+/** An Android phone or tablet, in any browser there, another app's own included. */
+export const onAndroid = (nav: Pick<Navigator, "userAgent"> = navigator): boolean =>
+  /Android/.test(nav.userAgent);
 
 /** An iPhone or an iPad, which has no app to get; an iPad asks for the desktop site as a Mac with a touch screen. */
 export function onApple(nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator): boolean {

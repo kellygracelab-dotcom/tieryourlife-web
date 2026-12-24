@@ -781,9 +781,7 @@ const de: Translation = {
   },
   android: {
     title: "TierYourLife für Android",
-    body: "Erstelle und ordne Listen offline. Melde dich mit Google an, dann sind sie hier und in der App gleich.",
     get: "Bei Google Play laden",
-    soon: "Bald bei Google Play",
     hide: "Ausblenden",
     footer: "Android-App",
     footerSoon: "Android-App — bald bei Google Play",

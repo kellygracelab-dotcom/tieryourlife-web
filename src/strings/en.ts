@@ -770,9 +770,7 @@ export const en = {
   },
   android: {
     title: "TierYourLife for Android",
-    body: "Make and rank lists offline. Sign in with Google and they are the same here and in the app.",
     get: "Get it on Google Play",
-    soon: "Coming soon to Google Play",
     hide: "Hide",
     footer: "Android app",
     footerSoon: "Android app — coming soon to Google Play",
