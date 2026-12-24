@@ -11,8 +11,12 @@ import { CARD_WIDTHS, publicMediaPath } from "./publicMedia";
  * stale and may be kept for a year.
  */
 
-/** The widths the pages ask for: a tile, and a section's own header. */
-export const PICTURE_WIDTHS: readonly number[] = [480, 1600];
+/**
+ * The widths asked for: a tile, and a section's own header. The Android app
+ * takes the first of the three that covers its tile: 484 px on a 1080 px
+ * phone, 648 on a 1440 px one, where 1600 was up to 281 KB (24.12.2026).
+ */
+export const PICTURE_WIDTHS: readonly number[] = [480, 800, 1600];
 const KINDS: readonly string[] = ["sections", "topics"];
 const PART = /^[A-Za-z0-9_-]{1,64}$/;
 const QUALITY = 80;
