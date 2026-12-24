@@ -20,8 +20,8 @@ interface AppCardProps {
 
 /**
  * The Android app, a compact card at the foot of the home page, under the
- * lists: what it adds and the way to Google Play, or "coming soon" while the
- * app is in its closed test. Never on an iPhone, and gone for 90 days once closed.
+ * lists: what it adds and the way to Google Play, or "coming soon" while its
+ * page there is shut. Never on an iPhone, and gone for 90 days once closed.
  */
 export function AppCard({
   slot,

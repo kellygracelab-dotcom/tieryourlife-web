@@ -685,10 +685,10 @@ export function Shell() {
       )}
       <footer className={fab ? "foot foot--fab" : "foot"}>
         <a href="/privacy.html">{strings.footer.privacyShort}</a>
-        <AppFooterLink />
         <Link to="/about">{strings.footer.about}</Link>
         {/* The theme is a setting a guest has too, and a guest has no account menu to find it in. */}
         <Link to="/settings">{strings.nav.settings}</Link>
+        <AppFooterLink />
       </footer>
       {/* A new page opens at its top, and Back returns to where the person was. */}
       <ScrollRestoration getKey={scrollKey} />

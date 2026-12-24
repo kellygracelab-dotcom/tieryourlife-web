@@ -197,7 +197,7 @@ export function HomePage({
           <Explore load={load} loadFresh={loadFresh} store={store} signedIn={tabs} />
           {/*
            * The app card after the lists, small: the first screen is for a board
-           * one can open, a phone's too, not for an app that is not out yet.
+           * one can open, a phone's too, not for an app.
            * Explore's only: under Following's late lists it would jump.
            */}
           <AppCard slot="home" />

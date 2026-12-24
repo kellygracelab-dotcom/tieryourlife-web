@@ -764,7 +764,7 @@ const ja: Translation = {
   },
   android: {
     title: "TierYourLife Android版",
-    body: "リストをオフラインで、すべての変更の履歴、カード用のAI画像、Flipのカバー画面にも対応。",
+    body: "オフラインでもリストを作ってランク付け。Googleでログインすると、サイトとアプリで同じリストを使えます。",
     get: "Google Play で手に入れよう",
     soon: "Google Play で近日公開",
     hide: "非表示",
@@ -772,7 +772,7 @@ const ja: Translation = {
     footerSoon: "Androidアプリ — Google Play で近日公開",
     menu: "Androidアプリを入手",
     aboutBody:
-      "サイトでできることすべてに加えて、オフラインのリスト、履歴、AI画像、Flipのカバー画面。リストはGoogleアカウントで同期されます。",
+      "スマホやタブレットでリストを作り、ランク付けして共有できます。リストはオフラインでも使えます。Googleでログインすると、サイトとアプリで同じリストを使えます。Galaxy Z Flipでは、SamsungのGood Lockを使ってアプリをカバー画面に追加し、そこでリストを見られます。",
     aboutTesting:
       "現在、少人数のグループでアプリをテストしています。まもなくGoogle Playで誰でも利用できるようになります。",
     aboutComputer:

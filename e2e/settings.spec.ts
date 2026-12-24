@@ -40,26 +40,24 @@ test("the settings page does not jump when the account arrives", async ({ page }
 });
 
 // The computer's foot is the phone's (Designer, 25.11): Privacy · About ·
-// Settings on one line, the app in grey words under them, nothing to press.
-test("the foot has the links in one line and the app's words under them, as no link", async ({
-  page,
-}) => {
+// Settings on one line, the way to the app under them.
+test("the foot has the links in one line and the way to the app under them", async ({ page }) => {
   await mockBackend(page);
   await page.goto("/settings");
   const foot = page.getByRole("contentinfo");
-  const links = foot.getByRole("link");
+  const links = foot.locator("a:not(.foot__app)");
   await expect(links).toHaveText(["Privacy", "About", "Settings"]);
   const tops = await links.evaluateAll((all) =>
     all.map((one) => Math.round(one.getBoundingClientRect().top)),
   );
   expect(new Set(tops).size).toBe(1);
+  // An iPhone is told nothing of an Android app.
   const apple = await page.evaluate(() => /iPhone|iPad|iPod/.test(navigator.userAgent));
-  const app = foot.getByText("Android app — coming soon to Google Play");
   if (apple) {
-    await expect(app).toHaveCount(0);
+    await expect(foot.getByText(/Android/)).toHaveCount(0);
     return;
   }
+  const app = foot.getByRole("link", { name: "Android app" });
   await expect(app).toBeVisible();
   expect((await app.boundingBox())!.y).toBeGreaterThan(tops[0]! + 10);
-  expect(await app.evaluate((one) => one.closest("a"))).toBeNull();
 });

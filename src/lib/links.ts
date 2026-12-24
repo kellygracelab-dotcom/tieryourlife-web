@@ -1,11 +1,11 @@
 /**
  * The way to the Android app, by one switch, as Claude Design drew it on 27.10.2026.
- * Until Google Play opens the app to everyone its page is "not found" to anyone
- * outside the closed test, so nothing on the site links there; each place says
- * "coming soon" or stays away. Launch day is this one word set to "live".
+ * Google Play has the app open to everyone, so each place links to it. With
+ * "testing" none does, and a place says "coming soon" or stays away: for a day
+ * when the app's page is closed, as it was before the launch.
  */
 export type AppStatus = "testing" | "live";
-export const APP_STATUS: AppStatus = "testing";
+export const APP_STATUS: AppStatus = "live";
 
 export const appIsLive = (status: AppStatus = APP_STATUS): boolean => status === "live";
 

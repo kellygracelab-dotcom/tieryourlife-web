@@ -31,11 +31,11 @@
 
 ## Three repositories
 
-|                 | Repository                                                                                                              | Where it runs                                |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| **Website**     | this one: React, TypeScript                                                                                             | [tieryourlife.com](https://tieryourlife.com) |
-| **Android app** | [TierYourLife](https://github.com/kellygracelab-dotcom/TierYourLife): Kotlin, Jetpack Compose                           | Google Play, in closed testing               |
-| **Server**      | [tieryourlife-proxy](https://github.com/kellygracelab-dotcom/tieryourlife-proxy): Cloud Functions in front of Firestore | behind both                                  |
+|                 | Repository                                                                                                              | Where it runs                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Website**     | this one: React, TypeScript                                                                                             | [tieryourlife.com](https://tieryourlife.com)                                             |
+| **Android app** | [TierYourLife](https://github.com/kellygracelab-dotcom/TierYourLife): Kotlin, Jetpack Compose                           | [Google Play](https://play.google.com/store/apps/details?id=com.artiuillab.tieryourlife) |
+| **Server**      | [tieryourlife-proxy](https://github.com/kellygracelab-dotcom/tieryourlife-proxy): Cloud Functions in front of Firestore | behind both                                                                              |
 
 ## For developers
 

@@ -819,7 +819,7 @@ const pl: Translation = {
   },
   android: {
     title: "TierYourLife na Androida",
-    body: "Twoje listy offline, historia każdej zmiany, obrazy AI do kart i ekran zewnętrzny w telefonach Flip.",
+    body: "Twórz i układaj listy offline. Zaloguj się przez Google, a będą takie same tutaj i w aplikacji.",
     get: "Pobierz z Google Play",
     soon: "Wkrótce w Google Play",
     hide: "Ukryj",
@@ -827,7 +827,7 @@ const pl: Translation = {
     footerSoon: "Aplikacja na Androida — wkrótce w Google Play",
     menu: "Pobierz aplikację na Androida",
     aboutBody:
-      "Wszystko, co potrafi strona, a do tego listy offline, historia, obrazy AI i ekran zewnętrzny Flip. Listy synchronizują się przez Twoje konto Google.",
+      "Twórz, układaj i udostępniaj listy na telefonie lub tablecie. Listy działają offline. Zaloguj się przez Google, a będą takie same tutaj i w aplikacji. Na Galaxy Z Flip możesz dodać aplikację do ekranu zewnętrznego za pomocą Good Lock od Samsunga i przeglądać tam swoje listy.",
     aboutTesting:
       "Testujemy aplikację z niewielką grupą. Wkrótce będzie dostępna dla wszystkich w Google Play.",
     aboutComputer:
