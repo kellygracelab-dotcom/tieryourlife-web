@@ -794,9 +794,7 @@ const es: Translation = {
   },
   android: {
     title: "TierYourLife para Android",
-    body: "Crea y clasifica listas sin conexión. Inicia sesión con Google y serán las mismas aquí y en la app.",
     get: "Disponible en Google Play",
-    soon: "Próximamente en Google Play",
     hide: "Ocultar",
     footer: "App para Android",
     footerSoon: "App para Android — próximamente en Google Play",

@@ -793,9 +793,7 @@ const ptBR: Translation = {
   },
   android: {
     title: "TierYourLife para Android",
-    body: "Crie e classifique listas offline. Entre com o Google e elas serão as mesmas aqui e no app.",
     get: "Disponível no Google Play",
-    soon: "Em breve no Google Play",
     hide: "Ocultar",
     footer: "App para Android",
     footerSoon: "App para Android — em breve no Google Play",

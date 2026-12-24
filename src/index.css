@@ -281,7 +281,8 @@ p {
     .board-page__edit,
     .field-clear,
     .duel__icon,
-    .top__icon-link
+    .top__icon-link,
+    .top__app
   ) {
     position: relative;
   }
@@ -297,7 +298,8 @@ p {
     .board-page__edit,
     .field-clear,
     .duel__icon,
-    .top__icon-link
+    .top__icon-link,
+    .top__app
   )::after {
     content: "";
     position: absolute;

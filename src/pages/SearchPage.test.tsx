@@ -454,7 +454,7 @@ describe("SearchPage", () => {
   });
 
   it("gives the focus to its own box wherever CSS draws it, at any width (audit WU15)", async () => {
-    // jsdom lays nothing out: here the box is drawn, as below 720 px.
+    // jsdom lays nothing out: here the box is drawn, as below 960 px.
     const drawn = vi
       .spyOn(HTMLInputElement.prototype, "getClientRects")
       .mockReturnValue({ length: 1 } as DOMRectList);

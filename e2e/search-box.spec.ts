@@ -132,12 +132,12 @@ for (const scheme of ["light", "dark"] as const) {
 }
 
 /*
- * The bar has its field from 720 px; narrower, its magnifier opens the search
+ * The bar has its field from 960 px; narrower, its magnifier opens the search
  * page, whose own box is drawn. Typed at once after opening, every letter
  * lands in the field one sees: between 600 and 719 the box used to wait for
  * a focus that never came.
  */
-for (const width of [599, 600, 719, 720]) {
+for (const width of [599, 600, 959, 960]) {
   test(`at ${width} px the first letters typed after opening search arrive`, async ({ page }) => {
     await backend(page);
     await page.setViewportSize({ width, height: 900 });
@@ -145,10 +145,10 @@ for (const width of [599, 600, 719, 720]) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(list.title);
     const bar = page.getByRole("banner");
     const field =
-      width < 720
+      width < 960
         ? page.getByRole("main").getByRole("searchbox")
         : bar.getByRole("searchbox", { name: "Search lists" });
-    await (width < 720 ? bar.getByRole("link", { name: "Search lists" }) : field).click();
+    await (width < 960 ? bar.getByRole("link", { name: "Search lists" }) : field).click();
     await page.keyboard.type("ghibli");
     await expect(field).toBeVisible();
     await expect(field).toBeFocused();

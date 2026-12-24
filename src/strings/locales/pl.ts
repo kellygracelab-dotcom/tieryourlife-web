@@ -819,9 +819,7 @@ const pl: Translation = {
   },
   android: {
     title: "TierYourLife na Androida",
-    body: "Twórz i układaj listy offline. Zaloguj się przez Google, a będą takie same tutaj i w aplikacji.",
     get: "Pobierz z Google Play",
-    soon: "Wkrótce w Google Play",
     hide: "Ukryj",
     footer: "Aplikacja na Androida",
     footerSoon: "Aplikacja na Androida — wkrótce w Google Play",

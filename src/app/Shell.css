@@ -143,9 +143,9 @@
 }
 
 /*
- * The bar's search: a field from 720 px, wider from 840; narrower, an icon
- * that leads to the search page. From 600 the tabs share the bar, and a field
- * beside them had 40 px for its words in English and none in French.
+ * The bar's search: a field from 960 px; narrower, an icon that leads to the
+ * search page. The tabs and the way to the Android app share the bar, and at
+ * 840 a field beside them had 21 px for its words in Japanese (Designer, 24.12).
  */
 .top__search {
   display: none;
@@ -154,7 +154,7 @@
   /* The input's own width, 20 letters, would hold the bar wider than the window. */
   min-width: 0;
   gap: 8px;
-  max-width: 360px;
+  max-width: 420px;
   height: 40px;
   margin: 0;
   padding: 0 14px;
@@ -226,23 +226,58 @@
   display: none;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 960px) {
   .top__search {
     display: flex;
   }
 }
 
-@media (min-width: 840px) {
-  .top__search {
-    max-width: 420px;
+@media (max-width: 959px) {
+  .top__search-link {
+    display: inline-flex;
+  }
+}
+
+/* The Android app in the bar: words from 1200 px, below that its icon alone, named for a screen reader. */
+.top__app {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  color: var(--ink-dim);
+  font: 500 13px/18px var(--font);
+  white-space: nowrap;
+}
+
+.top__app:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.top__app .ms {
+  font-size: 20px;
+}
+
+@media (max-width: 1199px) {
+  .top__app {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+
+  .top__app-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
 @media (max-width: 719px) {
-  .top__search-link {
-    display: inline-flex;
-  }
-
   /*
    * A guest's bar holds Settings beside Sign in, and below 720 the room for it
    * is the brand's name: the icon alone, its name still the link's for a

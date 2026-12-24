@@ -275,7 +275,7 @@ export function SearchPage({
 
   // Once per search that found nothing anywhere: the address follows the
   // typing only after its pause, so this is not every keystroke.
-  // Where the page's box is drawn it takes the focus on arrival. From 720 px
+  // Where the page's box is drawn it takes the focus on arrival. From 960 px
   // the bar's field is the search and the box is hidden: arriving with the
   // focus nowhere (the home page's box went with its page), the heading takes
   // it; arriving from the bar's field, it stays there.

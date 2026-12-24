@@ -9,10 +9,13 @@ export const FOCUSABLE =
  */
 export function focusAfter(leaving: Element): void {
   if (!leaving.contains(document.activeElement)) return;
-  const next = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
-    (one) =>
+  for (const one of document.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+    const follows =
       !leaving.contains(one) &&
-      (leaving.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-  );
-  next?.focus();
+      (leaving.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    if (!follows) continue;
+    // One that is not drawn does not take it: the next is asked.
+    one.focus();
+    if (document.activeElement === one) return;
+  }
 }

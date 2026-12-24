@@ -1,145 +1,92 @@
 /*
- * The app card, compact: one band under the home page's lists. The icon, the
- * name and its sentence, then the way to Google Play (or "coming soon"), and
- * the close button at the end.
+ * The Android app over the site's bar on an Android phone: 48 px in the page's
+ * flow, so it scrolls away and covers nothing. A long name takes two lines
+ * inside the same height; only type enlarged past that makes the strip taller,
+ * the button under the name where they no longer fit side by side.
  */
-.app-card {
-  position: relative;
+.app-strip {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  padding-inline-end: 56px;
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.app-card__icon {
-  display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  align-items: stretch;
+  min-height: 48px;
+  background: var(--surface-container);
+  border-block-end: 1px solid var(--line);
 }
 
-.app-card__icon .ms {
-  font-size: 20px;
-}
-
-.app-card__text {
+.app-strip__link {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 4px 10px;
   min-width: 0;
-}
-
-.app-card__title {
-  margin: 0;
-  font: 500 14px/20px var(--font);
+  padding-inline-start: 16px;
   color: var(--ink);
 }
 
-.app-card__body {
-  margin: 0;
-  font: 400 13px/18px var(--font);
-  color: var(--ink-dim);
+.app-strip__link:hover {
+  color: var(--ink);
 }
 
-.app-card__action {
+.app-strip__mark {
   flex: none;
+  width: 28px;
+  height: 28px;
 }
 
-.app-card__soon {
+.app-strip__text {
+  flex: 1 1 0;
+  min-width: min-content;
+  font: 500 13px/16px var(--font);
+  text-wrap: balance;
+}
+
+.app-strip__get {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 14px;
-  background: var(--chip);
-  font: 400 12px/16px var(--font);
-  color: var(--ink-dim);
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font: var(--text-label);
   white-space: nowrap;
 }
 
-.app-card__soon .ms {
-  font-size: 15px;
-}
-
-.app-card__close {
-  position: absolute;
-  top: 50%;
-  inset-inline-end: 8px;
+.app-strip__close {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  padding: 0;
   border: none;
-  border-radius: 20px;
   background: none;
   color: var(--ink-dim);
   cursor: pointer;
-  transform: translateY(-50%);
 }
 
-.app-card__close:hover {
-  background: var(--hover);
+.app-strip__close:hover {
   color: var(--ink);
 }
 
-.app-card__close .ms {
+.app-strip__close .ms {
   font-size: 20px;
 }
 
 /*
- * A phone: the icon beside the words, and the way to Google Play under them
- * as a small chip, not a full-width button.
+ * The strip's room in a list page's first paint (functions/src/firstPaint.ts),
+ * where public/app-strip.js found that the app will draw one: the title and
+ * the cards stay where they are when it does.
  */
 @media (max-width: 599px) {
-  .app-card {
-    display: grid;
-    /* A long button runs on under the close button; the words keep clear of it. */
-    grid-template-columns: 32px minmax(0, 1fr);
-    align-items: start;
-    gap: 4px 12px;
-    padding: 12px;
-    padding-inline-end: 44px;
-  }
-
-  .app-card__icon {
-    grid-row: span 2;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-  }
-
-  .app-card__icon .ms {
-    font-size: 18px;
-  }
-
-  /* Whole, however long the language makes it: the sentence is the reason to install. */
-  .app-card__body {
-    font: 400 12px/16px var(--font);
-  }
-
-  .app-card__action,
-  .app-card__soon {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  /* A button's edge needs more room under the sentence than a chip's. */
-  .app-card__action {
-    margin-top: 6px;
-  }
-
-  .app-card__close {
-    top: 4px;
-    inset-inline-end: 0;
-    transform: none;
+  :root[data-app-strip] [data-first-paint]::before {
+    content: "";
+    flex: none;
+    height: 48px;
+    background: var(--surface-container);
+    border-block-end: 1px solid var(--line);
   }
 }
