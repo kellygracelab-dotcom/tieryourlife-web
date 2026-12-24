@@ -39,6 +39,9 @@ async function fits(page: Page, slot: string) {
   const at = await way.evaluate(async (link) => {
     // In the site's own font, not the one before it.
     await document.fonts.ready;
+    // A list's bar measures itself as the window changes and folds One by one's
+    // words a frame later: until then the page is wider than the window.
+    for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
     const holder =
       link.closest(".app-strip, .menu__list, .top, .about__card, .settings__card, .foot") ?? link;
     const inside = (outer: DOMRect, inner: DOMRect) =>
