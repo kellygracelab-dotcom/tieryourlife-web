@@ -5,6 +5,7 @@ import { sizedFor } from "../../lib/pictureSize";
 import { fill, strings } from "../../strings";
 import "../../ui/Button.css";
 import { FocusedPicture } from "../../ui/FocusedPicture";
+import { pictureBefore } from "../../lib/pickedPictures";
 import { Icon } from "../../ui/Icon";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { CardName } from "./CardName";
@@ -66,6 +67,7 @@ export function OneByOne({
 }: OneByOneProps) {
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const pictured = card.imageUrl !== null && !broken;
+  const before = pictureBefore(card.imageUrl);
   return (
     <div className="one">
       <div
@@ -76,6 +78,7 @@ export function OneByOne({
         {pictured && card.imageUrl !== null ? (
           <FocusedPicture
             {...sizedFor(card.imageUrl, CARD_BOX)}
+            before={before === undefined ? undefined : sizedFor(before, CARD_BOX)}
             focus={card.pictureFocus}
             draggable={false}
             onError={onBroken}

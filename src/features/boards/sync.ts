@@ -10,6 +10,7 @@ import { errorOf } from "../../api/errors";
 import type { UpdateRefusal } from "../../api/types";
 import { withCopies } from "./boardCopies";
 import { matchPublicArt, type PublicArt } from "./boardCollage";
+import { carryPickedPicture } from "../../lib/pickedPictures";
 import {
   fingerprintOf as digest,
   laterGame,
@@ -718,6 +719,8 @@ async function takeCopies(
   const moved = withCopies(current, copies);
   // Nothing here names those addresses any more.
   if (moved === current) return;
+  // A card in hand keeps the picture it shows until its copy has come (Danylo, live, 24.12).
+  for (const [from, to] of copies) carryPickedPicture(from, to);
   const fingerprint = await fingerprintOf(moved);
   check(deps);
   // Changed while its fingerprint was worked out: that edit's own run sends it.

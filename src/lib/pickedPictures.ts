@@ -8,6 +8,8 @@ const MAX_SIDE = 192;
 const PIXEL_BUDGET = 32 * MAX_SIDE * MAX_SIDE;
 const previews = new Map<string, HTMLCanvasElement>();
 let pixels = 0;
+// Each address a card's picture moved to, with the one it was shown from.
+const movedFrom = new Map<string, string>();
 
 function store(url: string, canvas: HTMLCanvasElement) {
   const old = previews.get(url);
@@ -30,11 +32,8 @@ export function rememberPickedPicture(
   batchSize = 1,
 ): void {
   const image = source instanceof HTMLImageElement ? source : null;
-  if (
-    image &&
-    (!image.complete || (image.currentSrc.startsWith("blob:") && !privatePicturePath(url)))
-  )
-    return;
+  // Not `complete`: it is false too while a larger copy comes over a shown one.
+  if (image && image.currentSrc.startsWith("blob:") && !privatePicturePath(url)) return;
   const width = image ? image.naturalWidth : source.width;
   const height = image ? image.naturalHeight : source.height;
   if (!width || !height) return;
@@ -54,10 +53,22 @@ export function rememberPickedPicture(
   store(url, canvas);
 }
 
-/** A public thumbnail becoming its saved copy. Private pixels never change owners. */
+/**
+ * The same picture at a new address: a public thumbnail becoming its saved
+ * copy, a catalogue's picture its shared one. Private pixels never change owners.
+ */
 export function carryPickedPicture(from: string, to: string) {
+  if (from === to || privatePicturePath(from)) return;
   const preview = previews.get(from);
-  if (preview && from !== to && !privatePicturePath(from)) store(to, preview);
+  if (preview) store(to, preview);
+  movedFrom.delete(to);
+  movedFrom.set(to, from);
+  while (movedFrom.size > MAX_BOARD_ITEMS) movedFrom.delete(movedFrom.keys().next().value!);
+}
+
+/** The address the picture at `url` was shown from before it moved there on this visit. */
+export function pictureBefore(url: string | null | undefined): string | undefined {
+  return url ? movedFrom.get(url) : undefined;
 }
 
 export function pickedPicture(url: string | null | undefined, owner: string | null) {

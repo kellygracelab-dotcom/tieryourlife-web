@@ -1,7 +1,7 @@
 import { CoverAdjust } from "../../ui/CoverAdjust";
 import { FocusedPicture } from "../../ui/FocusedPicture";
 import { PrivatePictureOwner } from "../../ui/privatePictureOwner";
-import { pickedPicture, rememberPickedPicture } from "../../lib/pickedPictures";
+import { pickedPicture, pictureBefore, rememberPickedPicture } from "../../lib/pickedPictures";
 import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { CARD_PREVIEWS } from "../../ui/focusPreviews";
 import { tipSeen } from "../../ui/tipMemory";
@@ -336,6 +336,7 @@ const Tile = memo(function Tile({
   const [adjusting, setAdjusting] = useState(false);
   const owner = useContext(PrivatePictureOwner);
   const preview = pickedPicture(card?.imageUrl, owner);
+  const before = pictureBefore(card?.imageUrl);
   const [broken, onBroken] = useBrokenPicture(card?.imageUrl);
   if (card === undefined) return null;
   const pictured = card.imageUrl !== null && (!broken || preview !== undefined);
@@ -426,10 +427,11 @@ const Tile = memo(function Tile({
           if (!locked) {
             const tile = event.currentTarget;
             pointerDownFor(item, () => {
-              const image = tile.querySelector<HTMLImageElement>(".focused-picture > img");
-              if (card.imageUrl && image && getComputedStyle(image).opacity !== "0") {
-                rememberPickedPicture(card.imageUrl, image);
-              }
+              // The one in sight: an address it moved to may still be on its way.
+              const image = [
+                ...tile.querySelectorAll<HTMLImageElement>(".focused-picture > img"),
+              ].find((one) => getComputedStyle(one).opacity !== "0");
+              if (card.imageUrl && image) rememberPickedPicture(card.imageUrl, image);
             })(event);
           }
         }}
@@ -439,6 +441,7 @@ const Tile = memo(function Tile({
             <FocusedPicture
               {...sizedFor(card.imageUrl, TILE_BOX)}
               preview={preview}
+              before={before === undefined ? undefined : sizedFor(before, TILE_BOX)}
               focus={card.pictureFocus}
               loading="lazy"
               draggable={false}

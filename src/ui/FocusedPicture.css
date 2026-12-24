@@ -23,6 +23,11 @@
   object-fit: cover;
 }
 
+.focused-picture > .focused-picture__before {
+  position: absolute;
+  inset: 0;
+}
+
 .focused-picture__preview {
   position: absolute;
   inset: 0;

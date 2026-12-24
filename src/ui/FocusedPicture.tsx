@@ -9,6 +9,8 @@ import "./FocusedPicture.css";
 interface FocusedPictureProps {
   src: string;
   preview?: HTMLCanvasElement | undefined;
+  /** The same picture at the address it was shown from before: it stays until `src` has come. */
+  before?: { src: string; srcSet?: string; sizes?: string } | undefined;
   /** Larger copies for sharper screens, as sizedFor gives them. */
   srcSet?: string;
   /** The width the copy is picked for, as sizedFor gives it; a zoomed focus widens it. */
@@ -41,6 +43,7 @@ export function FocusedPicture(props: FocusedPictureProps) {
 function Placed({
   src,
   preview,
+  before,
   srcSet,
   sizes,
   focus,
@@ -134,12 +137,13 @@ function Placed({
   const style: CSSProperties | undefined =
     // Transparent, not hidden: a screen reader still hears its name.
     came === src ? placed : { ...placed, opacity: 0 };
+  const waits = came !== src;
   return (
     <span
       ref={box}
       className={className === undefined ? "focused-picture" : `focused-picture ${className}`}
     >
-      {preview && came !== src && (
+      {preview && waits && (
         <canvas
           className="focused-picture__preview"
           ref={drawPreview}
@@ -149,7 +153,20 @@ function Placed({
           aria-hidden="true"
         />
       )}
+      {/* By its address: the very image that showed it goes on showing it. */}
+      {!preview && waits && before !== undefined && before.src !== src && hasCome(before.src) && (
+        <MediaImage
+          key={before.src}
+          className="focused-picture__before"
+          {...before}
+          alt=""
+          draggable={draggable}
+          crossOrigin={crossOrigin}
+          style={placed}
+        />
+      )}
       <MediaImage
+        key={src}
         src={src}
         srcSet={srcSet}
         sizes={zoomedSizes(sizes, focus?.zoom)}

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { ownPictureRef } from "./privatePictureRef";
-import { carryPickedPicture, pickedPicture, rememberPickedPicture } from "./pickedPictures";
+import {
+  carryPickedPicture,
+  pickedPicture,
+  pictureBefore,
+  rememberPickedPicture,
+} from "./pickedPictures";
 
 describe("temporary board previews", () => {
   it("carries a public thumbnail into its private copy only for the owner", () => {
@@ -21,5 +26,16 @@ describe("temporary board previews", () => {
     } finally {
       draw.mockRestore();
     }
+  });
+
+  it("knows where a picture moved from, never a private address", () => {
+    const poster = "https://img.test/poster.jpg";
+    const copy = "https://img.test/copy.jpg";
+    expect(pictureBefore(copy)).toBeUndefined();
+    carryPickedPicture(poster, copy);
+    expect(pictureBefore(copy)).toBe(poster);
+    carryPickedPicture(ownPictureRef("first", "photo"), "https://img.test/leak.jpg");
+    expect(pictureBefore("https://img.test/leak.jpg")).toBeUndefined();
+    expect(pictureBefore(null)).toBeUndefined();
   });
 });
