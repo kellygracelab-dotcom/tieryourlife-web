@@ -24,5 +24,6 @@ it("says the instance's memory at most once in ten minutes, in whole MiB", () =>
   assert.equal(said.rssMiB, 300);
   assert.equal(said.heapUsedMiB, 80);
   assert.equal(said.externalMiB, 20);
+  assert.equal(said.arenaMax, process.env.MALLOC_ARENA_MAX ?? null);
   forgetMemoryForTests();
 });
