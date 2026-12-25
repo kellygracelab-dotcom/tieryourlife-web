@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -918,12 +918,31 @@ describe("Shell's bar on a list's page in a narrow window (audit C2)", () => {
       open({}, "/about");
       const foot = within(screen.getByRole("contentinfo"));
       expect(foot.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy.html");
-      expect(foot.getByRole("link", { name: "Android app" })).toHaveAttribute(
-        "href",
-        playUrl("footer"),
-      );
+      const app = foot.getByRole("link", { name: "Android app" });
+      expect(app).toHaveAttribute("href", playUrl("footer"));
+      expect(app).toHaveAttribute("target", "_blank");
+      expect(foot.getAllByRole("link").at(-1)).toBe(app);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("has the app in the foot only where the bar has none", () => {
+    for (const path of ["/", "/s/films", "/l/a1", "/r/abcdefgh", "/b/new", "/about", "/nowhere"]) {
+      for (const phone of [false, true]) {
+        if (phone) vi.stubGlobal("matchMedia", narrowWindow);
+        try {
+          open({}, path);
+          const ways = [...document.querySelectorAll(".top__app, .foot__app")];
+          expect(
+            ways.map((one) => one.className),
+            `${path}, ${phone ? "a phone" : "a computer"}`,
+          ).toEqual([phone ? "foot__app" : "top__app"]);
+        } finally {
+          cleanup();
+          vi.unstubAllGlobals();
+        }
+      }
     }
   });
 });

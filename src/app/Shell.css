@@ -621,8 +621,8 @@
 }
 
 /*
- * Two lines at every width (Designer, 25.11; the phone's, #282): Privacy ·
- * About · Settings, and under them the app: a link, or grey words while its
+ * Privacy · About · Settings on one line, and under them, where the bar has no
+ * way to the app (a phone's): a link to the app, or grey words while its
  * page on Google Play is shut (src/lib/links.ts).
  */
 .foot a:not(.foot__app) {
