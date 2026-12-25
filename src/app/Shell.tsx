@@ -585,7 +585,12 @@ export function Shell() {
       <a className="skip-link" href="#main" onClick={skipToMain}>
         {strings.nav.skipToContent}
       </a>
-      {phone && <AppStrip pathname={location.pathname} />}
+      {/* A guest's /following is on its way to the community page: its strip from the first bar. */}
+      {phone && (
+        <AppStrip
+          pathname={location.pathname === "/following" && !face ? "/" : location.pathname}
+        />
+      )}
       <header
         ref={top}
         className={[

@@ -285,3 +285,87 @@ for (const locale of ["ru", "uk", "de", "fr", "ar"]) {
     });
   });
 }
+
+/*
+ * Back is how a phone closes a picture. Who came by a link has no page of the
+ * site's before this one, and Back left the site (Coordinator, 25.12.2026).
+ */
+test("Back closes the picture and nothing else, also for one who came by a link", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.route("https://before.test/", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>Before</title>before" }),
+  );
+  await page.goto("https://before.test/");
+  await open(page, 390, 664, 40);
+  const here = page.url();
+  await page.evaluate(() => window.scrollTo(0, 60));
+  let top = 0;
+  const steps = () => page.evaluate(() => (history.state as { backStep?: number }).backStep ?? 0);
+  const show = async () => {
+    await page.getByRole("button", { name: "View picture" }).click();
+    await expect(view(page)).toBeVisible();
+    await expect.poll(steps).toBe(1);
+    top = await page.evaluate(() => window.scrollY);
+    expect(top).toBeGreaterThan(0);
+  };
+  const asItWas = async () => {
+    await expect(view(page)).toHaveCount(0);
+    await expect.poll(steps).toBe(0);
+    expect(page.url()).toBe(here);
+    await expect(tile(page, 1)).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => window.scrollY)).toBe(top);
+  };
+  await tile(page, 1).click();
+  await show();
+  await view(page).getByRole("button", { name: "Next" }).click();
+  await page.evaluate(() => history.back());
+  await asItWas();
+  // About the picture lies over it: Back closes that first.
+  await show();
+  await page.getByRole("button", { name: "About the picture" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(2);
+  await expect.poll(steps).toBe(2);
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(view(page)).toBeVisible();
+  await page.evaluate(() => history.back());
+  await asItWas();
+  // Forward has nothing to open: the page stays.
+  await page.evaluate(() => history.forward());
+  await page.waitForTimeout(300);
+  await asItWas();
+  // The cross and Escape leave no step behind, however quickly it is opened again.
+  await show();
+  await view(page).getByRole("button", { name: "Close" }).click();
+  await show();
+  await page.keyboard.press("Escape");
+  await asItWas();
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL("https://before.test/");
+});
+
+test("Back closes the picture over the card's own window, and the window stays", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "a phone's");
+  await open(page, 390, 664);
+  const here = page.url();
+  const sheet = page.getByRole("dialog", { name: "Animal 1" });
+  await expect(async () => {
+    // Two taps have 300 ms between them; a busy machine may be slower once.
+    await page.waitForTimeout(400);
+    await tile(page, 1).tap();
+    await tile(page, 1).tap();
+    await expect(sheet).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await sheet.getByRole("button", { name: "View picture" }).tap();
+  await expect(view(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => history.state.backStep)).toBe(1);
+  await page.evaluate(() => history.back());
+  await expect(view(page)).toHaveCount(0);
+  await expect(sheet).toHaveCount(1);
+  expect(page.url()).toBe(here);
+});

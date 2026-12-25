@@ -15,6 +15,7 @@ import { shownLight } from "../../lib/tierColour";
 import { forWhiteLetter } from "../../lib/whiteLetter";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
+import { useBackStep } from "../../ui/useBackStep";
 import { useModal } from "../../ui/useModal";
 import { AboutPicture, hasAbout } from "./AboutPicture";
 import type { ViewedCard } from "./cardViewing";
@@ -60,6 +61,10 @@ export function PictureView({ cards, start, tileOf, over = false, onClose }: Pic
   const card = cards[at];
 
   useModal(box, onClose, ".picture-view__close");
+  // Who came by a link has nothing of the site's behind this page: Back left the site (25.12).
+  const closeAbout = useCallback(() => setAbout(false), []);
+  useBackStep(true, onClose);
+  useBackStep(about, closeAbout);
   // The card's menu hands the focus back to its card as it goes, after this took it.
   useEffect(() => {
     const view = box.current;
@@ -246,7 +251,7 @@ export function PictureView({ cards, start, tileOf, over = false, onClose }: Pic
           name={name}
           attribution={card.facts.attribution ?? null}
           credit={card.facts.credit ?? null}
-          onClose={() => setAbout(false)}
+          onClose={closeAbout}
         />
       )}
     </>,
