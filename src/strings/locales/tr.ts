@@ -2310,7 +2310,7 @@ const tr: Translation = {
     fromRow: "Kaynak",
   },
   look: {
-    view: "Görseli gör",
+    view: "Görseli aç",
     place: "{n} / {total}",
     said: "{name}, {tier}, {n} / {total}",
     previous: "Önceki görsel",

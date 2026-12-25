@@ -2300,7 +2300,7 @@ const ja: Translation = {
   },
   look: {
     view: "画像を見る",
-    place: "{total}枚中{n}枚目",
+    place: "{n} / {total}",
     said: "{name}、{tier}、{total}枚中{n}枚目",
     previous: "前の画像",
     next: "次の画像",

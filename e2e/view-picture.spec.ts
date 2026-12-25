@@ -253,6 +253,7 @@ for (const locale of ["de", "ru", "uk", "es", "fr", "pt-BR", "pl", "tr", "ja", "
       // The name keeps some room beside it.
       const name = (await page.locator(".picked-card__name").boundingBox())!;
       expect(name.width).toBeGreaterThan(60);
+      await shot(page, `row-320-${locale}`);
       await button.tap();
       await expect(view(page)).toBeVisible();
       const wide = await page.evaluate(() => document.documentElement.scrollWidth);

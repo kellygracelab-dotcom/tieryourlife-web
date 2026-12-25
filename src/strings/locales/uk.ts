@@ -2680,7 +2680,7 @@ const uk: Translation = {
     fromRow: "Джерело",
   },
   look: {
-    view: "Збільшити",
+    view: "Відкрити картинку",
     place: "{n} із {total}",
     said: "{name}, {tier}, {n} із {total}",
     previous: "Попередня картинка",

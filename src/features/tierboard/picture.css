@@ -370,8 +370,12 @@
   }
 
   .picked-card .view-picture {
-    gap: 6px;
-    padding-inline: 10px 12px;
+    padding-inline: 12px;
+  }
+
+  /* The words alone: the longest leave the card's name no room beside the mark. */
+  .picked-card .view-picture__mark {
+    display: none;
   }
 }
 

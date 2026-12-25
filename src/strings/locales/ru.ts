@@ -2698,7 +2698,7 @@ const ru: Translation = {
     fromRow: "Источник",
   },
   look: {
-    view: "Увеличить",
+    view: "Открыть картинку",
     place: "{n} из {total}",
     said: "{name}, {tier}, {n} из {total}",
     previous: "Предыдущая картинка",
