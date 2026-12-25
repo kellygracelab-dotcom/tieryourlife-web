@@ -15,10 +15,11 @@ import {
   canonicalLink,
   forSearchEngines,
   listWords,
-  placeWords,
+  sectionWords,
   siteTitle,
   sitemapXml,
   TITLE_LENGTH,
+  topicWords,
 } from "../src/searchEngines";
 import { HOME_WORDS } from "../src/homeWords";
 import { listSoughtAs, searchWordsFor } from "../src/searchWords";
@@ -286,13 +287,10 @@ describe("a section's and a topic's page", () => {
     assert.match(body, /<html lang="uk" dir="ltr">/);
     assert.match(
       body,
-      /<title data-page-title>Ігри: tier lists, які можна пройти · TierYourLife<\/title>/,
+      /<title data-page-title>Ігри: готові тір-листи \(tier list\) · TierYourLife<\/title>/,
     );
     assert.match(body, /<h1 class="section-head__name">.*?Ігри<\/h1>/);
-    assert.match(
-      body,
-      /name="description" content="Готові тірлісти: Настільні ігри, Consoles tier list, Card games та інші\./,
-    );
+    assert.match(body, /name="description" content="Ігри: готові тір-листи\. /);
     assert.match(body, /--tint-light: #3D6B58/);
     assert.match(body, /<a href="\/l\/house0001" dir="auto">Настільні ігри<\/a>/);
     assert.match(body, /<a href="\/s\/games\/t\/classic" dir="auto">Classic &amp; old<\/a>/);
@@ -315,7 +313,7 @@ describe("a section's and a topic's page", () => {
     const { body } = await section("games", "classic");
     assert.match(
       body,
-      /<title data-page-title>Classic &amp; old: tier lists to rank · TierYourLife<\/title>/,
+      /<title data-page-title>Classic &amp; old tier lists to rank · TierYourLife<\/title>/,
     );
     assert.match(body, /section-head__over">.*?Games<\/span>/);
     assert.match(body, /rel="canonical" href="https:\/\/tieryourlife\.com\/s\/games\/t\/classic"/);
@@ -387,7 +385,7 @@ describe("About", () => {
   it("has its words in the reader's language, and one address a language", async () => {
     const { response, answer } = answering();
     await aboutPage(requestOf("/about", {}, "de-DE,de;q=0.9"), response, true);
-    assert.match(answer.body, /<title data-page-title>Über TierYourLife<\/title>/);
+    assert.match(answer.body, /<title data-page-title>Über TierYourLife[^<]*<\/title>/);
     // Chosen by the browser's languages, not by the address: the plain address is the page's.
     assert.match(answer.body, /rel="canonical" href="https:\/\/tieryourlife\.com\/about"/);
     assert.equal(answer.headers.Vary, "Accept-Language");
@@ -402,17 +400,20 @@ describe("the words and the tags", () => {
   });
 
   it("has every page's words in every language, whole and short enough", () => {
-    const names = ["Greatest video games of all time", "Classic novels", "Every Pixar film"];
     for (const locale of PREVIEW_LOCALES) {
       assert.ok(locale in HOME_WORDS, locale);
-      const { about } = searchWordsFor(locale);
       if (locale !== "en") assert.notDeepEqual(searchWordsFor(locale), searchWordsFor("en"));
       for (const one of [
         HOME_WORDS[locale]!,
-        about,
-        placeWords(locale, "Marvel Cinematic Universe", names),
+        searchWordsFor(locale).about,
+        sectionWords(locale, "film_tv", "Film & TV"),
+        sectionWords(locale, "other", "Other"),
+        topicWords(locale, "Marvel Cinematic Universe", "Film & TV", 12),
+        topicWords(locale, "Marvel Cinematic Universe", "Film & TV", 0),
         listWords(locale, dogs("Eurovision winners since 2000")),
         listWords(locale, dogs("Which electric car would you drive?")),
+        listWords(locale, dogs("Star Wars: the films")),
+        listWords(locale, dogs("Consoles tier list")),
       ]) {
         assert.doesNotMatch(one.title + one.description, /[{}]/, locale);
         assert.ok([...siteTitle(one.title)].length <= TITLE_LENGTH, `${locale}: ${one.title}`);
@@ -421,37 +422,50 @@ describe("the words and the tags", () => {
           `${locale}: ${one.description}`,
         );
       }
-      // The home page's names the site as well.
-      assert.match(siteTitle(HOME_WORDS[locale]!.title), / · TierYourLife$/, locale);
     }
   });
 
-  it("puts a list's words together as Marketing wrote them, by the length there is", () => {
-    const pizza = dogs("Pizza styles", {
-      count: 22,
-      cards: ["Margherita", "Pepperoni", "Hawaiian"],
-    });
-    assert.deepEqual(listWords("en", pizza), {
+  it("chooses a list's words by its title, and by the length there is", () => {
+    const titled = (title: string, over: object = {}) => listWords("en", dogs(title, over));
+    assert.deepEqual(titled("Pizza styles", { count: 22 }), {
       title: "Pizza styles tier list maker",
       description:
-        "Pizza styles: tier list, 22 cards. Margherita, Pepperoni, Hawaiian and more. Rank from S to D or settle it in duels, then share your result.",
+        "Pizza styles: a tier list, 22 cards. Among them: Akita, Beagle, Collie. Rank them from S to D or settle it in duels. No account needed.",
     });
-    assert.equal(listWords("en", dogs("Who wins?")).title, "Who wins? Tier list");
+    assert.equal(titled("Who wins?").title, "Who wins? Tier list");
+    assert.match(
+      titled("Star Wars: the films").description,
+      /^Star Wars: the films — a tier list,/,
+    );
+    assert.equal(titled("Consoles tier list").title, "Consoles tier list: rank it your way");
+    assert.equal(listWords("ru", dogs("Тир-лист: игры")).title, "Тир-лист: игры");
     // Too long for the whole phrase: the short one, then the list's own title.
-    const long = "A".repeat(46);
-    assert.equal(listWords("en", dogs(long)).title, `${long}: tier list`);
-    assert.equal(listWords("en", dogs("A".repeat(55))).title, "A".repeat(55));
-    // Fewer cards named where three do not fit, and none where one does not.
-    const said = (cards: string[]) => listWords("en", dogs("Dogs", { cards })).description;
-    assert.match(said(["B".repeat(25), "C".repeat(20), "D"]), /cards\. B{25}, C{20}, D and more\./);
-    assert.match(said(["B".repeat(40), "C".repeat(20), "D"]), /cards\. B{40} and more\./);
-    assert.match(said(["B".repeat(99)]), /25 cards\. Rank from/);
-    assert.match(said([]), /25 cards\. Rank from/);
+    const long = "A".repeat(48);
+    assert.equal(titled(long).title, `${long} tier list`);
+    assert.equal(titled("A".repeat(74)).title, "A".repeat(74));
+    // Two cards named where three do not fit, and none where two do not.
+    const said = (cards: string[]) => titled("Dogs", { cards }).description;
+    assert.match(said(["B".repeat(25), "C".repeat(20), "D".repeat(9)]), /: B{25}, C{20}\. Rank/);
+    assert.match(said(["B".repeat(40), "C".repeat(40), "D"]), /25 cards\. Rank them/);
+    assert.match(said(["Akita"]), /25 cards\. Rank them/);
   });
 
-  it("does not say tier list twice, nor the site's name", () => {
-    assert.equal(listWords("en", dogs("Consoles tier list")).title, "Consoles tier list");
-    assert.equal(listWords("ru", dogs("Тир-лист консолей")).title, "Тир-лист консолей");
+  it("calls Other and People by what is in them, and a topic by its section where there is room", () => {
+    assert.equal(sectionWords("en", "games", "Games").title, "Games tier lists to rank");
+    assert.equal(sectionWords("en", "people", "People").title, "Famous people tier lists to rank");
+    assert.match(topicWords("en", "Pixar", "Film & TV", 4).description, /^Pixar tier lists \(Film/);
+    assert.match(
+      topicWords("en", "Pixar", "Film & TV", 0).description,
+      /lists \(Film & TV\)\. Pick/,
+    );
+    assert.match(
+      topicWords("en", "P".repeat(30), "S".repeat(20), 4).description,
+      /^P{30} tier lists, 4/,
+    );
+  });
+
+  it("does not say the site's name twice", () => {
+    assert.equal(siteTitle("Rappers"), "Rappers · TierYourLife");
     assert.equal(siteTitle("About TierYourLife"), "About TierYourLife");
     assert.equal(siteTitle("A".repeat(50)), "A".repeat(50));
   });

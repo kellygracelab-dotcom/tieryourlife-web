@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { withFirstPaint } from "../functions/src/firstPaint";
-import { forSearchEngines, placeWords } from "../functions/src/searchEngines";
+import { forSearchEngines, sectionWords } from "../functions/src/searchEngines";
 import { headPaint, withPreload } from "../functions/src/sectionPaint";
 import { list as fixtureList, mockBackend } from "./fixtures";
 
@@ -45,7 +45,7 @@ async function serveSection(page: Page, live: boolean) {
       }),
       {
         path: `/s/${SECTION.id}`,
-        words: placeWords("en", SECTION.name, [TITLE]),
+        words: sectionWords("en", SECTION.id, SECTION.name),
         language: { locale: "en", named: false },
         locales: ["en"],
         data: [],
@@ -62,7 +62,7 @@ test.describe("without scripts", () => {
 
   test("the section's name and its lists are in the page", async ({ page }) => {
     await serveSection(page, false);
-    await expect(page).toHaveTitle("Board games: tier lists to rank · TierYourLife");
+    await expect(page).toHaveTitle("Board games tier lists to rank · TierYourLife");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Board games");
     await expect(page.getByRole("link", { name: TITLE })).toHaveAttribute("href", "/l/house00001");
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
@@ -81,7 +81,7 @@ test("the section stands with its lists though every live answer is refused", as
   await page.waitForLoadState("networkidle");
   await expect(card).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page).toHaveTitle("Board games: tier lists to rank · TierYourLife");
+  await expect(page).toHaveTitle("Board games tier lists to rank · TierYourLife");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
     "https://tieryourlife.com/s/boardgames",

@@ -1,8 +1,8 @@
 /**
  * What a search engine is told of the pages it may show (audit WB30): the
  * words of each page's title and description, in the page's language, with
- * what people look for there ("tier list", "тир-лист"), by Marketing's look at
- * the searches of 25.12.2026. Pure words: searchEngines.ts puts them together.
+ * what people look for there ("tier list", "тир-лист"). Marketing's words of
+ * 25.12.2026. Pure words: searchEngines.ts chooses among them.
  */
 
 export interface TitleAndDescription {
@@ -10,316 +10,691 @@ export interface TitleAndDescription {
   description: string;
 }
 
+/** A house list's words, `{title}` being the list's and `{n}` its count of cards. */
+export interface ListWords extends TitleAndDescription {
+  /** For a list whose own title is too long for [title]. */
+  titleShort: string;
+  /** With `{names}`, two or three of its cards. */
+  descriptionWithNames: string;
+}
+
 export interface SearchWords {
-  /**
-   * A section's or a topic's page: its `{name}`, and `{lists}`, the first of
-   * its house lists by name.
-   */
-  place: TitleAndDescription;
-  list: {
-    /** The title, `{title}` being the list's; */
-    title: string;
-    /** the title of a list whose own ends with a question mark; */
-    question: string;
-    /** and the one for a list whose own is too long for either. */
-    short: string;
-    /** The description's beginning, with `{cards}`, "22 cards"; */
-    start: string;
-    startQuestion: string;
-    /** its middle, `{names}` being the first cards; */
-    names: string;
-    /** and its end. */
-    end: string;
-  };
   about: TitleAndDescription;
+  /** `{section}` and `{n}`, how many lists; [descriptionOne] says no number. */
+  section: TitleAndDescription & {
+    descriptionOne: string;
+    /** Instead of a section's name, by its id, where that says too little. */
+    titleNames: Readonly<Record<string, string>>;
+  };
+  /** `{topic}`, its `{section}` and `{n}`. */
+  topic: TitleAndDescription & { descriptionShort: string; descriptionOne: string };
+  list: {
+    plain: ListWords;
+    /** A title that ends with a question mark; */
+    question: ListWords;
+    /** one with a colon in it already; */
+    titleHasColon: ListWords;
+    /** and one that says it is a tier list itself. */
+    hasTierList: ListWords;
+  };
   /** Between two names in a row. */
   comma: string;
-  /** Between two sentences. */
-  space: string;
 }
 
 const WORDS: Readonly<Record<string, SearchWords>> = {
   en: {
-    place: {
-      title: "{name}: tier lists to rank",
-      description: "Ready tier lists: {lists} and more. Pick one and rank it your way from S to D.",
+    about: {
+      title: "About TierYourLife, a site and app for tier lists",
+      description:
+        "What TierYourLife is, where its pictures and facts come from, and how to delete your account.",
+    },
+    section: {
+      title: "{section} tier lists to rank",
+      description:
+        "{section} tier lists, {n} in all. Pick one and rank the cards from S to D, or settle it in duels. No account needed.",
+      descriptionOne:
+        "{section} tier lists. Pick one and rank the cards from S to D, or settle it in duels. No account needed.",
+      titleNames: { other: "Flag, country and other", people: "Famous people" },
+    },
+    topic: {
+      title: "{topic} tier lists to rank",
+      description:
+        "{topic} tier lists ({section}), {n} in all. Pick one and rank the cards from S to D, or settle it in duels. No account needed.",
+      descriptionShort:
+        "{topic} tier lists, {n} in all. Pick one and rank the cards from S to D, or settle it in duels. No account needed.",
+      descriptionOne:
+        "{topic} tier lists ({section}). Pick one and rank the cards from S to D, or settle it in duels. No account needed.",
     },
     list: {
-      title: "{title} tier list maker",
-      question: "{title} Tier list",
-      short: "{title}: tier list",
-      start: "{title}: tier list, {cards}.",
-      startQuestion: "{title} Tier list, {cards}.",
-      names: "{names} and more.",
-      end: "Rank from S to D or settle it in duels, then share your result.",
-    },
-    about: {
-      title: "About TierYourLife",
-      description:
-        "What TierYourLife is, whose data and pictures it shows, and where your own data is dealt with.",
-    },
-    comma: ", ",
-    space: " ",
-  },
-  es: {
-    place: {
-      title: "{name}: tier lists para hacer",
-      description:
-        "Tier lists ya hechas: {lists} y más. Elige una y clasifícala a tu manera, de S a D.",
-    },
-    list: {
-      title: "{title}: haz tu tier list",
-      question: "{title} Tier list",
-      short: "{title}: tier list",
-      start: "{title}: tier list, {cards}.",
-      startQuestion: "{title} Tier list, {cards}.",
-      names: "{names} y más.",
-      end: "Clasifica de S a D o decide en duelos y comparte el resultado.",
-    },
-    about: {
-      title: "Acerca de TierYourLife",
-      description:
-        "Qué es TierYourLife, de dónde vienen sus datos e imágenes y dónde gestionar tus propios datos.",
+      plain: {
+        title: "{title} tier list maker",
+        titleShort: "{title} tier list",
+        description:
+          "{title}: a tier list, {n} cards. Rank them from S to D or settle it in duels. No account needed.",
+        descriptionWithNames:
+          "{title}: a tier list, {n} cards. Among them: {names}. Rank them from S to D or settle it in duels. No account needed.",
+      },
+      question: {
+        title: "{title} Tier list",
+        titleShort: "{title}",
+        description:
+          "{title} A tier list, {n} cards. Rank them from S to D or settle it in duels. No account needed.",
+        descriptionWithNames:
+          "{title} A tier list, {n} cards. Among them: {names}. Rank them from S to D or settle it in duels. No account needed.",
+      },
+      titleHasColon: {
+        title: "{title} tier list maker",
+        titleShort: "{title} tier list",
+        description:
+          "{title} — a tier list, {n} cards. Rank them from S to D or settle it in duels. No account needed.",
+        descriptionWithNames:
+          "{title} — a tier list, {n} cards. Among them: {names}. Rank them from S to D or settle it in duels. No account needed.",
+      },
+      hasTierList: {
+        title: "{title}: rank it your way",
+        titleShort: "{title}",
+        description:
+          "{title}, {n} cards. Rank them from S to D or settle it in duels. No account needed.",
+        descriptionWithNames:
+          "{title}, {n} cards. Among them: {names}. Rank them from S to D or settle it in duels. No account needed.",
+      },
     },
     comma: ", ",
-    space: " ",
-  },
-  "pt-BR": {
-    place: {
-      title: "{name}: tier lists para fazer",
-      description:
-        "Tier lists prontas: {lists} e mais. Escolha uma e classifique do seu jeito, de S a D.",
-    },
-    list: {
-      title: "{title}: faça sua tier list",
-      question: "{title} Tier list",
-      short: "{title}: tier list",
-      start: "{title}: tier list, {cards}.",
-      startQuestion: "{title} Tier list, {cards}.",
-      names: "{names} e mais.",
-      end: "Classifique de S a D ou decida em duelos e compartilhe o resultado.",
-    },
-    about: {
-      title: "Sobre o TierYourLife",
-      description:
-        "O que é o TierYourLife, de onde vêm os dados e as imagens e onde cuidar dos seus próprios dados.",
-    },
-    comma: ", ",
-    space: " ",
   },
   ru: {
-    place: {
-      title: "{name}: тир-листы, которые можно пройти",
+    about: {
+      title: "О TierYourLife: сайт и приложение для тир-листов",
       description:
-        "Готовые тирлисты: {lists} и другие. Выберите любой и разложите по-своему, от S до D.",
+        "Что такое TierYourLife, откуда берутся картинки и сведения и как удалить аккаунт.",
+    },
+    section: {
+      title: "{section}: готовые тир-листы",
+      description:
+        "{section}: готовые тир-листы ({n}). Выберите любой и разложите карточки от S до D или сравните в дуэлях. Аккаунт не нужен.",
+      descriptionOne:
+        "{section}: готовые тир-листы. Выберите любой и разложите карточки от S до D или сравните в дуэлях. Аккаунт не нужен.",
+      titleNames: { other: "Флаги, страны и другое", people: "Известные люди" },
+    },
+    topic: {
+      title: "{topic}: готовые тир-листы",
+      description:
+        "{topic} ({section}): готовые тир-листы ({n}). Выберите любой и разложите карточки от S до D или сравните в дуэлях. Аккаунт не нужен.",
+      descriptionShort:
+        "{topic}: готовые тир-листы ({n}). Выберите любой и разложите карточки от S до D или сравните в дуэлях. Аккаунт не нужен.",
+      descriptionOne:
+        "{topic} ({section}): готовые тир-листы. Выберите любой и разложите карточки от S до D или сравните в дуэлях. Аккаунт не нужен.",
     },
     list: {
-      title: "{title}: составить тир-лист",
-      question: "{title} Тир-лист",
-      short: "{title}: тир-лист",
-      start: "{title}: тирлист, {cards}.",
-      startQuestion: "{title} Тирлист, {cards}.",
-      names: "{names} и другие.",
-      end: "Разложите от S до D или решите в дуэлях и поделитесь результатом.",
-    },
-    about: {
-      title: "О сайте TierYourLife",
-      description:
-        "Что такое TierYourLife, откуда берутся данные и картинки и где управлять своими данными.",
+      plain: {
+        title: "{title}: составить тир-лист",
+        titleShort: "{title}: тир-лист",
+        description:
+          "{title}: тир-лист, карточек: {n}. Разложите их от S до D или сравните в дуэлях. Аккаунт не нужен.",
+        descriptionWithNames:
+          "{title}: тир-лист, карточек: {n}. Среди них: {names}. Разложите их от S до D или сравните в дуэлях. Аккаунт не нужен.",
+      },
+      question: {
+        title: "{title} Тир-лист",
+        titleShort: "{title}",
+        description:
+          "{title} Тир-лист, карточек: {n}. Разложите их от S до D или сравните в дуэлях. Аккаунт не нужен.",
+        descriptionWithNames:
+          "{title} Тир-лист, карточек: {n}. Среди них: {names}. Разложите их от S до D или сравните в дуэлях. Аккаунт не нужен.",
+      },
+      titleHasColon: {
+        title: "{title} — составить тир-лист",
+        titleShort: "{title} — тир-лист",
+        description:
+          "{title} — тир-лист, карточек: {n}. Разложите их от S до D или сравните в дуэлях. Аккаунт не нужен.",
+        descriptionWithNames:
+          "{title} — тир-лист, карточек: {n}. Среди них: {names}. Разложите их от S до D или сравните в дуэлях. Аккаунт не нужен.",
+      },
+      hasTierList: {
+        title: "{title}: разложите по-своему",
+        titleShort: "{title}",
+        description:
+          "{title}, карточек: {n}. Разложите их от S до D или сравните в дуэлях. Аккаунт не нужен.",
+        descriptionWithNames:
+          "{title}, карточек: {n}. Среди них: {names}. Разложите их от S до D или сравните в дуэлях. Аккаунт не нужен.",
+      },
     },
     comma: ", ",
-    space: " ",
   },
   uk: {
-    place: {
-      title: "{name}: tier lists, які можна пройти",
+    about: {
+      title: "Про TierYourLife: сайт і застосунок для тір-листів",
       description:
-        "Готові тірлісти: {lists} та інші. Оберіть будь-який і розкладіть по-своєму, від S до D.",
+        "Що таке TierYourLife, звідки беруться картинки й відомості та як видалити акаунт.",
+    },
+    section: {
+      title: "{section}: готові тір-листи (tier list)",
+      description:
+        "{section}: готові тір-листи ({n}). Оберіть будь-який і розкладіть картки від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+      descriptionOne:
+        "{section}: готові тір-листи. Оберіть будь-який і розкладіть картки від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+      titleNames: { other: "Прапори, країни та інше", people: "Відомі люди" },
+    },
+    topic: {
+      title: "{topic}: готові тір-листи (tier list)",
+      description:
+        "{topic} ({section}): готові тір-листи ({n}). Оберіть будь-який і розкладіть картки від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+      descriptionShort:
+        "{topic}: готові тір-листи ({n}). Оберіть будь-який і розкладіть картки від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+      descriptionOne:
+        "{topic} ({section}): готові тір-листи. Оберіть будь-який і розкладіть картки від S до D або порівняйте в дуелях. Акаунт не потрібен.",
     },
     list: {
-      title: "{title}: скласти tier list",
-      question: "{title} Tier list",
-      short: "{title}: tier list",
-      start: "{title}: тірліст, {cards}.",
-      startQuestion: "{title} Тірліст, {cards}.",
-      names: "{names} та інші.",
-      end: "Розкладіть від S до D або вирішіть у дуелях і поділіться результатом.",
-    },
-    about: {
-      title: "Про сайт TierYourLife",
-      description:
-        "Що таке TierYourLife, звідки беруться дані й картинки та де керувати своїми даними.",
+      plain: {
+        title: "{title}: скласти tier list",
+        titleShort: "{title}: tier list",
+        description:
+          "{title}: тір-лист, карток: {n}. Розкладіть їх від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+        descriptionWithNames:
+          "{title}: тір-лист, карток: {n}. Серед них: {names}. Розкладіть їх від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+      },
+      question: {
+        title: "{title} Tier list",
+        titleShort: "{title}",
+        description:
+          "{title} Тір-лист, карток: {n}. Розкладіть їх від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+        descriptionWithNames:
+          "{title} Тір-лист, карток: {n}. Серед них: {names}. Розкладіть їх від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+      },
+      titleHasColon: {
+        title: "{title} — скласти tier list",
+        titleShort: "{title} — tier list",
+        description:
+          "{title} — тір-лист, карток: {n}. Розкладіть їх від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+        descriptionWithNames:
+          "{title} — тір-лист, карток: {n}. Серед них: {names}. Розкладіть їх від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+      },
+      hasTierList: {
+        title: "{title}: розкладіть по-своєму",
+        titleShort: "{title}",
+        description:
+          "{title}, карток: {n}. Розкладіть їх від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+        descriptionWithNames:
+          "{title}, карток: {n}. Серед них: {names}. Розкладіть їх від S до D або порівняйте в дуелях. Акаунт не потрібен.",
+      },
     },
     comma: ", ",
-    space: " ",
   },
   de: {
-    place: {
-      title: "{name}: Tier Lists zum Einordnen",
+    about: {
+      title: "Über TierYourLife: Website und App für Tierlists",
       description:
-        "Fertige Tierlists: {lists} und mehr. Such dir eine aus und ordne sie auf deine Art von S bis D.",
+        "Was TierYourLife ist, woher Bilder und Angaben stammen und wie du dein Konto löschst.",
+    },
+    section: {
+      title: "{section}: fertige Tier Lists",
+      description:
+        "{section}: fertige Tierlists, insgesamt {n}. Such dir eine aus und ordne die Karten von S bis D oder entscheide im Duell. Ohne Konto.",
+      descriptionOne:
+        "{section}: fertige Tierlists. Such dir eine aus und ordne die Karten von S bis D oder entscheide im Duell. Ohne Konto.",
+      titleNames: { other: "Flaggen, Länder und mehr", people: "Berühmte Personen" },
+    },
+    topic: {
+      title: "{topic}: fertige Tier Lists",
+      description:
+        "{topic} ({section}): fertige Tierlists, insgesamt {n}. Such dir eine aus und ordne die Karten von S bis D oder entscheide im Duell. Ohne Konto.",
+      descriptionShort:
+        "{topic}: fertige Tierlists, insgesamt {n}. Such dir eine aus und ordne die Karten von S bis D oder entscheide im Duell. Ohne Konto.",
+      descriptionOne:
+        "{topic} ({section}): fertige Tierlists. Such dir eine aus und ordne die Karten von S bis D oder entscheide im Duell. Ohne Konto.",
     },
     list: {
-      title: "{title}: Tier List erstellen",
-      question: "{title} Tier List",
-      short: "{title}: Tier List",
-      start: "{title}: Tierlist, {cards}.",
-      startQuestion: "{title} Tierlist, {cards}.",
-      names: "{names} und mehr.",
-      end: "Ordne von S bis D oder entscheide im Duell und teile das Ergebnis.",
-    },
-    about: {
-      title: "Über TierYourLife",
-      description:
-        "Was TierYourLife ist, woher Daten und Bilder kommen und wo du deine eigenen Daten verwaltest.",
+      plain: {
+        title: "{title}: Tier List erstellen",
+        titleShort: "{title}: Tier List",
+        description:
+          "{title}: Tierlist mit {n} Karten. Ordne sie von S bis D oder entscheide im Duell. Ohne Konto.",
+        descriptionWithNames:
+          "{title}: Tierlist mit {n} Karten. Darunter: {names}. Ordne sie von S bis D oder entscheide im Duell. Ohne Konto.",
+      },
+      question: {
+        title: "{title} Tier List",
+        titleShort: "{title}",
+        description:
+          "{title} Tierlist mit {n} Karten. Ordne sie von S bis D oder entscheide im Duell. Ohne Konto.",
+        descriptionWithNames:
+          "{title} Tierlist mit {n} Karten. Darunter: {names}. Ordne sie von S bis D oder entscheide im Duell. Ohne Konto.",
+      },
+      titleHasColon: {
+        title: "{title} — Tier List erstellen",
+        titleShort: "{title} — Tier List",
+        description:
+          "{title} — Tierlist mit {n} Karten. Ordne sie von S bis D oder entscheide im Duell. Ohne Konto.",
+        descriptionWithNames:
+          "{title} — Tierlist mit {n} Karten. Darunter: {names}. Ordne sie von S bis D oder entscheide im Duell. Ohne Konto.",
+      },
+      hasTierList: {
+        title: "{title}: ordne sie auf deine Art",
+        titleShort: "{title}",
+        description:
+          "{title}, {n} Karten. Ordne sie von S bis D oder entscheide im Duell. Ohne Konto.",
+        descriptionWithNames:
+          "{title}, {n} Karten. Darunter: {names}. Ordne sie von S bis D oder entscheide im Duell. Ohne Konto.",
+      },
     },
     comma: ", ",
-    space: " ",
+  },
+  es: {
+    about: {
+      title: "Acerca de TierYourLife: web y app de tier lists",
+      description:
+        "Qué es TierYourLife, de dónde vienen las imágenes y los datos y cómo eliminar tu cuenta.",
+    },
+    section: {
+      title: "{section}: tier lists para hacer",
+      description:
+        "{section}: tier lists ya hechas, {n} en total. Elige una y clasifica las tarjetas de S a D o decide en duelos. Sin cuenta.",
+      descriptionOne:
+        "{section}: tier lists ya hechas. Elige una y clasifica las tarjetas de S a D o decide en duelos. Sin cuenta.",
+      titleNames: { other: "Banderas, países y más", people: "Personas famosas" },
+    },
+    topic: {
+      title: "{topic}: tier lists para hacer",
+      description:
+        "{topic} ({section}): tier lists ya hechas, {n} en total. Elige una y clasifica las tarjetas de S a D o decide en duelos. Sin cuenta.",
+      descriptionShort:
+        "{topic}: tier lists ya hechas, {n} en total. Elige una y clasifica las tarjetas de S a D o decide en duelos. Sin cuenta.",
+      descriptionOne:
+        "{topic} ({section}): tier lists ya hechas. Elige una y clasifica las tarjetas de S a D o decide en duelos. Sin cuenta.",
+    },
+    list: {
+      plain: {
+        title: "{title}: haz tu tier list",
+        titleShort: "{title}: tier list",
+        description:
+          "{title}: tier list de {n} tarjetas. Clasifícalas de S a D o decide en duelos. Sin cuenta.",
+        descriptionWithNames:
+          "{title}: tier list de {n} tarjetas. Entre ellas: {names}. Clasifícalas de S a D o decide en duelos. Sin cuenta.",
+      },
+      question: {
+        title: "{title} Tier list",
+        titleShort: "{title}",
+        description:
+          "{title} Tier list de {n} tarjetas. Clasifícalas de S a D o decide en duelos. Sin cuenta.",
+        descriptionWithNames:
+          "{title} Tier list de {n} tarjetas. Entre ellas: {names}. Clasifícalas de S a D o decide en duelos. Sin cuenta.",
+      },
+      titleHasColon: {
+        title: "{title} — haz tu tier list",
+        titleShort: "{title} — tier list",
+        description:
+          "{title} — tier list de {n} tarjetas. Clasifícalas de S a D o decide en duelos. Sin cuenta.",
+        descriptionWithNames:
+          "{title} — tier list de {n} tarjetas. Entre ellas: {names}. Clasifícalas de S a D o decide en duelos. Sin cuenta.",
+      },
+      hasTierList: {
+        title: "{title}: clasifícala a tu manera",
+        titleShort: "{title}",
+        description: "{title}, {n} tarjetas. Clasifícalas de S a D o decide en duelos. Sin cuenta.",
+        descriptionWithNames:
+          "{title}, {n} tarjetas. Entre ellas: {names}. Clasifícalas de S a D o decide en duelos. Sin cuenta.",
+      },
+    },
+    comma: ", ",
   },
   fr: {
-    place: {
-      title: "{name} : tier lists à faire",
+    about: {
+      title: "À propos de TierYourLife, site et appli de tier lists",
       description:
-        "Tier lists prêtes : {lists} et d’autres. Choisissez-en une et classez-la à votre façon, de S à D.",
+        "Ce qu’est TierYourLife, d’où viennent les images et les informations, et comment supprimer votre compte.",
+    },
+    section: {
+      title: "{section} : tier lists à faire",
+      description:
+        "{section} : tier lists toutes prêtes, {n} au total. Choisissez-en une et classez les cartes de S à D ou tranchez en duels. Sans compte.",
+      descriptionOne:
+        "{section} : tier lists toutes prêtes. Choisissez-en une et classez les cartes de S à D ou tranchez en duels. Sans compte.",
+      titleNames: { other: "Drapeaux, pays et autres", people: "Personnalités" },
+    },
+    topic: {
+      title: "{topic} : tier lists à faire",
+      description:
+        "{topic} ({section}) : tier lists toutes prêtes, {n} au total. Choisissez-en une et classez les cartes de S à D ou tranchez en duels. Sans compte.",
+      descriptionShort:
+        "{topic} : tier lists toutes prêtes, {n} au total. Choisissez-en une et classez les cartes de S à D ou tranchez en duels. Sans compte.",
+      descriptionOne:
+        "{topic} ({section}) : tier lists toutes prêtes. Choisissez-en une et classez les cartes de S à D ou tranchez en duels. Sans compte.",
     },
     list: {
-      title: "{title} : faire une tier list",
-      question: "{title} Tier list",
-      short: "{title} : tier list",
-      start: "{title} : tier list, {cards}.",
-      startQuestion: "{title} Tier list, {cards}.",
-      names: "{names} et d’autres.",
-      end: "Classez de S à D ou tranchez en duels, puis partagez le résultat.",
-    },
-    about: {
-      title: "À propos de TierYourLife",
-      description:
-        "Ce qu’est TierYourLife, d’où viennent ses données et ses images, et où gérer vos propres données.",
+      plain: {
+        title: "{title} : faire une tier list",
+        titleShort: "{title} : tier list",
+        description:
+          "{title} : tier list de {n} cartes. Classez-les de S à D ou tranchez en duels. Sans compte.",
+        descriptionWithNames:
+          "{title} : tier list de {n} cartes. Parmi elles : {names}. Classez-les de S à D ou tranchez en duels. Sans compte.",
+      },
+      question: {
+        title: "{title} Tier list",
+        titleShort: "{title}",
+        description:
+          "{title} Tier list de {n} cartes. Classez-les de S à D ou tranchez en duels. Sans compte.",
+        descriptionWithNames:
+          "{title} Tier list de {n} cartes. Parmi elles : {names}. Classez-les de S à D ou tranchez en duels. Sans compte.",
+      },
+      titleHasColon: {
+        title: "{title} — faire une tier list",
+        titleShort: "{title} — tier list",
+        description:
+          "{title} — tier list de {n} cartes. Classez-les de S à D ou tranchez en duels. Sans compte.",
+        descriptionWithNames:
+          "{title} — tier list de {n} cartes. Parmi elles : {names}. Classez-les de S à D ou tranchez en duels. Sans compte.",
+      },
+      hasTierList: {
+        title: "{title} : à classer à votre façon",
+        titleShort: "{title}",
+        description: "{title}, {n} cartes. Classez-les de S à D ou tranchez en duels. Sans compte.",
+        descriptionWithNames:
+          "{title}, {n} cartes. Parmi elles : {names}. Classez-les de S à D ou tranchez en duels. Sans compte.",
+      },
     },
     comma: ", ",
-    space: " ",
   },
   ja: {
-    place: {
-      title: "{name}のTier表",
+    about: {
+      title: "TierYourLifeについて：Tier表のサイトとアプリ",
+      description: "TierYourLifeとは何か、画像や情報の出典、アカウントの削除方法をご案内します。",
+    },
+    section: {
+      title: "{section}のTier表",
       description:
-        "すぐ使えるティア表：{lists}など。好きなリストを選んで、SからDまで自分の順に並べよう。",
+        "{section}のティア表、全{n}件。好きなリストを選んで、カードをSからDに並べるか、対戦で決めましょう。アカウント不要。",
+      descriptionOne:
+        "{section}のティア表。好きなリストを選んで、カードをSからDに並べるか、対戦で決めましょう。アカウント不要。",
+      titleNames: { other: "国旗、国、その他", people: "有名人" },
+    },
+    topic: {
+      title: "{topic}のTier表",
+      description:
+        "{topic}（{section}）のティア表、全{n}件。好きなリストを選んで、カードをSからDに並べるか、対戦で決めましょう。アカウント不要。",
+      descriptionShort:
+        "{topic}のティア表、全{n}件。好きなリストを選んで、カードをSからDに並べるか、対戦で決めましょう。アカウント不要。",
+      descriptionOne:
+        "{topic}（{section}）のティア表。好きなリストを選んで、カードをSからDに並べるか、対戦で決めましょう。アカウント不要。",
     },
     list: {
-      title: "{title}のTier表を作成",
-      question: "{title} Tier表",
-      short: "{title} Tier表",
-      start: "{title}のティア表、{cards}。",
-      startQuestion: "{title} ティア表、{cards}。",
-      names: "{names}など。",
-      end: "SからDに並べるか対決で決めて、結果を共有しよう。",
-    },
-    about: {
-      title: "TierYourLifeについて",
-      description: "TierYourLifeとは何か、データと画像の出典、自分のデータの管理について。",
+      plain: {
+        title: "{title}のTier表を作成",
+        titleShort: "{title}のTier表",
+        description:
+          "{title}のティア表、カード{n}枚。SからDに並べるか、対戦で決めましょう。アカウント不要。",
+        descriptionWithNames:
+          "{title}のティア表、カード{n}枚。{names}など。SからDに並べるか、対戦で決めましょう。アカウント不要。",
+      },
+      question: {
+        title: "{title} Tier表",
+        titleShort: "{title}",
+        description:
+          "{title} ティア表、カード{n}枚。SからDに並べるか、対戦で決めましょう。アカウント不要。",
+        descriptionWithNames:
+          "{title} ティア表、カード{n}枚。{names}など。SからDに並べるか、対戦で決めましょう。アカウント不要。",
+      },
+      titleHasColon: {
+        title: "{title}のTier表を作成",
+        titleShort: "{title}のTier表",
+        description:
+          "{title}のティア表、カード{n}枚。SからDに並べるか、対戦で決めましょう。アカウント不要。",
+        descriptionWithNames:
+          "{title}のティア表、カード{n}枚。{names}など。SからDに並べるか、対戦で決めましょう。アカウント不要。",
+      },
+      hasTierList: {
+        title: "{title}：自分流に並べる",
+        titleShort: "{title}",
+        description: "{title}、カード{n}枚。SからDに並べるか、対戦で決めましょう。アカウント不要。",
+        descriptionWithNames:
+          "{title}、カード{n}枚。{names}など。SからDに並べるか、対戦で決めましょう。アカウント不要。",
+      },
     },
     comma: "、",
-    space: "",
   },
   pl: {
-    place: {
-      title: "{name}: tier listy do ułożenia",
+    about: {
+      title: "O TierYourLife: strona i aplikacja do tier list",
       description:
-        "Gotowe tier listy: {lists} i inne. Wybierz jedną i ułóż ją po swojemu, od S do D.",
+        "Czym jest TierYourLife, skąd pochodzą obrazy i informacje oraz jak usunąć konto.",
+    },
+    section: {
+      title: "{section}: gotowe tier listy",
+      description:
+        "{section}: gotowe tier listy, łącznie {n}. Wybierz jedną i ułóż karty od S do D albo porównaj w pojedynkach. Bez konta.",
+      descriptionOne:
+        "{section}: gotowe tier listy. Wybierz jedną i ułóż karty od S do D albo porównaj w pojedynkach. Bez konta.",
+      titleNames: { other: "Flagi, kraje i inne", people: "Znani ludzie" },
+    },
+    topic: {
+      title: "{topic}: gotowe tier listy",
+      description:
+        "{topic} ({section}): gotowe tier listy, łącznie {n}. Wybierz jedną i ułóż karty od S do D albo porównaj w pojedynkach. Bez konta.",
+      descriptionShort:
+        "{topic}: gotowe tier listy, łącznie {n}. Wybierz jedną i ułóż karty od S do D albo porównaj w pojedynkach. Bez konta.",
+      descriptionOne:
+        "{topic} ({section}): gotowe tier listy. Wybierz jedną i ułóż karty od S do D albo porównaj w pojedynkach. Bez konta.",
     },
     list: {
-      title: "{title}: ułóż tier listę",
-      question: "{title} Tier lista",
-      short: "{title}: tier lista",
-      start: "{title}: tier lista, {cards}.",
-      startQuestion: "{title} Tier lista, {cards}.",
-      names: "{names} i inne.",
-      end: "Układaj od S do D albo rozstrzygaj w pojedynkach i udostępnij wynik.",
-    },
-    about: {
-      title: "O TierYourLife",
-      description:
-        "Czym jest TierYourLife, skąd pochodzą dane i obrazy oraz gdzie zarządzać swoimi danymi.",
+      plain: {
+        title: "{title}: ułóż tier listę",
+        titleShort: "{title}: tier lista",
+        description:
+          "{title}: tier lista, liczba kart: {n}. Ułóż je od S do D albo porównaj w pojedynkach. Bez konta.",
+        descriptionWithNames:
+          "{title}: tier lista, liczba kart: {n}. Wśród nich: {names}. Ułóż je od S do D albo porównaj w pojedynkach. Bez konta.",
+      },
+      question: {
+        title: "{title} Tier lista",
+        titleShort: "{title}",
+        description:
+          "{title} Tier lista, liczba kart: {n}. Ułóż je od S do D albo porównaj w pojedynkach. Bez konta.",
+        descriptionWithNames:
+          "{title} Tier lista, liczba kart: {n}. Wśród nich: {names}. Ułóż je od S do D albo porównaj w pojedynkach. Bez konta.",
+      },
+      titleHasColon: {
+        title: "{title} — ułóż tier listę",
+        titleShort: "{title} — tier lista",
+        description:
+          "{title} — tier lista, liczba kart: {n}. Ułóż je od S do D albo porównaj w pojedynkach. Bez konta.",
+        descriptionWithNames:
+          "{title} — tier lista, liczba kart: {n}. Wśród nich: {names}. Ułóż je od S do D albo porównaj w pojedynkach. Bez konta.",
+      },
+      hasTierList: {
+        title: "{title}: ułóż po swojemu",
+        titleShort: "{title}",
+        description:
+          "{title}, liczba kart: {n}. Ułóż je od S do D albo porównaj w pojedynkach. Bez konta.",
+        descriptionWithNames:
+          "{title}, liczba kart: {n}. Wśród nich: {names}. Ułóż je od S do D albo porównaj w pojedynkach. Bez konta.",
+      },
     },
     comma: ", ",
-    space: " ",
+  },
+  "pt-BR": {
+    about: {
+      title: "Sobre o TierYourLife: site e app de tier lists",
+      description:
+        "O que é o TierYourLife, de onde vêm as imagens e as informações e como excluir sua conta.",
+    },
+    section: {
+      title: "{section}: tier lists para fazer",
+      description:
+        "{section}: tier lists prontas, {n} no total. Escolha uma e classifique os cartões de S a D ou decida em duelos. Sem conta.",
+      descriptionOne:
+        "{section}: tier lists prontas. Escolha uma e classifique os cartões de S a D ou decida em duelos. Sem conta.",
+      titleNames: { other: "Bandeiras, países e mais", people: "Pessoas famosas" },
+    },
+    topic: {
+      title: "{topic}: tier lists para fazer",
+      description:
+        "{topic} ({section}): tier lists prontas, {n} no total. Escolha uma e classifique os cartões de S a D ou decida em duelos. Sem conta.",
+      descriptionShort:
+        "{topic}: tier lists prontas, {n} no total. Escolha uma e classifique os cartões de S a D ou decida em duelos. Sem conta.",
+      descriptionOne:
+        "{topic} ({section}): tier lists prontas. Escolha uma e classifique os cartões de S a D ou decida em duelos. Sem conta.",
+    },
+    list: {
+      plain: {
+        title: "{title}: faça sua tier list",
+        titleShort: "{title}: tier list",
+        description:
+          "{title}: tier list com {n} cartões. Classifique de S a D ou decida em duelos. Sem conta.",
+        descriptionWithNames:
+          "{title}: tier list com {n} cartões. Entre eles: {names}. Classifique de S a D ou decida em duelos. Sem conta.",
+      },
+      question: {
+        title: "{title} Tier list",
+        titleShort: "{title}",
+        description:
+          "{title} Tier list com {n} cartões. Classifique de S a D ou decida em duelos. Sem conta.",
+        descriptionWithNames:
+          "{title} Tier list com {n} cartões. Entre eles: {names}. Classifique de S a D ou decida em duelos. Sem conta.",
+      },
+      titleHasColon: {
+        title: "{title} — faça sua tier list",
+        titleShort: "{title} — tier list",
+        description:
+          "{title} — tier list com {n} cartões. Classifique de S a D ou decida em duelos. Sem conta.",
+        descriptionWithNames:
+          "{title} — tier list com {n} cartões. Entre eles: {names}. Classifique de S a D ou decida em duelos. Sem conta.",
+      },
+      hasTierList: {
+        title: "{title}: classifique do seu jeito",
+        titleShort: "{title}",
+        description: "{title}, {n} cartões. Classifique de S a D ou decida em duelos. Sem conta.",
+        descriptionWithNames:
+          "{title}, {n} cartões. Entre eles: {names}. Classifique de S a D ou decida em duelos. Sem conta.",
+      },
+    },
+    comma: ", ",
   },
   tr: {
-    place: {
-      title: "{name}: hazır tier listler",
+    about: {
+      title: "TierYourLife hakkında: tier list sitesi ve uygulaması",
       description:
-        "Hazır tier listler: {lists} ve daha fazlası. Birini seçin ve S’den D’ye kendinize göre sıralayın.",
+        "TierYourLife nedir, görseller ve bilgiler nereden gelir, hesabınızı nasıl silersiniz.",
+    },
+    section: {
+      title: "{section}: hazır tier listeleri",
+      description:
+        "{section}: hazır tier listeleri, toplam {n}. Birini seçin ve kartları S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+      descriptionOne:
+        "{section}: hazır tier listeleri. Birini seçin ve kartları S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+      titleNames: { other: "Bayraklar, ülkeler ve dahası", people: "Ünlü kişiler" },
+    },
+    topic: {
+      title: "{topic}: hazır tier listeleri",
+      description:
+        "{topic} ({section}): hazır tier listeleri, toplam {n}. Birini seçin ve kartları S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+      descriptionShort:
+        "{topic}: hazır tier listeleri, toplam {n}. Birini seçin ve kartları S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+      descriptionOne:
+        "{topic} ({section}): hazır tier listeleri. Birini seçin ve kartları S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
     },
     list: {
-      title: "{title}: tier list oluştur",
-      question: "{title} Tier list",
-      short: "{title}: tier list",
-      start: "{title}: tier list, {cards}.",
-      startQuestion: "{title} Tier list, {cards}.",
-      names: "{names} ve daha fazlası.",
-      end: "S’den D’ye sıralayın ya da düelloda karar verin, sonucu paylaşın.",
-    },
-    about: {
-      title: "TierYourLife hakkında",
-      description:
-        "TierYourLife nedir, verileri ve görselleri nereden gelir, kendi verilerinizi nereden yönetirsiniz.",
+      plain: {
+        title: "{title}: tier list oluştur",
+        titleShort: "{title}: tier list",
+        description:
+          "{title}: {n} kartlık tier list. S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+        descriptionWithNames:
+          "{title}: {n} kartlık tier list. Aralarında {names} var. S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+      },
+      question: {
+        title: "{title} Tier list",
+        titleShort: "{title}",
+        description:
+          "{title} {n} kartlık tier list. S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+        descriptionWithNames:
+          "{title} {n} kartlık tier list. Aralarında {names} var. S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+      },
+      titleHasColon: {
+        title: "{title} — tier list oluştur",
+        titleShort: "{title} — tier list",
+        description:
+          "{title} — {n} kartlık tier list. S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+        descriptionWithNames:
+          "{title} — {n} kartlık tier list. Aralarında {names} var. S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+      },
+      hasTierList: {
+        title: "{title}: kendinize göre sıralayın",
+        titleShort: "{title}",
+        description:
+          "{title}, {n} kart. S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+        descriptionWithNames:
+          "{title}, {n} kart. Aralarında {names} var. S’den D’ye sıralayın ya da düelloda karar verin. Hesap gerekmez.",
+      },
     },
     comma: ", ",
-    space: " ",
   },
   ar: {
-    place: {
-      title: "{name}: تير ليست جاهزة للترتيب",
+    about: {
+      title: "حول TierYourLife: موقع وتطبيق تير ليست",
+      description: "ما هو TierYourLife، ومن أين تأتي الصور والمعلومات، وكيف تحذف حسابك.",
+    },
+    section: {
+      title: "{section}: تير ليست جاهزة",
       description:
-        "قوائم تير ليست جاهزة: {lists} وغيرها. اختر واحدة ورتّبها على طريقتك من S إلى D.",
+        "{section}: قوائم تير ليست جاهزة، العدد: {n}. اختر واحدة ورتّب البطاقات من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+      descriptionOne:
+        "{section}: قوائم تير ليست جاهزة. اختر واحدة ورتّب البطاقات من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+      titleNames: { other: "أعلام ودول وغيرها", people: "مشاهير" },
+    },
+    topic: {
+      title: "{topic}: تير ليست جاهزة",
+      description:
+        "{topic} ({section}): قوائم تير ليست جاهزة، العدد: {n}. اختر واحدة ورتّب البطاقات من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+      descriptionShort:
+        "{topic}: قوائم تير ليست جاهزة، العدد: {n}. اختر واحدة ورتّب البطاقات من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+      descriptionOne:
+        "{topic} ({section}): قوائم تير ليست جاهزة. اختر واحدة ورتّب البطاقات من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
     },
     list: {
-      title: "{title}: اصنع تير ليست",
-      question: "{title} تير ليست",
-      short: "{title}: تير ليست",
-      start: "{title}: تير ليست، {cards}.",
-      startQuestion: "{title} تير ليست، {cards}.",
-      names: "{names} وغيرها.",
-      end: "رتّب من S إلى D أو احسم بالمواجهات، ثم شارك النتيجة.",
-    },
-    about: {
-      title: "عن TierYourLife",
-      description: "ما هو TierYourLife، ومصدر بياناته وصوره، وأين تدير بياناتك الخاصة.",
+      plain: {
+        title: "{title}: اصنع تير ليست",
+        titleShort: "{title}: تير ليست",
+        description:
+          "{title}: تير ليست، عدد البطاقات: {n}. رتّبها من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+        descriptionWithNames:
+          "{title}: تير ليست، عدد البطاقات: {n}. من بينها: {names}. رتّبها من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+      },
+      question: {
+        title: "{title} تير ليست",
+        titleShort: "{title}",
+        description:
+          "{title} تير ليست، عدد البطاقات: {n}. رتّبها من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+        descriptionWithNames:
+          "{title} تير ليست، عدد البطاقات: {n}. من بينها: {names}. رتّبها من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+      },
+      titleHasColon: {
+        title: "{title} — اصنع تير ليست",
+        titleShort: "{title} — تير ليست",
+        description:
+          "{title} — تير ليست، عدد البطاقات: {n}. رتّبها من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+        descriptionWithNames:
+          "{title} — تير ليست، عدد البطاقات: {n}. من بينها: {names}. رتّبها من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+      },
+      hasTierList: {
+        title: "{title}: رتّبها على طريقتك",
+        titleShort: "{title}",
+        description:
+          "{title}، عدد البطاقات: {n}. رتّبها من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+        descriptionWithNames:
+          "{title}، عدد البطاقات: {n}. من بينها: {names}. رتّبها من S إلى D أو احسم الأمر بالمواجهات. دون حساب.",
+      },
     },
     comma: "، ",
-    space: " ",
   },
 };
 
 /** English for a language the site does not speak. */
 export const searchWordsFor = (locale: string): SearchWords => WORDS[locale] ?? WORDS.en!;
 
-type Named = Readonly<Record<string, Readonly<Record<string, string>>>>;
-
-/** A section by the words it is looked for, where its own name says too little. */
-const SECTIONS: Named = {
-  other: {
-    en: "Flags, countries and more",
-    es: "Banderas, países y más",
-    "pt-BR": "Bandeiras, países e mais",
-    ru: "Флаги, страны и другое",
-    uk: "Прапори, країни та інше",
-  },
-  people: {
-    en: "Famous people",
-    es: "Personajes famosos",
-    "pt-BR": "Pessoas famosas",
-    ru: "Известные люди",
-    uk: "Відомі люди",
-  },
-};
-
 /**
  * A house list by the words it is looked for, by its id: in the title and the
  * description only. Its own name stays on the page, in chats and in its data.
  */
-const LISTS: Named = {
-  // Every MCU film
+const LISTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   zFO1HnaOZV6cfbJhpU0A: {
     en: "MCU movies",
     es: "Películas de Marvel (UCM)",
@@ -327,15 +702,13 @@ const LISTS: Named = {
     ru: "Фильмы Марвел (MCU)",
     uk: "Фільми Marvel (MCU)",
   },
-  // Best Anime of All Time
   gHkGIlSU3XEOtuF19pk9: {
-    en: "Best anime",
-    es: "Mejores animes",
-    "pt-BR": "Melhores animes",
-    ru: "Лучшие аниме",
-    uk: "Найкращі аніме",
+    en: "Popular anime",
+    es: "Animes populares",
+    "pt-BR": "Animes populares",
+    ru: "Популярные аниме",
+    uk: "Популярні аніме",
   },
-  // Greatest Video Games of All Time
   dASUJSZvXBH3RnsV3kr1: {
     en: "Video games",
     es: "Videojuegos",
@@ -343,7 +716,6 @@ const LISTS: Named = {
     ru: "Игры",
     uk: "Ігри",
   },
-  // Popular films
   U2agP2mKlTwD2H1srEMI: {
     en: "Movies",
     es: "Películas",
@@ -351,15 +723,13 @@ const LISTS: Named = {
     ru: "Фильмы",
     uk: "Фільми",
   },
-  // World dishes
   "59cnp3rZO9KWsViz4Xpj": {
     en: "World food",
     es: "Comidas del mundo",
     "pt-BR": "Comidas do mundo",
-    ru: "Еда мира",
-    uk: "Їжа світу",
+    ru: "Еда разных стран",
+    uk: "Їжа різних країн",
   },
-  // Best Fruits
   "12m8mYjxl5AWwNpWTu4W": {
     en: "Fruits",
     es: "Frutas",
@@ -367,7 +737,6 @@ const LISTS: Named = {
     ru: "Фрукты",
     uk: "Фрукти",
   },
-  // Best TV Series of All Time
   qDJplEAY98Waa8I5om0S: {
     en: "TV shows",
     es: "Series",
@@ -375,7 +744,6 @@ const LISTS: Named = {
     ru: "Сериалы",
     uk: "Серіали",
   },
-  // Best Horror Movies of All Time
   "6vUIgXWxjkldcBcECPdD": {
     en: "Horror movies",
     es: "Películas de terror",
@@ -383,7 +751,6 @@ const LISTS: Named = {
     ru: "Фильмы ужасов",
     uk: "Фільми жахів",
   },
-  // The Best Pixar Movies
   "6Qp9NikBtk10bBPBGfHF": {
     en: "Pixar movies",
     es: "Películas de Pixar",
@@ -391,7 +758,6 @@ const LISTS: Named = {
     ru: "Мультфильмы Pixar",
     uk: "Мультфільми Pixar",
   },
-  // Greatest footballers
   ByUyTnPrZtAlETF2HRNm: {
     en: "Football players",
     es: "Jugadores de fútbol",
@@ -399,7 +765,6 @@ const LISTS: Named = {
     ru: "Футболисты",
     uk: "Футболісти",
   },
-  // Greatest NBA players
   pIdYmFv6iG7g3sBOtHQw: {
     en: "NBA players",
     es: "Jugadores de la NBA",
@@ -407,7 +772,6 @@ const LISTS: Named = {
     ru: "Игроки НБА",
     uk: "Гравці НБА",
   },
-  // Greatest rappers
   v5Hp6tWl1TY0JLjGAeum: {
     en: "Rappers",
     es: "Raperos",
@@ -415,7 +779,6 @@ const LISTS: Named = {
     ru: "Рэперы",
     uk: "Репери",
   },
-  // Flags of the world
   ucLZS58PckrC8MAtNcEf: {
     en: "Country flags",
     es: "Banderas del mundo",
@@ -423,14 +786,12 @@ const LISTS: Named = {
     ru: "Флаги стран",
     uk: "Прапори країн",
   },
-  // Animals I Could Beat in a Fight
   p1fPGC8cOfrSy9Ds9GF8: {
     es: "Animales a los que les ganaría",
     "pt-BR": "Animais que eu sairia no soco",
     ru: "Животные 1 на 1",
     uk: "Тварини 1 на 1",
   },
-  // Greatest anime openings
   AwSNLDu3wX5xIqPZdKkn: {
     en: "Anime openings",
     es: "Openings de anime",
@@ -438,15 +799,13 @@ const LISTS: Named = {
     ru: "Опенинги аниме",
     uk: "Опенінги аніме",
   },
-  // Which electric car would you drive?
   LJQKKJxk8o8qW5mNBNG8: {
     en: "Electric cars",
-    es: "Autos eléctricos",
+    es: "Coches eléctricos",
     "pt-BR": "Carros elétricos",
     ru: "Электромобили",
     uk: "Електромобілі",
   },
-  // Every US president
   GdkIrqsimJHgTdNWwqwf: {
     en: "US presidents",
     es: "Presidentes de EE. UU.",
@@ -454,21 +813,14 @@ const LISTS: Named = {
     ru: "Президенты США",
     uk: "Президенти США",
   },
-  // Every Super Mario game
   lKnk2iUzQeElpBHMC2vc: {
     en: "Mario games",
     es: "Juegos de Mario",
     "pt-BR": "Jogos do Mario",
-    ru: "Игры Mario",
-    uk: "Ігри Mario",
+    ru: "Игры про Марио",
+    uk: "Ігри про Маріо",
   },
 };
 
-const soughtAs = (named: Named, id: string, locale: string, own: string): string =>
-  (Object.hasOwn(named, id) ? named[id]![locale] : undefined) ?? own;
-
-export const sectionSoughtAs = (id: string, locale: string, own: string): string =>
-  soughtAs(SECTIONS, id, locale, own);
-
 export const listSoughtAs = (id: string, locale: string, own: string): string =>
-  soughtAs(LISTS, id, locale, own);
+  (Object.hasOwn(LISTS, id) ? LISTS[id]![locale] : undefined) ?? own;

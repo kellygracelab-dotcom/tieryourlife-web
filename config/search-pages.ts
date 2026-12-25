@@ -19,8 +19,8 @@ import { SEARCH_OPEN } from "../functions/src/searchOpen.ts";
  * what Hosting gives for every address without a page of its own, and the
  * shell the function draws lists and sections in; it says noindex. index.html
  * itself is only the home page then, and says what the site is before any
- * script: its title and description, its addresses in every language and its
- * first line. Once search is open (functions/src/searchOpen.ts) it no longer
+ * script: its title and description, its addresses in every language, its
+ * first line and a paragraph about the site. Once search is open (functions/src/searchOpen.ts) it no longer
  * says noindex, and robots.txt names the sitemap.
  */
 
@@ -29,11 +29,13 @@ export const HERO = "Rank anything, or take someone else’s list and rank it yo
 
 /** The home page made of the site's [shell]. */
 export function homePage(shell: string, open: boolean = SEARCH_OPEN): string {
-  const { title, description } = HOME_WORDS.en!;
+  const { title, description, intro } = HOME_WORDS.en!;
   const head = [...alternateLinks("/", everyLocale()), webSite()].join("\n    ");
   const paint = pageFirstPaint(
     "home",
-    `<div class="home"><section class="home__intro"><h1 class="home__hero">${escapeHtml(HERO)}</h1></section></div>`,
+    `<div class="home"><section class="home__intro"><h1 class="home__hero">${escapeHtml(HERO)}</h1></section>` +
+      // The app draws it under the lists, for a guest; here only read, not seen.
+      `<p class="visually-hidden">${escapeHtml(intro)}</p></div>`,
   );
   const html = withFirstPaint(shell, paint)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(siteTitle(title))}</title>`)

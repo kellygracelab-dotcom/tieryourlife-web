@@ -74,6 +74,15 @@
   text-align: start;
 }
 
+/* What the site is, under everything there is to open. */
+.home__about {
+  margin: 0 auto;
+  max-width: 640px;
+  text-align: center;
+  font: var(--text-lead);
+  color: var(--ink-dim);
+}
+
 /* Explore and Following, the app's two tabs: a line under the one open. */
 .home-tabs {
   display: flex;

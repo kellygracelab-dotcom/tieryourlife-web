@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HERO, homePage, robotsTxt, searchPages } from "../../config/search-pages";
+import { HOME_WORDS } from "../../functions/src/homeWords";
 import { SEARCH_OPEN } from "../../functions/src/searchOpen";
 import { en } from "../../src/strings/en";
 
@@ -14,6 +15,7 @@ describe("the home page and every other page (audit WB30)", () => {
     expect(page.match(/<title>/g)).toHaveLength(1);
     expect(page.match(/name="description"/g)).toHaveLength(1);
     expect(page).toContain(`<h1 class="home__hero">${HERO}</h1>`);
+    expect(page).toContain(HOME_WORDS.en!.intro);
     expect(page.match(/hreflang="/g)).toHaveLength(12);
     // One file for every ?hl=: the site itself says which address it is (src/lib/pageHead.ts).
     expect(page).not.toContain('rel="canonical"');

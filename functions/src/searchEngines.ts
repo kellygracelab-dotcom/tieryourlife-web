@@ -6,7 +6,7 @@
  */
 
 import { escapeHtml, scriptJson, SITE_NAME } from "./og";
-import { AS_WRITTEN, fill, PREVIEW_LOCALES, say, translatorFor, wordsFor } from "./previewWords";
+import { AS_WRITTEN, fill, PREVIEW_LOCALES, translatorFor } from "./previewWords";
 import { SEARCH_OPEN } from "./searchOpen";
 import { listSoughtAs, searchWordsFor, type TitleAndDescription } from "./searchWords";
 
@@ -123,8 +123,7 @@ export function siteTitle(title: string): string {
 }
 
 /** A title that already says it is a tier list, in one of the site's languages. */
-const SAYS_TIER_LIST =
-  /tier[\s-]*list|tierlist|tier[\s-]*lista|(?:тир|тір|тиер)[\s-]*л[иі]ст|ティア|تير\s*ليست/i;
+const SAYS_TIER_LIST = /tier[\s-]*list|tier表|(?:тир|тір|тиер)[\s-]*л[иі]ст|ティア|تير\s*ليست/i;
 
 /** Past this a description is cut off too. */
 export const DESCRIPTION_LENGTH = 155;
@@ -132,20 +131,6 @@ export const DESCRIPTION_LENGTH = 155;
 /** The first of [lines] that is no longer than [length], else the last. */
 const fitting = (lines: readonly string[], length: number): string =>
   lines.find((line) => [...line].length <= length) ?? lines.at(-1) ?? "";
-
-/** [write] with as many of the first three [names] as leave the description its length. */
-const naming = (
-  locale: string,
-  names: readonly string[],
-  atLeast: number,
-  write: (names: string) => string,
-): string =>
-  fitting(
-    [3, 2, 1, 0]
-      .filter((count) => count >= atLeast)
-      .map((count) => write(names.slice(0, count).join(searchWordsFor(locale).comma))),
-    DESCRIPTION_LENGTH,
-  );
 
 /** What a house list's page says of it: its title as the page shows it, and its cards there. */
 export interface ListToShow {
@@ -156,42 +141,58 @@ export interface ListToShow {
   cards: readonly string[];
 }
 
-/** A house list's: its own title as it is when it says "tier list" already. */
+/** A house list's, naming as many of its first cards, three or two, as leave the description its length. */
 export function listWords(locale: string, list: ListToShow): TitleAndDescription {
-  const { list: words, space } = searchWordsFor(locale);
+  const { list: kinds, comma } = searchWordsFor(locale);
   const title = listSoughtAs(list.id, locale, list.title);
-  const asks = /[?？؟]\s*$/.test(title);
-  const values = { title, cards: say(locale, wordsFor(locale).cards, list.count) };
+  const colon = /[:：]/.test(title);
+  const says = SAYS_TIER_LIST.test(title);
+  const words = says
+    ? kinds.hasTierList
+    : /[?？؟]\s*$/.test(title)
+      ? kinds.question
+      : colon
+        ? kinds.titleHasColon
+        : kinds.plain;
+  const write = (line: string, names = "") => fill(locale, line, { title, n: list.count, names });
+  const named = [3, 2]
+    .filter((count) => list.cards.length >= count)
+    .map((count) => write(words.descriptionWithNames, list.cards.slice(0, count).join(comma)));
   return {
-    title: SAYS_TIER_LIST.test(title)
-      ? title
-      : fitting(
-          [asks ? words.question : words.title, ...(asks ? [] : [words.short]), "{title}"].map(
-            (line) => fill(locale, line, values),
-          ),
-          TITLE_LENGTH,
-        ),
-    description: naming(locale, list.cards, 0, (names) =>
-      [
-        fill(locale, asks ? words.startQuestion : words.start, values),
-        ...(names === "" ? [] : [fill(locale, words.names, { names })]),
-        words.end,
-      ].join(space),
-    ),
+    title:
+      says && colon
+        ? title
+        : fitting([write(words.title), write(words.titleShort), title], TITLE_LENGTH),
+    description: fitting([...named, write(words.description)], DESCRIPTION_LENGTH),
   };
 }
 
-/** A section's or a topic's, with the first of its house [lists] by name. */
-export function placeWords(
-  locale: string,
-  name: string,
-  lists: readonly string[],
-): TitleAndDescription {
-  const { place } = searchWordsFor(locale);
+/** A section's; its lists are counted by the live answer alone, so no number is said. */
+export function sectionWords(locale: string, id: string, name: string): TitleAndDescription {
+  const words = searchWordsFor(locale).section;
+  const section = Object.hasOwn(words.titleNames, id) ? words.titleNames[id]! : name;
   return {
-    title: fitting([fill(locale, place.title, { name }), name], TITLE_LENGTH),
-    description: naming(locale, lists, 1, (names) =>
-      fill(locale, place.description, { lists: names }),
+    title: fitting([fill(locale, words.title, { section }), section], TITLE_LENGTH),
+    description: fill(locale, words.descriptionOne, { section }),
+  };
+}
+
+/** A topic's, with how many lists it holds [n]. */
+export function topicWords(
+  locale: string,
+  topic: string,
+  section: string,
+  n: number,
+): TitleAndDescription {
+  const words = searchWordsFor(locale).topic;
+  const write = (line: string) => fill(locale, line, { topic, section, n });
+  return {
+    title: fitting([write(words.title), topic], TITLE_LENGTH),
+    description: fitting(
+      n > 1
+        ? [write(words.description), write(words.descriptionShort)]
+        : [write(words.descriptionOne)],
+      DESCRIPTION_LENGTH,
     ),
   };
 }

@@ -20,13 +20,14 @@ import {
   everyLocale,
   forSearchEngines,
   localesOfList,
-  placeWords,
+  sectionWords,
   sitemapXml,
+  topicWords,
   type Crumb,
   type SitemapEntry,
 } from "./searchEngines";
 import { SEARCH_OPEN } from "./searchOpen";
-import { searchWordsFor, sectionSoughtAs } from "./searchWords";
+import { searchWordsFor } from "./searchWords";
 import { headPaint, withPreload } from "./sectionPaint";
 
 /*
@@ -144,10 +145,10 @@ export async function readShown(db: Firestore): Promise<Shown> {
   };
 }
 
-/** What was read answers for this long; */
-const FRESH_MS = 10 * 60 * 1000;
+/** What was read answers for this long: some four hundred documents, which change seldom; */
+const FRESH_MS = 30 * 60 * 1000;
 /** and this long more while it is read again beside the answer, for nobody to wait. */
-const STALE_MS = 60 * 60 * 1000;
+const STALE_MS = 2 * 60 * 60 * 1000;
 /** A read asked for longer ago than this is not coming. */
 const READ_LOST_MS = 30_000;
 
@@ -340,11 +341,10 @@ export async function sectionPage(
       withPreload(withFirstPaint(html, paint), preload),
       {
         path,
-        words: placeWords(
-          locale,
-          topicName ?? sectionSoughtAs(section.id, locale, sectionName),
-          listLinks.map((one) => one.name),
-        ),
+        words:
+          topic === null || topicName === null
+            ? sectionWords(locale, section.id, sectionName)
+            : topicWords(locale, topicName, sectionName, topic.data.listCount ?? 0),
         language,
         locales: everyLocale(),
         data: [breadcrumbs(crumbs, locale)],

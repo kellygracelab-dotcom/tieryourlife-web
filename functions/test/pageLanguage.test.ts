@@ -118,7 +118,7 @@ describe("a list's page in one language", () => {
     assert.equal(metaOf(uk, "property", "og:title"), "Переможці Євробачення з 2000 року");
     assert.match(
       metaOf(uk, "name", "description") ?? "",
-      /: тірліст, 3 картки\. .* та інші\. Розкладіть від S до D/,
+      /: тір-лист, карток: 3\. Серед них: .*Розкладіть їх від S до D/,
     );
     assert.equal(metaOf(uk, "property", "og:description"), "3 картки, щоб розкласти · Anime");
     assert.ok(uk.includes(">Ферн<") && uk.includes(">Шедевр<"));
