@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { siteOrigin } from "../../lib/links";
 import { shared } from "../../lib/usageEvents";
 import { fill, strings } from "../../strings";
+import { useBackLayer } from "../../ui/backLayers";
 import { Icon } from "../../ui/Icon";
 import { liveItems, rankedTiers, type Board } from "./model";
 import { AS_COMMUNITY } from "./ownList";
@@ -67,6 +68,7 @@ export function ShareButton({
   const [open, setOpen] = useState<"copied" | "refused" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const address = listAddressOf(listId);
+  useBackLayer(open !== null, () => setOpen(null));
 
   useEffect(() => {
     if (open === null) return;
