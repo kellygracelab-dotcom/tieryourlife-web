@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router";
 import { withPageTransitions } from "./app/pageTransitions";
+import { installBackSteps } from "./lib/backSteps";
 import { routes } from "./app/routes";
 import { SiteRouter } from "./app/SiteRouter";
 import { SessionProvider } from "./app/SessionProvider";
@@ -13,6 +14,7 @@ import { NameTip } from "./ui/NameTip";
 import { Tips } from "./ui/Tips";
 import { sayOnTheSite } from "./ui/siteNotice";
 
+installBackSteps();
 const router = withPageTransitions(createBrowserRouter(routes));
 
 // A page's chunk a deploy took away reloads the tab into that page, the one
