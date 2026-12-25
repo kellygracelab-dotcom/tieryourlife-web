@@ -26,7 +26,8 @@ import { SectionGrid } from "../features/sections/SectionGrid";
 import { useSections, type SectionsStore } from "../features/sections/useSections";
 import { loadFresh as siteFresh } from "../lib/api";
 import { wasSignedIn } from "../lib/signedInHint";
-import { strings } from "../strings";
+import { homeWords } from "../lib/pageHead";
+import { currentLocale, strings } from "../strings";
 import { Spinner } from "../ui/Spinner";
 import "./HomePage.css";
 
@@ -194,6 +195,8 @@ export function HomePage({
       ) : (
         <Explore load={load} loadFresh={loadFresh} store={store} signedIn={tabs} />
       )}
+      {/* What the site is, for who meets it the first time, and for a search engine (audit WB30). */}
+      {!tabs && <p className="home__about">{homeWords(currentLocale()).intro}</p>}
     </div>
   );
 }

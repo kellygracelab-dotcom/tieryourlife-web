@@ -15,3 +15,19 @@ export const isEditorialList = (
   list != null &&
   (list.anonymous === true ||
     (typeof list.authorUid === "string" && EDITORIAL_UIDS.includes(list.authorUid)));
+
+/**
+ * A list of the house's own that anybody may be shown, and nobody else's: an
+ * unnamed person's stands without an author as well ([isEditorialList]), but
+ * it is theirs, and search engines are not shown it (audit WB30). One hidden
+ * after reports, or not approved yet, is nobody's to show either.
+ */
+export const isHouseList = (list: {
+  authorUid?: unknown;
+  underReview?: unknown;
+  awaitingApproval?: unknown;
+}): boolean =>
+  typeof list.authorUid === "string" &&
+  EDITORIAL_UIDS.includes(list.authorUid) &&
+  list.underReview !== true &&
+  list.awaitingApproval !== true;

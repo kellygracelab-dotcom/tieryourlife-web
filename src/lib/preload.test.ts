@@ -4,6 +4,7 @@ import {
   PRELOAD_ID,
   preloadedList,
   preloadedRanking,
+  preloadedSection,
   readPreload,
   resetPreloadForTests,
   spendPreload,
@@ -33,6 +34,26 @@ describe("preload", () => {
     expect(preloadedList("abc")).toMatchObject({ title: "Films" });
     expect(preloadedList("def")).toBeNull();
     expect(preloadedRanking("abcdefgh")).toBeNull();
+  });
+
+  it("hands a section to its page and its topics', its counts only filled in", () => {
+    plant(
+      JSON.stringify({
+        kind: "section",
+        section: { id: "games", name: "Games", following: true },
+        topics: [{ id: "t1", name: "Indies" }, null, { name: "no id" }],
+        topic: "t1",
+        lists: [],
+        nextCursor: null,
+      }),
+    );
+    expect(preloadedSection("games")).toMatchObject({
+      section: { id: "games", listCount: 0, collage: [], following: false },
+      topics: [{ id: "t1" }],
+      topic: "t1",
+    });
+    expect(preloadedSection("anime")).toBeNull();
+    expect(preloadedList("games")).toBeNull();
   });
 
   it("hands a ranking to its page", () => {

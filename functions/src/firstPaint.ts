@@ -204,8 +204,26 @@ function tile(card: ShownCard, eager: boolean, origin: string): string {
 }
 
 /** An unseen line of a class the app fills, holding its room until the app's words come. */
-const held = (tag: string, className: string, inner = "&nbsp;"): string =>
+export const held = (tag: string, className: string, inner = "&nbsp;"): string =>
   `<${tag} class="${className}" aria-hidden="true" style="visibility: hidden">${inner}</${tag}>`;
+
+/** The site's bar as a guest's page has it: the name, and the room of what the app draws in it. */
+const topBar = (): string =>
+  `<header class="top top--guest"><a class="brand" href="/">` +
+  `<img class="brand__mark" alt="" width="26" height="26" src="/mark.png" />` +
+  `<span class="brand__name">TierYourLife</span></a>` +
+  held("div", "top__search", "&nbsp;") +
+  held(
+    "div",
+    "top__actions",
+    `<span class="btn btn--tonal top__make"><span class="top__make-text">New list</span></span>` +
+      `<span class="btn btn--text top__sign-in"><span>Sign in</span></span>`,
+  ) +
+  `</header>`;
+
+/** Any other page's first paint for inside #root: the bar, and [main] as the app's page has it. */
+export const pageFirstPaint = (kind: string, main: string): string =>
+  `<div class="shell" ${FIRST_PAINT_MARK}="${kind}">${topBar()}<main id="main" class="shell__main">${main}</main></div>`;
 
 /**
  * The page's first screen, for inside #root: the site's bar, the list's head
@@ -310,17 +328,7 @@ export function listFirstPaint(
 
   return (
     `<div class="shell" ${FIRST_PAINT_MARK}="list">` +
-    `<header class="top top--guest"><a class="brand" href="/">` +
-    `<img class="brand__mark" alt="" width="26" height="26" src="/mark.png" />` +
-    `<span class="brand__name">TierYourLife</span></a>` +
-    held("div", "top__search", "&nbsp;") +
-    held(
-      "div",
-      "top__actions",
-      `<span class="btn btn--tonal top__make"><span class="top__make-text">New list</span></span>` +
-        `<span class="btn btn--text top__sign-in"><span>Sign in</span></span>`,
-    ) +
-    `</header>` +
+    topBar() +
     // The dock under the board, as a laptop's window has it unless chosen otherwise (dock.ts).
     `<main id="main" class="shell__main"><article class="list-page board-frame list-page--under">${head}` +
     `<section class="ranking ranking--under"><div class="ranking__main"><div class="board">${bands.join("")}</div></div>${side}</section>` +

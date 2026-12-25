@@ -57,6 +57,9 @@ describe("firebase.json", () => {
       "/api/**",
       "/l/**",
       "/r/**",
+      "/s/**",
+      "/about",
+      "/sitemap.xml",
       "/og/**",
       "/img/**",
     ]);
@@ -64,7 +67,7 @@ describe("firebase.json", () => {
       expect(rewrites[byFunction(id)]?.function?.region).toBe("europe-west1");
       expect(byFunction(id)).toBeLessThan(catchAll);
     }
-    expect(rewrites[catchAll]?.destination).toBe("/index.html");
+    expect(rewrites[catchAll]?.destination).toBe("/app.html");
   });
 
   // Play's full description says "Photo credits: tieryourlife.com/store-credits"
@@ -83,7 +86,7 @@ describe("firebase.json", () => {
     expect(scripts(page)).toHaveLength(1);
   });
 
-  // The pages the catch-all serves are index.html under another name; without
+  // The pages the catch-all serves are app.html under another name; without
   // a rule of their own they get the default hour of caching, and a deploy
   // reaches people an hour late.
   it("keeps the app pages fresh and the hashed assets forever", () => {
@@ -93,9 +96,10 @@ describe("firebase.json", () => {
         ?.headers.find((h) => h.key === "Cache-Control")?.value;
     expect(cacheOf("/assets/**")).toBe("public, max-age=31536000, immutable");
     for (const source of [
-      "/index.html",
+      "/@(index|app).html",
       "/",
-      "/@(new|search|me|c|settings|mod|u|about|b|boards|s|trash|following|admin|signin){,/**}",
+      "/s",
+      "/@(new|search|me|c|settings|mod|u|b|boards|trash|following|admin|signin){,/**}",
     ]) {
       expect(cacheOf(source)).toBe("no-cache");
     }
@@ -239,7 +243,7 @@ describe("where a deploy goes", () => {
   });
 });
 
-describe("until the launch", () => {
+describe("what search engines may not show", () => {
   // A blocked crawler never sees the noindex, and Discord, X and WhatsApp skip
   // the preview of a link their bots may not fetch.
   it("keeps the pages out of search without closing them to link previews", () => {

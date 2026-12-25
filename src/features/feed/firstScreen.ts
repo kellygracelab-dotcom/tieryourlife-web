@@ -69,7 +69,7 @@ export function keepPlaces(placed: readonly string[], live: readonly ListSummary
  * the same pictures kept, the collage at the same address, so the live card
  * that takes its place draws the very same pictures.
  */
-function pageOf(lists: unknown, next: unknown): RememberedPage | null {
+export function pageOf(lists: unknown, next: unknown): RememberedPage | null {
   const page = readRememberedPage({ lists, next });
   return page === null ? null : { ...page, lists: page.lists.map(summaryOf) };
 }

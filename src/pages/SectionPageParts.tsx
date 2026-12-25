@@ -1,7 +1,7 @@
 import { FocusedPicture } from "../ui/FocusedPicture";
 import { MediaImage } from "../ui/MediaImage";
 import { SectionBackdrop } from "../features/sections/SectionBackdrop";
-import { Fragment, useCallback, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, type ReactNode } from "react";
 import { Navigate } from "react-router";
 import type { ApiError } from "../api/errors";
 import type { SectionStats } from "../api/sections";
@@ -16,12 +16,14 @@ import {
   sectionPath,
   sectionStyle,
   topicPath,
+  sectionOf,
   servedPicture,
   topicPicture,
   type Section,
 } from "../features/sections/model";
 import { heldSection, useSections, type SectionsStore } from "../features/sections/useSections";
 import { sizedFor } from "../lib/pictureSize";
+import { preloadedSection } from "../lib/preload";
 import { useResource } from "../lib/useResource";
 import { formatCount, strings } from "../strings";
 import { Button } from "../ui/Button";
@@ -204,7 +206,16 @@ interface SectionRouteProps {
  */
 export function SectionRoute({ id, store, loadOne, children }: SectionRouteProps) {
   const snapshot = useSections(store);
-  const known = heldSection(snapshot, id);
+  // The page came with its section (functions/src/searchPages.ts): drawn until
+  // the sections have answered, and kept when they do not, over the nine
+  // standing in. No count of it is known.
+  const came = useMemo(() => {
+    const preload = preloadedSection(id);
+    return preload === null ? null : { ...sectionOf(preload.section), counted: false };
+  }, [id]);
+  const held = heldSection(snapshot, id);
+  const answered = held?.counted === true || (snapshot.loaded && !snapshot.failed);
+  const known = answered ? held : (came ?? held);
   const section = known ?? (isCategory(id) ? builtInSection(id) : null);
   // Held once the answer is in, before the page is drawn from it.
   const lookUp = useCallback(

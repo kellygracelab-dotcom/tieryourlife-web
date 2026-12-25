@@ -1,3 +1,4 @@
+import { HOME_WORDS } from "../functions/src/homeWords";
 import { expect, test, type Page } from "@playwright/test";
 import { list, LIST_ID, mockBackend } from "./fixtures";
 
@@ -121,10 +122,9 @@ test("leaves no tag of the list behind on the home page, and gives them back on 
   await page.locator(".top .brand").click();
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(() => pageTags(page)).toEqual([]);
-  expect(await description(page)).toBe(
-    "Rank anything, or take someone else's list and rank it your way.",
-  );
-  await expect(page).toHaveTitle("TierYourLife");
+  // The front page's own words (audit WB30), as the address has it: in English.
+  expect(await description(page)).toBe(HOME_WORDS.en!.description);
+  await expect(page).toHaveTitle(`${HOME_WORDS.en!.title} · TierYourLife`);
 
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Eurovision winners since 2000");
