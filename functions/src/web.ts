@@ -27,7 +27,7 @@ import { sendPicture, storagePictures, storedCopies, type PictureDeps } from "./
 import { collageScaleOf, collageSizeOf, sendCollage, type CollageDeps } from "./collage";
 import { sendHomeFirst, type HomeFirst } from "./homeFirst";
 import { noteMemory } from "./memory";
-import { aboutPage, sectionPage, sendSitemap } from "./searchPages";
+import { aboutPage, sectionPage, sendSitemap, startShown } from "./searchPages";
 import { discardOlderCopies, fetchPictureBytes } from "./shareImage";
 import {
   APP_CHECK_TOKEN_KEPT_MS,
@@ -214,7 +214,10 @@ export const web = onRequest(
   },
   (request, response) => {
     noteMemory(Date.now());
-    return route(request, response);
+    const answer = route(request, response);
+    // After the request's own reads have been asked for.
+    startShown(production.db, Date.now());
+    return answer;
   },
 );
 
