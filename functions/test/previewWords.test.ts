@@ -140,6 +140,8 @@ describe("say", () => {
         assert.ok(!line.replace("{name}", "").includes("{"), `${locale}: ${line}`);
       }
       assert.equal(words.myTier.split("{tier}").length, 2, locale);
+      assert.equal(words.yourTier.split("{tier}").length, 2, locale);
+      assert.ok(words.rankIt.trim() !== "" && !words.rankIt.includes("{"), locale);
       for (const text of Object.values(words.unavailable)) {
         assert.ok(text.trim() !== "" && !text.includes("{"), locale);
       }
@@ -148,6 +150,8 @@ describe("say", () => {
         assert.notEqual(words.unavailable.heading, wordsFor("en").unavailable.heading, locale);
         assert.notEqual(words.seeAll.other, wordsFor("en").seeAll.other, locale);
         assert.notEqual(words.myTier, wordsFor("en").myTier, locale);
+        assert.notEqual(words.yourTier, wordsFor("en").yourTier, locale);
+        assert.notEqual(words.rankIt, wordsFor("en").rankIt, locale);
       }
     }
     assert.equal(directionOf("ar"), "rtl");
