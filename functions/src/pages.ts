@@ -50,6 +50,7 @@ import {
   type ShareItem,
   type ShareTier,
 } from "./share";
+import { focusOf } from "./collage";
 import { sendShareImage, shareImageFor } from "./shareImage";
 import {
   boardOrder,
@@ -627,7 +628,12 @@ function shareTiersOf(raw: unknown[] | undefined, word: (text: string) => string
 
 function shareItemsOf(raw: unknown[] | undefined, word: (text: string) => string): ShareItem[] {
   return (raw ?? []).map((item) => {
-    const i = (item ?? {}) as { title?: unknown; imageUrl?: unknown; tierIndex?: unknown };
+    const i = (item ?? {}) as {
+      title?: unknown;
+      imageUrl?: unknown;
+      tierIndex?: unknown;
+      pictureFocus?: unknown;
+    };
     return {
       title: typeof i.title === "string" ? word(i.title) : "",
       imageUrl:
@@ -637,6 +643,7 @@ function shareItemsOf(raw: unknown[] | undefined, word: (text: string) => string
         Number.isInteger(i.tierIndex) && (i.tierIndex as number) >= 0
           ? (i.tierIndex as number)
           : null,
+      focus: focusOf(i.pictureFocus),
     };
   });
 }

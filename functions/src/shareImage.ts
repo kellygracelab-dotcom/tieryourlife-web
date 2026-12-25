@@ -17,6 +17,8 @@ import { Readable } from "node:stream";
 import { getStorage } from "firebase-admin/storage";
 import type { Response } from "express";
 import {
+  isLinkCard,
+  linkPlan,
   picturesWanted,
   shareCardOf,
   shareImageFolder,
@@ -28,8 +30,11 @@ import {
   largestTile,
   tileSizeOf,
   type Pictures,
+  type ShapedPicture,
   type ShareCard,
+  type ShareList,
 } from "./share";
+import { cutFor, lookAt, PICTURE_PIXEL_LIMIT, type Looked, type Tile } from "./linkPicture";
 import { readCapped } from "./capped";
 import { turnMarkHeights } from "./fontMarks";
 import { BUNDLED_FONTS, missingAssets } from "./shareFonts";
@@ -43,7 +48,13 @@ type Satori = (element: unknown, options: unknown) => Promise<string>;
 
 /** What resvg makes in its own memory, which only `free` gives back at once. */
 interface Drawing {
-  render(): { asPng(): Uint8Array; free(): void };
+  render(): {
+    asPng(): Uint8Array;
+    readonly pixels: Uint8Array;
+    readonly width: number;
+    readonly height: number;
+    free(): void;
+  };
   free(): void;
 }
 
@@ -380,15 +391,6 @@ export async function fetchPictureBytes(
   }
 }
 
-/** The box a picture is drawn in. */
-export interface Tile {
-  width: number;
-  height: number;
-}
-
-/** A picture of more pixels than this is not decoded; its card has a tile with the name. */
-const PICTURE_PIXEL_LIMIT = 50_000_000;
-
 const shrinking = limiter(2);
 
 /**
@@ -440,8 +442,11 @@ export async function fetchPicture(
 ): Promise<string | null> {
   const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic);
   const drawn = found === null || tile === undefined ? found : await pictureForTile(found, tile);
-  return drawn === null ? null : `data:${drawn.type};base64,${drawn.bytes.toString("base64")}`;
+  return drawn === null ? null : dataUri(drawn);
 }
+
+const dataUri = ({ type, bytes }: FetchedPicture): string =>
+  `data:${type};base64,${bytes.toString("base64")}`;
 
 /**
  * Pictures on their way at once in this instance, each up to PICTURE_MAX_BYTES
@@ -450,12 +455,71 @@ export async function fetchPicture(
  */
 const fetching = limiter(SHARE_PICTURES);
 
+/**
+ * A link's card's pictures: the grid goes by the shapes of those that came,
+ * and each is then cut for its own place in it. The pictures as they came are
+ * let go one by one as they are cut.
+ */
+async function fetchLinkPictures(
+  card: ShareList,
+  fetchImpl: Fetcher,
+  resolve: Resolver,
+  readPublic?: PictureDeps["read"],
+): Promise<Pictures> {
+  const asIs = (url: string) => url;
+  const wanted = picturesWanted(card);
+  const came = await Promise.all(
+    wanted.map((url) =>
+      fetching(async () => {
+        const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, asIs);
+        if (found === null) return null;
+        // An SVG goes as it is: satori draws it, and says nothing of its shape.
+        if (rasterType(found.bytes) === null) return { found, looked: null };
+        const looked = await shrinking(() => lookAt(found.bytes)).catch(() => null);
+        return looked === null ? null : { found, looked };
+      }),
+    ),
+  );
+  const pictures = new Map<string, string | ShapedPicture>();
+  const uncut = new Map<string, { bytes: Buffer; looked: Looked }>();
+  wanted.forEach((url, index) => {
+    const one = came[index];
+    if (one === null || one === undefined) return;
+    if (one.looked === null) return void pictures.set(url, dataUri(one.found));
+    pictures.set(url, { src: "", shape: one.looked.width / one.looked.height });
+    uncut.set(url, { bytes: one.found.bytes, looked: one.looked });
+  });
+  came.length = 0;
+  const { shown, tile } = linkPlan(card, pictures);
+  const drawn = new Set(shown.map((item) => item.imageUrl));
+  for (const url of uncut.keys()) if (!drawn.has(url)) uncut.delete(url);
+  await Promise.all(
+    shown.map((item) =>
+      shrinking(async () => {
+        const url = item.imageUrl ?? "";
+        const one = uncut.get(url);
+        if (one === undefined) return;
+        uncut.delete(url);
+        const shape = one.looked.width / one.looked.height;
+        try {
+          const bytes = await cutFor(one.bytes, one.looked, tile, item.focus ?? null);
+          pictures.set(url, { src: dataUri({ type: "image/jpeg", bytes }), shape });
+        } catch {
+          // Its place keeps the card's name; the grid stays as it was measured.
+        }
+      }),
+    ),
+  );
+  return pictures;
+}
+
 export async function fetchPictures(
   card: ShareCard,
   fetchImpl: Fetcher = pictureFetch,
   resolve: Resolver = resolveHost,
   readPublic?: PictureDeps["read"],
 ): Promise<Pictures> {
+  if (isLinkCard(card)) return fetchLinkPictures(card, fetchImpl, resolve, readPublic);
   const wanted = picturesWanted(card);
   const tile = largestTile(card);
   const found = await Promise.all(
@@ -491,7 +555,11 @@ export async function renderShareSvg(
   });
 }
 
-/** The card as a PNG. */
+/**
+ * The card's file: a PNG, or a JPEG for a link's card. Its large photographs
+ * weighed 870 KB as a PNG, and WhatsApp shows no picture over 600 KB by its
+ * own word, over 300 KB by many reports; as a JPEG it is some 210.
+ */
 export async function renderShareImage(
   card: ShareCard,
   pictures: Pictures,
@@ -505,7 +573,13 @@ export async function renderShareImage(
   try {
     const image = drawing.render();
     try {
-      return Buffer.from(image.asPng());
+      if (!isLinkCard(card)) return Buffer.from(image.asPng());
+      const { default: sharp } = await import("sharp");
+      const { width, height } = image;
+      return await sharp(image.pixels, { raw: { width, height, channels: 4 } })
+        .flatten({ background: "#000000" })
+        .jpeg({ quality: 90, chromaSubsampling: "4:4:4" })
+        .toBuffer();
     } finally {
       image.free();
     }
@@ -586,7 +660,7 @@ export async function shareImageFor(
   const png = await sharing(() => renderShareImage(data, pictures, fetchImpl));
   await file
     .save(png, {
-      contentType: "image/png",
+      contentType: rasterType(png) ?? "image/png",
       resumable: false,
       metadata: { cacheControl: "public, max-age=31536000, immutable" },
     })
@@ -603,7 +677,8 @@ export function sendShareImage(response: Response, png: Buffer | null): void {
     response.status(404).json({ error: "No such picture", code: "NOT_FOUND" });
     return;
   }
-  response.setHeader("Content-Type", "image/png");
+  // Its address ends in .png either way; what it is, is said here.
+  response.setHeader("Content-Type", rasterType(png) ?? "image/png");
   // The address carries the version, but a list taken down or erased keeps
   // its old address: the edge may hold a card for a day, not for a month.
   response.setHeader("Cache-Control", SHARE_IMAGE_CACHE);
