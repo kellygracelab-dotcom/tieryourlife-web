@@ -1,12 +1,15 @@
 import { SITE_LOGO_SRC } from "../src/siteLogo";
+import { PREVIEW_LOCALES } from "../src/previewWords";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderShareSvg } from "../src/shareImage";
+import { LINK_TILES, textWidth } from "../src/linkGrid";
 import {
+  askText,
   authorTop,
   BAND_FLOOR,
   bandLabel,
-  LIST_TILES,
+  LINK_LOOK,
   picturesWanted,
   rankedCount,
   ROW_TILES,
@@ -16,6 +19,7 @@ import {
   shareImageFolder,
   shareImagePath,
   shareImageUrl,
+  shareLookOf,
   tileSizeOf,
   TOP_TILES,
   type Node,
@@ -77,7 +81,7 @@ function count(node: Node | string, type: string): number {
 describe("picturesWanted", () => {
   it("asks for the list's first pictures, and for a ranking the pictures of the drawn rows", () => {
     const forList = picturesWanted(list);
-    assert.equal(forList.length, LIST_TILES);
+    assert.equal(forList.length, LINK_TILES);
     assert.ok(forList.every((url) => url.startsWith("https://")));
 
     const forRanking = picturesWanted(ranking);
@@ -108,11 +112,17 @@ describe("picturesWanted", () => {
 });
 
 describe("shareCardOf", () => {
-  it("draws a list with its title, its line, its tiers and its pictures", () => {
-    const pictures = new Map(
-      picturesWanted(list).map((url) => [url, "data:image/jpeg;base64,AA=="]),
+  /** The list with its pictures, each of [shape]. */
+  const drawn = (card: ShareList, shape = 2 / 3) =>
+    shareCardOf(
+      card,
+      new Map(
+        picturesWanted(card).map((url) => [url, { src: "data:image/jpeg;base64,AA==", shape }]),
+      ),
     );
-    const tree = shareCardOf(list, pictures);
+
+  it("draws a list to rank: its line, its pictures large, the question and the address", () => {
+    const tree = drawn(list);
     const text = textOf(tree).join(" | ");
     assert.match(text, /Every A24 film, ranked/);
     assert.match(textOf(tree).join(""), /by Danylo · 30 cards · Film & TV/);
@@ -120,14 +130,50 @@ describe("shareCardOf", () => {
     assert.ok(!text.includes("ranking"));
     // The name is laid out on its own, so a right-to-left one keeps its place.
     assert.match(text, /by  \| Danylo \|  · 30 cards/);
-    assert.match(text, /Masterpiece/);
-    assert.equal(count(tree, "img"), LIST_TILES);
-    assert.ok(text.includes("TierYourLife"));
-    // At the bottom right, as on a ranking's card.
-    assert.ok(JSON.stringify(tree).includes('"justifyContent":"flex-end"'));
-    // The name stands beside the site's own icon, public/favicon.svg.
-    assert.match(text, /TierYourLife$/);
+    // Six posters in a row, the last under the count of all not clearly seen.
+    assert.equal(count(tree, "img"), 6);
+    assert.match(text, /\+25 \| What’s your S tier\?/);
+    // The tiers stand after the question, seven at most, and a caption is not for here.
+    assert.match(text, /tier\? \| S \| A \| B \| C \| D \| E \| F \| tieryourlife\.com$/);
+    assert.ok(!text.includes("Masterpiece"));
     assert.ok(JSON.stringify(tree).includes(SITE_LOGO_SRC));
+  });
+
+  it("puts the cards with a picture first and names the others", () => {
+    const five = { ...list, items: items.slice(0, 5), itemCount: 5 };
+    const text = textOf(drawn(five));
+    assert.equal(count(drawn(five), "img"), 4);
+    assert.ok(text.includes("Film 2"));
+    assert.ok(!text.some((part) => part.startsWith("+")));
+  });
+
+  it("asks 'Rank it yourself' where the first tier has a long name, and writes no letters then", () => {
+    const named = (label: string) => [{ ...tiers[0]!, label }, ...tiers.slice(1)];
+    assert.equal(askText(named("Must play")), "What’s your Must play tier?");
+    assert.equal(askText(named("Absolutely divine")), "Rank it yourself");
+    assert.equal(askText([]), "Rank it yourself");
+    const text = textOf(drawn({ ...list, tiers: named("Must play") }));
+    assert.ok(!text.includes("A") && !text.includes("B"));
+  });
+
+  it("keeps the question, seven tiers and the address in one line in every language", () => {
+    for (const locale of PREVIEW_LOCALES) {
+      for (const label of ["S", "Обязательно", "WWWWWWWWWWWW"]) {
+        const seven = tiers.map((tier, at) => (at === 0 ? { ...tier, label } : tier));
+        const chips = label === "S" ? 7 * 42 + 6 * 5 : 7 * 30 + 6 * 5;
+        const taken = textWidth(askText(seven, locale), 23) + 44 + 20 + chips + 50 + 200;
+        assert.ok(taken <= 1096, `${locale} ${label}: ${taken}`);
+      }
+    }
+  });
+
+  it("is kept under a look of its own, a ranked card under the one it had", () => {
+    assert.equal(shareLookOf(list), LINK_LOOK);
+    assert.equal(shareLookOf({ ...list, locale: "ar" }), LINK_LOOK);
+    const ranked = { ...list, items: items.map((item) => ({ ...item, tierIndex: 0 })) };
+    assert.equal(shareLookOf(ranked), 7);
+    assert.equal(shareLookOf({ ...ranked, editorial: true }), LINK_LOOK);
+    assert.equal(shareLookOf(ranking), 7);
   });
 
   it("draws a ranking row by row, with a +N tile and the tiers it left out", () => {
@@ -346,13 +392,35 @@ describe("a person's list card", () => {
     const house = drawn(ranked([0, 0, 1], { editorial: true }));
     assert.equal(authorTop(ranked([0, 0, 1], { editorial: true })), null);
     assert.match(house.text, /\| 3 cards · Games/);
-    assert.ok(!house.json.includes("#12151c"));
+    assert.match(house.text, /What’s your S tier\?/);
     assert.ok(!house.text.includes("What’s yours"));
     const unplaced = ranked([null, null]);
     assert.equal(authorTop(unplaced), null);
     assert.match(drawn(unplaced).text, /by  \| Danylo Petrov \|  · 2 cards · Games/);
     // A tier the list does not have places nothing.
     assert.equal(authorTop(ranked([9, null])), null);
+  });
+
+  it("lays a link's card out inside 1200×630 with many tiers, in the longest languages too", async () => {
+    const offline = () => Promise.reject(new Error("offline"));
+    const labels = ["S", "A", "B", "C", "D", "E", "F", "G"];
+    for (const locale of ["en", "de", "ru", "ar"]) {
+      const card: ShareList = {
+        ...ranked(Array.from({ length: 20 }, () => null)),
+        locale,
+        tiers: labels.map((label) => ({ label, caption: null, colorLight: "#b03a32" })),
+      };
+      const svg = await renderShareSvg(card, new Map(), offline);
+      const boxes = [
+        ...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g),
+      ].filter(([, , , w]) => w !== "1200");
+      assert.ok(boxes.length > 10, locale);
+      for (const [, x, y, w, h] of boxes) {
+        assert.ok(Number(x) + Number(w) <= 1148.5, `${locale}: ${x} + ${w}`);
+        // The Arabic font's own line is 3 px higher than the pill it is centred in.
+        assert.ok(Number(y) + Number(h) <= 603, `${locale}: ${y} + ${h}`);
+      }
+    }
   });
 
   it("lays the dark card out inside 1200×630, the footer and the row's last cell included", async () => {

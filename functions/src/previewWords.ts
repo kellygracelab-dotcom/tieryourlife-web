@@ -38,6 +38,10 @@ interface Words {
   seeAll: Plural;
   /** A person's card's invitation, with the label of the row shown: `{tier}`. */
   myTier: string;
+  /** The same on a list nobody has placed yet, asked of the reader: `{tier}`. */
+  yourTier: string;
+  /** Instead of it where the first tier's name is long: the site's ranking.rankIt. */
+  rankIt: string;
   /** The page a link gets when the site is not answering (503). */
   unavailable: { heading: string; later: string; retry: string; home: string };
 }
@@ -73,6 +77,8 @@ const WORDS: Record<string, Words> = {
     rankedCards: { one: "{n} card ranked", other: "{n} cards ranked" },
     seeAll: { other: "open the list to see all {n}" },
     myTier: "My {tier} tier. What’s yours?",
+    yourTier: "What’s your {tier} tier?",
+    rankIt: "Rank it yourself",
     unavailable: {
       heading: "TierYourLife is not answering right now",
       later: "Try again in a moment.",
@@ -141,6 +147,8 @@ const WORDS: Record<string, Words> = {
     },
     seeAll: { other: "افتح القائمة لرؤية جميع البطاقات وعددها {n}" },
     myTier: "مستواي {tier}. وأنت؟",
+    yourTier: "ماذا تضع في المستوى {tier}؟",
+    rankIt: "رتّبها بنفسك",
     unavailable: {
       heading: "TierYourLife لا يستجيب الآن",
       later: "حاول مرة أخرى بعد قليل.",
@@ -173,6 +181,8 @@ const WORDS: Record<string, Words> = {
     rankedCards: { one: "{n} Karte eingestuft", other: "{n} Karten eingestuft" },
     seeAll: { other: "öffne die Liste, um alle {n} zu sehen" },
     myTier: "Meine Stufe {tier}. Und deine?",
+    yourTier: "Was kommt bei dir in Stufe {tier}?",
+    rankIt: "Ordne sie selbst ein",
     unavailable: {
       heading: "TierYourLife antwortet gerade nicht",
       later: "Versuche es gleich noch einmal.",
@@ -205,6 +215,8 @@ const WORDS: Record<string, Words> = {
     rankedCards: { one: "{n} tarjeta clasificada", other: "{n} tarjetas clasificadas" },
     seeAll: { other: "abre la lista para ver las {n}" },
     myTier: "Mi nivel {tier}. ¿Y el tuyo?",
+    yourTier: "¿Qué pones en tu nivel {tier}?",
+    rankIt: "Clasifícala tú",
     unavailable: {
       heading: "TierYourLife no responde en este momento",
       later: "Vuelve a intentarlo en un momento.",
@@ -234,6 +246,8 @@ const WORDS: Record<string, Words> = {
     rankedCards: { one: "{n} carte classée", other: "{n} cartes classées" },
     seeAll: { other: "ouvrez la liste pour voir les {n}" },
     myTier: "Mon rang {tier}. Et le tien ?",
+    yourTier: "Que mets-tu au rang {tier} ?",
+    rankIt: "Classez-la vous-même",
     unavailable: {
       heading: "TierYourLife ne répond pas pour le moment",
       later: "Réessayez dans un instant.",
@@ -257,6 +271,8 @@ const WORDS: Record<string, Words> = {
     rankedCards: { other: "{n} 枚をランク付け" },
     seeAll: { other: "リストを開いて全 {n} 枚を見る" },
     myTier: "私の {tier} ティア。あなたは？",
+    yourTier: "あなたの {tier} ティアは？",
+    rankIt: "自分でランク付け",
     unavailable: {
       heading: "TierYourLife は現在応答していません",
       later: "しばらくしてからもう一度お試しください。",
@@ -310,6 +326,8 @@ const WORDS: Record<string, Words> = {
     },
     seeAll: { other: "otwórz listę, aby zobaczyć wszystkie {n}" },
     myTier: "Mój poziom {tier}. A twój?",
+    yourTier: "Co u ciebie na poziomie {tier}?",
+    rankIt: "Oceń po swojemu",
     unavailable: {
       heading: "TierYourLife w tej chwili nie odpowiada",
       later: "Spróbuj ponownie za chwilę.",
@@ -342,6 +360,8 @@ const WORDS: Record<string, Words> = {
     rankedCards: { one: "{n} card classificado", other: "{n} cards classificados" },
     seeAll: { other: "abra a lista para ver todos os {n}" },
     myTier: "Meu nível {tier}. E o seu?",
+    yourTier: "O que entra no seu nível {tier}?",
+    rankIt: "Classifique você",
     unavailable: {
       heading: "O TierYourLife não está respondendo agora",
       later: "Tente novamente em instantes.",
@@ -400,6 +420,8 @@ const WORDS: Record<string, Words> = {
     },
     seeAll: { other: "откройте список, чтобы увидеть все {n}" },
     myTier: "Мой уровень {tier}. А твой?",
+    yourTier: "Что у тебя на уровне {tier}?",
+    rankIt: "Разложите сами",
     unavailable: {
       heading: "TierYourLife сейчас не отвечает",
       later: "Попробуйте ещё раз через минуту.",
@@ -426,6 +448,8 @@ const WORDS: Record<string, Words> = {
     rankedCards: { other: "{n} kart sıralandı" },
     seeAll: { other: "{n} kartın hepsini görmek için listeyi aç" },
     myTier: "Benim {tier} seviyem. Seninki?",
+    yourTier: "Senin {tier} seviyende ne var?",
+    rankIt: "Kendiniz sıralayın",
     unavailable: {
       heading: "TierYourLife şu anda yanıt vermiyor",
       later: "Birazdan tekrar dene.",
@@ -479,6 +503,8 @@ const WORDS: Record<string, Words> = {
     },
     seeAll: { other: "відкрийте список, щоб побачити всі {n}" },
     myTier: "Мій рівень {tier}. А твій?",
+    yourTier: "Що в тебе на рівні {tier}?",
+    rankIt: "Розкладіть самі",
     unavailable: {
       heading: "TierYourLife зараз не відповідає",
       later: "Спробуйте ще раз за хвилину.",

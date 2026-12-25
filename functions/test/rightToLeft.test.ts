@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { describe, it } from "node:test";
 import { turnMarkHeights } from "../src/fontMarks";
 import { languageCopies, listCard, listMeta } from "../src/pages";
+import { rasterType } from "../src/pictures";
 import { wordsFor } from "../src/previewWords";
 import {
   MARKED_LOOK,
@@ -279,13 +280,13 @@ describe("the direction of a person's own words", () => {
 
   it("orders an Arabic title with a number and Latin words in it as it is read, from the right", async () => {
     // Read from the right: أفضل, 10, then "games 2026" left to right.
-    assert.deepEqual(await wordsAcross(listOf("أفضل 10 games 2026"), 44), [
+    assert.deepEqual(await wordsAcross(listOf("أفضل 10 games 2026"), 56), [
       "games",
       "2026",
       "10",
       "أفضل",
     ]);
-    assert.deepEqual(await wordsAcross(listOf("أفضل ألعاب الفيديو", "ar"), 44), [
+    assert.deepEqual(await wordsAcross(listOf("أفضل ألعاب الفيديو", "ar"), 56), [
       "الفيديو",
       "ألعاب",
       "أفضل",
@@ -293,8 +294,8 @@ describe("the direction of a person's own words", () => {
   });
 
   it("orders a Hebrew or Persian title from the right, its number at the end on the left", async () => {
-    assert.deepEqual(await wordsAcross(listOf("הסרטים של 2024"), 44), ["2024", "של", "הסרטים"]);
-    assert.deepEqual(await wordsAcross(listOf("بهترین فیلم‌های ۱۴۰۲"), 44), [
+    assert.deepEqual(await wordsAcross(listOf("הסרטים של 2024"), 56), ["2024", "של", "הסרטים"]);
+    assert.deepEqual(await wordsAcross(listOf("بهترین فیلم‌های ۱۴۰۲"), 56), [
       "۱۴۰۲",
       "فیلم‌های",
       "بهترین",
@@ -303,10 +304,10 @@ describe("the direction of a person's own words", () => {
 
   it("leaves an English title and every line of an English card as they were", async () => {
     const card = listOf("Best games of 2026");
-    assert.deepEqual(await wordsAcross(card, 44), ["Best", "games", "of", "2026"]);
+    assert.deepEqual(await wordsAcross(card, 56), ["Best", "games", "of", "2026"]);
     assert.ok(!JSON.stringify(shareCardOf(card, new Map())).includes("direction"));
     // A Latin title with an Arabic word in it stays left to right.
-    assert.deepEqual(await wordsAcross(listOf("Top 10 أفضل"), 44), ["Top", "10", "أفضل"]);
+    assert.deepEqual(await wordsAcross(listOf("Top 10 أفضل"), 56), ["Top", "10", "أفضل"]);
   });
 
   it("lays an Arabic name out from the right inside an English line, and starts the line where it did", () => {
@@ -335,8 +336,11 @@ describe("the direction of a person's own words", () => {
     }
     // The strip's names start with a Latin one: left to right, as written.
     assert.equal(nodeWith(tree, "Hades, لعبة أخرى")?.props.style?.direction, undefined);
+    // A caption is written on a ranking's bands, a card's name on a list's own tile.
+    const ranked = shareCardOf({ ...arabicRanking, tiers: card.tiers, locale: "en" }, new Map());
+    assert.equal(nodeWith(ranked, "تحفة")?.props.style?.direction, "rtl");
     const house = shareCardOf({ ...card, editorial: true }, new Map());
-    assert.equal(nodeWith(house, "تحفة")?.props.style?.direction, "rtl");
+    assert.equal(nodeWith(house, "لعبة رائعة")?.props.style?.direction, "rtl");
   });
 });
 
@@ -356,8 +360,9 @@ describe("an Arabic card", () => {
     };
     for (const card of [arabicRanking, everyWord, listOf("הסרטים של 2024 שָׁלוֹם")]) {
       const png = await renderShareImage(card, new Map(), recording);
-      assert.deepEqual([...png.subarray(1, 4)], [80, 78, 71]);
-      assert.equal(png.readUInt32BE(16), 1200);
+      // A list nobody placed is a JPEG, the others are PNGs (shareImage.test.ts).
+      assert.match(rasterType(png) ?? "", /^image\/(png|jpeg)$/);
+      assert.ok(png.length > 5000);
     }
     assert.deepEqual(asked, []);
   });
@@ -365,18 +370,27 @@ describe("an Arabic card", () => {
 
 describe("the look a card is kept under", () => {
   it("moves to 8 only for a card drawn differently: right to left, or with a combining mark", () => {
+    // A person's own ranking; a list nobody placed has a look of its own (share.test.ts).
+    const rankedOf = (...given: Parameters<typeof listOf>): ShareList => {
+      const card = listOf(...given);
+      return {
+        ...card,
+        editorial: false,
+        items: card.items.map((item) => ({ ...item, tierIndex: 0 })),
+      };
+    };
     assert.equal(SHARE_LOOK, 7);
     assert.equal(MARKED_LOOK, 8);
-    assert.equal(shareLookOf(listOf("Best games of 2026")), SHARE_LOOK);
-    assert.equal(shareLookOf(listOf("進撃の巨人 🍕️")), SHARE_LOOK);
-    assert.equal(shareLookOf(listOf("Best games", "ar")), MARKED_LOOK);
+    assert.equal(shareLookOf(rankedOf("Best games of 2026")), SHARE_LOOK);
+    assert.equal(shareLookOf(rankedOf("進撃の巨人 🍕️")), SHARE_LOOK);
+    assert.equal(shareLookOf(rankedOf("Best games", "ar")), MARKED_LOOK);
     assert.equal(shareLookOf(arabicRanking), MARKED_LOOK);
-    assert.equal(shareLookOf(listOf("أفضل 10 games 2026")), MARKED_LOOK);
-    assert.equal(shareLookOf(listOf("Games", "en", "דנה")), MARKED_LOOK);
-    assert.equal(shareLookOf(listOf("Café games")), MARKED_LOOK);
-    const tier = { ...listOf("Games"), tiers: [{ ...tiers[0]!, caption: "ممتاز" }] };
+    assert.equal(shareLookOf(rankedOf("أفضل 10 games 2026")), MARKED_LOOK);
+    assert.equal(shareLookOf(rankedOf("Games", "en", "דנה")), MARKED_LOOK);
+    assert.equal(shareLookOf(rankedOf("Café games")), MARKED_LOOK);
+    const tier = { ...rankedOf("Games"), tiers: [{ ...tiers[0]!, caption: "ممتاز" }] };
     assert.equal(shareLookOf(tier), MARKED_LOOK);
-    const item = { ...listOf("Games"), items: [{ title: "סרט", imageUrl: null }] };
+    const item = { ...rankedOf("Games"), items: [{ title: "סרט", imageUrl: null, tierIndex: 0 }] };
     assert.equal(shareLookOf(item), MARKED_LOOK);
   });
 

@@ -6,6 +6,8 @@
 
 import { SITE_LOGO_SRC } from "./siteLogo";
 import { categoryLabel, SITE_NAME } from "./og";
+import { COUNT_LINE, GRID_GAP, LINK_TILES, linkGrid, textWidth, TITLE_LINE } from "./linkGrid";
+import type { Focus } from "./collage";
 import { AS_WRITTEN, around, directionOf, fill, say, wordsFor } from "./previewWords";
 
 export const SHARE_WIDTH = 1200;
@@ -15,10 +17,7 @@ export const SHARE_HEIGHT = 630;
 export const SHARE_TIERS = 5;
 /** Pictures per tier row on a ranking card. */
 export const ROW_TILES = 9;
-/** Pictures on a list card, in two rows of five. */
-export const LIST_TILES = 10;
-/** The tile of a list's row of pictures, and of a ranking's rows. */
-const LIST_TILE = { width: 96, height: 140 } as const;
+/** The tile of a ranking's rows. */
 const ROW_TILE = { width: 43, height: 64 } as const;
 /** Pictures fetched for one card, at most. */
 export const SHARE_PICTURES = 24;
@@ -48,6 +47,8 @@ export interface ShareItem {
   imageUrl: string | null;
   /** The author's tier for the card on a published list; null or absent, unplaced. */
   tierIndex?: number | null;
+  /** Where its picture is looked at, when the author chose. */
+  focus?: Focus | null;
 }
 
 export interface ShareList {
@@ -84,8 +85,20 @@ export interface ShareRanking {
 
 export type ShareCard = ShareList | ShareRanking;
 
+/** A picture made for its place on a link's card, with the shape (width / height) it came in. */
+export interface ShapedPicture {
+  src: string;
+  shape: number;
+}
+
 /** What the renderer resolves before drawing: an address to a data URI, or nothing. */
-export type Pictures = ReadonlyMap<string, string>;
+export type Pictures = ReadonlyMap<string, string | ShapedPicture>;
+
+const pictureOf = (item: ShareItem, pictures: Pictures): string | undefined => {
+  const found = item.imageUrl === null ? undefined : pictures.get(item.imageUrl);
+  // A picture that came and could not be cut keeps its shape and has no pixels.
+  return typeof found === "object" ? found.src || undefined : found;
+};
 
 /** A satori element: a tag, its style and children. */
 export interface Node {
@@ -119,7 +132,7 @@ export function picturesWanted(card: ShareCard): string[] {
   } else if (card.kind === "list") {
     card.items
       .filter((item) => item.imageUrl !== null)
-      .slice(0, LIST_TILES)
+      .slice(0, LINK_TILES)
       .forEach(take);
   } else {
     for (const row of card.rows.slice(0, SHARE_TIERS)) {
@@ -129,21 +142,25 @@ export function picturesWanted(card: ShareCard): string[] {
   return wanted;
 }
 
+/** A list its author has not placed, or a house list: its card asks to rank it. */
+export const isLinkCard = (card: ShareCard): card is ShareList =>
+  card.kind === "list" && authorTop(card) === null;
+
 /**
  * The biggest tile the card draws its pictures in, in pixels: a picture is
  * made this small before it is drawn (shareImage.ts), so no card holds a
- * poster's millions of pixels for a stamp of it.
+ * poster's millions of pixels for a stamp of it. A link's card has no one
+ * tile: each picture is cut for its place (linkPlan).
  */
 export function largestTile(card: ShareCard): { width: number; height: number } {
-  if (card.kind === "ranking") return ROW_TILE;
-  return authorTop(card) === null ? LIST_TILE : { width: TOP.width, height: TOP.height };
+  return card.kind === "ranking" ? ROW_TILE : { width: TOP.width, height: TOP.height };
 }
 
 /** The catalogue's smaller size is plenty for a tile; a full poster is slow to fetch. */
 export const tileSizeOf = (url: string): string => url.replace("/t/p/w500/", "/t/p/w185/");
 
 const tile = (item: ShareItem, pictures: Pictures, width: number, height: number): Node => {
-  const src = item.imageUrl === null ? undefined : pictures.get(item.imageUrl);
+  const src = pictureOf(item, pictures);
   if (src !== undefined) {
     return el("img", { width, height, borderRadius: 6, objectFit: "cover" }, undefined, { src });
   }
@@ -488,39 +505,6 @@ const frame = (children: (Node | string)[]): Node =>
     children,
   );
 
-function listCard(card: ShareList, pictures: Pictures): Node {
-  const locale = card.locale ?? AS_WRITTEN;
-  const words = wordsFor(locale);
-  const author = card.authorName.trim() || words.someone;
-  const section = card.section === undefined ? categoryLabel(card.category) : card.section;
-  // No count of rankings: the card is kept until the list changes, and a
-  // count drawn on its first day said "0 rankings" for good.
-  const rest = [say(locale, words.cards, card.itemCount), section]
-    .filter((part) => part !== null)
-    .join(" · ");
-  const line: Byline =
-    card.editorial === true
-      ? { before: rest, name: null, after: "" }
-      : bylineOf(words.by, author, ` · ${rest}`);
-  const shown = card.items.filter((item) => item.imageUrl !== null).slice(0, LIST_TILES);
-  const tiles = (shown.length > 0 ? shown : card.items.slice(0, LIST_TILES)).map((item) =>
-    tile(item, pictures, LIST_TILE.width, LIST_TILE.height),
-  );
-  return frame([
-    heading(card, line),
-    el("div", { display: "flex", alignItems: "flex-start", gap: 48 }, [
-      el(
-        "div",
-        { display: "flex", flexDirection: "column", gap: 8 },
-        card.tiers.slice(0, SHARE_TIERS).map((tier) => band(tier, 56)),
-      ),
-      el("div", { display: "flex", flexWrap: "wrap", gap: 10, width: 5 * 96 + 4 * 10 }, tiles),
-    ]),
-    // At the bottom right, where the ranking card has it.
-    el("div", { display: "flex", justifyContent: "flex-end" }, brand()),
-  ]);
-}
-
 /*
  * A person's list (Designer, 23.11.2026): the author's own top row on the
  * app's dark page, so the picture reads as their ranking, not a list to rank.
@@ -681,7 +665,7 @@ const tierCell = (tier: ShareTier, width: number, height: number, most: number):
 
 const topTile = (item: ShareItem, pictures: Pictures): Node => {
   const { width, height } = TOP;
-  const src = item.imageUrl === null ? undefined : pictures.get(item.imageUrl);
+  const src = pictureOf(item, pictures);
   if (src !== undefined) {
     return el("img", { width, height, borderRadius: 8, objectFit: "cover" }, undefined, { src });
   }
@@ -762,6 +746,37 @@ export const pillText = (tier: ShareTier, locale: string = AS_WRITTEN): string =
   return fill(locale, wordsFor(locale).myTier, { tier: short });
 };
 
+/** The dark page both kinds of a list's card stand on. */
+const NIGHT_CARD = {
+  display: "flex",
+  flexDirection: "column",
+  boxSizing: "border-box",
+  width: SHARE_WIDTH,
+  height: SHARE_HEIGHT,
+  padding: "40px 52px 30px",
+  backgroundColor: NIGHT,
+  // A soft light in the top right corner.
+  backgroundImage:
+    "radial-gradient(circle at 100% 0%, rgba(150, 170, 220, 0.2) 0%, rgba(18, 21, 28, 0) 55%)",
+  fontFamily: FONT,
+  color: NIGHT_INK,
+} as const;
+
+const address = (): Node =>
+  el(
+    "div",
+    {
+      display: "flex",
+      alignItems: "center",
+      flexShrink: 0,
+      gap: 12,
+      color: NIGHT_INK,
+      fontSize: 23,
+      fontWeight: 500,
+    },
+    [mark(38), SITE_ADDRESS],
+  );
+
 function authorCard(
   card: ShareList,
   top: { row: AuthorRow; next: AuthorRow | null },
@@ -785,158 +800,384 @@ function authorCard(
   );
   const panelHeight = TOP.height + 2 * TOP.pad;
 
+  return el("div", NIGHT_CARD, [
+    el(
+      "div",
+      {
+        fontSize: 46,
+        fontWeight: 800,
+        lineHeight: 1.15,
+        color: NIGHT_INK,
+        lineClamp: 2,
+        ...authored(title),
+      },
+      title,
+    ),
+    lineIn(locale, { marginTop: 10, fontSize: 24, color: NIGHT_DIM }, [
+      ...(line.before === "" ? [] : [line.before]),
+      el(
+        "div",
+        {
+          flexShrink: 1,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          fontWeight: 700,
+          color: NIGHT_INK,
+          ...authored(line.name),
+        },
+        line.name,
+      ),
+      ...(line.after === "" ? [] : [line.after]),
+    ]),
+    el(
+      "div",
+      {
+        display: "flex",
+        alignItems: "center",
+        marginTop: 30,
+        height: panelHeight,
+        borderRadius: 14,
+        background: NIGHT_PANEL,
+        overflow: "hidden",
+      },
+      [
+        tierCell(tier, TOP.label, panelHeight, 64),
+        el("div", { display: "flex", gap: TOP.gap, paddingLeft: 10 }, [
+          ...shown.flatMap((index) => {
+            const item = card.items[index];
+            return item === undefined ? [] : [topTile(item, pictures)];
+          }),
+          ...(more > 0 ? [moreTile(more, locale)] : []),
+        ]),
+      ],
+    ),
+    el(
+      "div",
+      {
+        display: "flex",
+        alignItems: "center",
+        marginTop: 10,
+        height: STRIP.height,
+        borderRadius: 12,
+        background: NIGHT_PANEL,
+        overflow: "hidden",
+      },
+      [
+        ...(nextTier === undefined ? [] : [tierCell(nextTier, STRIP.label, STRIP.height, 30)]),
+        lineIn(
+          locale,
+          {
+            flexGrow: 1,
+            minWidth: 0,
+            paddingLeft: 18,
+            paddingRight: 18,
+            fontSize: 21,
+            fontWeight: 500,
+            color: NIGHT_DIM,
+          },
+          [
+            ...(strip.names === ""
+              ? []
+              : [
+                  el(
+                    "div",
+                    {
+                      flexShrink: 1,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      ...authored(strip.names),
+                    },
+                    strip.names,
+                  ),
+                ]),
+            directionOf(locale) === "rtl" ? strip.rest : el("div", { flexShrink: 0 }, strip.rest),
+          ],
+        ),
+      ],
+    ),
+    el(
+      "div",
+      {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginTop: "auto",
+      },
+      [
+        lineIn(
+          locale,
+          {
+            alignItems: "center",
+            height: 46,
+            padding: "0 22px",
+            borderRadius: 23,
+            background: PILL,
+            color: PILL_INK,
+            fontSize: 21,
+            fontWeight: 500,
+          },
+          [pillText(tier, locale)],
+        ),
+        address(),
+      ],
+    ),
+  ]);
+}
+
+/*
+ * A list nobody has placed yet, or a house list (Designer, 25.12.2026): what
+ * it is about, its pictures large, and the question. The tiers stand by the
+ * question, never beside or under the pictures: there the list read as
+ * already ranked.
+ */
+
+/** Tiers shown beside the question. */
+const LINK_TIERS = 7;
+/** A first tier's name longer than this is not asked about: "Rank it yourself". */
+const ASKED_LABEL = 12;
+const CHIP = { letter: 42, plain: 30, gap: 5 } as const;
+
+/** The grid of a link's card and the cards in it, those whose picture came first. */
+export function linkPlan(card: ShareList, pictures: Pictures) {
+  const came = (item: ShareItem) => item.imageUrl !== null && pictures.has(item.imageUrl);
+  const pictured = card.items.filter(came);
+  const shapes = pictured.flatMap((item) => {
+    const found = pictures.get(item.imageUrl as string);
+    return typeof found === "object" ? [found.shape] : [];
+  });
+  const title = card.title.trim() || wordsFor(card.locale ?? AS_WRITTEN).untitled;
+  const grid = linkGrid(title, Math.max(card.itemCount, card.items.length), shapes);
+  return {
+    ...grid,
+    text: title,
+    shown: [...pictured, ...card.items.filter((item) => !came(item))].slice(
+      0,
+      grid.columns * grid.rows,
+    ),
+  };
+}
+
+const linkTile = (
+  item: ShareItem,
+  pictures: Pictures,
+  { width, height }: { width: number; height: number },
+  more: number,
+  locale: string,
+): Node => {
+  const src = pictureOf(item, pictures);
+  const fill = { display: "flex", alignItems: "center", justifyContent: "center" } as const;
   return el(
     "div",
     {
-      display: "flex",
-      flexDirection: "column",
+      ...fill,
+      position: "relative",
       boxSizing: "border-box",
-      width: SHARE_WIDTH,
-      height: SHARE_HEIGHT,
-      padding: "40px 52px 30px",
-      backgroundColor: NIGHT,
-      // A soft light in the top right corner.
-      backgroundImage:
-        "radial-gradient(circle at 100% 0%, rgba(150, 170, 220, 0.2) 0%, rgba(18, 21, 28, 0) 55%)",
-      fontFamily: FONT,
-      color: NIGHT_INK,
+      width,
+      height,
+      borderRadius: 12,
+      background: NIGHT_CELL,
+      overflow: "hidden",
+      flexShrink: 0,
     },
     [
-      el(
+      ...(src !== undefined
+        ? [el("img", { width, height, objectFit: "cover" }, undefined, { src })]
+        : more > 0
+          ? []
+          : [
+              el(
+                "div",
+                {
+                  display: "block",
+                  padding: 14,
+                  fontSize: width > 200 ? 28 : 23,
+                  fontWeight: 500,
+                  lineHeight: 1.2,
+                  textAlign: "center",
+                  wordBreak: "break-word",
+                  lineClamp: Math.max(1, Math.min(5, Math.floor((height - 28) / 34))),
+                  color: NIGHT_INK,
+                  ...authored(item.title, "center"),
+                },
+                item.title.trim().slice(0, 80),
+              ),
+            ]),
+      ...(more > 0
+        ? [
+            el(
+              "div",
+              {
+                ...fill,
+                position: "absolute",
+                left: 0,
+                top: 0,
+                width,
+                height,
+                background: "rgba(14, 16, 22, 0.72)",
+                color: NIGHT_INK,
+                fontSize: height > 200 ? 52 : 38,
+                fontWeight: 700,
+              },
+              `+${numberIn(locale, more)}`,
+            ),
+          ]
+        : []),
+    ],
+  );
+};
+
+/**
+ * «What's your S tier?», or «Rank it yourself» for a first tier with a long
+ * name, or where the question would push the tiers into the address.
+ */
+export function askText(tiers: readonly ShareTier[], locale: string = AS_WRITTEN): string {
+  const words = wordsFor(locale);
+  const label = tiers[0]?.label.trim() ?? "";
+  if (label === "" || Array.from(label).length > ASKED_LABEL) return words.rankIt;
+  const asked = fill(locale, words.yourTier, { tier: label });
+  return textWidth(asked, 23) <= 460 ? asked : words.rankIt;
+}
+
+const tierChips = (tiers: readonly ShareTier[]): Node => {
+  const shown = tiers.slice(0, LINK_TIERS);
+  // One long name among them and none is written: a word cut to two letters says nothing.
+  const named = shown.every((tier) => Array.from(tier.label.trim()).length <= 2);
+  const size = named ? CHIP.letter : CHIP.plain;
+  return el(
+    "div",
+    { display: "flex", gap: CHIP.gap, flexShrink: 0 },
+    shown.map((tier) => {
+      const colour = nightColour(tier);
+      return el(
         "div",
         {
-          fontSize: 46,
-          fontWeight: 800,
-          lineHeight: 1.15,
-          color: NIGHT_INK,
-          lineClamp: 2,
-          ...authored(title),
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: size,
+          height: size,
+          borderRadius: named ? 10 : 8,
+          background: colour,
+          color: inkOn(colour),
+          fontSize: 23,
+          fontWeight: 700,
         },
-        title,
-      ),
-      lineIn(locale, { marginTop: 10, fontSize: 24, color: NIGHT_DIM }, [
-        ...(line.before === "" ? [] : [line.before]),
+        named ? tier.label.trim() : "",
+      );
+    }),
+  );
+};
+
+function linkCard(card: ShareList, pictures: Pictures): Node {
+  const locale = card.locale ?? AS_WRITTEN;
+  const words = wordsFor(locale);
+  const plan = linkPlan(card, pictures);
+  const section = card.section === undefined ? categoryLabel(card.category) : card.section;
+  // No count of rankings: the card is kept until the list changes, and a
+  // count drawn on its first day said "0 rankings" for good.
+  const rest = [say(locale, words.cards, card.itemCount), section]
+    .filter((part) => part !== null)
+    .join(" · ");
+  const line = bylineOf(words.by, card.authorName.trim() || words.someone, ` · ${rest}`);
+  const rows = Array.from({ length: plan.rows }, (_, row) =>
+    plan.shown.slice(row * plan.columns, (row + 1) * plan.columns),
+  );
+  return el("div", NIGHT_CARD, [
+    el(
+      "div",
+      {
+        fontSize: plan.title.size,
+        fontWeight: 800,
+        lineHeight: TITLE_LINE,
+        // Said outright: an Arabic font's own line is higher and pushed the rest down.
+        height: plan.title.height,
+        lineClamp: plan.title.lines,
+        ...authored(plan.text),
+      },
+      plan.text,
+    ),
+    lineIn(
+      locale,
+      { marginTop: COUNT_LINE.above, height: COUNT_LINE.height, fontSize: 24, color: NIGHT_DIM },
+      card.editorial === true
+        ? [rest]
+        : [
+            ...(line.before === "" ? [] : [line.before]),
+            el(
+              "div",
+              {
+                flexShrink: 1,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontWeight: 700,
+                color: NIGHT_INK,
+                ...authored(line.name),
+              },
+              line.name,
+            ),
+            line.after,
+          ],
+    ),
+    el(
+      "div",
+      {
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        gap: GRID_GAP,
+        marginTop: COUNT_LINE.below,
+        height: plan.height,
+      },
+      rows.map((row, at) =>
         el(
           "div",
-          {
-            flexShrink: 1,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            fontWeight: 700,
-            color: NIGHT_INK,
-            ...authored(line.name),
-          },
-          line.name,
-        ),
-        ...(line.after === "" ? [] : [line.after]),
-      ]),
-      el(
-        "div",
-        {
-          display: "flex",
-          alignItems: "center",
-          marginTop: 30,
-          height: panelHeight,
-          borderRadius: 14,
-          background: NIGHT_PANEL,
-          overflow: "hidden",
-        },
-        [
-          tierCell(tier, TOP.label, panelHeight, 64),
-          el("div", { display: "flex", gap: TOP.gap, paddingLeft: 10 }, [
-            ...shown.flatMap((index) => {
-              const item = card.items[index];
-              return item === undefined ? [] : [topTile(item, pictures)];
-            }),
-            ...(more > 0 ? [moreTile(more, locale)] : []),
-          ]),
-        ],
-      ),
-      el(
-        "div",
-        {
-          display: "flex",
-          alignItems: "center",
-          marginTop: 10,
-          height: STRIP.height,
-          borderRadius: 12,
-          background: NIGHT_PANEL,
-          overflow: "hidden",
-        },
-        [
-          ...(nextTier === undefined ? [] : [tierCell(nextTier, STRIP.label, STRIP.height, 30)]),
-          lineIn(
-            locale,
-            {
-              flexGrow: 1,
-              minWidth: 0,
-              paddingLeft: 18,
-              paddingRight: 18,
-              fontSize: 21,
-              fontWeight: 500,
-              color: NIGHT_DIM,
-            },
-            [
-              ...(strip.names === ""
-                ? []
-                : [
-                    el(
-                      "div",
-                      {
-                        flexShrink: 1,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        ...authored(strip.names),
-                      },
-                      strip.names,
-                    ),
-                  ]),
-              directionOf(locale) === "rtl" ? strip.rest : el("div", { flexShrink: 0 }, strip.rest),
-            ],
+          { display: "flex", gap: GRID_GAP },
+          row.map((item, column) =>
+            linkTile(
+              item,
+              pictures,
+              plan.tile,
+              at * plan.columns + column === plan.columns * plan.rows - 1 ? plan.more : 0,
+              locale,
+            ),
           ),
-        ],
+        ),
       ),
-      el(
-        "div",
-        {
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginTop: "auto",
-        },
-        [
+    ),
+    el(
+      "div",
+      {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginTop: "auto",
+      },
+      [
+        el("div", { display: "flex", alignItems: "center", gap: 20 }, [
           lineIn(
             locale,
             {
               alignItems: "center",
+              flexShrink: 0,
               height: 46,
               padding: "0 22px",
               borderRadius: 23,
               background: PILL,
               color: PILL_INK,
-              fontSize: 21,
-              fontWeight: 500,
-            },
-            [pillText(tier, locale)],
-          ),
-          el(
-            "div",
-            {
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              color: NIGHT_INK,
               fontSize: 23,
               fontWeight: 500,
             },
-            [mark(38), SITE_ADDRESS],
+            [askText(card.tiers, locale)],
           ),
-        ],
-      ),
-    ],
-  );
+          tierChips(card.tiers),
+        ]),
+        address(),
+      ],
+    ),
+  ]);
 }
 
 function rankingCard(card: ShareRanking, pictures: Pictures): Node {
@@ -1000,9 +1241,9 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
 export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
   if (card.kind === "ranking") return rankingCard(card, pictures);
   // A person's list shows its own ranking; a house list, or one that places
-  // nothing, stays a list to rank.
+  // nothing, asks to rank it.
   const top = authorTop(card);
-  return top === null ? listCard(card, pictures) : authorCard(card, top, pictures);
+  return top === null ? linkCard(card, pictures) : authorCard(card, top, pictures);
 }
 
 /**
@@ -1014,7 +1255,7 @@ export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
  * its own name, a house list's card in its reader's language, and a tier's
  * whole name on its band, smaller and between words, not its first three
  * letters. 7: a person's list as their own top row on the app's dark page.
- * The next look of every card is 9 (see [MARKED_LOOK]).
+ * The next look of every card is 10 (see [MARKED_LOOK] and [LINK_LOOK]).
  */
 export const SHARE_LOOK = 7;
 
@@ -1028,11 +1269,19 @@ export const SHARE_LOOK = 7;
  */
 export const MARKED_LOOK = 8;
 
+/**
+ * 9, only for the card of a list nobody has placed, or a house list: its
+ * pictures large on the dark page (25.12.2026). A person's own ranking and a
+ * visitor's are the same pictures as before and keep their copies.
+ */
+export const LINK_LOOK = 9;
+
 /** A combining mark, but for the variation selectors an emoji carries: those drew as before. */
 const MARK = /(?![︀-️])\p{M}/u;
 
 /** The look a card is drawn and kept under. */
 export function shareLookOf(card: ShareCard): number {
+  if (isLinkCard(card)) return LINK_LOOK;
   if (directionOf(card.locale ?? AS_WRITTEN) === "rtl") return MARKED_LOOK;
   const words = [
     card.title,

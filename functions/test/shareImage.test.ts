@@ -9,6 +9,7 @@ import {
   type ShareList,
   type ShareRanking,
 } from "../src/share";
+import { cutFor, lookAt } from "../src/linkPicture";
 import { resetAssetsForTests } from "../src/shareFonts";
 import {
   discardOlderCopies,
@@ -49,6 +50,12 @@ const list: ShareList = {
     { title: "With picture", imageUrl: "https://image.tmdb.org/t/p/w500/a.jpg" },
     { title: "Without", imageUrl: null },
   ],
+};
+
+/** The same list placed by its author: a card in PNG. */
+const placed: ShareList = {
+  ...list,
+  items: list.items.map((item) => ({ ...item, tierIndex: 0 })),
 };
 
 /** A PNG starts with its signature and then the IHDR chunk with the size. */
@@ -341,7 +348,6 @@ const plain = (width: number, height: number, alpha = 1) =>
 
 describe("largestTile", () => {
   it("is the tile each kind of card draws its pictures in", () => {
-    assert.deepEqual(largestTile(list), { width: 96, height: 140 });
     const items = list.items.map((item) => ({ ...item, tierIndex: 0 }));
     assert.deepEqual(largestTile({ ...list, items }), { width: 134, height: 188 });
   });
@@ -424,11 +430,12 @@ describe("renderShareImage", () => {
     // Ten such pictures decoded whole are 240 MB.
     assert.ok(first < 32 * 1024 * 1024, `${first} bytes after one card`);
     for (let i = 0; i < 10; i++) await draw();
-    assert.equal(taken(), first);
+    // One page of 64 KB may come of where the pieces fell; over 240 cards it was no more.
+    assert.ok(taken() <= first + 64 * 1024, `${first} bytes, then ${taken()}`);
   });
 
   it("draws a 1200×630 PNG with the bundled fonts, pictures or not", async () => {
-    const png = await renderShareImage(list, new Map());
+    const png = await renderShareImage(placed, new Map());
     assert.deepEqual(sizeOf(png), { width: SHARE_WIDTH, height: SHARE_HEIGHT });
     assert.ok(png.length > 5000);
 
@@ -436,10 +443,150 @@ describe("renderShareImage", () => {
     const pixel =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     const withPicture = await renderShareImage(
-      list,
+      placed,
       new Map([["https://image.tmdb.org/t/p/w500/a.jpg", pixel]]),
     );
     assert.deepEqual(sizeOf(withPicture), { width: SHARE_WIDTH, height: SHARE_HEIGHT });
+  });
+});
+
+describe("a link's card", () => {
+  /** Red on the left half, blue on the right. */
+  const halves = async (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: "#ff0000" } })
+      .composite([
+        {
+          input: {
+            create: { width: width / 2, height, channels: 3, background: "#0000ff" },
+          },
+          left: width / 2,
+          top: 0,
+        },
+      ])
+      .jpeg()
+      .toBuffer();
+  const cardOf = (count: number, over: Partial<ShareList> = {}): ShareList => ({
+    ...list,
+    itemCount: count,
+    items: Array.from({ length: count }, (_, i) => ({
+      title: `Card ${i}`,
+      imageUrl: `https://image.tmdb.org/t/p/w500/${i}.jpg`,
+    })),
+    ...over,
+  });
+  const drawnFrom = async (card: ShareList, bytes: Buffer) => {
+    const asked: string[] = [];
+    const pictures = await fetchPictures(card, async (url) => {
+      asked.push(url);
+      return new Response(new Uint8Array(bytes), { headers: { "content-type": "image/jpeg" } });
+    });
+    return { pictures, asked };
+  };
+  const bytesOf = (found: unknown) =>
+    Buffer.from((found as { src: string }).src.split(",")[1] ?? "", "base64");
+
+  it("is a JPEG light enough for every chat, of the card's size", async () => {
+    // Noise is the heaviest a photograph can be; this is far past a real one's detail.
+    const noise = await sharp({
+      create: {
+        width: 600,
+        height: 400,
+        channels: 3,
+        background: "#888",
+        noise: { type: "gaussian", mean: 128, sigma: 12 },
+      },
+    })
+      .jpeg()
+      .toBuffer();
+    const card = cardOf(40);
+    const { pictures } = await drawnFrom(card, noise);
+    const file = await renderShareImage(card, pictures);
+    const { format, width, height } = await sharp(file).metadata();
+    assert.deepEqual({ format, width, height }, { format: "jpeg", width: 1200, height: 630 });
+    assert.ok(file.length < 600 * 1024, `${file.length} bytes`);
+  });
+
+  it("cuts each picture to its place's own pixels, at the size the list keeps", async () => {
+    const { pictures, asked } = await drawnFrom(cardOf(40), await halves(1200, 800));
+    assert.equal(asked.length, 10);
+    assert.ok(asked.every((url) => url.includes("/w500/")));
+    const { width, height } = await sharp(bytesOf([...pictures.values()][0])).metadata();
+    assert.deepEqual({ width, height }, { width: 266, height: 175 });
+  });
+
+  it("cuts where the author looked", async () => {
+    const card = cardOf(3);
+    card.items[0]!.focus = { x: 0.9, y: 0.5, zoom: 3 };
+    const { pictures } = await drawnFrom(card, await halves(1200, 800));
+    const { dominant } = await sharp(bytesOf([...pictures.values()][0])).stats();
+    assert.ok(dominant.b > 200 && dominant.r < 60, JSON.stringify(dominant));
+  });
+
+  it("keeps the name of a card whose picture does not open", async () => {
+    const card = cardOf(3);
+    const { pictures } = await drawnFrom(card, Buffer.from([255, 216, 255, 219, 0, 0]));
+    assert.equal(pictures.size, 0);
+    assert.match(await renderShareSvg(card, pictures, undefined, true), /Card/);
+  });
+});
+
+describe("cutFor", () => {
+  const tile = { width: 266, height: 175 };
+  const cut = async (bytes: Buffer, focus = null) => {
+    const looked = await lookAt(bytes);
+    const out = await cutFor(bytes, looked, tile, focus);
+    const { width, height, format } = await sharp(out).metadata();
+    assert.deepEqual({ width, height, format }, { ...tile, format: "jpeg" });
+    return { looked, out };
+  };
+  const pixel = async (bytes: Buffer, left: number, top: number) => [
+    ...(await sharp(bytes).extract({ left, top, width: 1, height: 1 }).raw().toBuffer()),
+  ];
+  const near = (found: number[], wanted: number[]) =>
+    assert.ok(
+      wanted.every((value, i) => Math.abs((found[i] ?? 0) - value) < 12),
+      `${found} for ${wanted}`,
+    );
+
+  it("comes out the tile's size from any shape, a long strip and a speck among them", async () => {
+    for (const [width, height] of [
+      [3000, 2000],
+      [40, 30],
+      [30, 6000],
+      [6000, 30],
+      [1, 1],
+    ] as const) {
+      await cut(await plain(width, height).flatten().jpeg().toBuffer());
+    }
+  });
+
+  it("reads a photo as its camera meant", async () => {
+    const bytes = await plain(2000, 1000)
+      .flatten()
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    const { looked } = await cut(bytes);
+    assert.deepEqual([looked.width, looked.height], [1000, 2000]);
+  });
+
+  it("shows a logo whole: on light when its edge is empty, else on its edge's colour", async () => {
+    const logo = (background: { r: number; g: number; b: number; alpha: number }) =>
+      sharp({ create: { width: 400, height: 400, channels: 4, background } })
+        .composite([
+          {
+            input: { create: { width: 380, height: 200, channels: 4, background: "#c01020" } },
+          },
+        ])
+        .png()
+        .toBuffer();
+    const empty = await cut(await logo({ r: 0, g: 0, b: 0, alpha: 0 }));
+    assert.equal(empty.looked.plate, "#eef0f5");
+    near(await pixel(empty.out, 3, 3), [238, 240, 245]);
+    near(await pixel(empty.out, 133, 87), [192, 16, 32]);
+    const green = await cut(await logo({ r: 20, g: 90, b: 40, alpha: 1 }));
+    assert.equal(green.looked.plate, "#145a28");
+    near(await pixel(green.out, 3, 87), [20, 90, 40]);
   });
 });
 
@@ -521,6 +668,10 @@ describe("sendShareImage", () => {
     };
     sendShareImage(response as unknown as ExpressResponse, Buffer.from([1]));
     assert.equal(headers["Cache-Control"], "public, max-age=86400, s-maxage=86400");
+    assert.equal(headers["Content-Type"], "image/png");
+    // A link's card is a JPEG under the same kind of address.
+    sendShareImage(response as unknown as ExpressResponse, Buffer.from([255, 216, 255, 224]));
+    assert.equal(headers["Content-Type"], "image/jpeg");
   });
 });
 
