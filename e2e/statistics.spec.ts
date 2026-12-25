@@ -115,8 +115,54 @@ const STATISTICS = {
   links: { crashlytics: null, playConsole: null, searchConsole: null },
 };
 
+const HOUR = 60 * 60_000;
+const READ_AT = Date.UTC(2026, 11, 25, 19);
+
+const job = (id: string, everyMinutes: number, over: object = {}) => ({
+  id,
+  everyMinutes,
+  state: "ok",
+  lastStartedAtMs: READ_AT - HOUR,
+  lastOkAtMs: READ_AT - HOUR,
+  lastTookMs: 1400,
+  lastFailure: null,
+  failuresInRow: 0,
+  ...over,
+});
+
+/** The backend's answer as CONTRACT.md (GET /lists/admin/jobs) writes it. */
+const JOBS = [
+  job("refreshPictures", 1440, { lastTookMs: 312_000 }),
+  job("copyPicturesSoon", 15),
+  job("sweepPictures", 1440),
+  job("sweepGuests", 1440, {
+    state: "partly",
+    lastFailure: {
+      atMs: READ_AT - HOUR,
+      kind: "partly",
+      code: "TypeError",
+      parts: ["crashlytics", "accountCounts"],
+    },
+    failuresInRow: 2,
+  }),
+  job("sweepSearch", 15, {
+    lastFailure: { atMs: READ_AT - 30 * HOUR, kind: "failed", code: "8", parts: [] },
+  }),
+  job("scorePopular", 1440, {
+    state: "waiting",
+    lastStartedAtMs: null,
+    lastOkAtMs: null,
+    lastTookMs: null,
+  }),
+  job("adminSummary", 10, { state: "running" }),
+];
+
 async function openStatistics(page: Page) {
   await signIn(page);
+  await page.route(
+    (url) => url.pathname.endsWith("/lists/admin/jobs"),
+    (route) => route.fulfill({ json: { atMs: READ_AT, failing: 1, jobs: JOBS } }),
+  );
   await page.route(
     (url) => url.pathname.endsWith("/lists/sections"),
     (route) =>
@@ -160,6 +206,8 @@ test("Statistics fits the window: its tables scroll inside, the page never sidew
   await openStatistics(page);
   await expect(page.getByText("soulslikes")).toBeVisible();
   await expect(page.getByRole("table", { name: "Accounts on 2026-11-20" })).toBeVisible();
+  await expect(page.getByText("Need attention: 1")).toBeVisible();
+  await expect(page.getByText(/not done: crashlytics, accountCounts/)).toBeVisible();
   const asks = page.getByRole("table", { name: "Notification asks" });
   await expect(asks).toBeVisible();
   await expect(asks.getByRole("row").nth(3)).toContainText("20.8%");
