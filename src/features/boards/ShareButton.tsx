@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { drawLinkPicture } from "../../lib/linkPicture";
 import { siteOrigin } from "../../lib/links";
 import { shared } from "../../lib/usageEvents";
 import { fill, strings } from "../../strings";
+import { useBackLayer } from "../../ui/backLayers";
 import { Icon } from "../../ui/Icon";
 import { liveItems, rankedTiers, type Board } from "./model";
 import { AS_COMMUNITY } from "./ownList";
@@ -67,6 +69,7 @@ export function ShareButton({
   const [open, setOpen] = useState<"copied" | "refused" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const address = listAddressOf(listId);
+  useBackLayer(open !== null, () => setOpen(null));
 
   useEffect(() => {
     if (open === null) return;
@@ -92,6 +95,7 @@ export function ShareButton({
       setOpen(null);
       return;
     }
+    void drawLinkPicture(address);
     if (sharesBySheet()) {
       // Closing the sheet is not a failure: nothing is said.
       void navigator.share({ text: hookLine(board), url: address }).then(

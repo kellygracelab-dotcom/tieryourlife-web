@@ -28,6 +28,7 @@ import type { SnackbarNotice } from "../ui/Snackbar";
 import { useLeave } from "../ui/useLeave";
 import "../features/community/report.css";
 import "./ListPage.css";
+import { drawLinkPicture } from "../lib/linkPicture";
 import { siteOrigin } from "../lib/links";
 import { shared } from "../lib/usageEvents";
 
@@ -44,15 +45,18 @@ const inFeed = (list: PublishedList): boolean =>
 function useListLink(list: PublishedList) {
   const link = `${siteOrigin()}/l/${encodeURIComponent(list.id)}`;
   // On the clipboard: the link handed on.
-  const copy = (): Promise<void> =>
-    (navigator.clipboard?.writeText(link) ?? Promise.reject(new Error("no clipboard"))).then(() =>
-      shared("link"),
+  const copy = (): Promise<void> => {
+    void drawLinkPicture(link);
+    return (navigator.clipboard?.writeText(link) ?? Promise.reject(new Error("no clipboard"))).then(
+      () => shared("link"),
     );
+  };
   // The clipboard said no: the link is spelled out, to be copied by hand.
   const refused = (): SnackbarNotice => ({ text: fill(strings.list.copyFailed, { link }) });
   // The phone's own share sheet, where there is one; closing it is not a failure.
   const canShare = typeof navigator.share === "function";
   const share = () => {
+    void drawLinkPicture(link);
     void navigator.share({ title: list.title, url: link }).then(
       () => shared("link"),
       () => undefined,
