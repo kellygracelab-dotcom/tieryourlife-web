@@ -96,6 +96,22 @@ describe("tokens.css", () => {
     );
   });
 
+  // Samsung's browser in its dark mode paints a background almost black, a shadow not (25.12.2026).
+  it("fills a band by a shadow too wherever its colour is a background", () => {
+    const rules = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((path) => path.endsWith(".css"))
+      .flatMap((path) =>
+        [...readFileSync(`src/${path}`, "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((rule) => ({
+          rule: `${path} ${rule[1]!.trim().split("\n").at(-1)}`,
+          body: rule[2]!,
+        })),
+      )
+      .filter(({ body }) => /background: var\(--band\);/.test(body));
+    expect(rules.length).toBeGreaterThan(8);
+    const unfilled = rules.filter(({ body }) => !body.includes("box-shadow: var(--band-fill);"));
+    expect(unfilled.map(({ rule }) => rule)).toEqual([]);
+  });
+
   it("keeps the layout tokens out of the dark blocks: they do not change with the scheme", () => {
     const chosen = declared(blockAfter(':root[data-theme="dark"]'));
     expect(chosen).not.toContain("--space-4");

@@ -87,6 +87,7 @@
   border: none;
   border-radius: 16px;
   background: var(--band);
+  box-shadow: var(--band-fill);
   color: var(--band-words);
   cursor: pointer;
   touch-action: manipulation;
@@ -103,7 +104,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .sort__button:hover {
-    box-shadow: var(--duel-shadow);
+    box-shadow: var(--band-fill), var(--duel-shadow);
   }
 }
 

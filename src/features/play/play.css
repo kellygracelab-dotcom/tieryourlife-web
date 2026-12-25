@@ -690,6 +690,7 @@
 
 .play-into__letter[aria-pressed="true"] {
   background: var(--band);
+  box-shadow: var(--band-fill);
   color: var(--band-words);
 }
 
@@ -940,6 +941,7 @@
   align-items: center;
   justify-content: center;
   background: var(--band);
+  box-shadow: var(--band-fill);
   color: var(--on-band);
   font: 500 15px/1 var(--font);
 }
@@ -1162,6 +1164,7 @@
   overflow: hidden;
   border-radius: 6px;
   background: var(--band);
+  box-shadow: var(--band-fill);
   color: var(--on-band);
   font: 500 12px/1 var(--font);
 }

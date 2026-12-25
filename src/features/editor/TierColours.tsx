@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import {
@@ -50,7 +50,7 @@ export function TierColours({
               key={preset.light}
               type="button"
               className="tiers__preset"
-              style={{ background: preset.light }}
+              style={{ background: preset.light, "--preset": preset.light } as CSSProperties}
               aria-label={preset.light}
               aria-pressed={chosen}
               onClick={() => {

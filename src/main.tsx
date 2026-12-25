@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { boot, drawFailure, withoutFreshMark } from "./boot";
 import { SIGN_IN_TAB_PATH } from "./lib/redirectPage";
 import { recover } from "./lib/freshChunk";
+import { markSamsung } from "./lib/samsung";
 import { askHomeFirst } from "./lib/homeFirst";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
 import {
@@ -21,6 +22,8 @@ import "@fontsource/roboto/500.css";
 import "./index.css";
 // The error page's look, here for the screen boot.ts draws when the app itself did not come.
 import "./app/RouteError.css";
+
+markSamsung(document.documentElement, navigator.userAgent);
 
 // Community's first screen, before the language and the app: Hosting asked
 // for it with the page, and this takes it over (src/lib/homeFirst.ts).
