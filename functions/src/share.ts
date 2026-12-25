@@ -1255,7 +1255,7 @@ export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
  * its own name, a house list's card in its reader's language, and a tier's
  * whole name on its band, smaller and between words, not its first three
  * letters. 7: a person's list as their own top row on the app's dark page.
- * The next look of every card is 10 (see [MARKED_LOOK] and [LINK_LOOK]).
+ * The next look of every card is 11 (see [MARKED_LOOK] and [LINK_LOOK]).
  */
 export const SHARE_LOOK = 7;
 
@@ -1272,9 +1272,10 @@ export const MARKED_LOOK = 8;
 /**
  * 9, only for the card of a list nobody has placed, or a house list: its
  * pictures large on the dark page (25.12.2026). A person's own ranking and a
- * visitor's are the same pictures as before and keep their copies.
+ * visitor's are the same pictures as before and keep their copies. 10 a few hours
+ * later: its question in the site's own form of address.
  */
-export const LINK_LOOK = 9;
+export const LINK_LOOK = 10;
 
 /** A combining mark, but for the variation selectors an emoji carries: those drew as before. */
 const MARK = /(?![︀-️])\p{M}/u;
