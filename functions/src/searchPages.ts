@@ -3,7 +3,7 @@ import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { inDemoEmulator } from "./appCheck";
 import { EDITORIAL_UIDS, isHouseList } from "./editorial";
-import { held, pageFirstPaint, withFirstPaint } from "./firstPaint";
+import { withFirstPaint } from "./firstPaint";
 import {
   HOME_FIRST_CACHE,
   publicMediaJson,
@@ -12,15 +12,7 @@ import {
   titleNames,
   type StoredSection,
 } from "./homeFirst";
-import {
-  escapeHtml,
-  PRELOAD_ID,
-  scriptJson,
-  sectionLabelOf,
-  SITE_NAME,
-  withLanguage,
-  type SectionNames,
-} from "./og";
+import { sectionLabelOf, SITE_NAME, withLanguage, type SectionNames } from "./og";
 import { loadShell, pageLanguageOf, send, sendBare, SITE_HOST } from "./pages";
 import { translatorFor } from "./previewWords";
 import {
@@ -35,6 +27,7 @@ import {
 } from "./searchEngines";
 import { SEARCH_OPEN } from "./searchOpen";
 import { searchWordsFor, sectionSoughtAs } from "./searchWords";
+import { headPaint, withPreload } from "./sectionPaint";
 
 /*
  * The pages besides a list's that search engines may show (audit WB30,
@@ -235,56 +228,6 @@ export async function sendSitemap(response: Response, db: Firestore, nowMs: numb
   response.status(200).send(xml);
 }
 
-const COLOUR = /^#[0-9a-f]{6}$/i;
-/** The colours of a section without its own (src/features/sections/model.ts, Other's). */
-const PLAIN_TINT = { light: "#55566A", dark: "#454656" };
-
-function tintOf(section: StoredSection): { light: string; dark: string } {
-  const tint = section.tint as { light?: unknown; dark?: unknown } | undefined;
-  const { light, dark } = tint ?? {};
-  return typeof light === "string" &&
-    typeof dark === "string" &&
-    COLOUR.test(light) &&
-    COLOUR.test(dark)
-    ? { light, dark }
-    : PLAIN_TINT;
-}
-
-/**
- * The head of a section's or a topic's page as the app draws it, in the
- * section's colours, until the app takes over; and under it, unseen, the
- * links to what the page holds: the app draws them as cards and tiles, and a
- * reader of the page's own words alone finds them here.
- */
-function headPaint(
-  section: StoredSection,
-  over: string | null,
-  name: string,
-  links: readonly { path: string; name: string }[],
-): string {
-  const tint = tintOf(section);
-  return pageFirstPaint(
-    "section",
-    `<section class="section-page"><header class="section-head">` +
-      `<div class="section-head__art section-head__art--own" style="--tint-light: ${tint.light}; --tint-dark: ${tint.dark}"></div>` +
-      `<div class="section-head__text">` +
-      (over === null
-        ? ""
-        : `<span class="section-head__over"><span class="ms"></span>${escapeHtml(over)}</span>`) +
-      `<h1 class="section-head__name">` +
-      (over === null ? `<span class="ms section-head__icon"></span>` : "") +
-      `${escapeHtml(name)}</h1>` +
-      held("span", "btn follow follow--profile") +
-      `</div></header>` +
-      `<ul class="visually-hidden">${links
-        .map(
-          (link) =>
-            `<li><a href="${escapeHtml(link.path)}" dir="auto">${escapeHtml(link.name)}</a></li>`,
-        )
-        .join("")}</ul></section>`,
-  );
-}
-
 /** As the proxy's toTopic gives it to a guest. */
 const topicJson = (id: string, data: StoredTopic) => {
   const pictureUrl = data.picture?.url ?? null;
@@ -305,14 +248,6 @@ const topicJson = (id: string, data: StoredTopic) => {
     ...(pictureUrl !== null && data.pictureFocus ? { pictureFocus: data.pictureFocus } : {}),
   };
 };
-
-/** The page's data for the app, as a list's page has its list (og.ts renderPage). */
-const withPreload = (html: string, preload: unknown): string =>
-  html.replace(
-    "</head>",
-    () =>
-      `    <script id="${PRELOAD_ID}" type="application/json">${scriptJson(preload)}</script>\n  </head>`,
-  );
 
 /** A page whose lists a takedown may shorten is kept at the edge as the home page's are. */
 const EDGE_SECONDS = Number(/s-maxage=(\d+)/.exec(HOME_FIRST_CACHE)?.[1] ?? 50);
