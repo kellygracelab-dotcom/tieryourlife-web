@@ -165,19 +165,17 @@ describe("routes", () => {
 });
 
 describe("Shell", () => {
-  it("leads to the Android app from the footer, under its three links", () => {
+  it("has three short links in a computer's foot, and the Android app in its bar alone", () => {
     open("/");
     expect(screen.queryByText(/coming soon/i)).toBeNull();
-    // The computer's foot is the phone's: three short links, the app on a line under them.
     const foot = within(screen.getByRole("contentinfo"));
     expect(foot.getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Privacy",
       "About",
       "Settings",
-      "install_mobileAndroid app",
     ]);
-    const app = foot.getByRole("link", { name: "Android app" });
-    expect(app).toHaveAttribute("href", playUrl("footer"));
+    const app = screen.getByRole("link", { name: "Android app" });
+    expect(app).toHaveAttribute("href", playUrl("header"));
     expect(app).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy.html");

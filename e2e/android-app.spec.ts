@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { list, LIST_ID, mockBackend } from "./fixtures";
+import { CODE, list, LIST_ID, mockBackend } from "./fixtures";
 import { shot, signIn } from "./signedIn";
 
 /*
  * The way to the Android app, open to everyone on Google Play: quiet in the
- * bar beside New list from 600 px, a strip over the bar on an Android phone,
- * then the foot, About, Settings and the account's menu, in every language and
- * at a phone's, a tablet's and a computer's width. An iPhone and an iPad are
- * offered no app: there is none for them.
+ * bar beside New list from 600 px, a strip over the bar on an Android phone and
+ * the foot below 600 px, then About, Settings and the account's menu, in every
+ * language and at a phone's, a tablet's and a computer's width. An iPhone and
+ * an iPad are offered no app: there is none for them.
  */
 
 const LOCALES = ["en", "ru", "uk", "de", "es", "fr", "ja", "pl", "pt-BR", "tr", "ar"];
@@ -154,15 +154,16 @@ for (const locale of LOCALES) {
       }
       for (const width of hasTouch ? [320, 360, 412] : [600, 768, 959, 960, 1199, 1200, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        // A list's page on a narrow window has no foot.
-        if (name !== "list") await fits(page, "footer");
         if (slot !== null) await fits(page, slot);
         if (hasTouch) {
+          // A list's page on a narrow window has no foot.
+          if (name !== "list") await fits(page, "footer");
           await expect(page.locator(".top__app")).toHaveCount(0);
           if (slot === null) await stripHolds(page, locale);
           else await expect(page.locator(".app-strip")).toHaveCount(0);
         } else {
           await expect(page.locator(".app-strip")).toHaveCount(0);
+          await expect(page.locator(".foot__app")).toHaveCount(0);
           await fits(page, "header");
           await barHolds(page, width);
         }
@@ -171,6 +172,48 @@ for (const locale of LOCALES) {
     }
   });
 }
+
+// The bar's link and the foot's change places at one width (Danylo, 25.12.2026).
+test("a page has the app in its bar from 600 px and in its foot below, never in both", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "one window drawn wider and narrower");
+  await mockBackend(page);
+  await page.route(`**/api/rank/${CODE}`, (route) =>
+    route.fulfill({
+      json: {
+        code: CODE,
+        listId: LIST_ID,
+        listAvailable: true,
+        createdAt: 0,
+        rows: [[1], [0]],
+        snapshot: {
+          title: list.title,
+          authorName: list.authorName,
+          authorPhotoUrl: null,
+          category: list.category,
+          tiers: list.tiers,
+          items: list.items,
+        },
+      },
+    }),
+  );
+  for (const path of ["/", `/l/${LIST_ID}`, `/r/${CODE}`, "/s", "/b/new", "/about", "/nowhere"]) {
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.goto(path);
+    await expect(page.locator(".foot a").first()).toBeAttached();
+    // The ranking itself, not a page that says it could not open.
+    if (path.startsWith("/r/")) await expect(page.locator(".ranking--read .board")).toBeVisible();
+    for (const width of [600, 599, 1440, 599, 600]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [here, away] = width < 600 ? [".foot__app", ".top__app"] : [".top__app", ".foot__app"];
+      await expect(page.locator(here), `${path} at ${width}`).toHaveCount(1);
+      await expect(page.locator(away), `${path} at ${width}`).toHaveCount(0);
+      if (width >= 600) await fits(page, "header");
+    }
+    await shot(page, `${info.project.name}-foot-600-${path.split("/")[1] || "home"}`);
+  }
+});
 
 test("the strip scrolls away under a bar that sticks, and closed it stays away", async ({
   page,

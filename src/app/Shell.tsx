@@ -55,10 +55,9 @@ import { initialOf } from "../lib/initial";
 import "./Shell.css";
 
 /**
- * The app in the footer: a link once anyone can get it, plain words until
- * then, nothing on an iPhone. The words have a line of their own under the
- * links at every width, so they can say where the app is coming (Designer,
- * 25.11: the computer's foot is the phone's).
+ * The app in the footer, on a line of its own under the links: a link once
+ * anyone can get it, plain words until then, nothing on an iPhone. Drawn only
+ * where the bar has no way to the app (Danylo, 25.12.2026).
  */
 function AppFooterLink() {
   if (onApple()) return null;
@@ -494,6 +493,8 @@ export function Shell() {
   // What a phone's bar and foot hold, not only how they are drawn: the round
   // New list button, and the foot's shorter and longer words.
   const phone = useMedia(PHONE);
+  // One answer for the bar and the foot, so no width has the app twice or not at all.
+  const appInBar = !phone && appIsLive() && !onApple();
   const fab = phone && NEW_LIST_PAGES.test(location.pathname);
   // Who the bar's end is for: a face (signed in now or last time), a phone's
   // person icon on the tabs' pages, or Sign in with Settings beside it.
@@ -619,7 +620,7 @@ export function Shell() {
             </Link>
           )}
           {/* The app, quiet beside New list (Designer, 24.12.2026); a phone has the strip over the bar. */}
-          {!phone && appIsLive() && !onApple() && (
+          {appInBar && (
             <a
               className="top__app"
               href={playUrl("header")}
@@ -703,7 +704,7 @@ export function Shell() {
         <Link to="/about">{strings.footer.about}</Link>
         {/* The theme is a setting a guest has too, and a guest has no account menu to find it in. */}
         <Link to="/settings">{strings.nav.settings}</Link>
-        <AppFooterLink />
+        {!appInBar && <AppFooterLink />}
       </footer>
       {/* A new page opens at its top, and Back returns to where the person was. */}
       <ScrollRestoration getKey={scrollKey} />

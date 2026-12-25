@@ -39,9 +39,11 @@ test("the settings page does not jump when the account arrives", async ({ page }
   expect(Math.abs(after - before)).toBeLessThanOrEqual(32);
 });
 
-// The computer's foot is the phone's (Designer, 25.11): Privacy · About ·
-// Settings on one line, the way to the app under them.
-test("the foot has the links in one line and the way to the app under them", async ({ page }) => {
+// Privacy · About · Settings on one line, and nothing under them: a computer
+// has the way to the app in its bar (Danylo, 25.12.2026).
+test("the foot has the links in one line, and the way to the app under them on a phone alone", async ({
+  page,
+}) => {
   await mockBackend(page);
   await page.goto("/settings");
   const foot = page.getByRole("contentinfo");
@@ -58,6 +60,17 @@ test("the foot has the links in one line and the way to the app under them", asy
     return;
   }
   const app = foot.getByRole("link", { name: "Android app" });
+  if (page.viewportSize()!.width >= 600) {
+    await expect(app).toHaveCount(0);
+    // No line of its own left behind: the links' line, then the foot's padding.
+    const { below, padding } = await foot.evaluate((el) => ({
+      below:
+        el.getBoundingClientRect().bottom - el.lastElementChild!.getBoundingClientRect().bottom,
+      padding: parseFloat(getComputedStyle(el).paddingBottom),
+    }));
+    expect(Math.abs(below - padding)).toBeLessThanOrEqual(1);
+    return;
+  }
   await expect(app).toBeVisible();
   expect((await app.boundingBox())!.y).toBeGreaterThan(tops[0]! + 10);
 });
