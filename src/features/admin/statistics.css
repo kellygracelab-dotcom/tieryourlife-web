@@ -392,3 +392,108 @@
   color: var(--ink-dim);
   font-size: 0.85em;
 }
+
+/* The backend's scheduled jobs: one line while all is well, open when one is not. */
+.stats-jobs {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+}
+
+.stats-jobs--loading {
+  min-block-size: 50px;
+}
+
+.stats-jobs__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 48px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.stats-jobs__summary::-webkit-details-marker {
+  display: none;
+}
+
+.stats-jobs__summary:hover {
+  background: var(--hover);
+}
+
+.stats-jobs__summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.stats-jobs__title {
+  margin: 0;
+  font: 500 14px/20px var(--font);
+}
+
+.stats-jobs__chevron {
+  margin-inline-start: auto;
+}
+
+.stats-jobs[open] .stats-jobs__chevron {
+  transform: rotate(180deg);
+}
+
+.stats-jobs__state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 500 13px/18px var(--font);
+  color: var(--ink-dim);
+}
+
+.stats-jobs__state .ms {
+  font-size: 16px;
+}
+
+.stats-jobs__state--ok {
+  color: var(--ok);
+}
+
+.stats-jobs__state--alarm {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+.stats-jobs__list {
+  margin: 0;
+  padding: 0 14px;
+  list-style: none;
+}
+
+.stats-jobs__job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--line);
+}
+
+.stats-jobs__text {
+  flex: 1 1 260px;
+  min-inline-size: 0;
+}
+
+.stats-jobs__text p {
+  margin: 0;
+  font: 400 13px/18px var(--font);
+  color: var(--ink-dim);
+  overflow-wrap: anywhere;
+}
+
+.stats-jobs__text .stats-jobs__what {
+  font: 400 14px/20px var(--font);
+  color: var(--ink);
+}

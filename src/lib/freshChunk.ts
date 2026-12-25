@@ -1,3 +1,4 @@
+import { stillHere, watchLeaving } from "./leaving";
 import { sessionStorageStore, type KeyValueStore } from "./storage";
 
 /**
@@ -193,6 +194,8 @@ async function ask(deps: FreshDeps): Promise<Recovery> {
     liveRelease = liveEntry,
     announce = sayUpdated,
   } = deps;
+  // Files dropped because the person is leaving are not missing.
+  await stillHere();
   if (!online()) return "failed";
   const own = ownRelease();
   const live = own === null ? null : await liveRelease();
@@ -221,6 +224,7 @@ export function recover(deps: FreshDeps = {}): Promise<Recovery> {
 
 export function freshChunk<T>(load: () => Promise<T>, deps: FreshDeps = {}): () => Promise<T> {
   return async () => {
+    const stopWatching = watchLeaving();
     try {
       return await load();
     } catch (failure) {
@@ -229,6 +233,8 @@ export function freshChunk<T>(load: () => Promise<T>, deps: FreshDeps = {}): () 
       if ((await recover(deps)) !== "failed") return new Promise<T>(() => undefined);
       if (typeof failure === "object" && failure !== null) letThrough.add(failure);
       throw failure;
+    } finally {
+      stopWatching();
     }
   };
 }
