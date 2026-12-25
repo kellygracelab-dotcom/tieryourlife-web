@@ -181,7 +181,7 @@ export async function fillVisible<T>(
 }
 
 /** editorial.ts titleNames: the title in every language it has been translated into. */
-function titleNames(title: unknown, translations: unknown): Record<string, string> {
+export function titleNames(title: unknown, translations: unknown): Record<string, string> {
   const names: Record<string, string> = {};
   if (typeof title !== "string" || !isPlainObject(translations)) return names;
   for (const locale of TRANSLATION_LOCALES) {
@@ -278,6 +278,9 @@ export function guestSummary(id: string, data: StoredList) {
   };
 }
 
+/** One section's or one topic's feed; null is the home page's. */
+export type Within = { category: string } | { topicId: string };
+
 /**
  * What an instance keeps of the lists it has read whole. Read anew for every
  * answer, sixty lists and more with all their cards and translations took
@@ -332,6 +335,7 @@ function keepList(doc: FirebaseFirestore.DocumentSnapshot, what: Omit<Kept, "cha
 async function summariesOf(
   db: Firestore,
   docs: readonly FirebaseFirestore.DocumentSnapshot[],
+  within: Within | null = null,
 ): Promise<Map<string, ReturnType<typeof guestSummary>>> {
   const summaries = new Map<string, ReturnType<typeof guestSummary>>();
   const changed: FirebaseFirestore.DocumentReference[] = [];
@@ -342,7 +346,9 @@ async function summariesOf(
   }
   for (const doc of changed.length === 0 ? [] : await db.getAll(...changed)) {
     const data = doc.data() as StoredList | undefined;
-    if (data === undefined || !inFeeds(data) || data.offHome === true) continue;
+    if (data === undefined || !inFeeds(data)) continue;
+    // Kept off the home page is still in its section and its topic.
+    if (within === null && data.offHome === true) continue;
     const summary = guestSummary(doc.id, data);
     summaries.set(doc.id, summary);
     keepList(doc, { summary });
@@ -464,8 +470,18 @@ export async function popularOrderReady(db: Firestore, nowMs: number): Promise<b
  * score's key, once it has run; before that the takes, newest first. With
  * the key Firestore leaves out a list without one, as the proxy's query does.
  */
-export function popularOrder(db: Firestore, byKey: boolean): FirebaseFirestore.Query {
-  const lists = db.collection(PUBLISHED);
+export function popularOrder(
+  db: Firestore,
+  byKey: boolean,
+  within: Within | null = null,
+): FirebaseFirestore.Query {
+  const all = db.collection(PUBLISHED);
+  const lists =
+    within === null
+      ? all
+      : "category" in within
+        ? all.where("category", "==", within.category)
+        : all.where("topicId", "==", within.topicId);
   return byKey
     ? lists.orderBy("popularKey", "desc")
     : lists.orderBy("takeCount", "desc").orderBy("updatedAt", "desc");
@@ -478,11 +494,12 @@ const INDEX_NOT_READY = 9;
  * Popular's first page, as GET /lists?sort=popular answers a guest on the
  * home page (no section, topic, author or search): the owner's top first,
  * marked `featured`, and none of them again further down; no list kept off
- * the home page.
+ * the home page. [within] a section or a topic, as that page's feed answers:
+ * the section's own top, none for a topic, and lists kept off the home page too.
  */
-async function readPopular(db: Firestore, nowMs: number) {
+export async function readPopular(db: Firestore, nowMs: number, within: Within | null = null) {
   const pageOf = (byKey: boolean, last: QueryDocumentSnapshot | null) => {
-    const ordered = popularOrder(db, byKey).select(
+    const ordered = popularOrder(db, byKey, within).select(
       ...["underReview", "awaitingApproval", "offHome"],
       // What it is ordered by, for the next page to start after.
       ...(byKey ? ["popularKey"] : ["takeCount", "updatedAt"]),
@@ -497,7 +514,10 @@ async function readPopular(db: Firestore, nowMs: number) {
   const guessed = pageOf(guess, null);
   guessed.catch(() => undefined);
   const [entries, byKey] = await Promise.all([readFeedTop(db), popularOrderReady(db, nowMs)]);
-  const reading = feedTopFor(db, entries, null, nowMs);
+  const reading =
+    within !== null && "topicId" in within
+      ? Promise.resolve([])
+      : feedTopFor(db, entries, within === null ? null : within.category, nowMs);
   reading.catch(() => undefined);
   const fill = async (keyed: boolean) => {
     const first = keyed === guess ? await guessed : await pageOf(keyed, null);
@@ -506,7 +526,7 @@ async function readPopular(db: Firestore, nowMs: number) {
       async (last) => (last === null ? first : pageOf(keyed, last)),
       (doc) => {
         const data = doc.data() as StoredList;
-        return !topIds.has(doc.id) && inFeeds(data) && data.offHome !== true;
+        return !topIds.has(doc.id) && inFeeds(data) && !(within === null && data.offHome === true);
       },
       FEED_PAGE_SIZE,
     );
@@ -521,7 +541,7 @@ async function readPopular(db: Firestore, nowMs: number) {
     page = await fill(false);
   }
   const top = await reading;
-  const summaries = await summariesOf(db, [...top, ...page.rows]);
+  const summaries = await summariesOf(db, [...top, ...page.rows], within);
   const cards = (docs: readonly FirebaseFirestore.DocumentSnapshot[]) =>
     docs.flatMap((doc) => summaries.get(doc.id) ?? []);
   return {
@@ -599,7 +619,7 @@ async function readFresh(db: Firestore, nowMs: number) {
   return row.flatMap((one) => summaries.get(one.doc.id) ?? []);
 }
 
-interface StoredSection {
+export interface StoredSection {
   name?: string;
   names?: Record<string, string>;
   icon?: string;

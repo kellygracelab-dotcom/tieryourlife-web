@@ -4,13 +4,15 @@ import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { inDemoEmulator } from "./appCheck";
-import { EDITORIAL_UIDS, isEditorialList } from "./editorial";
+import { EDITORIAL_UIDS, isEditorialList, isHouseList } from "./editorial";
+import { breadcrumbs, forSearchEngines, itemList, listWords, localesOfList } from "./searchEngines";
 import {
   describeList,
   describeRanking,
   escapeHtml,
   renderPage,
   sectionLabelOf,
+  SITE_NAME,
   withLanguage,
   type PageMeta,
   type SectionNames,
@@ -119,7 +121,8 @@ export function sendMoved(response: Response, to: string): void {
 }
 
 /**
- * The site's index.html, asked after on every page. A deploy renames the
+ * The site's app.html, the page the build makes for every address but the
+ * home page's (config/search-pages.ts), asked after on every page. A deploy renames the
  * script inside it, and a shell kept for a minute named a script that was
  * gone: the page stayed white, and the edge kept it that way for two more
  * minutes. Hosting answers "not modified" to the tag it gave, so asking is
@@ -138,7 +141,7 @@ export async function loadShell(
   if (inDemoEmulator(env)) return readLocal();
   const kept = shell !== null && shell.host === host ? shell : null;
   try {
-    const response = await fetchImpl(`https://${host}/index.html`, {
+    const response = await fetchImpl(`https://${host}/app.html`, {
       headers: {
         Accept: "text/html",
         ...(kept?.etag ? { "If-None-Match": kept.etag } : {}),
@@ -146,13 +149,13 @@ export async function loadShell(
       signal: AbortSignal.timeout(SHELL_TIMEOUT_MS),
     });
     if (response.status === 304 && kept !== null) return kept.html;
-    if (!response.ok) throw new Error(`index.html answered ${response.status}`);
+    if (!response.ok) throw new Error(`app.html answered ${response.status}`);
     const html = await response.text();
     shell = { host, html, etag: response.headers.get("etag") };
     return html;
   } catch (error) {
     if (kept === null) throw error;
-    console.warn("index.html not checked; the kept one goes out", error);
+    console.warn("app.html not checked; the kept one goes out", error);
     return kept.html;
   }
 }
@@ -161,7 +164,7 @@ export async function loadShell(
  * The site as `vite build --mode emulator` leaves it beside these functions
  * (playwright.proxy.config.ts), never `dist`: that one is built for production.
  */
-export const EMULATOR_SHELL = path.join(__dirname, "..", "..", "dist-emulator", "index.html");
+export const EMULATOR_SHELL = path.join(__dirname, "..", "..", "dist-emulator", "app.html");
 
 /** Read on every page, as hosting is asked on every page: a rebuild shows at once. */
 const readEmulatorShell = (): Promise<string> => readFile(EMULATOR_SHELL, "utf8");
@@ -216,11 +219,16 @@ function sayLanguage(response: Response, language: PageLanguage): void {
   if (!language.named) varyOn(response, "Accept-Language");
 }
 
-function send(response: Response, html: string, language?: PageLanguage): void {
+export function send(
+  response: Response,
+  html: string,
+  language?: PageLanguage,
+  edgeSeconds = 120,
+): void {
   if (language !== undefined) sayLanguage(response, language);
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   // Short at the edge, never in the browser: a Finish must not read yesterday's list.
-  response.setHeader("Cache-Control", "public, max-age=0, s-maxage=120");
+  response.setHeader("Cache-Control", `public, max-age=0, s-maxage=${edgeSeconds}`);
   guardFrames(response);
   response.status(200).send(html);
 }
@@ -230,7 +238,12 @@ function send(response: Response, html: string, language?: PageLanguage): void {
  * asks the proxy for the list itself. Kept nowhere, so the edge does not
  * hand out an outage's page for two minutes after it.
  */
-function sendBare(response: Response, html: string, error: unknown, language: PageLanguage): void {
+export function sendBare(
+  response: Response,
+  html: string,
+  error: unknown,
+  language: PageLanguage,
+): void {
   console.warn("Firestore not read; the bare shell goes out", error);
   sayLanguage(response, language);
   response.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -239,7 +252,7 @@ function sendBare(response: Response, html: string, error: unknown, language: Pa
   response.status(200).send(html);
 }
 
-/** Any other address under /l/ or /r/: the site's own page, which says it is not found. */
+/** Any other address handed to this function as a page: the site's own page, which says it is not found. */
 export async function shellPage(request: Request, response: Response): Promise<void> {
   const language = pageLanguageOf(request);
   send(response, withLanguage(await loadShell(SITE_HOST), language.locale), language);
@@ -305,6 +318,7 @@ interface StoredList {
   /** The readers' rankings kept with the list, as the proxy counts them. */
   rankingCount?: number;
   underReview?: boolean;
+  awaitingApproval?: boolean;
   tiers?: unknown[];
   items?: unknown[];
   /** A house list's words in other languages, as the proxy keeps them. */
@@ -413,7 +427,7 @@ export const pageLanguageOf = (request: Request): PageLanguage => pageLanguage(a
 /**
  * A page's own address as its preview gives it: with the language when the
  * address named one, so a chat that keeps previews by address keeps one per
- * language (no canonical or hreflang yet: audit WB30).
+ * language.
  */
 export const pageUrl = (host: string, path: string, language?: PageLanguage): string =>
   `https://${host}${path}` +
@@ -566,12 +580,41 @@ export function listPageHtml(
   const meta = listMeta(SITE_HOST, id, data, locale, section, named);
   const words = translatorFor(data.translations, data.names, locale);
   const page = withFirstPaint(shell, listFirstPaint(list, words, isEditorialList(data), origin));
-  return renderPage(
+  const html = renderPage(
     page,
     meta,
     { kind: "list", list },
     cardPreloads(list.items, origin, list.tiers.length),
   );
+  // The house's lists alone are for search engines; a person's says noindex
+  // whatever the switch says, an unnamed one's too (audit WB30).
+  if (!isHouseList(data)) return html;
+  const path = `/l/${id}`;
+  const sectionId = data.category ?? "other";
+  const sectionName = sectionLabelOf(sectionId, section, locale);
+  const cards = boardOrder(list.items, list.tiers.length)
+    .map((at) => (list.items[at] as { title?: unknown } | null)?.title)
+    .filter((one): one is string => typeof one === "string" && one.trim() !== "")
+    .map(words.word);
+  return forSearchEngines(html, {
+    path,
+    words: listWords(locale, { id, title: meta.title, count: list.itemCount, cards }),
+    language: { locale, named },
+    locales: localesOfList(data.title, data.translations, data.names),
+    data: [
+      breadcrumbs(
+        [
+          { name: SITE_NAME, path: "/" },
+          ...(sectionName === null
+            ? []
+            : [{ name: sectionName, path: `/s/${encodeURIComponent(sectionId)}` }]),
+          { name: meta.title, path },
+        ],
+        locale,
+      ),
+      itemList(meta.title, cards),
+    ],
+  });
 }
 
 /**

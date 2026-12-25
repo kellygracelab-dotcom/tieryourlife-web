@@ -323,3 +323,8 @@ p {
     display: none;
   }
 }
+
+/* The home page's line is in English there; another language's reader waits for their own (public/app-strip.js). */
+:root[data-other-language] [data-first-paint="home"] .home__hero {
+  visibility: hidden;
+}

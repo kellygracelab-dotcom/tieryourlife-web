@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import shell from "../../index.html?raw";
-import { pageHead, SITE_DESCRIPTION } from "./pageHead";
+import { LOCALES } from "./locale";
+import { homeAddress, homeWords, pageHead, SITE_DESCRIPTION } from "./pageHead";
 
 /** A page's head as the server writes it for a list opened by its link (functions/src/og.ts). */
 const LIST_HEAD = `
@@ -61,6 +62,31 @@ describe("pageHead (audit WB29)", () => {
     // Never twice, however often the app comes back.
     head.show(true);
     expect(pageTags()).toHaveLength(5);
+  });
+
+  it("gives the front page its own words in the reader's language, and its address", () => {
+    document.head.innerHTML =
+      `<meta name="description" content="English" />` +
+      `<link rel="alternate" hreflang="en" href="https://tieryourlife.com/" />` +
+      `<script type="application/ld+json">{}</script>`;
+    const head = pageHead();
+    head.show(true, { locale: "uk", search: "?hl=uk" });
+    expect(description()).toBe(homeWords("uk").description);
+    const canonical = () => document.head.querySelectorAll<HTMLLinkElement>("link[rel=canonical]");
+    expect([...canonical()].map((one) => one.href)).toEqual(["https://tieryourlife.com/?hl=uk"]);
+    expect(document.head.querySelectorAll("[hreflang], script")).toHaveLength(2);
+    head.show(false);
+    expect(canonical()).toHaveLength(0);
+    expect(document.head.querySelectorAll("[hreflang], script")).toHaveLength(0);
+  });
+
+  it("names one address a language for the front page", () => {
+    const plain = "https://tieryourlife.com/";
+    for (const search of ["", "?hl=en", "?hl=xx", "?utm_source=reddit", "?hl=toString"]) {
+      expect(homeAddress(search)).toBe(plain);
+    }
+    expect(homeAddress("?utm_source=x&hl=pt-BR")).toBe(`${plain}?hl=pt-BR`);
+    for (const locale of LOCALES) expect(homeWords(locale).title).not.toBe("");
   });
 
   it("keeps the site's own head on a page that came without a list's", () => {

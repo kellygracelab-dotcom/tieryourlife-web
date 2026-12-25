@@ -64,6 +64,27 @@
           }
         },
         {
+          "source": "/s/**",
+          "function": {
+            "functionId": "web",
+            "region": "europe-west1"
+          }
+        },
+        {
+          "source": "/about",
+          "function": {
+            "functionId": "web",
+            "region": "europe-west1"
+          }
+        },
+        {
+          "source": "/sitemap.xml",
+          "function": {
+            "functionId": "web",
+            "region": "europe-west1"
+          }
+        },
+        {
           "source": "/og/**",
           "function": {
             "functionId": "web",
@@ -83,7 +104,7 @@
         },
         {
           "source": "**",
-          "destination": "/index.html"
+          "destination": "/app.html"
         }
       ],
       "headers": [
@@ -135,7 +156,7 @@
           ]
         },
         {
-          "source": "/index.html",
+          "source": "/@(index|app).html",
           "headers": [
             {
               "key": "Cache-Control",
@@ -157,7 +178,16 @@
           ]
         },
         {
-          "source": "/@(new|search|me|c|settings|mod|u|about|b|boards|s|trash|following|admin|signin){,/**}",
+          "source": "/@(new|search|me|c|settings|mod|u|b|boards|trash|following|admin|signin){,/**}",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/s",
           "headers": [
             {
               "key": "Cache-Control",

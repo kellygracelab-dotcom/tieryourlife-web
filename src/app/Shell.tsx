@@ -26,9 +26,9 @@ import { PHONE, useMedia } from "../features/play/media";
 import { appIsLive, onApple, playUrl } from "../lib/links";
 import { IN_APP_BROWSER } from "../lib/inAppBrowser";
 import { lastSeen } from "../lib/signedInHint";
-import { pageHead } from "../lib/pageHead";
+import { homeWords, pageHead } from "../lib/pageHead";
 import { storageRefused, subscribeToStorageTrouble } from "../lib/storage";
-import { fill, strings } from "../strings";
+import { currentLocale, fill, strings } from "../strings";
 import { Button } from "../ui/Button";
 import { ClearButton } from "../ui/ClearButton";
 import { waitingLabel } from "../ui/badgeText";
@@ -501,13 +501,24 @@ export function Shell() {
   const face = account?.kind === "signedIn" || (account === null && seen !== null);
   const guestMenu = !face && phone && tabsPage;
   const guestLinks = !face && !guestMenu;
-  useEffect(() => {
-    document.title = documentTitleOf(page, strings.brand);
-  }, [page]);
   // The description and OpenGraph tags the server wrote belong to the page the
   // app landed on alone: any other page has the site's own (audit WB29).
   const [head] = useState(() => pageHead());
-  useEffect(() => head.show(location.pathname === landedOn), [head, landedOn, location.pathname]);
+  const landed = location.pathname === landedOn;
+  const atHome = location.pathname === "/";
+  useEffect(
+    () =>
+      head.show(landed, atHome ? { locale: currentLocale(), search: location.search } : undefined),
+    [head, landed, atHome, location.pathname, location.search],
+  );
+  useEffect(() => {
+    document.title =
+      (landed ? head.title : null) ??
+      documentTitleOf(
+        page ?? (atHome ? { title: homeWords(currentLocale()).title, inBar: false } : null),
+        strings.brand,
+      );
+  }, [page, head, landed, atHome]);
 
   // A page whose chunk is on its way keeps the old one up until it comes: a
   // line under the bar says the click was heard.
@@ -574,7 +585,12 @@ export function Shell() {
       <a className="skip-link" href="#main" onClick={skipToMain}>
         {strings.nav.skipToContent}
       </a>
-      {phone && <AppStrip pathname={location.pathname} />}
+      {/* A guest's /following is on its way to the community page: its strip from the first bar. */}
+      {phone && (
+        <AppStrip
+          pathname={location.pathname === "/following" && !face ? "/" : location.pathname}
+        />
+      )}
       <header
         ref={top}
         className={[

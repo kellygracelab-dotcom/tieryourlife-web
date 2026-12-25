@@ -110,9 +110,17 @@ describe("a list's page in one language", () => {
   it("gives a house list its own translation where it has one, as written where not", () => {
     const uk = listPageHtml(SHELL, "abc12345", house, { hl: "uk" }, null, "");
     assert.equal(h1Of(uk), "Переможці Євробачення з 2000 року");
-    assert.equal(titleOf(uk), "Переможці Євробачення з 2000 року · TierYourLife");
+    // What a search engine reads says it is a tier list; a chat's words are the list's own (WB30).
+    assert.match(
+      uk,
+      /<title data-page-title>Переможці Євробачення з 2000 року: скласти tier list<\/title>/,
+    );
     assert.equal(metaOf(uk, "property", "og:title"), "Переможці Євробачення з 2000 року");
-    assert.equal(metaOf(uk, "name", "description"), "3 картки, щоб розкласти · Anime");
+    assert.match(
+      metaOf(uk, "name", "description") ?? "",
+      /: тір-лист, карток: 3\. Серед них: .*Розкладіть їх від S до D/,
+    );
+    assert.equal(metaOf(uk, "property", "og:description"), "3 картки, щоб розкласти · Anime");
     assert.ok(uk.includes(">Ферн<") && uk.includes(">Шедевр<"));
     // Named by the address: og:url says which language this preview is.
     assert.equal(metaOf(uk, "property", "og:url"), "https://tieryourlife.com/l/abc12345?hl=uk");
@@ -121,7 +129,7 @@ describe("a list's page in one language", () => {
     const de = listPageHtml(SHELL, "abc12345", house, { acceptLanguage: "de" }, null, "");
     assert.ok(de.includes('<html lang="de" dir="ltr">'));
     assert.equal(h1Of(de), "Eurovision winners since 2000");
-    assert.equal(metaOf(de, "name", "description"), "3 Karten zum Einstufen · Anime");
+    assert.equal(metaOf(de, "property", "og:description"), "3 Karten zum Einstufen · Anime");
     assert.equal(metaOf(de, "property", "og:locale"), "de_DE");
   });
 

@@ -200,3 +200,29 @@ test.describe("arriving without a jump", () => {
     }
   }
 });
+
+/*
+ * /following is a guest's way to the community page, and on an Android phone
+ * the app's strip stands there over the bar. On a slow machine the bar was
+ * painted before the page changed, and the strip pushed it down (CI, 25.12).
+ */
+test("a guest's /following has the app's strip from its first bar", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "an Android phone's");
+  await mockBackend(page);
+  await lateBackend(page, 0);
+  await page.addInitScript(() => {
+    new MutationObserver((_, watch) => {
+      if (document.querySelector("header.top") === null) return;
+      watch.disconnect();
+      const seen = { strip: document.querySelector(".app-strip") !== null };
+      (window as unknown as { firstBar: typeof seen }).firstBar = seen;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/following");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".app-strip")).toBeVisible();
+  const first = await page.evaluate(
+    () => (window as unknown as { firstBar: { strip: boolean } }).firstBar,
+  );
+  expect(first.strip).toBe(true);
+});

@@ -112,13 +112,13 @@ describe("loadShell", () => {
     return { fetchImpl, calls, tags, signals, site };
   };
 
-  it("fetches the site's own index.html, then asks only whether it changed", async () => {
+  it("fetches the site's own app.html, then asks only whether it changed", async () => {
     const { fetchImpl, calls, tags } = fetching("<html>one</html>");
     assert.equal(await loadShell("tieryourlife.web.app", fetchImpl), "<html>one</html>");
     assert.equal(await loadShell("tieryourlife.web.app", fetchImpl), "<html>one</html>");
     assert.deepEqual(calls, [
-      "https://tieryourlife.web.app/index.html",
-      "https://tieryourlife.web.app/index.html",
+      "https://tieryourlife.web.app/app.html",
+      "https://tieryourlife.web.app/app.html",
     ]);
     assert.deepEqual(tags, [undefined, '"one"']);
   });
@@ -171,7 +171,7 @@ describe("loadShell", () => {
       await loadShell("tieryourlife.web.app", fetchImpl, real, local),
       "<html>production</html>",
     );
-    assert.equal(EMULATOR_SHELL.replaceAll("\\", "/").endsWith("/dist-emulator/index.html"), true);
+    assert.equal(EMULATOR_SHELL.replaceAll("\\", "/").endsWith("/dist-emulator/app.html"), true);
   });
 
   it("throws when the shell cannot be fetched, and keeps the last one when hosting fails later", async () => {

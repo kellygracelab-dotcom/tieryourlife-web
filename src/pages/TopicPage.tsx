@@ -34,6 +34,7 @@ import {
 import {
   topicDeps,
   useCollapsed,
+  useFirstLists,
   useFollowFlow,
   useSectionTopics,
   useSort,
@@ -56,7 +57,8 @@ function TopicView({ section, topicId, load, topics, report }: TopicViewProps) {
   const [sort, setSort] = useSort();
   // The topic alone, as the app asks (CONTRACT K6): a list of the topic filed
   // under another section is the topic's all the same.
-  const feed = useFeed({ topic: topicId, sort }, load);
+  const first = useFirstLists(section.id, topicId, sort);
+  const feed = useFeed({ topic: topicId, sort }, load, undefined, undefined, first);
   const { approved, waiting, status } = useSectionTopics(section, topics);
   const listed =
     approved.find((one) => one.id === topicId) ?? waiting.find((one) => one.id === topicId);
