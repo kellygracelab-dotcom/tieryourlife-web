@@ -1,4 +1,6 @@
+import { stillHere, watchLeaving } from "./lib/leaving";
 import type { KeyValueStore } from "./lib/storage";
+
 /**
  * Starting the site, for the day a part of it does not arrive.
  *
@@ -48,6 +50,7 @@ const alreadyTried = (store: KeyValueStore): boolean | null => {
 };
 
 export async function boot(deps: BootDeps): Promise<BootOutcome> {
+  const stopWatching = watchLeaving();
   try {
     const app = await deps.load();
     app.mount();
@@ -58,6 +61,8 @@ export async function boot(deps: BootDeps): Promise<BootOutcome> {
     }
     return "started";
   } catch {
+    // Files dropped because the person is leaving are not missing.
+    await stillHere();
     if (alreadyTried(deps.store) === false) {
       try {
         deps.store.write(RETRY_KEY, "1");
@@ -74,6 +79,8 @@ export async function boot(deps: BootDeps): Promise<BootOutcome> {
     }
     deps.showFailure();
     return "failed";
+  } finally {
+    stopWatching();
   }
 }
 

@@ -46,3 +46,34 @@ test("says so, with a way out, when the site cannot start at all", async ({ page
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(list.title);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+// Safari drops the files still coming the moment the page is left, and their
+// imports fail: the site's own quiet reload used to take over from there.
+test("a page left while it is still loading goes where the person went", async ({ page }) => {
+  await mockBackend(page);
+  let held = 0;
+  // The way there takes a moment too, as it does anywhere but on this machine.
+  await page.route("**/about", async (route) => {
+    await new Promise((later) => setTimeout(later, 700));
+    await route.continue();
+  });
+  await page.route("**/src/App.tsx*", async (route) => {
+    if (held++ > 0) return route.continue();
+    await new Promise((later) => setTimeout(later, 3_000));
+    await route.continue().catch(() => undefined);
+  });
+  const opened: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      opened.push(new URL(request.url()).pathname);
+    }
+  });
+
+  await page.goto(`/l/${list.id}`, { waitUntil: "commit" });
+  await expect.poll(() => held).toBe(1);
+  await page.evaluate(() => window.location.assign("/about"));
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(opened).toEqual([`/l/${list.id}`, "/about"]);
+  expect(await page.evaluate(() => sessionStorage.getItem("tyl:boot-retry"))).toBeNull();
+});
