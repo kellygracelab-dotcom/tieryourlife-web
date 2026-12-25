@@ -27,6 +27,8 @@ export function noteMemory(
       heapUsedMiB: mib(heapUsed),
       externalMiB: mib(external),
       arrayBuffersMiB: mib(arrayBuffers),
+      // The allocator's limit as this process has it (functions/.env).
+      arenaMax: process.env.MALLOC_ARENA_MAX ?? null,
     }),
   );
 }
