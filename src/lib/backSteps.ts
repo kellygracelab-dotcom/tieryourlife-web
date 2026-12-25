@@ -45,7 +45,7 @@ const onUnload = (): void => {
 };
 /** The router is about to go somewhere: no steps until it has. */
 let leaving = 0;
-let planned: ReturnType<typeof setTimeout> | null = null;
+let planned: { timer: ReturnType<typeof setTimeout>; soon: boolean } | null = null;
 /** The entry the router shows: Back to the first page from another one is the router's. */
 let shownKey = "default";
 /** Who waits for the steps to be gone. */
@@ -54,7 +54,14 @@ let waiting: (() => void)[] = [];
 /** How long the browser is given to go back; it takes a few milliseconds. */
 const GO_BACK_MS = 500;
 
+/**
+ * How long a closed thing's step stays. What closes a window often leads
+ * somewhere too, and a step back begun in the same moment calls that off.
+ */
+const STEP_STAYS_MS = 300;
+
 function settleNow(): void {
+  if (planned !== null) clearTimeout(planned.timer);
   planned = null;
   if (!installed || returning || unloading) return;
   const state: unknown = window.history.state;
@@ -80,8 +87,10 @@ function settleNow(): void {
 }
 
 /** Once all that happens now has: a menu closing for the window it opens moves nothing. */
-function settle(): void {
-  if (installed) planned ??= setTimeout(settleNow, 0);
+function settle(soon: boolean): void {
+  if (!installed || (planned !== null && (planned.soon || !soon))) return;
+  if (planned !== null) clearTimeout(planned.timer);
+  planned = { timer: setTimeout(settleNow, soon ? 0 : STEP_STAYS_MS), soon };
 }
 
 function onPop(event: PopStateEvent): void {
@@ -93,13 +102,19 @@ function onPop(event: PopStateEvent): void {
     return;
   }
   const things = open();
-  const stepped = read(event.state, "idx") === 0 && (depth > 0 || things.length > 0);
+  // Back in the moment after a window closed: it took a step nobody stands on, and goes on.
+  const late = depth === 0 && things.length === 0 && planned !== null && !planned.soon;
+  const stepped = read(event.state, "idx") === 0 && (depth > 0 || things.length > 0 || late);
   // The router calls an entry it gave no key "default".
   if (!stepped || shownKey !== (read(event.state, "key") ?? "default")) return;
   event.stopImmediatePropagation();
+  if (late) {
+    window.history.back();
+    return;
+  }
   // The top ones first. One that will not close now, busy with its work, gets its step again.
   [...things.slice(depth)].reverse().forEach((thing) => thing.close());
-  settle();
+  settle(true);
 }
 
 /**
@@ -112,7 +127,7 @@ export function installBackSteps(): void {
   installed = true;
   window.addEventListener("popstate", onPop, { capture: true });
   if (document.readyState === "complete") settleNow();
-  else window.addEventListener("load", settle, { once: true });
+  else window.addEventListener("load", () => settle(false), { once: true });
 }
 
 /**
@@ -140,7 +155,7 @@ export function withBackSteps(router: DataRouter): DataRouter {
     } finally {
       leaving--;
       // Still on this page, with something still open: it has its step again.
-      settle();
+      settle(true);
     }
   }) as DataRouter["navigate"];
   return router;
@@ -152,11 +167,11 @@ export function addLayer(close: () => void): () => void {
   layers.push(layer);
   // Something opens, so the page has stayed after all.
   unloading = false;
-  settle();
+  settle(true);
   return () => {
     const at = layers.indexOf(layer);
     if (at !== -1) layers.splice(at, 1);
-    settle();
+    settle(false);
   };
 }
 
@@ -164,9 +179,9 @@ export function addLayer(close: () => void): () => void {
 export function setPageLayer(close: () => void): () => void {
   const layer = { close };
   ofPage = layer;
-  settle();
+  settle(true);
   return () => {
     if (ofPage === layer) ofPage = null;
-    settle();
+    settle(false);
   };
 }

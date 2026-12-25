@@ -56,12 +56,45 @@ test("one closed for another takes no step; the last one closed takes its step b
   await settled(1);
   menu();
   const dialog = addLayer(vi.fn());
-  await later(20);
+  await later(400);
   expect(back).not.toHaveBeenCalled();
   expect(depth()).toBe(1);
   dialog();
+  // What closed it may lead somewhere: the way back waits until the page plainly stays.
+  await later(100);
+  expect(back).not.toHaveBeenCalled();
   await settled(0);
   back.mockRestore();
+});
+
+test("Back right after a window closed goes on past the step it left", async () => {
+  const dialog = addLayer(vi.fn());
+  await settled(1);
+  const back = vi.spyOn(window.history, "back");
+  dialog();
+  window.history.go(-1);
+  await vi.waitFor(() => expect(back).toHaveBeenCalledOnce());
+  back.mockRestore();
+  await later(400);
+  expect(depth()).toBe(0);
+  expect(moves).toEqual([]);
+});
+
+test("a page on its way out keeps its step: going back would call the way out off", async () => {
+  const go = vi.spyOn(window.history, "go");
+  const menu = addLayer(vi.fn());
+  await settled(1);
+  menu();
+  window.dispatchEvent(new Event("beforeunload"));
+  await later(400);
+  expect(go).not.toHaveBeenCalled();
+  // It stayed after all: the next window stands on the step left, and takes it along.
+  const dialog = addLayer(vi.fn());
+  await later(20);
+  expect(depth()).toBe(1);
+  dialog();
+  await settled(0);
+  go.mockRestore();
 });
 
 test("one that will not close now has its step again", async () => {
