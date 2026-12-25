@@ -76,6 +76,7 @@
 
 /* What the site is, under everything there is to open. */
 .home__about {
+  text-wrap: balance;
   margin: 0 auto;
   max-width: 640px;
   text-align: center;
