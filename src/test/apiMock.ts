@@ -139,6 +139,7 @@ export function apiStubs() {
     saveHouseTranslations: pending(),
     loadSearchMisses: pending(),
     loadStatistics: pending(),
+    loadScheduledJobs: pending(),
     noteSearchMiss: vi.fn(async () => undefined),
     findPushPeople: pending(),
     previewPush: pending(),
