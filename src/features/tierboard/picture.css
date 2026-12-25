@@ -1,0 +1,761 @@
+/* A card's picture seen whole: over the window, in the card's own window, and the ways to it. */
+
+/* The room a picture is given; the picture stands in its middle, whole. */
+.whole {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.whole__frame {
+  position: relative;
+  display: block;
+  flex: none;
+  will-change: transform;
+}
+
+.whole__frame--settling {
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.whole__picture {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-touch-callout: default;
+}
+
+/* Over the window, dark in either theme, as a picture is looked at. */
+.picture-view {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  grid-template:
+    "close place" auto
+    "stage stage" minmax(0, 1fr)
+    "words words" auto / auto 1fr;
+  background: #0d0e11;
+  color: #fff;
+  outline: none;
+  user-select: none;
+}
+
+.picture-view__stage {
+  grid-area: stage;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.picture-view__no-picture {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+  font: 400 24px/32px var(--font);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.picture-view__round {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  cursor: pointer;
+}
+
+.picture-view :is(button, a):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.picture-view__round[aria-disabled="true"] {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.38);
+  cursor: default;
+}
+
+.picture-view__close {
+  grid-area: close;
+  margin: calc(8px + env(safe-area-inset-top)) 8px 8px;
+}
+
+.picture-view__place {
+  grid-area: place;
+  align-self: center;
+  justify-self: end;
+  margin: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-inline-end: 16px;
+  font: 400 14px/20px var(--font);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* The arrows stand at either end of the words, within a thumb's reach. */
+.picture-view__previous,
+.picture-view__next {
+  grid-area: words;
+  align-self: center;
+  /* Over the words, whose box is the whole line and would take the press. */
+  z-index: 1;
+  margin: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+
+.picture-view__previous {
+  justify-self: start;
+}
+
+.picture-view__next {
+  justify-self: end;
+}
+
+/* Back along the line: the same arrow turned round, in Arabic too. */
+.picture-view__previous .ms {
+  rotate: 180deg;
+}
+
+.picture-view__words {
+  grid-area: words;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 12px 72px calc(12px + env(safe-area-inset-bottom));
+}
+
+.picture-view__card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  margin: 0;
+}
+
+.picture-view__tier {
+  flex: none;
+  max-width: 40%;
+  min-width: 28px;
+  padding: 0 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--band);
+  box-shadow: var(--band-fill);
+  color: var(--on-band);
+  font: 500 15px/28px var(--font);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picture-view__left {
+  flex: none;
+  max-width: 40%;
+  font: 400 13px/18px var(--font);
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Words, not a chip: on a phone they stand over the name, which needs the width. */
+@media (max-width: 599px) {
+  .picture-view__card:has(.picture-view__left) {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .picture-view__left {
+    max-width: 100%;
+  }
+}
+
+/* Three lines at most: the picture is what the window is for. */
+.picture-view__name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  font: 400 18px/24px var(--font);
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.picture-view__about {
+  min-height: 48px;
+  margin-block: -6px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: #bfc6ff;
+  font: 500 14px/20px var(--font);
+  cursor: pointer;
+}
+
+/*
+ * From 600 px wide, or a phone on its side: the arrows beside the picture, the
+ * cross at the line's end, and the words, the place among them, in one line.
+ */
+@media (min-width: 600px) {
+  .picture-view {
+    grid-template:
+      "previous stage next" minmax(0, 1fr)
+      "words words words" auto / 96px minmax(0, 1fr) 96px;
+  }
+
+  .picture-view__stage {
+    margin-top: calc(24px + env(safe-area-inset-top));
+  }
+
+  .picture-view__close {
+    grid-area: next;
+    align-self: start;
+    justify-self: center;
+    margin: calc(16px + env(safe-area-inset-top)) 0 0;
+  }
+
+  .picture-view__previous,
+  .picture-view__next {
+    justify-self: center;
+    margin: 0;
+  }
+
+  .picture-view__previous {
+    grid-area: previous;
+  }
+
+  .picture-view__next {
+    grid-area: next;
+  }
+
+  .picture-view__words {
+    flex-direction: row;
+    gap: 12px;
+    min-height: 72px;
+    /* The place among them stands at the end, clear of these. */
+    padding: 8px 112px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .picture-view__card {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .picture-view__place {
+    grid-area: words;
+    align-self: center;
+    justify-self: end;
+    padding: 0;
+    padding-inline-end: 24px;
+  }
+
+  .picture-view__about {
+    flex: none;
+    margin-block: 0;
+  }
+}
+
+/* A phone on its side is low: the picture first. */
+@media (min-width: 600px) and (max-height: 420px) {
+  .picture-view__stage {
+    margin-top: calc(8px + env(safe-area-inset-top));
+  }
+
+  .picture-view__close {
+    margin-top: calc(8px + env(safe-area-inset-top));
+  }
+
+  .picture-view__words {
+    min-height: 52px;
+    padding-block: 0 env(safe-area-inset-bottom);
+  }
+
+  .picture-view__name {
+    font: 400 16px/22px var(--font);
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* View picture: the same button in a phone's tray and in a computer's dock. */
+.view-picture {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding-inline: 12px 16px;
+  border: none;
+  border-radius: 20px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font: 500 14px/20px var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* A finger's 48 without the button growing. */
+.view-picture::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.view-picture:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The card picked, on a phone's tray. */
+.picked-card {
+  position: absolute;
+  inset-inline: 14px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateY(-50%);
+}
+
+.picked-card__picture {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+
+.picked-card__words {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.picked-card__name {
+  overflow: hidden;
+  font: 500 15px/20px var(--font);
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picked-card__hint {
+  overflow: hidden;
+  font: 400 12px/16px var(--font);
+  color: var(--ink-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .picked-card {
+    gap: 8px;
+  }
+
+  .picked-card .view-picture {
+    padding-inline: 12px;
+  }
+
+  /* The words alone: the longest leave the card's name no room beside the mark. */
+  .picked-card .view-picture__mark {
+    display: none;
+  }
+}
+
+/*
+ * The same on a computer, where the hint stands. In a narrow dock (a phone on
+ * its side) the words wrap under the button and out of sight: there they
+ * pushed the whole page wider than the window. The padding is the button's
+ * ring's and its finger's room.
+ */
+.picked-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: 48px;
+  margin: -6px;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.picked-ways .view-picture {
+  height: 36px;
+}
+
+.picked-ways__keys,
+.picked-ways__touch {
+  display: grid;
+  margin: 0;
+  font: 400 12px/16px var(--font);
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.picked-ways__touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .picked-ways__keys {
+    display: none;
+  }
+
+  .picked-ways__touch {
+    display: grid;
+  }
+}
+
+/*
+ * A card's own window (Designer, 25.12). The rows at its foot give way first
+ * and scroll, two of them always in sight; then the picture, down to 96; and
+ * the tiers scroll only where the window still cannot hold them.
+ */
+.move-sheet.dialog {
+  position: relative;
+  width: min(360px, 100%);
+  padding: 20px 20px 12px;
+  overflow: hidden;
+}
+
+.move-sheet__picture {
+  position: relative;
+  flex: 0 1000 250px;
+  min-height: 96px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 16px;
+  background: var(--surface-container);
+  cursor: zoom-in;
+}
+
+.move-sheet__picture:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Laid over the button whole, so the picture is measured by the room and not the room by it. */
+.move-sheet__picture > .whole {
+  position: absolute;
+  inset: 0;
+}
+
+.move-sheet__larger,
+.move-sheet--pictured .move-sheet__close {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+}
+
+.move-sheet__larger {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  width: 40px;
+  height: 40px;
+}
+
+.move-sheet__close {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-end: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.move-sheet--pictured .move-sheet__close {
+  inset-block-start: 26px;
+  inset-inline-end: 26px;
+  width: 44px;
+  height: 44px;
+}
+
+.move-sheet__close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.move-sheet--pictured .move-sheet__close:focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
+}
+
+.move-sheet__main {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.move-sheet__head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-height: 48px;
+  padding-top: 8px;
+}
+
+.move-sheet:not(.move-sheet--pictured) .move-sheet__head {
+  padding-top: 0;
+  padding-inline-end: 48px;
+}
+
+.move-sheet .move-sheet__title {
+  min-width: 0;
+  max-height: 84px;
+  overflow: hidden auto;
+  font: 400 22px/28px var(--font);
+  overflow-wrap: anywhere;
+}
+
+.move-sheet__link {
+  flex: none;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: 500 13px/18px var(--font);
+  cursor: pointer;
+}
+
+/* MOVE TO A TIER: the label of the buttons under it. */
+.move-sheet__who {
+  flex: none;
+  margin: 4px 0 6px;
+  font: var(--text-caption);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* One row of equal buttons, more rows where the tiers are many; room round them for the ring. */
+.move-sheet__tiers {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+  gap: 8px;
+  min-height: 56px;
+  margin: 0 -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+/* Words take the width they need, and the next row where there is none left. */
+.move-sheet__tiers--words {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.move-sheet__tiers--words > li {
+  flex: 1 0 auto;
+  min-width: 48px;
+  max-width: 100%;
+}
+
+.move-sheet__tier {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 12px;
+  background: var(--band);
+  box-shadow: var(--band-fill);
+  color: var(--on-band);
+  cursor: pointer;
+}
+
+.move-sheet__tier:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Where the card is now: ringed, and said to a screen reader. */
+.move-sheet__tier:disabled {
+  box-shadow:
+    var(--band-fill),
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--focus);
+  cursor: default;
+}
+
+.move-sheet__label {
+  max-width: 100%;
+  font: 500 17px/20px var(--font);
+  overflow-wrap: anywhere;
+}
+
+.move-sheet__caption {
+  max-width: 100%;
+  overflow: hidden;
+  font: 400 12px/14px var(--font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-sheet__rows {
+  flex: 0 1000 auto;
+  min-height: calc(var(--rows, 1) * 48px);
+  margin-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+}
+
+.move-sheet__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: 400 15px/20px var(--font);
+  text-align: start;
+  cursor: pointer;
+}
+
+.move-sheet__row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.move-sheet__row-icon {
+  width: 24px;
+  color: var(--ink-dim);
+  text-align: center;
+}
+
+.move-sheet__row--danger,
+.move-sheet__row--danger .move-sheet__row-icon {
+  color: var(--error);
+}
+
+.move-sheet__row--danger:not(:first-child) {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+}
+
+/* A tablet: 480 wide, the picture up to 360. */
+@media (min-width: 600px) and (min-height: 600px) {
+  .move-sheet.dialog {
+    width: min(480px, 100%);
+  }
+
+  .move-sheet__picture {
+    flex-basis: 360px;
+  }
+}
+
+/* A phone on its side: the picture at the start, all the rest beside it. */
+@media (min-width: 560px) and (max-height: 520px) {
+  .move-sheet--pictured.dialog {
+    flex-direction: row;
+    gap: 16px;
+    width: min(720px, 100%);
+    height: 100%;
+    padding: 16px;
+  }
+
+  .move-sheet--pictured .move-sheet__picture {
+    flex: 0 0 42%;
+  }
+
+  .move-sheet--pictured .move-sheet__main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .move-sheet--pictured .move-sheet__head {
+    padding-top: 0;
+    padding-inline-end: 48px;
+  }
+
+  .move-sheet--pictured .move-sheet__close {
+    inset-block-start: 16px;
+    inset-inline-end: 16px;
+  }
+}
+
+/* A mouse's alone: under a finger it would stay after the tap. */
+@media (hover: hover) and (pointer: fine) {
+  .picture-view__round:hover:not([aria-disabled="true"]) {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  .picture-view__about:hover {
+    text-decoration: underline;
+  }
+
+  .view-picture:hover {
+    background: color-mix(in srgb, var(--on-primary-container) 8%, var(--primary-container));
+  }
+
+  .move-sheet__close:hover {
+    background: var(--hover);
+  }
+
+  .move-sheet--pictured .move-sheet__close:hover {
+    background: rgba(0, 0, 0, 0.78);
+  }
+
+  .move-sheet__link:hover {
+    text-decoration: underline;
+  }
+
+  .move-sheet__tier:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .move-sheet__row:hover {
+    background: var(--hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whole__frame--settling {
+    transition: none;
+  }
+}

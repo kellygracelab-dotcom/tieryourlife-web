@@ -1,0 +1,68 @@
+import type { PublishedItem } from "../../api/types";
+import { cardLabel } from "../../lib/cardText";
+import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
+import { fill, strings } from "../../strings";
+import { FocusedPicture } from "../../ui/FocusedPicture";
+import { useBrokenPicture } from "../../ui/useBrokenPicture";
+import { ExpandMark } from "./ExpandMark";
+
+/** View picture, on a phone's tray and in a computer's dock. */
+function ViewPictureButton({ onView }: { onView: () => void }) {
+  return (
+    <button type="button" className="view-picture" onClick={onView}>
+      <ExpandMark className="view-picture__mark" />
+      <span>{strings.look.view}</span>
+    </button>
+  );
+}
+
+/**
+ * The card picked, over the tray's own first line on a phone (Designer,
+ * 25.12): its picture, its name, what to do next, and View picture. It lies
+ * on that line and takes its room, so the tray's height stays and the line
+ * is there again the moment nothing is picked.
+ */
+export function PickedCard({ card, onView }: { card: PublishedItem; onView: () => void }) {
+  const [broken, onBroken] = useBrokenPicture(card.imageUrl);
+  const url = broken ? null : card.imageUrl;
+  return (
+    <div className="picked-card">
+      {url !== null && (
+        <FocusedPicture
+          className="picked-card__picture"
+          {...sizedFor(url, TILE_BOX)}
+          focus={card.pictureFocus}
+          draggable={false}
+          onError={onBroken}
+        />
+      )}
+      <p className="picked-card__words">
+        <bdi className="picked-card__name">{cardLabel(card.title)}</bdi>
+        <span className="picked-card__hint">{strings.rank.hintPlaceTouch}</span>
+      </p>
+      {url !== null && <ViewPictureButton onView={onView} />}
+    </div>
+  );
+}
+
+/**
+ * The same on a computer (Designer, 25.12): View picture and the keys, in two
+ * short lines, in place of the hint while a card with a picture is picked.
+ * Unseen and out of reach otherwise, but always laid out, so its room is there.
+ */
+export function PickedWays({ keys, onView }: { keys: string; onView: (() => void) | null }) {
+  return (
+    <div
+      className="picked-ways"
+      style={onView === null ? { visibility: "hidden" } : undefined}
+      aria-hidden={onView === null ? true : undefined}
+    >
+      <ViewPictureButton onView={() => onView?.()} />
+      <p className="picked-ways__keys">
+        <span>{strings.look.keysRow}</span>
+        <span>{fill(strings.look.keysTier, { keys })}</span>
+      </p>
+      <p className="picked-ways__touch">{strings.rank.hintPlaceTouch}</p>
+    </div>
+  );
+}

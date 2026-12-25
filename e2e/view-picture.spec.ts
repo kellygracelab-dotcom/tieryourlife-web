@@ -1,0 +1,287 @@
+import { expect, test, type Page } from "@playwright/test";
+import { LIST_ID, list, mockBackend } from "./fixtures";
+import { shot } from "./signedIn";
+
+/*
+ * A card's picture seen whole (Designer, 25.12.2026, Danylo's yes the same
+ * day): from the panel once a card is picked, from the card's menu and from
+ * its window on a phone. The board under it waits as it was.
+ */
+
+const LABELS = ["S", "A", "B", "C", "D"];
+const COLOURS = ["#b03a32", "#c06a25", "#b88a00", "#3f7d53", "#3d6b9c"];
+/** The card with no picture, and one whose file is small. */
+const BARE = 3;
+const SMALL = 5;
+
+async function open(page: Page, width: number, height: number, cards = 12) {
+  await mockBackend(page);
+  await page.route("**/lists/stats", (route) => route.fulfill({ json: {} }));
+  await page.route("https://img.test/**", (route) => {
+    const n = Number(/(\d+)\.svg/.exec(route.request().url())![1]);
+    const [w, h] = n === SMALL ? [160, 220] : n % 2 === 0 ? [1200, 800] : [800, 1200];
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="hsl(${n * 47} 50% 45%)"/></svg>`,
+    });
+  });
+  await page.route(`**/lists/${LIST_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        ...list,
+        title: "Animals",
+        itemCount: cards,
+        tiers: LABELS.map((label, at) => ({
+          label,
+          caption: null,
+          colorLight: COLOURS[at],
+          colorDark: COLOURS[at],
+        })),
+        items: Array.from({ length: cards }, (_, n) => ({
+          title: `Animal ${n}`,
+          imageUrl: n === BARE ? null : `https://img.test/${n}.svg`,
+          tierIndex: null,
+          attribution: { source: "wikimedia", author: "Jane", license: "CC BY 4.0" },
+        })),
+      },
+    }),
+  );
+  await page.setViewportSize({ width, height });
+  await page.goto(`/l/${LIST_ID}`);
+  await expect(tile(page, 0)).toBeVisible();
+}
+
+const tile = (page: Page, n: number) => page.locator(`.tile[data-item="${n}"]`);
+const view = (page: Page) => page.locator(".picture-view");
+/** The large picture as it is drawn. */
+const drawn = async (page: Page) => {
+  const picture = page.locator(".picture-view__stage img").last();
+  await expect(picture).toHaveCSS("opacity", "1");
+  return (await picture.boundingBox())!;
+};
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(`with a mouse, ${colorScheme}`, () => {
+    test.use({ colorScheme });
+
+    test("View picture, the arrows, and the board's keys afterwards", async ({
+      page,
+      hasTouch,
+    }) => {
+      test.skip(hasTouch, "a computer's");
+      await open(page, 1440, 900);
+      const pool = await page.locator(".pool__items").boundingBox();
+      await expect(page.getByRole("button", { name: "View picture" })).toHaveCount(0);
+      await tile(page, 2).click();
+      const button = page.getByRole("button", { name: "View picture" });
+      await expect(button).toBeVisible();
+      // Nothing moved for it.
+      expect(await page.locator(".pool__items").boundingBox()).toEqual(pool);
+      await button.click();
+      // The card without a picture is neither shown nor counted.
+      await expect(view(page)).toHaveAccessibleName("Animal 2, Cards left, 3 of 11");
+      const box = await drawn(page);
+      expect(box.width / box.height).toBeCloseTo(1.5, 1);
+      await shot(page, `view-1440-${colorScheme}`);
+      await page.keyboard.press("ArrowRight");
+      await expect(view(page)).toHaveAccessibleName("Animal 4, Cards left, 4 of 11");
+      // A tier's number does nothing here.
+      await page.keyboard.press("1");
+      await page.keyboard.press("ArrowRight");
+      await expect(view(page)).toHaveAccessibleName("Animal 5, Cards left, 5 of 11");
+      // A small file is not blown up: 1.25 of its own pixels at most.
+      expect((await drawn(page)).width).toBeLessThanOrEqual(201);
+      await page.keyboard.press("Escape");
+      await expect(view(page)).toHaveCount(0);
+      await expect(tile(page, 2)).toBeFocused();
+      await expect(tile(page, 2)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".tier .tile")).toHaveCount(0);
+      // The arrows move the card along its row and a number places it, as before.
+      const order = () =>
+        page
+          .locator(".pool__items .tile")
+          .evaluateAll((tiles) => tiles.slice(0, 4).map((one) => one.getAttribute("data-item")));
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(order).toEqual(["0", "1", "3", "2"]);
+      await tile(page, BARE).click();
+      await expect(page.getByRole("button", { name: "View picture" })).toHaveCount(0);
+      await page.keyboard.press("2");
+      await expect(page.locator(".tier").nth(1).locator(".tile")).toHaveCount(1);
+    });
+  });
+}
+
+test("the menu has it second, and gives the card back", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "a computer's");
+  await open(page, 1440, 900);
+  await tile(page, 1).click({ button: "right" });
+  const items = page.getByRole("menu").getByRole("menuitem");
+  await expect(items.nth(0)).toContainText("Move to a tier");
+  await expect(items.nth(1)).toHaveText("View picture");
+  await items.nth(1).click();
+  await expect(view(page)).toHaveAccessibleName(/^Animal 1, /);
+  await expect(view(page).getByRole("button", { name: "Close" })).toBeFocused();
+  await view(page).getByRole("button", { name: "Close" }).click();
+  await expect(tile(page, 1)).toBeFocused();
+  await page.keyboard.press("1");
+  await expect(page.locator(".tier").first().locator(".tile")).toHaveCount(1);
+  // A card with no picture has no such item.
+  await tile(page, BARE).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Move to a tier" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "View picture" })).toHaveCount(0);
+});
+
+test("a list of 266 cards opens and turns at once, asking only for the pictures beside", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(hasTouch, "a computer's");
+  await open(page, 1440, 900, 266);
+  await tile(page, 100).scrollIntoViewIfNeeded();
+  await tile(page, 100).click();
+  await page.getByRole("button", { name: "View picture" }).click();
+  await expect(view(page)).toHaveAccessibleName("Animal 100, Cards left, 100 of 265");
+  for (let n = 0; n < 20; n++) await page.keyboard.press("ArrowRight");
+  await expect(view(page)).toHaveAccessibleName("Animal 120, Cards left, 120 of 265");
+  await drawn(page);
+  await page.keyboard.press("Escape");
+  await expect(tile(page, 100)).toBeFocused();
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [600, 900],
+] as const) {
+  test(`with a finger at ${width}: the panel's row, the card's window, the whole picture`, async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(!hasTouch, "a phone's");
+    await open(page, width, height);
+    const tray = await page.locator(".pool").boundingBox();
+    await tile(page, 1).tap();
+    const row = page.locator(".picked-card");
+    await expect(row).toContainText("Animal 1");
+    expect(await page.locator(".pool").boundingBox()).toEqual(tray);
+    await row.getByRole("button", { name: "View picture" }).tap();
+    const box = await drawn(page);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+    await shot(page, `view-${width}`);
+    for (const name of ["Close", "Previous picture", "Next picture"]) {
+      const target = (await view(page).getByRole("button", { name }).boundingBox())!;
+      expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(48);
+    }
+    await view(page).getByRole("button", { name: "Next picture" }).tap();
+    await expect(view(page)).toHaveAccessibleName(/^Animal 2, /);
+    await view(page).getByRole("button", { name: "Close" }).tap();
+    await expect(view(page)).toHaveCount(0);
+
+    // Twice on the card: its own window, every tier in reach under the picture.
+    const sheet = page.getByRole("dialog", { name: "Animal 1" });
+    await expect(async () => {
+      // Two taps have 300 ms between them; a busy machine may be slower once.
+      await page.waitForTimeout(400);
+      await tile(page, 1).tap();
+      await tile(page, 1).tap();
+      await expect(sheet).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    for (const label of LABELS) {
+      const tier = sheet.locator(".move-sheet__tier", { hasText: label });
+      await expect(tier).toBeInViewport({ ratio: 0.99 });
+    }
+    await shot(page, `sheet-${width}`);
+    await sheet.getByRole("button", { name: "View picture" }).tap();
+    await expect(view(page)).toHaveAccessibleName(/^Animal 1, /);
+    await view(page).getByRole("button", { name: "Close" }).tap();
+    await expect(sheet.getByRole("button", { name: "View picture" })).toBeFocused();
+    await sheet.locator(".move-sheet__tier", { hasText: "B" }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator(".tier").nth(2).locator(".tile")).toHaveCount(1);
+
+    // The card the board picks next leaves the tray its own line, until it is tapped.
+    await tile(page, 0).tap();
+    await page.locator(".tier").first().locator(".tier__place").tap();
+    await expect(page.locator(".pool [aria-pressed=true].tile")).toHaveCount(1);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
+
+    // Without a picture: the name and the tiers, no empty room and no button.
+    await tile(page, BARE).tap();
+    await expect(row).toContainText("Animal 3");
+    await expect(row.getByRole("button", { name: "View picture" })).toHaveCount(0);
+  });
+}
+
+test("a swipe turns to the next picture and a swipe down closes", async ({
+  page,
+  hasTouch,
+  browserName,
+}) => {
+  test.skip(!hasTouch || browserName !== "chromium", "touches by Chromium's own protocol");
+  await open(page, 390, 780);
+  await tile(page, 0).tap();
+  await page.getByRole("button", { name: "View picture" }).tap();
+  await drawn(page);
+  const hands = await page.context().newCDPSession(page);
+  const swipe = async (dx: number, dy: number) => {
+    const at = (step: number) => [{ x: 195 + (dx * step) / 8, y: 350 + (dy * step) / 8 }];
+    await hands.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    for (let step = 1; step <= 8; step++) {
+      await hands.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(step) });
+    }
+    await hands.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await swipe(-140, 0);
+  await expect(view(page)).toHaveAccessibleName(/^Animal 1, /);
+  await swipe(140, 0);
+  await expect(view(page)).toHaveAccessibleName(/^Animal 0, /);
+  await swipe(0, 160);
+  await expect(view(page)).toHaveCount(0);
+});
+
+for (const locale of ["de", "ru", "uk", "es", "fr", "pt-BR", "pl", "tr", "ja", "ar"]) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test("the panel's row and the view keep to a window 320 wide", async ({ page, hasTouch }) => {
+      test.skip(!hasTouch, "a phone's");
+      await open(page, 320, 640);
+      await tile(page, 1).tap();
+      const button = page.locator(".picked-card .view-picture");
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+      expect(await button.evaluate((one) => one.scrollWidth <= one.clientWidth)).toBe(true);
+      // The name keeps some room beside it.
+      const name = (await page.locator(".picked-card__name").boundingBox())!;
+      expect(name.width).toBeGreaterThan(60);
+      await shot(page, `row-320-${locale}`);
+      await button.tap();
+      await expect(view(page)).toBeVisible();
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(wide).toBeLessThanOrEqual(320);
+      await expect(page.locator(".picture-view__about")).toBeInViewport({ ratio: 0.99 });
+    });
+  });
+}
+
+for (const locale of ["ru", "uk", "de", "fr", "ar"]) {
+  test.describe(`on its side, ${locale}`, () => {
+    test.use({ locale });
+    // The panel is 230 px beside the board: the words by the button widened the page (CI, 25.12).
+    test("the panel's button keeps to the panel, and the page to the window", async ({ page }) => {
+      await open(page, 844, 390);
+      const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+      expect(await width()).toBe(844);
+      await tile(page, 0).click();
+      const button = page.locator(".picked-ways .view-picture");
+      await expect(button).toBeVisible();
+      const panel = (await page.locator(".pool").boundingBox())!;
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(panel.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
+      expect(await width()).toBe(844);
+      await shot(page, `side-${locale}`);
+      await button.click();
+      await expect(view(page)).toBeVisible();
+    });
+  });
+}

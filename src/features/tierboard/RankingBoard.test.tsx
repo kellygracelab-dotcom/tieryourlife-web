@@ -420,7 +420,7 @@ describe("RankingBoard", () => {
     );
     expect(screen.getByText("Tap a card, then a tier")).toBeInTheDocument();
     await userEvent.click(card("Ex Machina"));
-    expect(screen.getByText("Tap a tier")).toBeInTheDocument();
+    expect(document.querySelector(".pool__hint--touch")).toHaveTextContent("Tap a tier");
 
     // The band's own button, the way a finger or a screen reader gets there.
     await userEvent.click(

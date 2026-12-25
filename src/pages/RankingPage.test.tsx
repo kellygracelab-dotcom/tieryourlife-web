@@ -112,10 +112,9 @@ describe("RankingPage, a house list's words and its pictures' credits", () => {
     load.mockResolvedValue(house);
     open();
     const card = (await screen.findAllByRole("button", { name: "Ex Machina" }))[0]!;
+    // The card shows its picture over the window; what is known of it is a press further.
     await userEvent.click(card);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    card.focus();
-    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "About the picture" }));
     expect(screen.getByRole("dialog", { name: "Ex Machina" })).toHaveTextContent(
       "Jane Doe, CC BY 2.0",
     );

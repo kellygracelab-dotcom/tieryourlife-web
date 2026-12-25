@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { publishedSrcSet } from "../../functions/src/publicMedia";
-import { DUEL_CARD_BOX, TILE_BOX, sizedAcross, sizedFor, zoomedSizes } from "./pictureSize";
+import {
+  largeCopy,
+  DUEL_CARD_BOX,
+  TILE_BOX,
+  sizedAcross,
+  sizedFor,
+  zoomedSizes,
+} from "./pictureSize";
 
 describe("sizedFor", () => {
   it("asks TMDB for a poster near the box's longer side, and twice and three times that for sharp screens", () => {
@@ -103,6 +110,21 @@ describe("sizedAcross", () => {
       src: "https://example.com/a.jpg",
       sizes: "200px",
     });
+  });
+});
+
+describe("largeCopy", () => {
+  it("is the smallest copy wide enough, the original past the largest, and any other address as it is", () => {
+    const tmdb = "https://image.tmdb.org/t/p/w342/abc.jpg";
+    expect(largeCopy(tmdb, 700)).toBe("https://image.tmdb.org/t/p/w780/abc.jpg");
+    expect(largeCopy(tmdb, 1100)).toBe("https://image.tmdb.org/t/p/original/abc.jpg");
+    const commons = "https://commons.wikimedia.org/wiki/Special:FilePath/Fox.jpg?width=960";
+    expect(largeCopy(commons, 1000)).toMatch(/Fox\.jpg\?width=1280$/);
+    expect(largeCopy(commons, 5000)).toMatch(/Fox\.jpg\?width=1920$/);
+    const published = "https://tieryourlife.com/img/original/published/list-1/pic-1";
+    expect(largeCopy(published, 700)).toContain("/img/800/published/list-1/pic-1");
+    expect(largeCopy(published, 9000)).toContain("/img/original/published/list-1/pic-1");
+    expect(largeCopy("https://example.com/a.jpg", 700)).toBe("https://example.com/a.jpg");
   });
 });
 

@@ -413,7 +413,7 @@ test.describe("ranking a list on a phone", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
     await card(page, "Ex Machina").tap();
-    await expect(page.getByText("Tap a tier", { exact: true })).toBeVisible();
+    await expect(page.locator(".picked-card")).toContainText("Tap a tier");
     await page.getByRole("button", { name: "Place Ex Machina in S · Masterpiece" }).tap();
     // S holds a card and A is empty: one height, a card's and 2 × 11, the
     // card as wide as fills the row (Designer, 28.11): 77 at 412 pixels.

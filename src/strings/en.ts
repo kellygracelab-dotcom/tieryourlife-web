@@ -2424,6 +2424,18 @@ export const en = {
     licence: "Licence",
     fromRow: "From",
   },
+  /** A card's picture whole, over the window, and the ways to it (Designer, 25.12). */
+  look: {
+    view: "View picture",
+    place: "{n} of {total}",
+    // The view as a screen reader says it: the card, its tier or Cards left, its place.
+    said: "{name}, {tier}, {n} of {total}",
+    previous: "Previous picture",
+    next: "Next picture",
+    // Beside View picture while a card is picked, two short lines.
+    keysRow: "← → in the row",
+    keysTier: "{keys} to a tier",
+  },
   credit: {
     add: "Add credit",
     edit: "Edit credit",

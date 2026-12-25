@@ -14,6 +14,7 @@ describe("a card's menu", () => {
     render(
       <CardMenu
         name="Dune"
+        onView={vi.fn()}
         onAbout={vi.fn()}
         onOpenPage={vi.fn()}
         onAdjust={vi.fn()}
@@ -30,6 +31,7 @@ describe("a card's menu", () => {
     const menu = within(screen.getByRole("menu", { name: "Dune" }));
     expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Move to a tierchevron_right",
+      "View picture",
       "Back to Cards left",
       "Adjust picture",
       "About the picture",

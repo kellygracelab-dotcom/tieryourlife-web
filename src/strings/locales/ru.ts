@@ -2697,6 +2697,15 @@ const ru: Translation = {
     licence: "Лицензия",
     fromRow: "Источник",
   },
+  look: {
+    view: "Открыть картинку",
+    place: "{n} из {total}",
+    said: "{name}, {tier}, {n} из {total}",
+    previous: "Предыдущая картинка",
+    next: "Следующая картинка",
+    keysRow: "← → по ряду",
+    keysTier: "{keys} в уровень",
+  },
   credit: {
     add: "Указать авторство",
     edit: "Изменить авторство",

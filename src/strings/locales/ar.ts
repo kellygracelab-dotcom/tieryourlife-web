@@ -2955,6 +2955,15 @@ const ar: Translation = {
     licence: "الترخيص",
     fromRow: "المصدر",
   },
+  look: {
+    view: "عرض الصورة",
+    place: "{n} من {total}",
+    said: "{name}، {tier}، {n} من {total}",
+    previous: "الصورة السابقة",
+    next: "الصورة التالية",
+    keysRow: "← → في الصف",
+    keysTier: "{keys} إلى مستوى",
+  },
   credit: {
     add: "إضافة النسبة",
     edit: "تعديل النسبة",
