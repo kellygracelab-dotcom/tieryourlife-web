@@ -346,7 +346,7 @@ test("Back closes the picture and nothing else, also for one who came by a link"
   await expect(page).toHaveURL("https://before.test/");
 });
 
-test("Back closes the picture over the card's own window, and the window stays", async ({
+test("Back closes the picture over the card's own window, then the window", async ({
   page,
   hasTouch,
 }) => {
@@ -363,9 +363,11 @@ test("Back closes the picture over the card's own window, and the window stays",
   }).toPass({ timeout: 15_000 });
   await sheet.getByRole("button", { name: "View picture" }).tap();
   await expect(view(page)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => history.state.backStep)).toBe(1);
+  await expect.poll(() => page.evaluate(() => history.state.backStep)).toBe(2);
   await page.evaluate(() => history.back());
   await expect(view(page)).toHaveCount(0);
   await expect(sheet).toHaveCount(1);
+  await page.evaluate(() => history.back());
+  await expect(sheet).toHaveCount(0);
   expect(page.url()).toBe(here);
 });

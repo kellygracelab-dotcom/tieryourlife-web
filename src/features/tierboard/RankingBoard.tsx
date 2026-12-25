@@ -6,6 +6,7 @@ import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { CARD_PREVIEWS } from "../../ui/focusPreviews";
 import { tipSeen } from "../../ui/tipMemory";
 import type { CoverFocus } from "../../lib/coverFocus";
+import { useBackLayer } from "../../ui/backLayers";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import {
   memo,
@@ -873,6 +874,7 @@ export function RankingBoard({
   // The cards there were when the sheet opened: its Done counts those added since.
   const [addedFrom, setAddedFrom] = useState(list.items.length);
   const openTools = useRef(false);
+  useBackLayer(adding && !wide && tools !== undefined, () => setAdding(false));
   const toolsBox = () => (wide ? poolBox.current : sheet.current);
   // What opened the sheet takes the focus back when it closes, by Done or
   // Escape, the page staying where it was (Codex review 22.12, 6). Safari does

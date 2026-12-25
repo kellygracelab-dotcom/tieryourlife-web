@@ -49,6 +49,7 @@ import { START_PARAM } from "../features/boards/suggested";
 import { nextUid, useBoards } from "../features/boards/useBoards";
 import type { UnpublishBoard } from "../features/boards/BoardSettings";
 import "../features/boards/boards.css";
+import { drawLinkPicture } from "../lib/linkPicture";
 import { loadFeed, unpublish as unpublishList } from "../lib/api";
 import { TIP_CARDS } from "../ui/tipMemory";
 import {
@@ -632,6 +633,7 @@ export function BoardsPage({
   };
   const copyLink = (board: Board) => {
     const link = addressOf(board);
+    void drawLinkPicture(link);
     copy(link).then(
       () => {
         shared("link");

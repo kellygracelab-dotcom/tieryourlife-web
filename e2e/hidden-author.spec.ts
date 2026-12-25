@@ -12,6 +12,8 @@ test.describe("Russian profile", () => {
     const menu = page.locator(".profile__head summary");
     await menu.click();
     await page.getByRole("button", { name: "Скрыть всё от danylo" }).click();
+    // As a person would: a reload in the very millisecond the menu closes is nobody's.
+    await expect(page.getByText("Вы скрыли всё от этого человека.")).toBeVisible();
     await page.reload();
     await menu.click();
     await page.getByRole("button", { name: "Показать снова", exact: true }).click();
