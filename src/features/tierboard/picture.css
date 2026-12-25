@@ -706,7 +706,7 @@
 
 /* A mouse's alone: under a finger it would stay after the tap. */
 @media (hover: hover) and (pointer: fine) {
-  .picture-view__round:hover {
+  .picture-view__round:hover:not([aria-disabled="true"]) {
     background: rgba(255, 255, 255, 0.28);
   }
 
