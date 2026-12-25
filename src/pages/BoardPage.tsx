@@ -1,3 +1,4 @@
+import { drawLinkPicture } from "../lib/linkPicture";
 import type { CoverFocus } from "../lib/coverFocus";
 import {
   useCallback,
@@ -1090,7 +1091,10 @@ function OpenBoard({
   // A send ends in the background: said only to a person still on this list,
   // nothing pops up on another page (BRIEF, 3).
   const sentFrom = uid;
-  const onPublished: OnPublished = (what, _id, dropped = 0) => {
+  const onPublished: OnPublished = (what, id, dropped = 0) => {
+    if (id !== null && (what === "published" || what === "updated")) {
+      void drawLinkPicture(`/l/${encodeURIComponent(id)}`);
+    }
     if (shownUid.current !== sentFrom) return;
     // An Update that went through is said on its button alone, Updated and
     // then Up to date; one held for staff by the line under the name as well

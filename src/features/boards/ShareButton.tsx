@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { drawLinkPicture } from "../../lib/linkPicture";
 import { siteOrigin } from "../../lib/links";
 import { shared } from "../../lib/usageEvents";
 import { fill, strings } from "../../strings";
@@ -94,6 +95,7 @@ export function ShareButton({
       setOpen(null);
       return;
     }
+    void drawLinkPicture(address);
     if (sharesBySheet()) {
       // Closing the sheet is not a failure: nothing is said.
       void navigator.share({ text: hookLine(board), url: address }).then(

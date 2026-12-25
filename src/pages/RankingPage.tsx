@@ -34,6 +34,7 @@ import { Icon } from "../ui/Icon";
 import { Skeleton } from "../ui/Skeleton";
 import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
 import "./ListPage.css";
+import { drawLinkPicture } from "../lib/linkPicture";
 import { siteHost } from "../lib/links";
 import { shared } from "../lib/usageEvents";
 
@@ -139,6 +140,7 @@ function AddressChip({
   const onCopy = () => {
     const button = chip.current;
     if (button !== null) button.style.minWidth = `${button.offsetWidth}px`;
+    void drawLinkPicture(`/r/${code}`);
     copy(`https://${address}`).then(
       () => {
         shared("link");
