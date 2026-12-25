@@ -262,3 +262,26 @@ for (const locale of ["de", "ru", "uk", "es", "fr", "pt-BR", "pl", "tr", "ja", "
     });
   });
 }
+
+for (const locale of ["ru", "uk", "de", "fr", "ar"]) {
+  test.describe(`on its side, ${locale}`, () => {
+    test.use({ locale });
+    // The panel is 230 px beside the board: the words by the button widened the page (CI, 25.12).
+    test("the panel's button keeps to the panel, and the page to the window", async ({ page }) => {
+      await open(page, 844, 390);
+      const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+      expect(await width()).toBe(844);
+      await tile(page, 0).click();
+      const button = page.locator(".picked-ways .view-picture");
+      await expect(button).toBeVisible();
+      const panel = (await page.locator(".pool").boundingBox())!;
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(panel.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
+      expect(await width()).toBe(844);
+      await shot(page, `side-${locale}`);
+      await button.click();
+      await expect(view(page)).toBeVisible();
+    });
+  });
+}

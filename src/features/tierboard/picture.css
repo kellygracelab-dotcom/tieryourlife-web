@@ -379,11 +379,22 @@
   }
 }
 
-/* The same on a computer, where the hint stands. */
+/*
+ * The same on a computer, where the hint stands. In a narrow dock (a phone on
+ * its side) the words wrap under the button and out of sight: there they
+ * pushed the whole page wider than the window. The padding is the button's
+ * ring's and its finger's room.
+ */
 .picked-ways {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  box-sizing: border-box;
+  height: 48px;
+  margin: -6px;
+  padding: 6px;
+  overflow: hidden;
 }
 
 .picked-ways .view-picture {
