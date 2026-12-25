@@ -1,4 +1,14 @@
-import { sizedFor, TMDB, TMDB_WIDTHS, type Box, type Sized } from "../../functions/src/publicMedia";
+import {
+  CARD_WIDTHS,
+  mediaSrc,
+  publishedAt,
+  sizedFor,
+  storedPublicMedia,
+  TMDB,
+  TMDB_WIDTHS,
+  type Box,
+  type Sized,
+} from "../../functions/src/publicMedia";
 
 // A tile's picture is sized where the list page's first paint draws it too (functions/src/firstPaint.ts).
 export {
@@ -48,4 +58,34 @@ export function zoomedSizes(
   const px = sizes === undefined ? null : /^(\d+(?:\.\d+)?)px$/.exec(sizes);
   if (px === null || px === undefined || zoom === undefined || !(zoom > 1)) return sizes;
   return `${Math.ceil(Number(px[1]) * zoom)}px`;
+}
+
+/** Wikimedia Commons draws a file at the width its address asks for. */
+const COMMONS = /^(https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\/[^?]+)\?width=\d+$/;
+/** The widths Commons keeps ready; it never draws a file wider than it is. */
+const COMMONS_WIDTHS = [960, 1280, 1920] as const;
+
+/**
+ * One address for a picture seen whole and large (PictureView): the smallest
+ * copy at least `pixels` wide, and the original past the largest. One address
+ * and no srcset, so the file's own pixels are known and it is not stretched
+ * past them (Designer, 25.12). Any other source has only the address it is
+ * kept by.
+ */
+export function largeCopy(url: string, pixels: number): string {
+  const tmdb = TMDB.exec(url);
+  if (tmdb !== null) {
+    const width = pixels <= 780 ? "w780" : "original";
+    return `${tmdb[1]}${width}${tmdb[2]}`;
+  }
+  const commons = COMMONS.exec(url);
+  if (commons !== null) {
+    const width = COMMONS_WIDTHS.find((one) => one >= pixels) ?? COMMONS_WIDTHS.at(-1);
+    return `${commons[1]}?width=${width}`;
+  }
+  const stored = storedPublicMedia(url);
+  if (stored !== null && stored.startsWith("published/")) {
+    return mediaSrc(publishedAt(stored, CARD_WIDTHS.find((one) => one >= pixels) ?? "original"));
+  }
+  return url;
 }

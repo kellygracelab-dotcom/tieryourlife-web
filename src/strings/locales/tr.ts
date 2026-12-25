@@ -2309,6 +2309,15 @@ const tr: Translation = {
     licence: "Lisans",
     fromRow: "Kaynak",
   },
+  look: {
+    view: "Görseli gör",
+    place: "{n} / {total}",
+    said: "{name}, {tier}, {n} / {total}",
+    previous: "Önceki görsel",
+    next: "Sonraki görsel",
+    keysRow: "← → sırada",
+    keysTier: "{keys} seviyeye",
+  },
   credit: {
     add: "Kaynak bilgisi ekle",
     edit: "Kaynak bilgisini düzenle",

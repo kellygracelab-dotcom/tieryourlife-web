@@ -1,10 +1,11 @@
 import { FocusedPicture } from "../../ui/FocusedPicture";
 import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
-import { useRef, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { PublishedItem, PublishedTier } from "../../api/types";
 import { plural, strings } from "../../strings";
-import { DOUBLE_TAP_MS } from "./drag";
+import { viewedCards } from "./cardViewing";
+import { PictureView } from "./PictureView";
 import { AboutPicture, hasAbout, openPage, pageOf, PictureMenu, type Anchor } from "./AboutPicture";
 import { CardName, TileCaption } from "./CardName";
 import { TierCaption, TierLabel } from "./TierLabel";
@@ -29,18 +30,20 @@ function Tile({
   item,
   position,
   board,
+  onView,
 }: {
   item: PublishedItem;
   position: number;
   board: BoardSize;
+  /** The card's picture over the window, by its place on the list. */
+  onView: (position: number) => void;
 }) {
-  const lastClick = useRef<number | null>(null);
   // The screen's cards first, the rest after them (pictureTurn.ts).
   const tile = useRef<HTMLButtonElement>(null);
   const turn = useTurn(tile);
-  // The card large with what its picture says: by a double tap, or Enter;
-  // a right click offers it beside the card, without the picture.
-  const [open, setOpen] = useState<{ anchor: Anchor | null; large: boolean } | null>(null);
+  // What its picture says, beside the point it was asked from; a card without
+  // a picture says its whole name in the same window, in the middle.
+  const [open, setOpen] = useState<{ anchor: Anchor | null } | null>(null);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const knows = item.imageUrl !== null && hasAbout(item);
   const page = item.imageUrl === null ? null : pageOf(item);
@@ -62,6 +65,8 @@ function Tile({
     ) : (
       <CardName title={item.title} board={board} onBoard />
     );
+  // Nothing is placed here, so one press shows the picture (Designer, 25.12).
+  const show = () => (pictured ? onView(position) : setOpen({ anchor: null }));
   return (
     <li>
       <button
@@ -76,18 +81,9 @@ function Tile({
           if (event.shiftKey) return;
           event.preventDefault();
           if (knows || page !== null) setMenuAt({ x: event.clientX, y: event.clientY });
-          else setOpen({ anchor: null, large: true });
+          else show();
         }}
-        onClick={(event) => {
-          const now = Date.now();
-          if (
-            event.detail === 0 ||
-            (lastClick.current !== null && now - lastClick.current < DOUBLE_TAP_MS)
-          ) {
-            lastClick.current = null;
-            setOpen({ anchor: null, large: true });
-          } else lastClick.current = now;
-        }}
+        onClick={show}
       >
         {art}
       </button>
@@ -95,7 +91,8 @@ function Tile({
         <PictureMenu
           name={cardLabel(item.title)}
           at={menuAt}
-          onAbout={knows ? () => setOpen({ anchor: menuAt, large: false }) : undefined}
+          onView={pictured ? () => onView(position) : undefined}
+          onAbout={knows ? () => setOpen({ anchor: menuAt }) : undefined}
           onOpenPage={page === null ? undefined : () => openPage(page)}
           onClose={() => setMenuAt(null)}
         />
@@ -106,8 +103,6 @@ function Tile({
           attribution={item.attribution}
           credit={item.credit}
           anchor={open.anchor}
-          imageUrl={open.large ? item.imageUrl : null}
-          pictureFocus={item.pictureFocus ?? null}
           onClose={() => setOpen(null)}
         />
       )}
@@ -115,12 +110,18 @@ function Tile({
   );
 }
 
-function useTiles(items: readonly PublishedItem[]) {
+function useTiles(items: readonly PublishedItem[], onView: (position: number) => void) {
   const board = useBoardSize();
   return (position: number) => {
     const item = items[position];
     return item === undefined ? null : (
-      <Tile key={`${position}-${item.title}`} item={item} position={position} board={board} />
+      <Tile
+        key={`${position}-${item.title}`}
+        item={item}
+        position={position}
+        board={board}
+        onView={onView}
+      />
     );
   };
 }
@@ -132,11 +133,13 @@ function useTiles(items: readonly PublishedItem[]) {
 function UnrankedPool({
   items,
   pool,
+  onView,
 }: {
   items: readonly PublishedItem[];
   pool: readonly number[];
+  onView: (position: number) => void;
 }) {
-  const tileOf = useTiles(items);
+  const tileOf = useTiles(items, onView);
   if (pool.length === 0) return null;
   return (
     <div className="pool">
@@ -147,9 +150,20 @@ function UnrankedPool({
 }
 
 export function ReadOnlyBoard({ label, tiers, items, rows, pool }: ReadOnlyBoardProps) {
-  const tileOf = useTiles(items);
+  // The card whose picture is over the window.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const tileOf = useTiles(items, setViewing);
   const board = useBoardSize();
   const box = useRef<HTMLElement>(null);
+  const viewed = useMemo(
+    () => (viewing === null ? [] : viewedCards(items, tiers, rows, pool)),
+    [viewing, items, tiers, rows, pool],
+  );
+  const cardOf = useCallback(
+    (item: number) => box.current?.querySelector<HTMLElement>(`.tile[data-item="${item}"]`) ?? null,
+    [],
+  );
+  const closeView = useCallback(() => setViewing(null), []);
   // On a phone the cards fill each row's width, as on one's own board (Designer, 28.11).
   useRowFill(box);
   return (
@@ -176,7 +190,10 @@ export function ReadOnlyBoard({ label, tiers, items, rows, pool }: ReadOnlyBoard
           </ul>
         </div>
       ))}
-      <UnrankedPool items={items} pool={pool} />
+      <UnrankedPool items={items} pool={pool} onView={setViewing} />
+      {viewing !== null && (
+        <PictureView cards={viewed} start={viewing} tileOf={cardOf} onClose={closeView} />
+      )}
     </section>
   );
 }

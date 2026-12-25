@@ -298,7 +298,7 @@
   font: inherit;
 }
 
-/* Square, cut where the card's focus says (SPEC, second round), as on the phone. */
+/* A list's cover in About the cover picture: square, as on the phone. */
 .card-detail__picture {
   width: min(100%, 45dvh, 340px);
   height: auto;

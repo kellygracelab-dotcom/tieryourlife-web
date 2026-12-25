@@ -2298,6 +2298,15 @@ const ja: Translation = {
     licence: "ライセンス",
     fromRow: "出典",
   },
+  look: {
+    view: "画像を見る",
+    place: "{total}枚中{n}枚目",
+    said: "{name}、{tier}、{total}枚中{n}枚目",
+    previous: "前の画像",
+    next: "次の画像",
+    keysRow: "← → 列の中で移動",
+    keysTier: "{keys} でティアへ",
+  },
   credit: {
     add: "クレジットを追加",
     edit: "クレジットを編集",

@@ -2415,6 +2415,15 @@ const de: Translation = {
     licence: "Lizenz",
     fromRow: "Quelle",
   },
+  look: {
+    view: "Bild ansehen",
+    place: "{n} von {total}",
+    said: "{name}, {tier}, {n} von {total}",
+    previous: "Vorheriges Bild",
+    next: "Nächstes Bild",
+    keysRow: "← → in der Reihe",
+    keysTier: "{keys} für die Stufe",
+  },
   credit: {
     add: "Nachweis hinzufügen",
     edit: "Nachweis bearbeiten",

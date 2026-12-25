@@ -2679,6 +2679,15 @@ const uk: Translation = {
     licence: "Ліцензія",
     fromRow: "Джерело",
   },
+  look: {
+    view: "Збільшити",
+    place: "{n} із {total}",
+    said: "{name}, {tier}, {n} із {total}",
+    previous: "Попередня картинка",
+    next: "Наступна картинка",
+    keysRow: "← → уздовж ряду",
+    keysTier: "{keys} у рівень",
+  },
   credit: {
     add: "Вказати авторство",
     edit: "Змінити авторство",

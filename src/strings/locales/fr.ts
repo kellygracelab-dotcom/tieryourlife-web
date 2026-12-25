@@ -2522,6 +2522,15 @@ const fr: Translation = {
     licence: "Licence",
     fromRow: "Source",
   },
+  look: {
+    view: "Voir l’image",
+    place: "{n} sur {total}",
+    said: "{name}, {tier}, {n} sur {total}",
+    previous: "Image précédente",
+    next: "Image suivante",
+    keysRow: "← → dans la rangée",
+    keysTier: "{keys} vers un rang",
+  },
   credit: {
     add: "Ajouter le crédit",
     edit: "Modifier le crédit",
