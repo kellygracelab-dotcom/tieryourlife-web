@@ -12,6 +12,8 @@ import { shot } from "./signedIn";
 
 test.use({
   viewport: { width: 360, height: 700 },
+  userAgent:
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/143.0.0.0 Mobile Safari/537.36",
   hasTouch: false,
   isMobile: false,
   launchOptions: {
@@ -106,4 +108,19 @@ test("a finger scrolls the page over the board, and the tray's cards along their
   await expect
     .poll(() => page.locator(".pool__items").evaluate((row) => row.scrollLeft))
     .toBeGreaterThan(40);
+});
+
+// Its dark mode paints a background almost black and spares a shadow; what it
+// does cannot be drawn here, only that the shadow is there for it to spare.
+test("a tier's colour is a shadow too, and an outline is a grey of its own", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".tier__band").first()).toHaveCSS(
+    "box-shadow",
+    /^rgb\(176, 58, 50\) 0px 0px 0px \d+px inset$/,
+  );
+  const outline = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--line-strong").trim(),
+  );
+  expect(outline).toBe("#c4c1c7");
+  await shot(page, "samsung-after");
 });

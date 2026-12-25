@@ -281,6 +281,7 @@
   padding: 4px;
   border-radius: 8px;
   background: var(--band);
+  box-shadow: var(--band-fill);
   color: var(--band-words);
   font: 600 18px/24px var(--font);
   text-align: center;
@@ -289,6 +290,7 @@
 
 .compare__tier--pool {
   background: var(--pool);
+  box-shadow: none;
   color: var(--ink);
   font: 500 13px/18px var(--font);
 }

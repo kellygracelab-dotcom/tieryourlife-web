@@ -4,7 +4,7 @@ import { FocusedPicture } from "./FocusedPicture";
 import { hasCome } from "../lib/picturesCome";
 import { strings } from "../strings";
 import "./ListArt.css";
-import { shownLight } from "../lib/tierColour";
+import { painted, shownLight } from "../lib/tierColour";
 import { mosaicImage, sizedFor } from "../lib/pictureSize";
 import { PICTURE_WAIT_MS } from "../lib/pictureWait";
 import { onceOnScreen } from "./onceOnScreen";
@@ -380,7 +380,7 @@ export function ListArt({
       return (
         <div className="art art--stripes" {...named(strings.card.noArt)}>
           {tierColors.slice(0, BARS_MAX).map((color, index) => (
-            <span key={`${index}-${color}`} style={{ backgroundColor: shownLight(color) }} />
+            <span key={`${index}-${color}`} style={painted(shownLight(color))} />
           ))}
         </div>
       );
@@ -393,7 +393,7 @@ export function ListArt({
         {tierColors.length > 0 && (
           <span className="art__bars" aria-hidden="true">
             {tierColors.slice(0, BARS_MAX).map((color, index) => (
-              <span key={`${index}-${color}`} style={{ backgroundColor: shownLight(color) }} />
+              <span key={`${index}-${color}`} style={painted(shownLight(color))} />
             ))}
           </span>
         )}

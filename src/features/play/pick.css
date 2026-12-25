@@ -227,6 +227,7 @@
 
 .pick__letter:hover {
   background: color-mix(in srgb, var(--band-words) 10%, var(--band));
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--band-words) 10%, var(--band));
 }
 
 /* All of the tier is picked: a ring round its letter, off the band by the page's own colour. */

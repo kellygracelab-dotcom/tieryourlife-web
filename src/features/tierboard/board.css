@@ -54,6 +54,7 @@
   width: 96px;
   padding: 8px;
   background: var(--band);
+  box-shadow: var(--band-fill);
   /* The theme's letter; with a caption, the one that reads at 4.5 to 1 (tokens.css). */
   color: var(--band-words);
   text-align: center;

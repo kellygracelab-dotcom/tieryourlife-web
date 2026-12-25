@@ -172,6 +172,7 @@
   width: 18px;
   margin-inline-end: 3px;
   background: var(--band);
+  box-shadow: var(--band-fill);
   color: var(--on-band);
   font: var(--text-label);
   font-size: 11px;

@@ -342,6 +342,7 @@
 .board-card__ribbon .band {
   display: block;
   background: var(--band);
+  box-shadow: var(--band-fill);
 }
 
 .board-card__unranked {
