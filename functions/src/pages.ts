@@ -5,7 +5,14 @@ import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { inDemoEmulator } from "./appCheck";
 import { EDITORIAL_UIDS, isEditorialList, isHouseList } from "./editorial";
-import { breadcrumbs, forSearchEngines, itemList, listWords, localesOfList } from "./searchEngines";
+import {
+  breadcrumbs,
+  forSearchEngines,
+  isSearchEngine,
+  itemList,
+  listWords,
+  localesOfList,
+} from "./searchEngines";
 import {
   describeList,
   describeRanking,
@@ -233,23 +240,43 @@ export function send(
   response.status(200).send(html);
 }
 
+/** A page nobody keeps, neither the edge nor the browser: the next answer is another. */
+export function sendUnkept(
+  response: Response,
+  html: string,
+  language: PageLanguage,
+  status = 200,
+): void {
+  sayLanguage(response, language);
+  response.setHeader("Content-Type", "text/html; charset=utf-8");
+  response.setHeader("Cache-Control", "no-store");
+  guardFrames(response);
+  response.status(status).send(html);
+}
+
+/** In seconds: when a search engine may ask again for a page that could not be read. */
+const ASK_AGAIN = "120";
+
 /**
  * The bare shell when Firestore would not answer: the site still loads and
  * asks the proxy for the list itself. Kept nowhere, so the edge does not
- * hand out an outage's page for two minutes after it.
+ * hand out an outage's page for two minutes after it. A search engine is told
+ * to come again instead: the shell says noindex, and an outage would take the
+ * page out of its results.
  */
 export function sendBare(
+  request: Request,
   response: Response,
   html: string,
   error: unknown,
   language: PageLanguage,
 ): void {
   console.warn("Firestore not read; the bare shell goes out", error);
-  sayLanguage(response, language);
-  response.setHeader("Content-Type", "text/html; charset=utf-8");
-  response.setHeader("Cache-Control", "no-store");
-  guardFrames(response);
-  response.status(200).send(html);
+  if (isSearchEngine(request.header("user-agent"))) {
+    response.setHeader("Retry-After", ASK_AGAIN);
+    return sendUnkept(response, html, language, 503);
+  }
+  sendUnkept(response, html, language);
 }
 
 /** Any other address handed to this function as a page: the site's own page, which says it is not found. */
@@ -546,7 +573,7 @@ export async function listPage(request: Request, response: Response, id: string)
     data = doc?.exists ? (doc.data() as StoredList) : null;
   } catch (error) {
     timing.tell(response);
-    return sendBare(response, withLanguage(html, language.locale), error, language);
+    return sendBare(request, response, withLanguage(html, language.locale), error, language);
   }
   // A hidden or missing list gets the bare shell: the page will say so itself,
   // and a chat gets nothing to unfurl.
@@ -951,7 +978,7 @@ export async function rankingPage(
         ? null
         : { stored, list };
   } catch (error) {
-    return sendBare(response, html, error, language);
+    return sendBare(request, response, html, error, language);
   }
   if (found === null) return send(response, html, language);
 

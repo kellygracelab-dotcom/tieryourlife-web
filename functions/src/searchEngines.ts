@@ -16,6 +16,18 @@ export const SITE = "https://tieryourlife.com";
 /** The shell's own line; a page that may be shown goes out without it. */
 const NOINDEX = /[ \t]*<meta\s+name="robots"\s+content="noindex"\s*\/?>\r?\n?/;
 
+/** The crawlers of search engines, by what they call themselves; a chat's preview bot is none. */
+const SEARCH_ENGINES =
+  /googlebot|google-inspectiontool|storebot-google|bingbot|yandex\w*bot|duckduckbot|applebot|baiduspider|slurp|seznambot|yeti\//i;
+
+/**
+ * Whether a search engine asks. It gets the page everybody gets, only never
+ * the plain one that goes out while the page cannot be drawn: it waits, or is
+ * told to come again.
+ */
+export const isSearchEngine = (userAgent: string | undefined): boolean =>
+  SEARCH_ENGINES.test(userAgent ?? "");
+
 export const withoutNoindex = (html: string): string => html.replace(NOINDEX, "");
 
 /**

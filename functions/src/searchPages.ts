@@ -13,12 +13,13 @@ import {
   type StoredSection,
 } from "./homeFirst";
 import { sectionLabelOf, SITE_NAME, withLanguage, type SectionNames } from "./og";
-import { loadShell, pageLanguageOf, send, sendBare, SITE_HOST } from "./pages";
+import { loadShell, pageLanguageOf, send, sendBare, sendUnkept, SITE_HOST } from "./pages";
 import { translatorFor } from "./previewWords";
 import {
   breadcrumbs,
   everyLocale,
   forSearchEngines,
+  isSearchEngine,
   localesOfList,
   sectionWords,
   sitemapXml,
@@ -119,10 +120,11 @@ async function readHouseLists(db: Firestore): Promise<HouseList[]> {
 }
 
 export async function readShown(db: Firestore): Promise<Shown> {
-  const [lists, sections, topics] = await Promise.all([
-    readHouseLists(db),
+  const [sections, topics, lists] = await Promise.all([
     db.collection(SECTIONS).where("status", "in", ["approved"]).get(),
     db.collection(TOPICS).where("status", "==", "approved").get(),
+    // Last: thrown past by the two above, its refusal would be nobody's to catch.
+    readHouseLists(db),
   ]);
   const filed = new Set(lists.map((list) => list.category));
   const shownSections = sections.docs
@@ -145,33 +147,57 @@ export async function readShown(db: Firestore): Promise<Shown> {
   };
 }
 
-/** What was read answers for this long: some four hundred documents, which change seldom; */
+/** What was read is read again after this long, beside the answers: some four hundred documents, which change seldom. */
 const FRESH_MS = 30 * 60 * 1000;
-/** and this long more while it is read again beside the answer, for nobody to wait. */
-const STALE_MS = 2 * 60 * 60 * 1000;
-/** A read asked for longer ago than this is not coming. */
-const READ_LOST_MS = 30_000;
+/** A read asked for longer ago than this may not be coming: another one is started. */
+const READ_LOST_MS = 2 * 60 * 1000;
 
 let kept: { at: number; shown: Shown } | null = null;
 let reading: { at: number; shown: Promise<Shown> } | null = null;
 
+/** Reads what may be shown unless it is known and fresh, or being read already. */
+function readBeside(db: Firestore, nowMs: number): Promise<Shown> | null {
+  if (kept !== null && nowMs - kept.at < FRESH_MS) return null;
+  if (reading !== null && nowMs - reading.at <= READ_LOST_MS) return reading.shown;
+  const mine = { at: nowMs, shown: readShown(db) };
+  reading = mine;
+  mine.shown.then(
+    (shown) => {
+      if (kept === null || kept.at < nowMs) kept = { at: nowMs, shown };
+      if (reading === mine) reading = null;
+    },
+    (error: unknown) => {
+      console.warn("The pages for search engines not read", error);
+      if (reading === mine) reading = null;
+    },
+  );
+  return mine.shown;
+}
+
+/** An instance's first request starts the read, so that it is there for the first section asked for. */
+export function startShown(db: () => Firestore, nowMs: number): void {
+  if (kept !== null || reading !== null || inDemoEmulator()) return;
+  void readBeside(db(), nowMs)?.catch(() => undefined);
+}
+
+/**
+ * What was read, however long ago, and null before the first read has ended:
+ * it takes some five seconds, which nobody opening a page waits (Coordinator,
+ * 25.12.2026). The emulators' smokes change what is there: read each time.
+ */
+async function shownNow(db: Firestore, nowMs: number): Promise<Shown | null> {
+  if (inDemoEmulator()) return readShown(db);
+  readBeside(db, nowMs)?.catch(() => undefined);
+  return kept?.shown ?? null;
+}
+
+/** The same for who can wait for the first read: a search engine and the sitemap. */
 export async function shownPages(db: Firestore, nowMs: number): Promise<Shown> {
   if (inDemoEmulator()) return readShown(db);
-  if (kept !== null && nowMs - kept.at < FRESH_MS) return kept.shown;
-  if (reading === null || nowMs - reading.at > READ_LOST_MS) {
-    const mine = { at: nowMs, shown: readShown(db) };
-    reading = mine;
-    mine.shown.then(
-      (shown) => {
-        kept = { at: nowMs, shown };
-        if (reading === mine) reading = null;
-      },
-      () => {
-        if (reading === mine) reading = null;
-      },
-    );
-  }
-  return kept !== null && nowMs - kept.at < STALE_MS ? kept.shown : reading.shown;
+  const read = readBeside(db, nowMs);
+  if (kept === null) return read!;
+  read?.catch(() => undefined);
+  return kept.shown;
 }
 
 export function forgetShownForTests(): void {
@@ -258,7 +284,8 @@ const EDGE_SECONDS = Number(/s-maxage=(\d+)/.exec(HOME_FIRST_CACHE)?.[1] ?? 50);
  * topic's words, its name drawn, and its first lists and topics as data, which
  * the app draws until the live answers come and keeps when they do not: a
  * search engine's browser is refused by App Check, and the page would say
- * that it could not be read.
+ * that it could not be read. Until the instance has read what may be shown, a
+ * person gets the site's own page at once, as every section went out before.
  */
 export async function sectionPage(
   request: Request,
@@ -272,15 +299,24 @@ export async function sectionPage(
   const language = pageLanguageOf(request);
   const { locale } = language;
   const html = withLanguage(await loadShell(SITE_HOST), locale);
-  let shown: Shown;
+  // A search engine waits for the whole page: the plain one says noindex, and
+  // it would take the page out of its results.
+  const waits = isSearchEngine(request.header("user-agent"));
+  let shown: Shown | null;
   let lists: Awaited<ReturnType<typeof readPopular>>;
   try {
-    [shown, lists] = await Promise.all([
-      shownPages(db(), nowMs),
-      readPopular(db(), nowMs, topicId === null ? { category: sectionId } : { topicId }),
-    ]);
+    const popular = () =>
+      readPopular(db(), nowMs, topicId === null ? { category: sectionId } : { topicId });
+    if (waits) {
+      [shown, lists] = await Promise.all([shownPages(db(), nowMs), popular()]);
+    } else {
+      shown = await shownNow(db(), nowMs);
+      // Kept nowhere: the next one is the whole page.
+      if (shown === null) return sendUnkept(response, html, language);
+      lists = await popular();
+    }
   } catch (error) {
-    return sendBare(response, html, error, language);
+    return sendBare(request, response, html, error, language);
   }
   const section = shown.sections.find((one) => one.id === sectionId);
   const topic =

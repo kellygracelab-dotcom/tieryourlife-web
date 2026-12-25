@@ -14,6 +14,7 @@ import {
   DESCRIPTION_LENGTH,
   canonicalLink,
   forSearchEngines,
+  isSearchEngine,
   listWords,
   sectionWords,
   siteTitle,
@@ -28,7 +29,9 @@ import {
   forgetShownForTests,
   readShown,
   sectionPage,
+  shownPages,
   sitemapEntries,
+  startShown,
 } from "../src/searchPages";
 import { route, type WebDeps } from "../src/web";
 import { fakeDb, type Data } from "./fakeDb";
@@ -120,13 +123,19 @@ interface Answer {
   body: string;
 }
 
-const requestOf = (path: string, query: Record<string, unknown>, language?: string) =>
+const requestOf = (
+  path: string,
+  query: Record<string, unknown>,
+  language?: string,
+  agent = "Mozilla/5.0 (Linux; Android 16) Chrome/143.0 Mobile Safari/537.36",
+) =>
   ({
     path,
     method: "GET",
     query,
     originalUrl: path,
-    header: (name: string) => (name.toLowerCase() === "accept-language" ? language : undefined),
+    header: (name: string) =>
+      ({ "accept-language": language, "user-agent": agent })[name.toLowerCase()],
   }) as unknown as Request;
 
 function answering(): { response: Response; answer: Answer } {
@@ -152,11 +161,24 @@ async function section(
     hl,
     language,
     db = fakeDb(tables()),
-  }: { open?: boolean; hl?: string; language?: string; db?: Firestore } = {},
+    agent,
+    now = NOW,
+    warm = true,
+  }: {
+    open?: boolean;
+    hl?: string;
+    language?: string;
+    db?: Firestore;
+    agent?: string;
+    now?: number;
+    /** The instance has read what may be shown before this request. */
+    warm?: boolean;
+  } = {},
 ): Promise<Answer> {
+  if (warm) await shownPages(db, now);
   const { response, answer } = answering();
-  const request = requestOf("/s", hl === undefined ? {} : { hl }, language);
-  await sectionPage(request, response, id, topic, () => db, NOW, open);
+  const request = requestOf("/s", hl === undefined ? {} : { hl }, language, agent);
+  await sectionPage(request, response, id, topic, () => db, now, open);
   return answer;
 }
 
@@ -279,6 +301,149 @@ describe("a house list's page", () => {
   });
 });
 
+/** A database whose house lists are not answered until [answer] is called, or never. */
+function slowDb(data = tables()) {
+  const db = fakeDb(data) as unknown as { collection: (name: string) => object };
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let asked = 0;
+  const slow = (query: object): object =>
+    new Proxy(query, {
+      get(target, key) {
+        const value = Reflect.get(target, key) as unknown;
+        if (typeof value !== "function") return value;
+        if (key === "get") {
+          return () => {
+            asked += 1;
+            return held.then(() => (value as () => unknown).call(target));
+          };
+        }
+        return (...args: unknown[]) => {
+          const next = (value as (...given: unknown[]) => unknown).apply(target, args);
+          return next !== null && typeof next === "object" && "get" in next ? slow(next) : next;
+        };
+      },
+    });
+  return {
+    db: {
+      ...db,
+      // readShown alone asks for lists by their author first.
+      collection: (name: string) => {
+        const table = db.collection(name) as { where: (...args: unknown[]) => object };
+        if (name !== "publishedLists") return table;
+        return new Proxy(table, {
+          get: (target, key) =>
+            key === "where"
+              ? (...args: unknown[]) =>
+                  args[0] === "authorUid" ? slow(target.where(...args)) : target.where(...args)
+              : (Reflect.get(target, key) as unknown),
+        });
+      },
+    } as unknown as Firestore,
+    answer: () => answer(),
+    asked: () => asked,
+  };
+}
+/** Every query, however it is made up, is refused when asked, as an outage does. */
+function refusing(): Firestore {
+  const query: object = new Proxy(
+    {},
+    {
+      get: (_, name) =>
+        name === "get" ? () => Promise.reject(new Error("Firestore went away")) : () => query,
+    },
+  );
+  return { collection: () => query } as unknown as Firestore;
+}
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+const GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+
+describe("nobody opening a section waits for the list of what may be shown", () => {
+  it("gives a fresh instance's first visitors the plain page at once, kept nowhere", async () => {
+    const { db, answer, asked } = slowDb();
+    const first = await section("games", null, { db, warm: false });
+    assert.equal(first.status, 200);
+    assert.equal(first.headers["Cache-Control"], "no-store");
+    assert.ok(first.body.includes(NOINDEX));
+    assert.doesNotMatch(first.body, /tyl-preload"/);
+    await section("games", null, { db, warm: false });
+    assert.equal(asked(), 1);
+    answer();
+    await settled();
+    const next = await section("games", null, { db, warm: false });
+    assert.equal(next.headers["Cache-Control"], "public, max-age=0, s-maxage=50");
+    assert.equal(preloadOf(next.body).kind, "section");
+  });
+
+  it("starts the read with an instance's first request, once", async () => {
+    const { db, answer, asked } = slowDb();
+    startShown(() => db, NOW);
+    startShown(() => db, NOW);
+    assert.equal(asked(), 1);
+    answer();
+    await settled();
+    startShown(() => db, NOW);
+    assert.equal(asked(), 1);
+    assert.ok(!(await section("games", null, { db, warm: false })).body.includes(NOINDEX));
+  });
+
+  it("answers from what was read a night ago, and reads it again beside", async () => {
+    await shownPages(fakeDb(tables()), NOW);
+    const { db, answer, asked } = slowDb({
+      ...tables(),
+      publishedLists: [HOUSE, list("house0009", { title: "New one" })],
+    });
+    const night = { db, now: NOW + 9 * 60 * 60 * 1000, warm: false };
+    const stale = await section("games", null, night);
+    assert.match(stale.body, /house0004/);
+    assert.equal(asked(), 1);
+    answer();
+    await settled();
+    const read = await section("games", null, night);
+    assert.match(read.body, /<a href="\/l\/house0009"/);
+    assert.equal(asked(), 1);
+  });
+
+  it("has a search engine wait for the whole page, which never says noindex to it", async () => {
+    const { db, answer } = slowDb();
+    const asked = section("games", null, { db, agent: GOOGLE, warm: false });
+    await settled();
+    answer();
+    const { status, body } = await asked;
+    assert.equal(status, 200);
+    assert.ok(!body.includes(NOINDEX));
+    assert.equal(preloadOf(body).kind, "section");
+  });
+
+  it("asks a search engine to come again when nothing can be read; a person gets the site", async () => {
+    const down = refusing();
+    const engine = await section("games", null, { db: down, agent: GOOGLE, warm: false });
+    assert.equal(engine.status, 503);
+    assert.equal(engine.headers["Retry-After"], "120");
+    assert.equal(engine.headers["Cache-Control"], "no-store");
+    const person = await section("games", null, { db: down, warm: false });
+    assert.equal(person.status, 200);
+    assert.equal(person.headers["Cache-Control"], "no-store");
+  });
+
+  it("knows the search engines, and no chat's preview bot or browser among them", () => {
+    for (const agent of [GOOGLE, "Mozilla/5.0 (compatible; bingbot/2.0)", "YandexBot/3.0"]) {
+      assert.ok(isSearchEngine(agent), agent);
+    }
+    for (const agent of [
+      undefined,
+      "",
+      "TelegramBot (like TwitterBot)",
+      "facebookexternalhit/1.1",
+      "Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36 NAVER(inapp; search; 2000)",
+      "Mozilla/5.0 (Windows NT 10.0) Chrome/142.0 YaBrowser/26.1 Yowser/2.5 Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 14) YandexSearch/24.1 Mobile Safari/537.36",
+    ]) {
+      assert.ok(!isSearchEngine(agent), String(agent));
+    }
+  });
+});
+
 describe("a section's and a topic's page", () => {
   it("draws the section in the reader's language, with its lists and topics as links and data", async () => {
     const { status, headers, body } = await section("games", null, { hl: "uk" });
@@ -362,16 +527,11 @@ describe("a section's and a topic's page", () => {
     const warned = console.warn;
     console.warn = () => undefined;
     try {
-      // Every query, however it is made up, is refused when asked, as an outage does.
-      const query: object = new Proxy(
-        {},
-        {
-          get: (_, name) =>
-            name === "get" ? () => Promise.reject(new Error("Firestore went away")) : () => query,
-        },
-      );
-      const db = { collection: () => query } as unknown as Firestore;
-      const { status, headers, body } = await section("games", null, { db });
+      await shownPages(fakeDb(tables()), NOW);
+      const { status, headers, body } = await section("games", null, {
+        db: refusing(),
+        warm: false,
+      });
       assert.equal(status, 200);
       assert.equal(headers["Cache-Control"], "no-store");
       assert.ok(body.includes(NOINDEX));

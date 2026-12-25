@@ -8,6 +8,6 @@
  * function reads it for the pages it draws, the build for the home page and
  * robots.txt (config/search-pages.ts), so one release opens or closes both.
  *
- * Danylo decides when it turns (WB30).
+ * Opened on Danylo's word of 25.12.2026 (WB30).
  */
-export const SEARCH_OPEN: boolean = false;
+export const SEARCH_OPEN: boolean = true;
