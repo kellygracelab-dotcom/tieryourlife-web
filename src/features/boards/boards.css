@@ -1443,7 +1443,7 @@ body:has(.fab) .boards__local-only {
   -webkit-touch-callout: none;
 }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .board-tile__main,
   .board-card__main {
     user-select: none;

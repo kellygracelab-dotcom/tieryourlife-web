@@ -80,7 +80,7 @@ export function useSuggested({
   const [visit, setVisit] = useState(open);
   const [ready, setReady] = useState<Ready | null>(null);
   const [gone, setGone] = useState(false);
-  const touch = useMedia("(hover: none) and (pointer: coarse)");
+  const touch = useMedia("(pointer: coarse)");
   const here = visit.uid === uid;
   if (!here) {
     setVisit(open());
