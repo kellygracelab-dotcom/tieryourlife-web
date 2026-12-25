@@ -95,7 +95,7 @@
 }
 
 /* "On a computer?" only on one: a phone is where the app goes. */
-@media (hover: none) and (pointer: coarse) {
+@media (pointer: coarse) {
   .about__computer {
     display: none;
   }

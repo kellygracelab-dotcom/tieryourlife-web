@@ -80,6 +80,7 @@
   padding: 4px 8px;
   border-radius: 8px;
   background: var(--band);
+  box-shadow: var(--band-fill);
   font: var(--text-label);
   /* Small words: the letter that reads at 4.5 to 1 on the band (tokens.css). */
   color: var(--band-words);
@@ -1443,7 +1444,7 @@ body:has(.fab) .boards__local-only {
   -webkit-touch-callout: none;
 }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .board-tile__main,
   .board-card__main {
     user-select: none;

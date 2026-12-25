@@ -105,6 +105,15 @@
   --header-height: 56px;
 }
 
+/*
+ * Samsung's browser (src/lib/samsung.ts). Its dark mode leaves a black line
+ * black on a page it has made dark, and an outlined button is lost. This is
+ * the same 22% of black on the paper, said as the grey it comes to.
+ */
+:root[data-browser="samsung"] {
+  --line-strong: #c4c1c7;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
@@ -236,6 +245,13 @@
 .band {
   --band: var(--band-light);
   --band-base: var(--band-light);
+  /*
+   * The same colour once more, as a shadow that fills the box. Samsung's
+   * browser in its dark mode repaints a background almost black and leaves a
+   * shadow recognizable, and a page cannot tell that it does so (Danylo's
+   * phone, 25.12.2026). Everywhere else the two are one colour.
+   */
+  --band-fill: inset 0 0 0 100vmax var(--band);
   --band-words: var(--words-light, var(--on-band));
 }
 

@@ -78,10 +78,6 @@
   cursor: pointer;
 }
 
-.picture-view__round:hover {
-  background: rgba(255, 255, 255, 0.28);
-}
-
 .picture-view :is(button, a):focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;
@@ -161,6 +157,7 @@
   overflow: hidden;
   border-radius: 6px;
   background: var(--band);
+  box-shadow: var(--band-fill);
   color: var(--on-band);
   font: 500 15px/28px var(--font);
   text-align: center;
@@ -210,10 +207,6 @@
   color: #bfc6ff;
   font: 500 14px/20px var(--font);
   cursor: pointer;
-}
-
-.picture-view__about:hover {
-  text-decoration: underline;
 }
 
 /*
@@ -323,10 +316,6 @@
   content: "";
   position: absolute;
   inset: -4px 0;
-}
-
-.view-picture:hover {
-  background: color-mix(in srgb, var(--on-primary-container) 8%, var(--primary-container));
 }
 
 .view-picture:focus-visible {
@@ -489,19 +478,11 @@
   cursor: pointer;
 }
 
-.move-sheet__close:hover {
-  background: var(--hover);
-}
-
 .move-sheet--pictured .move-sheet__close {
   inset-block-start: 26px;
   inset-inline-end: 26px;
   width: 44px;
   height: 44px;
-}
-
-.move-sheet--pictured .move-sheet__close:hover {
-  background: rgba(0, 0, 0, 0.78);
 }
 
 .move-sheet__close:focus-visible {
@@ -556,10 +537,6 @@
   cursor: pointer;
 }
 
-.move-sheet__link:hover {
-  text-decoration: underline;
-}
-
 /* MOVE TO A TIER: the label of the buttons under it. */
 .move-sheet__who {
   flex: none;
@@ -607,12 +584,9 @@
   border: none;
   border-radius: 12px;
   background: var(--band);
+  box-shadow: var(--band-fill);
   color: var(--on-band);
   cursor: pointer;
-}
-
-.move-sheet__tier:hover:not(:disabled) {
-  filter: brightness(1.08);
 }
 
 .move-sheet__tier:focus-visible {
@@ -623,6 +597,7 @@
 /* Where the card is now: ringed, and said to a screen reader. */
 .move-sheet__tier:disabled {
   box-shadow:
+    var(--band-fill),
     0 0 0 2px var(--surface),
     0 0 0 4px var(--focus);
   cursor: default;
@@ -665,10 +640,6 @@
   font: 400 15px/20px var(--font);
   text-align: start;
   cursor: pointer;
-}
-
-.move-sheet__row:hover {
-  background: var(--hover);
 }
 
 .move-sheet__row:focus-visible {
@@ -730,6 +701,41 @@
   .move-sheet--pictured .move-sheet__close {
     inset-block-start: 16px;
     inset-inline-end: 16px;
+  }
+}
+
+/* A mouse's alone: under a finger it would stay after the tap. */
+@media (hover: hover) and (pointer: fine) {
+  .picture-view__round:hover {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  .picture-view__about:hover {
+    text-decoration: underline;
+  }
+
+  .view-picture:hover {
+    background: color-mix(in srgb, var(--on-primary-container) 8%, var(--primary-container));
+  }
+
+  .move-sheet__close:hover {
+    background: var(--hover);
+  }
+
+  .move-sheet--pictured .move-sheet__close:hover {
+    background: rgba(0, 0, 0, 0.78);
+  }
+
+  .move-sheet__link:hover {
+    text-decoration: underline;
+  }
+
+  .move-sheet__tier:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .move-sheet__row:hover {
+    background: var(--hover);
   }
 }
 

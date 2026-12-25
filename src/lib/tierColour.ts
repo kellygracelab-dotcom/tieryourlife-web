@@ -10,6 +10,16 @@ export const B_LIGHT = "#B88A00";
 export const shownLight = (hex: string): string =>
   hex.trim().toLowerCase() === OLD_B_LIGHT.toLowerCase() ? B_LIGHT : hex;
 
+/**
+ * A box filled with a colour twice, by its background and by a shadow of the
+ * same: Samsung's browser in its dark mode spares only the second (tokens.css,
+ * --band-fill).
+ */
+export const painted = (colour: string) => ({
+  backgroundColor: colour,
+  boxShadow: `inset 0 0 0 100vmax ${colour}`,
+});
+
 /** The letter on a band in the light theme: white (tokens.css, --on-band). */
 export const ON_BAND = "#FFFFFF";
 
