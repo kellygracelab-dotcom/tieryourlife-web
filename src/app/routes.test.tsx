@@ -89,9 +89,14 @@ describe("routes", () => {
         rule.headers.some((one) => one.key === "Cache-Control" && one.value === "no-cache"),
       )
       .flatMap((rule) => /^\/@\(([^)]*)\)/.exec(rule.source)?.[1]?.split("|") ?? []);
-    // /l and /r are drawn by the site's own function, which says how long to keep them.
+    // These are drawn by the site's own function, which says how long to keep them;
+    // /s alone, every section, is not, and has a rule of its own.
+    const drawn = new Set(["l", "r", "s", "about"]);
+    expect(
+      hosting[0]!.headers.find((rule) => rule.source === "/s")?.headers.map((one) => one.value),
+    ).toEqual(["no-cache"]);
     const pages = [...new Set(pageWords(routes))].filter(
-      (word) => word !== "" && word !== "*" && word !== "l" && word !== "r",
+      (word) => word !== "" && word !== "*" && !drawn.has(word),
     );
     expect(pages.filter((word) => !fresh.includes(word))).toEqual([]);
   });

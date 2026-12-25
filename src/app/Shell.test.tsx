@@ -306,7 +306,7 @@ describe("Shell search in a place", () => {
 });
 
 describe("Shell page changes", () => {
-  it("names the browser's tab after the page, and the brand alone where a page has no name", async () => {
+  it("names the browser's tab after the page, and the front page after what the site is", async () => {
     open({}, "/settings");
     await screen.findByRole("heading", { level: 1, name: "Settings" });
     await waitFor(() => expect(document.title).toBe("Settings · TierYourLife"));
@@ -314,7 +314,36 @@ describe("Shell page changes", () => {
     await screen.findByRole("heading", { level: 1, name: "About" });
     await waitFor(() => expect(document.title).toBe("About · TierYourLife"));
     await userEvent.click(screen.getByRole("link", { name: "TierYourLife" }));
-    await waitFor(() => expect(document.title).toBe("TierYourLife"));
+    await waitFor(() =>
+      expect(document.title).toBe("Tier List Maker with Ready-Made Lists · TierYourLife"),
+    );
+  });
+
+  it("keeps the title and the tags the server gave the page landed on, there and nowhere else", async () => {
+    const before = document.head.innerHTML;
+    document.head.innerHTML =
+      `<title data-page-title>About TierYourLife</title><meta name="description" content="What it is" />` +
+      `<link rel="canonical" href="https://tieryourlife.com/about" />`;
+    const canonical = () =>
+      document.head.querySelector<HTMLLinkElement>("link[rel=canonical]")?.href;
+    try {
+      open({}, "/about");
+      await screen.findByRole("heading", { level: 1, name: "About" });
+      expect(document.title).toBe("About TierYourLife");
+      expect(canonical()).toBe("https://tieryourlife.com/about");
+      await userEvent.click(screen.getByRole("link", { name: "TierYourLife" }));
+      await waitFor(() =>
+        expect(document.title).toBe("Tier List Maker with Ready-Made Lists · TierYourLife"),
+      );
+      expect(canonical()).toBe("https://tieryourlife.com/");
+      await userEvent.click(
+        within(screen.getByRole("contentinfo")).getByRole("link", { name: "Settings" }),
+      );
+      await waitFor(() => expect(document.title).toBe("Settings · TierYourLife"));
+      expect(canonical()).toBeUndefined();
+    } finally {
+      document.head.innerHTML = before;
+    }
   });
 
   it("starts the keyboard on the new page rather than wherever the old page's link was", async () => {

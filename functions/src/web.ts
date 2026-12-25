@@ -27,6 +27,7 @@ import { sendPicture, storagePictures, storedCopies, type PictureDeps } from "./
 import { collageScaleOf, collageSizeOf, sendCollage, type CollageDeps } from "./collage";
 import { sendHomeFirst, type HomeFirst } from "./homeFirst";
 import { noteMemory } from "./memory";
+import { aboutPage, sectionPage, sendSitemap } from "./searchPages";
 import { discardOlderCopies, fetchPictureBytes } from "./shareImage";
 import {
   APP_CHECK_TOKEN_KEPT_MS,
@@ -217,6 +218,9 @@ export const web = onRequest(
   },
 );
 
+/** The addresses Hosting hands to this function as pages (firebase.json). */
+const PAGES: ReadonlySet<string> = new Set(["l", "r", "s", "about"]);
+
 const reportRoom = reportLimiter();
 
 const logViolation = (violation: Violation): void => console.warn("CSP violation", violation);
@@ -237,7 +241,7 @@ export async function route(
   // Link checkers and some chats ask with HEAD before they ask with GET.
   const reading = request.method === "GET" || request.method === "HEAD";
   // A page somebody follows a link to, not the API.
-  const page = segments[0] === "l" || segments[0] === "r";
+  const page = PAGES.has(segments[0] ?? "");
   try {
     // A page on one of Firebase's hosts moves to the site's own address.
     const moved = reading && page ? movedPage(request) : null;
@@ -281,7 +285,29 @@ export async function route(
     if (reading && segments.length === 2 && segments[0] === "r") {
       return await rankingPage(request, response, segments[1] ?? "", deps.db);
     }
-    // Hosting sends all of /l/** and /r/** here: any other address there is
+    // A section's, a topic's and About: the same, with the words a search
+    // engine reads; and the sitemap that names every page it may show.
+    const now = (deps.now ?? Date.now)();
+    if (reading && segments[0] === "s" && segments.length === 2) {
+      return await sectionPage(request, response, segments[1] ?? "", null, deps.db, now);
+    }
+    if (reading && segments[0] === "s" && segments.length === 4 && segments[2] === "t") {
+      return await sectionPage(
+        request,
+        response,
+        segments[1] ?? "",
+        segments[3] ?? "",
+        deps.db,
+        now,
+      );
+    }
+    if (reading && segments[0] === "about" && segments.length === 1) {
+      return await aboutPage(request, response);
+    }
+    if (reading && segments[0] === "sitemap.xml" && segments.length === 1) {
+      return await sendSitemap(response, deps.db(), now);
+    }
+    // Hosting sends all of these addresses here: any other under them is
     // the site's to call not found, on its own page.
     if (reading && page) return await shellPage(request, response);
 

@@ -1,7 +1,22 @@
 import type { Ranking } from "../api/rank";
+import type { SectionStats, Topic } from "../api/sections";
 import type { PublishedList } from "../api/types";
 
-export type Preload = { kind: "list"; list: PublishedList } | { kind: "ranking"; ranking: Ranking };
+/** A section's page, or one of its topics': what the live answers bring, as a guest gets them. */
+export interface SectionPreload {
+  section: SectionStats;
+  topics: Topic[];
+  /** The topic whose page it is; null for the section's own. */
+  topic: string | null;
+  /** Popular's first page there, checked where it is drawn. */
+  lists: unknown;
+  nextCursor: unknown;
+}
+
+export type Preload =
+  | { kind: "list"; list: PublishedList }
+  | { kind: "ranking"; ranking: Ranking }
+  | ({ kind: "section" } & SectionPreload);
 
 export const PRELOAD_ID = "tyl-preload";
 
@@ -38,6 +53,27 @@ export function parsePreload(text: string | null): Preload | null {
     if (kind === "ranking" && isRecord(ranking) && typeof ranking.code === "string") {
       return { kind, ranking: ranking as unknown as Ranking };
     }
+    const { section, topics, topic, lists, nextCursor } = parsed as Record<string, unknown>;
+    if (kind === "section" && isRecord(section) && typeof section.id === "string") {
+      return {
+        kind,
+        // Its zeros are only filled in: the answer has no counts of a section's.
+        section: {
+          listCount: 0,
+          followerCount: 0,
+          newThisWeek: 0,
+          collage: [],
+          ...section,
+          following: false,
+        } as unknown as SectionStats,
+        topics: (Array.isArray(topics) ? topics : []).filter(
+          (one): one is Topic => isRecord(one) && typeof one.id === "string",
+        ),
+        topic: typeof topic === "string" ? topic : null,
+        lists,
+        nextCursor: nextCursor ?? null,
+      };
+    }
     return null;
   } catch {
     return null;
@@ -55,6 +91,12 @@ export function preloadedList(id: string): PublishedList | null {
 export function preloadedRanking(code: string): Ranking | null {
   const preload = readPreload();
   return preload?.kind === "ranking" && preload.ranking.code === code ? preload.ranking : null;
+}
+
+/** What the page of section [id] came with, on that page or on one of its topics'. */
+export function preloadedSection(id: string): SectionPreload | null {
+  const preload = readPreload();
+  return preload?.kind === "section" && preload.section.id === id ? preload : null;
 }
 
 export function resetPreloadForTests(): void {

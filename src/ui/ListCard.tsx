@@ -123,12 +123,14 @@ export function ListCard({
               {/* A space, so the link is heard as "Featured" and then its title. */}{" "}
             </>
           )}
-          <span className="list-card__text">
+          {/* No card's words in what a search engine says of the page: people's lists and
+              names stand here, and their pages are not for search (audit WB30). */}
+          <span className="list-card__text" data-nosnippet="">
             {reason !== null && <span className="list-card__reason">{reason}</span>}
             <bdi className="list-card__title">{titleIn(list, currentLocale())}</bdi>
           </span>
         </Link>
-        <span className="list-card__body">
+        <span className="list-card__body" data-nosnippet="">
           {!showAuthor ? null : yours !== null ? (
             list.anonymous === true ? (
               // Said with a closed eye, not in words: the row stays one short line.

@@ -6,6 +6,10 @@
  * the strip is drawn. The same rules as appStripOn() there, which the test
  * beside it holds this file to. A file, not a script in index.html: the pages'
  * policy names each of those by its hash, on the Web function too.
+ *
+ * The home page's first paint is one file for everybody, its line in English
+ * (config/search-pages.ts): where the site will open in another language that
+ * line only keeps its room (index.css), so nobody reads one and then another.
  */
 (function () {
   try {
@@ -16,4 +20,18 @@
     // Storage that will not answer kept no "closed": the strip is shown.
   }
   document.documentElement.setAttribute("data-app-strip", "");
+})();
+(function () {
+  if (location.pathname !== "/") return;
+  var kept = null;
+  try {
+    kept = localStorage.getItem("tyl:locale");
+  } catch {
+    // Storage that will not answer kept no language.
+  }
+  var asked = new URLSearchParams(location.search);
+  var language = asked.get("hl") || asked.get("lang") || kept || navigator.language || "en";
+  if (!/^en\b/i.test(language)) {
+    document.documentElement.setAttribute("data-other-language", "");
+  }
 })();
