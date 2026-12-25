@@ -1185,3 +1185,61 @@ export async function loadStatistics(client: ApiClient, query: StatsQuery): Prom
     throw reason;
   }
 }
+
+export type JobFailure = {
+  atMs: number;
+  kind: string;
+  code: string | null;
+  parts: string[];
+};
+
+/** What one scheduled job of the backend did last. A state or an id not known here is shown as it came. */
+export type ScheduledJob = {
+  id: string;
+  everyMinutes: number;
+  state: string;
+  lastStartedAtMs: Counted;
+  lastOkAtMs: Counted;
+  lastTookMs: Counted;
+  /** Stays after the job is well again, with `failuresInRow` 0. */
+  lastFailure: JobFailure | null;
+  failuresInRow: number;
+};
+
+export type ScheduledJobs = { atMs: number; failing: number; jobs: ScheduledJob[] };
+
+/** The answer of `GET /lists/admin/jobs`; what it lacks is read as not known. */
+export function scheduledJobsOf(answer: unknown): ScheduledJobs {
+  const body = objectOf(answer);
+  return {
+    atMs: numberOf(body.atMs),
+    failing: numberOf(body.failing),
+    jobs: rowsOf(body.jobs).map((job) => {
+      const failure = objectOf(job.lastFailure);
+      const failedAt = countedOf(failure.atMs);
+      return {
+        id: String(job.id ?? ""),
+        everyMinutes: numberOf(job.everyMinutes),
+        state: String(job.state ?? ""),
+        lastStartedAtMs: countedOf(job.lastStartedAtMs),
+        lastOkAtMs: countedOf(job.lastOkAtMs),
+        lastTookMs: countedOf(job.lastTookMs),
+        lastFailure:
+          failedAt === null
+            ? null
+            : {
+                atMs: failedAt,
+                kind: String(failure.kind ?? ""),
+                code: textOf(failure.code),
+                parts: Array.isArray(failure.parts) ? failure.parts.map(String) : [],
+              },
+        failuresInRow: numberOf(job.failuresInRow),
+      };
+    }),
+  };
+}
+
+/** The backend's scheduled jobs, for the owner alone; it only reads. */
+export async function loadScheduledJobs(client: ApiClient): Promise<ScheduledJobs> {
+  return scheduledJobsOf(await client.request<unknown>("GET", "/lists/admin/jobs"));
+}

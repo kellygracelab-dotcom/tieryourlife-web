@@ -20,6 +20,7 @@ import type {
   FinishCall,
   HouseAnswer,
   SearchMiss,
+  ScheduledJobs,
   Statistics,
   StatsQuery,
   TopicApproval,
@@ -652,6 +653,8 @@ export const loadSearchMisses = (): Promise<SearchMiss[]> => admin.loadSearchMis
 
 export const loadStatistics = (query: StatsQuery): Promise<Statistics> =>
   admin.loadStatistics(api, query);
+
+export const loadScheduledJobs = (): Promise<ScheduledJobs> => admin.loadScheduledJobs(api);
 
 export const noteSearchMiss = (q: string): Promise<void> => community.noteSearchMiss(api, q);
 

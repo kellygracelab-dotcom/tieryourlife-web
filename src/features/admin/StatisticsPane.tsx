@@ -18,6 +18,7 @@ import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
 import { Icon } from "../../ui/Icon";
 import { PaneLoading } from "./PaneLoading";
+import { ScheduledJobs } from "./ScheduledJobs";
 import { SearchesPane } from "./SearchesPane";
 import {
   changeOf,
@@ -916,7 +917,8 @@ function Report({
  * figures against the period before, then activity, the newcomers' funnel,
  * the app's notification asks, retention, searches (the empty-searches pane among them), content,
  * audience, sources, crashes and the server. Every figure is an anonymous
- * daily sum; one the apps do not send yet says it needs the new app.
+ * daily sum; one the apps do not send yet says it needs the new app. Over it
+ * all, whatever the period, a line on the backend's scheduled jobs.
  */
 export function StatisticsPane({
   load = loadStatistics,
@@ -946,6 +948,7 @@ export function StatisticsPane({
         </h2>
         <p className="admin-pane__count">{words().body}</p>
       </header>
+      <ScheduledJobs />
       <div className="stats-controls">
         <div className="admin-pane__chips" role="group" aria-label={words().period}>
           {PERIODS.map((each) => (
