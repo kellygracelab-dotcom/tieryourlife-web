@@ -9,6 +9,8 @@ import { LIST_ID, list, mockBackend } from "./fixtures";
 
 const BEFORE = "https://before.test/";
 const cards = 25;
+/** A whole page load over again, on a computer busy with other tests. */
+const LOADS = { timeout: 20_000 };
 
 async function arrive(page: Page, path: string) {
   await mockBackend(page);
@@ -160,7 +162,7 @@ test("a page reloaded under an open window has no step left over", async ({ page
   await page.locator(".play-button").click();
   await expect.poll(() => steps(page)).toBe(1);
   await page.reload();
-  await expect(page.locator(".pool .tile").first()).toBeVisible();
+  await expect(page.locator(".pool .tile").first()).toBeVisible(LOADS);
   await expect.poll(() => steps(page)).toBe(0);
   await leaves(page);
 });
@@ -181,7 +183,7 @@ test("a page reloaded as its menu closes does reload", async ({ page }) => {
       page.evaluate(() => (window as { before?: boolean }).before ?? false).catch(() => true),
     )
     .toBe(false);
-  await expect(page.locator(".pool .tile").first()).toBeVisible();
+  await expect(page.locator(".pool .tile").first()).toBeVisible(LOADS);
   await expect.poll(() => steps(page)).toBe(0);
   await leaves(page);
 });
