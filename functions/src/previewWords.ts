@@ -246,7 +246,7 @@ const WORDS: Record<string, Words> = {
     rankedCards: { one: "{n} carte classée", other: "{n} cartes classées" },
     seeAll: { other: "ouvrez la liste pour voir les {n}" },
     myTier: "Mon rang {tier}. Et le tien ?",
-    yourTier: "Que mets-tu au rang {tier} ?",
+    yourTier: "Que mettez-vous au rang {tier} ?",
     rankIt: "Classez-la vous-même",
     unavailable: {
       heading: "TierYourLife ne répond pas pour le moment",
@@ -420,7 +420,7 @@ const WORDS: Record<string, Words> = {
     },
     seeAll: { other: "откройте список, чтобы увидеть все {n}" },
     myTier: "Мой уровень {tier}. А твой?",
-    yourTier: "Что у тебя на уровне {tier}?",
+    yourTier: "Что у вас на уровне {tier}?",
     rankIt: "Разложите сами",
     unavailable: {
       heading: "TierYourLife сейчас не отвечает",
@@ -448,7 +448,7 @@ const WORDS: Record<string, Words> = {
     rankedCards: { other: "{n} kart sıralandı" },
     seeAll: { other: "{n} kartın hepsini görmek için listeyi aç" },
     myTier: "Benim {tier} seviyem. Seninki?",
-    yourTier: "Senin {tier} seviyende ne var?",
+    yourTier: "Sizin {tier} seviyenizde ne var?",
     rankIt: "Kendiniz sıralayın",
     unavailable: {
       heading: "TierYourLife şu anda yanıt vermiyor",
@@ -503,7 +503,7 @@ const WORDS: Record<string, Words> = {
     },
     seeAll: { other: "відкрийте список, щоб побачити всі {n}" },
     myTier: "Мій рівень {tier}. А твій?",
-    yourTier: "Що в тебе на рівні {tier}?",
+    yourTier: "Що у вас на рівні {tier}?",
     rankIt: "Розкладіть самі",
     unavailable: {
       heading: "TierYourLife зараз не відповідає",
