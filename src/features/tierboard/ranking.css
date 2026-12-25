@@ -1955,162 +1955,6 @@ body:has(> .tip) .pool__hint {
   }
 }
 
-/* A card's menu, by a double tap: the tiers as rows with their colour, then the ways out. */
-.move-sheet__head {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.move-sheet__title {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.move-sheet__close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin: -6px -10px 0 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-dim);
-  cursor: pointer;
-}
-
-.move-sheet__close:hover,
-.move-sheet__close:focus-visible {
-  background: var(--paper);
-}
-
-/* MOVE TO A TIER: the label of the rows under it, apart from the links above (artboard 37). */
-.move-sheet__who {
-  margin: 16px 0 6px;
-  padding-inline: 12px;
-  font: var(--text-caption);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-}
-
-.move-sheet__tiers {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: min(48vh, 360px);
-  margin: 0 0 12px;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.move-sheet__tier {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 12px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  font: inherit;
-  color: var(--ink);
-  text-align: start;
-  cursor: pointer;
-}
-
-.move-sheet__tier:hover,
-.move-sheet__tier:focus-visible {
-  background: var(--paper);
-}
-
-.move-sheet__tier:disabled {
-  cursor: default;
-}
-
-/* Where the card is now: the row lit, "Currently here" at its end. */
-.move-sheet__tier--here {
-  background: var(--paper);
-}
-
-.move-sheet__swatch {
-  display: inline-block;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--band);
-  box-shadow: var(--band-fill);
-}
-
-/* A tier's name of many words wraps between them; the caption beside it gives way first. */
-.move-sheet__label {
-  min-width: 0;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.move-sheet__caption {
-  overflow: hidden;
-  font: var(--text-small);
-  color: var(--ink-dim);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.move-sheet__note {
-  flex: none;
-  margin-inline-start: auto;
-  padding-inline-start: 12px;
-  font: var(--text-caption);
-  /* Information, not decoration: the dim ink, 6.2:1 on the sheet, not the faint one. */
-  color: var(--ink-dim);
-}
-
-.move-sheet__line {
-  height: 1px;
-  margin: 8px 12px;
-  border: none;
-  background: var(--line);
-}
-
-.move-sheet__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink);
-  font: 500 14px/20px var(--font);
-  text-align: start;
-  cursor: pointer;
-}
-
-.move-sheet__row:hover,
-.move-sheet__row:focus-visible {
-  background: var(--paper);
-}
-
-.move-sheet__row-icon {
-  width: 22px;
-  color: var(--ink-dim);
-  text-align: center;
-}
-
-.move-sheet__row--danger,
-.move-sheet__row--danger .move-sheet__row-icon {
-  color: var(--error);
-}
-
 /*
  * The same menu with a mouse, where the pointer is: three items, the tiers in
  * a menu of their own beside the first. Above every dialog, as a menu opened
@@ -2195,6 +2039,12 @@ body:has(> .tip) .pool__hint {
   flex: none;
   margin-inline-start: 12px;
   font-size: 20px;
+  color: var(--ink-dim);
+}
+
+.card-menu__larger {
+  flex: none;
+  margin-inline-start: 12px;
   color: var(--ink-dim);
 }
 
@@ -2622,27 +2472,6 @@ body:has(> .tip) .pool__hint {
   font: var(--text-small);
 }
 
-.move-sheet__picture {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 6px;
-}
-
-.move-sheet__link {
-  min-height: 32px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--link);
-  font: 500 13px/18px var(--font);
-  cursor: pointer;
-}
-
-.move-sheet__link:hover {
-  text-decoration: underline;
-}
-
 /*
  * The pool one card at a time: the card large beside its name, a button in
  * every tier's colour, and Skip. Beside the board the column is narrow and
@@ -2664,6 +2493,44 @@ body:has(> .tip) .pool__hint {
   background: var(--tile-placeholder);
   color: var(--tile-label);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+/* A press on the card shows its picture whole; the mark at its corner says so. */
+.one__card:has(.one__view) {
+  position: relative;
+}
+
+.one__view {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  color: #fff;
+  cursor: zoom-in;
+}
+
+.one__view:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.one__view-mark {
+  position: absolute;
+  inset-block-end: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.one__view-mark .expand-mark {
+  width: 14px;
+  height: 14px;
 }
 
 .one__card--name {
@@ -3202,5 +3069,66 @@ body:has(> .tip) .pool__hint {
     --tile-w: 88px;
     --tile-h: 124px;
     --tile-gap: 15px;
+  }
+}
+
+/*
+ * A card picked, over a phone's tray's first line (Designer, 25.12): what the
+ * line holds stays under it unseen, so the tray keeps its height.
+ */
+.pool__line--picked {
+  position: relative;
+}
+
+.pool__line--picked > :not(.picked-card),
+.pool__line--picked .tray-line__share {
+  visibility: hidden;
+}
+
+/*
+ * On a wide window the hint and View picture take turns in one place, as
+ * wide and as high as the larger of the two, so picking a card moves nothing.
+ */
+@media (min-width: 840px) {
+  .pool__say {
+    display: grid;
+    align-items: center;
+  }
+
+  .pool__says,
+  .picked-ways {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .pool__say--picked > .pool__says {
+    visibility: hidden;
+  }
+
+  .ranking--under .pool__say {
+    order: 3;
+    margin-inline-start: auto;
+  }
+
+  .ranking--under .pool__say .picked-ways {
+    justify-self: end;
+  }
+
+  .ranking--under .pool__head .pool__say ~ .dock,
+  .ranking--under .pool__head:has(.pool__say) .dock {
+    margin-inline-start: 0;
+  }
+
+  .ranking:not(.ranking--under) .pool__say {
+    order: 1;
+    margin-top: -8px;
+  }
+
+  .ranking:not(.ranking--under) .pool__say :is(.pool__hint, .pool__picked-up) {
+    margin-top: 0;
+  }
+
+  .ranking:not(.ranking--under) .pool:has(.pool__tools .cards__found) .pool__say {
+    display: none;
   }
 }

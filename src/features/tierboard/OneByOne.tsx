@@ -9,6 +9,7 @@ import { pictureBefore } from "../../lib/pickedPictures";
 import { Icon } from "../../ui/Icon";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { CardName } from "./CardName";
+import { ExpandMark } from "./ExpandMark";
 import type { BoardSize } from "./nameFit";
 import { shownLight } from "../../lib/tierColour";
 import { cardLabel, isNamed } from "../../lib/cardText";
@@ -34,6 +35,8 @@ interface OneByOneProps {
   onPlace: (tier: number) => void;
   onSkip: () => void;
   onUnplace: () => void;
+  /** The card's picture whole, over the window. */
+  onView: () => void;
 }
 
 /**
@@ -64,6 +67,7 @@ export function OneByOne({
   onPlace,
   onSkip,
   onUnplace,
+  onView,
 }: OneByOneProps) {
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const pictured = card.imageUrl !== null && !broken;
@@ -73,16 +77,29 @@ export function OneByOne({
       <div
         className={pictured ? "one__card" : "one__card one__card--name"}
         data-item={item}
-        aria-hidden="true"
+        aria-hidden={pictured ? undefined : true}
       >
         {pictured && card.imageUrl !== null ? (
-          <FocusedPicture
-            {...sizedFor(card.imageUrl, CARD_BOX)}
-            before={before === undefined ? undefined : sizedFor(before, CARD_BOX)}
-            focus={card.pictureFocus}
-            draggable={false}
-            onError={onBroken}
-          />
+          <>
+            <FocusedPicture
+              {...sizedFor(card.imageUrl, CARD_BOX)}
+              before={before === undefined ? undefined : sizedFor(before, CARD_BOX)}
+              focus={card.pictureFocus}
+              draggable={false}
+              onError={onBroken}
+            />
+            <button
+              type="button"
+              className="one__view"
+              aria-label={strings.look.view}
+              title={strings.look.view}
+              onClick={pressed(onView)}
+            >
+              <span className="one__view-mark">
+                <ExpandMark />
+              </span>
+            </button>
+          </>
         ) : (
           <CardName title={card.title} board={board} />
         )}

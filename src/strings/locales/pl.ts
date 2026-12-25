@@ -2671,6 +2671,15 @@ const pl: Translation = {
     licence: "Licencja",
     fromRow: "Źródło",
   },
+  look: {
+    view: "Zobacz obraz",
+    place: "{n} z {total}",
+    said: "{name}, {tier}, {n} z {total}",
+    previous: "Poprzedni obraz",
+    next: "Następny obraz",
+    keysRow: "← → w rzędzie",
+    keysTier: "{keys} na poziom",
+  },
   credit: {
     add: "Dodaj informację o autorstwie",
     edit: "Edytuj informację o autorstwie",

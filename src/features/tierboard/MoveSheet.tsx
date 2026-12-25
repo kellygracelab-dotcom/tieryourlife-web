@@ -1,14 +1,23 @@
-import { useId, useRef, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { PublishedTier } from "../../api/types";
 import { strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { useModal } from "../../ui/useModal";
-import { shownLight } from "../../lib/tierColour";
+import { hasCaption, shownLight } from "../../lib/tierColour";
+import { forWhiteLetter } from "../../lib/whiteLetter";
+import { ExpandMark } from "./ExpandMark";
+import type { SmallPicture } from "./pictureFit";
+import { WholePicture } from "./WholePicture";
+
+/** A tier's label this long at most stands in a grid of equal buttons; longer ones take their own width. */
+const LETTERS = 3;
 
 interface MoveSheetProps {
   /** The card's name, which is the sheet's title. */
   name: string;
+  /** The card's picture, whole over the name; a press shows it over the window. Null for a card without one. */
+  picture?: { url: string; small: () => SmallPicture | null; onView: () => void } | null;
   /** About the picture: who made it, its licence, the page it is from. */
   onAbout?: (() => void) | undefined;
   /** The page the picture is from, in a new tab. */
@@ -27,15 +36,19 @@ interface MoveSheetProps {
 }
 
 /**
- * A card's sheet (artboard 37, as the app's 11): its name with a cross, the
- * picture's links, MOVE TO A TIER with every tier a row (the current one lit,
- * "Currently here"), then Back to the deck, Rename on one's own list and,
- * last and red, Remove from list, each under a line. It lies on the body, not in the tile, so a pool
- * that scrolls cannot clip it; the cross, a press outside and Escape close
- * it, and the keyboard gets what `useModal` gives every dialog.
+ * A card's window on a phone, by a double tap (Designer, 25.12; the same on
+ * the app): its picture whole, its name with About the picture, MOVE TO A
+ * TIER with every tier a button in its colour, the current one ringed, then
+ * Back to the deck, Open its page, Rename and Adjust picture, and last, under
+ * a line and red, Remove from list. The picture gives its height to the tiers
+ * where the window is low; the name and the tiers do not scroll away, the
+ * rows under them do. It lies on the body, not in the tile, so a pool that
+ * scrolls cannot clip it; the cross, a press outside and Escape close it, and
+ * the keyboard gets what `useModal` gives every dialog.
  */
 export function MoveSheet({
   name,
+  picture = null,
   onAbout,
   onOpenPage,
   onAdjust,
@@ -52,6 +65,49 @@ export function MoveSheet({
 
   useModal(box, onClose, ".move-sheet__tier:not([disabled]), button:not([disabled])");
 
+  // Read off the tile once, as the window opens.
+  const [small] = useState(() => picture?.small() ?? null);
+  const words = tiers.some(
+    (tier) => Array.from(tier.label).length > LETTERS || hasCaption(tier.caption),
+  );
+  const rows = [
+    current !== null && (
+      <button key="back" type="button" className="move-sheet__row" onClick={onUnplace}>
+        <Icon name="arrow_downward" className="move-sheet__row-icon" />
+        {strings.boards.backToPool}
+      </button>
+    ),
+    onOpenPage !== undefined && (
+      <button key="page" type="button" className="move-sheet__row" onClick={onOpenPage}>
+        <Icon name="open_in_new" className="move-sheet__row-icon" />
+        {strings.link.openPage}
+      </button>
+    ),
+    onRename !== undefined && (
+      <button key="rename" type="button" className="move-sheet__row" onClick={onRename}>
+        <Icon name="edit" className="move-sheet__row-icon" />
+        {strings.card.rename}
+      </button>
+    ),
+    onAdjust !== undefined && (
+      <button key="adjust" type="button" className="move-sheet__row" onClick={onAdjust}>
+        <Icon name="tune" className="move-sheet__row-icon" />
+        {strings.cover.adjustPicture}
+      </button>
+    ),
+    onRemove !== undefined && (
+      <button
+        key="remove"
+        type="button"
+        className="move-sheet__row move-sheet__row--danger"
+        onClick={onRemove}
+      >
+        <Icon name="delete" className="move-sheet__row-icon" />
+        {strings.boards.removeFromList}
+      </button>
+    ),
+  ].filter(Boolean);
+
   return createPortal(
     <div
       className="scrim"
@@ -64,108 +120,89 @@ export function MoveSheet({
     >
       <div
         ref={box}
-        className="dialog dialog--narrow move-sheet"
+        className={
+          picture === null ? "dialog move-sheet" : "dialog move-sheet move-sheet--pictured"
+        }
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="move-sheet__head">
-          <h2 id={`${id}-title`} className="dialog__title move-sheet__title">
-            {name}
-          </h2>
+        <button
+          type="button"
+          className="move-sheet__close"
+          aria-label={strings.rankings.close}
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+        {picture !== null && (
           <button
             type="button"
-            className="move-sheet__close"
-            aria-label={strings.rankings.close}
-            onClick={onClose}
+            className="move-sheet__picture"
+            aria-label={strings.look.view}
+            onClick={(event) => {
+              // Safari gives a tapped button no focus, and the view gives it back to what had it.
+              event.currentTarget.focus();
+              picture.onView();
+            }}
           >
-            <Icon name="close" />
+            <WholePicture url={picture.url} alt="" small={small} />
+            <span className="move-sheet__larger">
+              <ExpandMark />
+            </span>
           </button>
-        </div>
-        {(onAbout !== undefined || onOpenPage !== undefined || onAdjust !== undefined) && (
-          <div className="move-sheet__picture">
+        )}
+        <div className="move-sheet__main">
+          <div className="move-sheet__head">
+            <h2 id={`${id}-title`} className="dialog__title move-sheet__title">
+              {name}
+            </h2>
             {onAbout && (
               <button type="button" className="move-sheet__link" onClick={onAbout}>
                 {strings.link.about}
               </button>
             )}
-            {onOpenPage && (
-              <button type="button" className="move-sheet__link" onClick={onOpenPage}>
-                {strings.link.openPage}
-              </button>
-            )}
-            {onAdjust && (
-              <button type="button" className="move-sheet__link" onClick={onAdjust}>
-                {strings.cover.adjustPicture}
-              </button>
-            )}
           </div>
-        )}
-        <p className="move-sheet__who">{strings.boards.moveTo}</p>
-        <ul className="move-sheet__tiers">
-          {tiers.map((tier, index) => (
-            <li key={`${index}-${tier.label}`}>
-              <button
-                type="button"
-                className={
-                  index === current ? "move-sheet__tier move-sheet__tier--here" : "move-sheet__tier"
-                }
-                disabled={index === current}
-                onClick={() => onPlace(index)}
-              >
-                <span
-                  className="move-sheet__swatch band"
+          <p className="move-sheet__who">{strings.boards.moveTo}</p>
+          <ul
+            className={words ? "move-sheet__tiers move-sheet__tiers--words" : "move-sheet__tiers"}
+          >
+            {tiers.map((tier, index) => (
+              <li key={`${index}-${tier.label}`}>
+                <button
+                  type="button"
+                  className="move-sheet__tier band"
                   style={
                     {
-                      "--band-light": shownLight(tier.colorLight),
+                      // A white letter reads on it, as on One by one's buttons.
+                      "--band-light": forWhiteLetter(shownLight(tier.colorLight)),
                       "--band-dark": tier.colorDark,
                     } as CSSProperties
                   }
-                  aria-hidden="true"
-                />
-                <span className="move-sheet__label">{tier.label}</span>
-                {tier.caption !== null && tier.caption !== "" && (
-                  <span className="move-sheet__caption">{tier.caption}</span>
-                )}
-                {index === current && (
-                  <span className="move-sheet__note">{strings.boards.currentTier}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {current !== null && (
-          <>
-            <hr className="move-sheet__line" />
-            <button type="button" className="move-sheet__row" onClick={onUnplace}>
-              <Icon name="undo" className="move-sheet__row-icon" />
-              {strings.boards.backToPool}
-            </button>
-          </>
-        )}
-        {onRename !== undefined && (
-          <>
-            <hr className="move-sheet__line" />
-            <button type="button" className="move-sheet__row" onClick={onRename}>
-              <Icon name="edit" className="move-sheet__row-icon" />
-              {strings.card.rename}
-            </button>
-          </>
-        )}
-        {onRemove !== undefined && (
-          <>
-            <hr className="move-sheet__line" />
-            <button
-              type="button"
-              className="move-sheet__row move-sheet__row--danger"
-              onClick={onRemove}
+                  disabled={index === current}
+                  onClick={() => onPlace(index)}
+                >
+                  <bdi className="move-sheet__label">{tier.label}</bdi>
+                  {hasCaption(tier.caption) && (
+                    <bdi className="move-sheet__caption">{tier.caption}</bdi>
+                  )}
+                  {index === current && (
+                    <span className="visually-hidden">{strings.boards.currentTier}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {rows.length > 0 && (
+            <div
+              className="move-sheet__rows"
+              style={{ "--rows": Math.min(rows.length, 2) } as CSSProperties}
             >
-              <Icon name="delete" className="move-sheet__row-icon" />
-              {strings.boards.removeFromList}
-            </button>
-          </>
-        )}
+              {rows}
+            </div>
+          )}
+        </div>
       </div>
     </div>,
     document.body,

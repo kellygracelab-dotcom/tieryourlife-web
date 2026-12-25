@@ -15,6 +15,7 @@ import { strings } from "../../strings";
 import { useBackLayer } from "../../ui/backLayers";
 import { Icon } from "../../ui/Icon";
 import { shownLight } from "../../lib/tierColour";
+import { ExpandMark } from "./ExpandMark";
 
 /** A point on the screen, in the viewport's own pixels. */
 export interface ScreenPoint {
@@ -25,6 +26,8 @@ export interface ScreenPoint {
 interface CardMenuProps {
   /** The card's name, which names the menu. */
   name: string;
+  /** View picture: the picture whole, over the window; on a card that has one. */
+  onView?: (() => void) | undefined;
   /** About the picture: who made it, its licence, the page it is from. */
   onAbout?: (() => void) | undefined;
   /** The page the picture is from, in a new tab. */
@@ -79,7 +82,8 @@ function focusFirstTier(box: HTMLElement) {
 
 /**
  * A card's menu on a computer, where the pointer is: Move to a tier with the
- * tiers in a menu of their own, Back to the pool, Rename on one's own list,
+ * tiers in a menu of their own, View picture (Designer, 25.12), Back to the
+ * pool, Rename on one's own list,
  * the picture's three, and last, under a line, Remove from list (the order
  * of artboards 11 and 37). The phone's
  * sheet has the same three (MoveSheet); this is its desktop form, as a right
@@ -90,6 +94,7 @@ function focusFirstTier(box: HTMLElement) {
  */
 export function CardMenu({
   name,
+  onView,
   onAbout,
   onOpenPage,
   onAdjust,
@@ -292,6 +297,19 @@ export function CardMenu({
           <span className="card-menu__text">{strings.boards.moveTo}</span>
           <Icon name="chevron_right" className="card-menu__more" />
         </button>
+        {onView && (
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            className="card-menu__item"
+            onClick={onView}
+            onPointerEnter={onOther}
+          >
+            <span className="card-menu__text">{strings.look.view}</span>
+            <ExpandMark className="card-menu__larger" />
+          </button>
+        )}
         {current !== null && (
           <button
             type="button"

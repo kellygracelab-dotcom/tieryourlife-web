@@ -31,7 +31,8 @@ export interface BoardState {
 }
 
 export type BoardAction =
-  | { type: "select"; item: number | null }
+  /** `byBoard`: the board put this card up itself (One by one); it is picked, not toggled. */
+  | { type: "select"; item: number | null; byBoard?: true }
   /**
    * `index` is the card's place among the row's other cards; without it the
    * card goes last. `among` is the pool's cards in sight, when a search hides
@@ -154,6 +155,9 @@ export function reduce(state: BoardState, action: BoardAction): BoardState {
   switch (action.type) {
     case "select": {
       if (action.item !== null && !isItem(state, action.item)) return state;
+      if (action.byBoard === true) {
+        return { ...state, selected: action.item, pickedByBoard: action.item !== null };
+      }
       if (action.item !== null && action.item === state.selected && state.pickedByBoard === true) {
         return { ...state, pickedByBoard: false };
       }

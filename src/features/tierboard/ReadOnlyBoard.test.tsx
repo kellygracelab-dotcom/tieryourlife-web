@@ -121,14 +121,24 @@ describe("a card one only looks at, and its picture", () => {
       <ReadOnlyBoard label="Board" tiers={tiers} items={credited} rows={[[0, 1]]} pool={[]} />,
     );
 
-  it("has no «i» on its cards, and Enter on a card tells about its picture", () => {
+  it("has no «i» on its cards, and one press or Enter shows the picture over the window", () => {
     show();
     expect(screen.queryByRole("button", { name: /^About the picture/ })).toBeNull();
-    // Enter clicks with no count of clicks, as a keyboard does.
-    fireEvent.click(screen.getByRole("button", { name: "Ex Machina" }), { detail: 0 });
+    const card = screen.getByRole("button", { name: "Ex Machina" });
+    fireEvent.click(card, { detail: 1 });
+    const view = screen.getByRole("dialog", { name: `Ex Machina, ${tiers[0]!.label}, 1 of 2` });
+    expect(within(view).getByRole("button", { name: "Close" })).toHaveFocus();
+    fireEvent.click(within(view).getByRole("button", { name: "About the picture" }));
     expect(screen.getByRole("dialog", { name: "Ex Machina" })).toHaveTextContent(
       "This product uses the TMDB API",
     );
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.keyDown(within(view).getByRole("button", { name: "Close" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(card).toHaveFocus();
+    // Enter clicks with no count of clicks, as a keyboard does.
+    fireEvent.click(card, { detail: 0 });
+    expect(screen.getByRole("dialog")).toHaveAccessibleName(/^Ex Machina, /);
   });
 
   it("offers About the picture and Open its page on a right click, and leaves Shift to the browser", () => {
@@ -144,7 +154,7 @@ describe("a card one only looks at, and its picture", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["About the picture", "Open its page"]);
+    ).toEqual(["View picture", "About the picture", "Open its page"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "About the picture" }));
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.getByRole("dialog", { name: "Ex Machina" })).toBeInTheDocument();
@@ -154,9 +164,7 @@ describe("a card one only looks at, and its picture", () => {
     show();
     fireEvent.contextMenu(screen.getByRole("button", { name: "The Witch" }));
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(
-      screen.getByRole("dialog", { name: "The Witch" }).querySelector(".card-detail__picture img"),
-    ).toHaveAttribute("src", "https://img/witch.jpg");
+    expect(screen.getByRole("dialog")).toHaveAccessibleName(/^The Witch, .*2 of 2$/);
   });
 });
 

@@ -2492,6 +2492,15 @@ const ptBR: Translation = {
     licence: "Licença",
     fromRow: "Origem",
   },
+  look: {
+    view: "Ver imagem",
+    place: "{n} de {total}",
+    said: "{name}, {tier}, {n} de {total}",
+    previous: "Imagem anterior",
+    next: "Próxima imagem",
+    keysRow: "← → na fileira",
+    keysTier: "{keys} para um nível",
+  },
   credit: {
     add: "Adicionar crédito",
     edit: "Editar crédito",

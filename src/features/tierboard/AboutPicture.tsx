@@ -17,9 +17,9 @@ import { hostOf } from "../../lib/linkPictures";
 import { strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { FocusedPicture } from "../../ui/FocusedPicture";
-import type { CoverFocus } from "../../lib/coverFocus";
 import { useModal } from "../../ui/useModal";
 import { CreditForm, type CreditEditing } from "./CreditForm";
+import { ExpandMark } from "./ExpandMark";
 
 const TMDB_URL = "https://www.themoviedb.org";
 const IGDB_URL = "https://www.igdb.com";
@@ -151,10 +151,8 @@ interface AboutPictureProps extends PictureFacts {
   name: string;
   /** Where it opens; in the middle of the window without one. */
   anchor?: Anchor | null;
-  /** The card's picture, drawn large, for a board one only looks at. */
+  /** The picture itself, for a list's cover, which has no large view of its own. */
   imageUrl?: string | null;
-  /** Where that picture is cut, as its owner placed it (null: its default). */
-  pictureFocus?: CoverFocus | null | undefined;
   /** A house board's: the editor may give the picture a credit of their own here. */
   editing?: CreditEditing | undefined;
   onClose: () => void;
@@ -174,7 +172,6 @@ export function AboutPicture({
   credit,
   anchor = null,
   imageUrl = null,
-  pictureFocus = null,
   editing,
   onClose,
 }: AboutPictureProps) {
@@ -223,7 +220,7 @@ export function AboutPicture({
             className="card-detail__picture"
             // Its own window: up to 340 × 340 (board.css), sharp at any density.
             {...sizedFor(imageUrl, 340)}
-            focus={pictureFocus}
+            focus={null}
           />
         )}
         {form && editing !== undefined ? (
@@ -270,20 +267,22 @@ export const openPage = (page: string): void => {
 };
 
 /**
- * A right click on a card one only looks at: About the picture and Open its
- * page, each when there is something to show. Escape, a press elsewhere, a
+ * A right click on a card one only looks at: View picture, About the picture
+ * and Open its page, each when there is something to show. Escape, a press elsewhere, a
  * scroll or a resize close it; Shift with the right click leaves the
  * browser's own menu.
  */
 export function PictureMenu({
   name,
   at,
+  onView,
   onAbout,
   onOpenPage,
   onClose,
 }: {
   name: string;
   at: { x: number; y: number };
+  onView?: (() => void) | undefined;
   onAbout?: (() => void) | undefined;
   onOpenPage?: (() => void) | undefined;
   onClose: () => void;
@@ -346,6 +345,19 @@ export function PictureMenu({
       onKeyDown={onKey}
       onContextMenu={(event) => event.preventDefault()}
     >
+      {onView !== undefined && (
+        <button
+          type="button"
+          role="menuitem"
+          tabIndex={-1}
+          className="card-menu__item"
+          onPointerEnter={lit}
+          onClick={choose(onView)}
+        >
+          <span className="card-menu__text">{strings.look.view}</span>
+          <ExpandMark className="card-menu__larger" />
+        </button>
+      )}
       {onAbout !== undefined && (
         <button
           type="button"

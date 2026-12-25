@@ -42,6 +42,10 @@ import { RenameCard } from "./RenameCard";
 import { DragGhost } from "./DragGhost";
 import { AboutPicture, hasAbout, openPage, pageOf, type Anchor } from "./AboutPicture";
 import { CardCredit, CardFocusing } from "./cardCredit";
+import { CardViewing, viewedCards } from "./cardViewing";
+import { pictureOnTile } from "./pictureFit";
+import { PickedCard, PickedWays } from "./PickedCard";
+import { PictureView } from "./PictureView";
 import { SheetNamesContext, type SheetNames } from "./sheetNames";
 import { KeysHint } from "./KeysHint";
 import { flyIn } from "./flight";
@@ -333,6 +337,7 @@ const Tile = memo(function Tile({
   // On a house board every picture can be given the editor's own credit.
   const credit = useContext(CardCredit);
   const focusing = useContext(CardFocusing);
+  const view = useContext(CardViewing);
   const [adjusting, setAdjusting] = useState(false);
   const owner = useContext(PrivatePictureOwner);
   const preview = pickedPicture(card?.imageUrl, owner);
@@ -373,6 +378,7 @@ const Tile = memo(function Tile({
     then();
   };
   const rename = onRename === undefined ? undefined : close(() => setRenaming(true));
+  const viewable = pictured && view !== null;
   return (
     <li>
       <button
@@ -477,6 +483,15 @@ const Tile = memo(function Tile({
       {moving !== null && !showCredits && !locked && moving.sheet && (
         <MoveSheet
           name={cardLabel(card.title)}
+          picture={
+            viewable && card.imageUrl !== null
+              ? {
+                  url: card.imageUrl,
+                  small: () => pictureOnTile(opener.current),
+                  onView: () => view(item, true),
+                }
+              : null
+          }
           onAdjust={adjust === undefined ? undefined : close(adjust)}
           onAbout={openCredits}
           onOpenPage={openItsPage === undefined ? undefined : close(openItsPage)}
@@ -492,6 +507,15 @@ const Tile = memo(function Tile({
       {moving !== null && !showCredits && !locked && !moving.sheet && (
         <CardMenu
           name={cardLabel(card.title)}
+          onView={
+            viewable
+              ? close(() => {
+                  // Picked, as the click that opened the menu had it: the keys place it after the view.
+                  dispatch({ type: "select", item });
+                  view(item);
+                })
+              : undefined
+          }
           onAdjust={adjust === undefined ? undefined : close(adjust)}
           onAbout={openCredits}
           onOpenPage={openItsPage === undefined ? undefined : close(openItsPage)}
@@ -762,7 +786,7 @@ export function RankingBoard({
       const past = undoPastNow.current;
       if (!own && past !== null) {
         const returned = past();
-        if (returned !== undefined) dispatch({ type: "select", item: returned });
+        if (returned !== undefined) dispatch({ type: "select", item: returned, byBoard: true });
       } else dispatch({ type: "undo" });
     },
     [dispatch],
@@ -788,6 +812,10 @@ export function RankingBoard({
   );
   const cardFocusing = edit?.owner?.focus === undefined ? null : focusCard;
   const selected = state.selected;
+  // The card whose picture is over the window; `over` when its own window is under it.
+  const [viewing, setViewing] = useState<{ item: number; over: boolean } | null>(null);
+  const viewCard = useCallback((item: number, over = false) => setViewing({ item, over }), []);
+  const closeView = useCallback(() => setViewing(null), []);
   const selectedTitle = selected === null ? null : (list.items[selected]?.title ?? null);
   const section = useRef<HTMLElement>(null);
   // What a tier's press and its number key place: the card picked, or with
@@ -796,6 +824,11 @@ export function RankingBoard({
   const tipPick = useTipPick(section);
   const toPlace =
     selected ?? (tipPick !== null && !locked && tierOf(state, tipPick) === null ? tipPick : null);
+  const tileOf = useCallback(
+    (item: number) =>
+      section.current?.querySelector<HTMLElement>(`.tile[data-item="${item}"]`) ?? null,
+    [],
+  );
   const poolBox = useRef<HTMLDivElement>(null);
   const boardEnd = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
@@ -1210,6 +1243,10 @@ export function RankingBoard({
   // while a card is carried, fixed at the window's foot, so the rows do not
   // move under the card and a card taken out still has somewhere to go.
   const under = docked || (plainSeed && wide && left.length === 0);
+  const viewed = useMemo(
+    () => (viewing === null ? [] : viewedCards(list.items, list.tiers, state.rows, left)),
+    [viewing, list.items, list.tiers, state.rows, left],
+  );
   const needle = query.trim();
   const shown = useMemo(
     () =>
@@ -1224,7 +1261,7 @@ export function RankingBoard({
   useEffect(() => {
     if (!single || selected !== null || lifted !== null) return;
     const first = shown[0];
-    if (first !== undefined) dispatch({ type: "select", item: first });
+    if (first !== undefined) dispatch({ type: "select", item: first, byBoard: true });
   }, [single, selected, lifted, shown, dispatch]);
   // A tier puts a card from the pool last in it, and the pool's next comes
   // up; a card from the board moves there, and the pool's card comes back up.
@@ -1242,7 +1279,7 @@ export function RankingBoard({
     if (selected === null || shown.length < 2) return;
     const at = shown.indexOf(selected);
     if (at === -1) return;
-    dispatch({ type: "select", item: shown[(at + 1) % shown.length] ?? null });
+    dispatch({ type: "select", item: shown[(at + 1) % shown.length] ?? null, byBoard: true });
   }, [dispatch, selected, shown]);
   // A card from the board back to the pool, last, as its menu sends it.
   const unplaceOne = useCallback(() => {
@@ -1433,6 +1470,20 @@ export function RankingBoard({
   // card is placed", which French and Portuguese said for 0 since their "one"
   // covers it (audit WB25, Designer D03).
   const noneToPlace = list.items.length === 0;
+  // The card picked, and the way to its picture: on a phone over the tray's first
+  // line, on a computer in the hint's room (Designer, 25.12). One card at a time
+  // has the card itself up, large, with the way on it.
+  const pickedCard = single || locked || selected === null ? undefined : list.items[selected];
+  const viewPicked =
+    pickedCard === undefined || pickedCard.imageUrl === null || selected === null
+      ? null
+      : () => viewCard(selected);
+  // Only for a card a person picked: the next one, which the board puts up after a
+  // move, leaves the line its count, Add and One by one.
+  const byHand = state.pickedByBoard !== true;
+  const pickedRow = !wide && byHand && pickedCard !== undefined && selected !== null && (
+    <PickedCard key={pickedCard.imageUrl} card={pickedCard} onView={() => viewCard(selected)} />
+  );
   const returningToEmpty = allPlaced && lifted !== null && (under || !wide);
   const returnHint = returningToEmpty && (
     <div className="pool__return" role="status">
@@ -1461,6 +1512,7 @@ export function RankingBoard({
         onPlace={placeOne}
         onSkip={skipOne}
         onUnplace={unplaceOne}
+        onView={() => viewCard(selected)}
       />
     ) : null;
 
@@ -1526,6 +1578,56 @@ export function RankingBoard({
   ]
     .filter(Boolean)
     .join(" ");
+
+  // What the pool's head says to do next.
+  const hint =
+    pickedUp && !single ? null : single && panel !== null && selected !== null ? (
+      // The hints stand where they stood: switching does not move the head's buttons.
+      <>
+        <p className="pool__hint pool__hint--keys">
+          {fill(
+            tierOf(state, selected) === null
+              ? strings.rank.oneByOneKeys
+              : strings.rank.oneByOneKeysPlaced,
+            { keys: keyboardTiers > 1 ? `1–${keyboardTiers}` : "1" },
+          )}
+        </p>
+        <p className="pool__hint pool__hint--touch">{strings.rank.hintPlaceTouch}</p>
+      </>
+    ) : single ? (
+      allPlaced &&
+      !emptyPool && (
+        <Button variant="tonal" onClick={() => chooseOneByOne(false)}>
+          {strings.rank.oneByOneLeave}
+        </Button>
+      )
+    ) : suggested !== undefined && selected === null ? (
+      // The row's own words, the one thing said while it is there.
+      !wide && (
+        <p className="pool__hint pool__hint--suggested" aria-hidden="true">
+          {/* The dot stays with the words before it. */}
+          {suggested.title.replace(" ·", "\u00a0·")}
+        </p>
+      )
+    ) : allPlaced ? (
+      tools === undefined &&
+      !noneToPlace && <p className="pool__hint pool__hint--keys">{strings.rank.allPlacedHint}</p>
+    ) : (
+      // One standing line, the device's own: the keys with a mouse,
+      // taps with a finger (ranking.css). It was one of two, with the
+      // card's menu at the pool's foot, and the newcomer's tip made
+      // three at once; the keys line stayed, the menu has its
+      // right-click (walkthrough of 25.11, item 4, Danylo).
+      <>
+        <KeysHint keys={`1–${keyboardTiers}`} name={selectedTitle} waiting={picked} />
+        {/* No card's name in the touch line: on a phone the tray is one
+                          line wide and a name cut it to "Tap a tier to place Toy St…";
+                          the picked card is already marked in the tray (Danylo, 25.11). */}
+        <p className="pool__hint pool__hint--touch">
+          {selectedTitle === null ? strings.rank.hintPickTouch : strings.rank.hintPlaceTouch}
+        </p>
+      </>
+    );
 
   // The bar on a long board (Codex review 22.12, 2): the tier read under it
   // when its letter is out of sight, and + Add when the pool's own is.
@@ -1842,7 +1944,8 @@ export function RankingBoard({
             )}
             {/* On a phone a tray with every card placed says so, never "Cards left · 0" (mobile BRIEF 25.11). */}
             {returningToEmpty ? null : folded ? (
-              <div className="pool__done">
+              <div className={pickedRow ? "pool__done pool__line--picked" : "pool__done"}>
+                {pickedRow}
                 {pickedUp}
                 <TrayLine
                   says={noneToPlace ? "noCards" : untouched ? "untouched" : "allPlaced"}
@@ -1855,14 +1958,15 @@ export function RankingBoard({
             ) : (
               <>
                 <div
-                  className={
-                    emptyPool
-                      ? "pool__head pool__head--empty"
-                      : allPlaced
-                        ? "pool__head pool__head--done"
-                        : "pool__head"
-                  }
+                  className={[
+                    "pool__head",
+                    emptyPool ? "pool__head--empty" : allPlaced && "pool__head--done",
+                    pickedRow && "pool__line--picked",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 >
+                  {pickedRow}
                   <div className="pool__lead">
                     {allPlaced && !emptyPool && noneToPlace ? (
                       <p className="pool__done-title">{strings.rank.noCards}</p>
@@ -1915,7 +2019,7 @@ export function RankingBoard({
                       )}
                     {wide && canDock && <DockToggle dock={dock} onChoose={choose} />}
                   </div>
-                  {pickedUp}
+                  {!wide && pickedUp}
                   {wide && toolsPanel}
                   {emptyPool &&
                     (single && list.items.length > 0 ? (
@@ -1943,56 +2047,20 @@ export function RankingBoard({
                       }}
                     />
                   )}
-                  {pickedUp && !single ? null : single && panel !== null && selected !== null ? (
-                    // The hints stand where they stood: switching does not move the head's buttons.
-                    <>
-                      <p className="pool__hint pool__hint--keys">
-                        {fill(
-                          tierOf(state, selected) === null
-                            ? strings.rank.oneByOneKeys
-                            : strings.rank.oneByOneKeysPlaced,
-                          { keys: keyboardTiers > 1 ? `1–${keyboardTiers}` : "1" },
-                        )}
-                      </p>
-                      <p className="pool__hint pool__hint--touch">{strings.rank.hintPlaceTouch}</p>
-                    </>
-                  ) : single ? (
-                    allPlaced &&
-                    !emptyPool && (
-                      <Button variant="tonal" onClick={() => chooseOneByOne(false)}>
-                        {strings.rank.oneByOneLeave}
-                      </Button>
-                    )
-                  ) : suggested !== undefined && selected === null ? (
-                    // The row's own words, the one thing said while it is there.
-                    !wide && (
-                      <p className="pool__hint pool__hint--suggested" aria-hidden="true">
-                        {/* The dot stays with the words before it. */}
-                        {suggested.title.replace(" ·", "\u00a0·")}
-                      </p>
-                    )
-                  ) : allPlaced ? (
-                    tools === undefined &&
-                    !noneToPlace && (
-                      <p className="pool__hint pool__hint--keys">{strings.rank.allPlacedHint}</p>
-                    )
+                  {wide ? (
+                    // View picture stands in the hint's own room, kept for it from the
+                    // start: a card picked moves nothing under the pointer.
+                    <div className={viewPicked ? "pool__say pool__say--picked" : "pool__say"}>
+                      <div className="pool__says">
+                        {pickedUp}
+                        {hint}
+                      </div>
+                      {!single && !noneToPlace && (
+                        <PickedWays keys={`1–${keyboardTiers}`} onView={viewPicked} />
+                      )}
+                    </div>
                   ) : (
-                    // One standing line, the device's own: the keys with a mouse,
-                    // taps with a finger (ranking.css). It was one of two, with the
-                    // card's menu at the pool's foot, and the newcomer's tip made
-                    // three at once; the keys line stayed, the menu has its
-                    // right-click (walkthrough of 25.11, item 4, Danylo).
-                    <>
-                      <KeysHint keys={`1–${keyboardTiers}`} name={selectedTitle} waiting={picked} />
-                      {/* No card's name in the touch line: on a phone the tray is one
-                          line wide and a name cut it to "Tap a tier to place Toy St…";
-                          the picked card is already marked in the tray (Danylo, 25.11). */}
-                      <p className="pool__hint pool__hint--touch">
-                        {selectedTitle === null
-                          ? strings.rank.hintPickTouch
-                          : strings.rank.hintPlaceTouch}
-                      </p>
-                    </>
+                    hint
                   )}
                 </div>
                 {panel ??
@@ -2033,11 +2101,22 @@ export function RankingBoard({
         items={list.items}
         board={boardSize}
       />
+      {viewing !== null && (
+        <PictureView
+          cards={viewed}
+          start={viewing.item}
+          tileOf={tileOf}
+          over={viewing.over}
+          onClose={closeView}
+        />
+      )}
     </section>
   );
   return (
     <CardCredit.Provider value={cardCredit}>
-      <CardFocusing.Provider value={cardFocusing}>{drawn}</CardFocusing.Provider>
+      <CardFocusing.Provider value={cardFocusing}>
+        <CardViewing.Provider value={viewCard}>{drawn}</CardViewing.Provider>
+      </CardFocusing.Provider>
     </CardCredit.Provider>
   );
 }

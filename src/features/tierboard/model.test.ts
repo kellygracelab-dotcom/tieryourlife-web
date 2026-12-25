@@ -357,3 +357,14 @@ describe("the pool's order", () => {
     expect(stepped.selected).toBe(1);
   });
 });
+
+describe("a card the board puts up itself", () => {
+  it("is picked, not toggled, and a tap on it makes it the person's", () => {
+    const start = init(2, 3);
+    const up = reduce(start, { type: "select", item: 1, byBoard: true });
+    expect([up.selected, up.pickedByBoard]).toEqual([1, true]);
+    expect(reduce(up, { type: "select", item: 1, byBoard: true }).selected).toBe(1);
+    const tapped = reduce(up, { type: "select", item: 1 });
+    expect([tapped.selected, tapped.pickedByBoard]).toEqual([1, false]);
+  });
+});
