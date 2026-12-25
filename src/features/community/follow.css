@@ -60,7 +60,7 @@
 }
 
 /* Only a pointer hovers; a finger's tap unfollows at once and gets an Undo. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .follow--on:hover:not(:disabled) {
     box-shadow: inset 0 0 0 1px var(--error);
     color: var(--error);
