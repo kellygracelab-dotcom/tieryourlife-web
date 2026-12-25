@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { ApiError } from "../api/errors";
 import type { Topic } from "../api/sections";
 import type { FeedSort } from "../api/types";
+import { pageOf } from "../features/feed/firstScreen";
+import type { RememberedPage } from "../features/feed/useFeed";
 import { useSession } from "../app/session";
 import { SignInDialog } from "../features/community/SignInDialog";
 import { followRefusal } from "../features/sections/following";
@@ -14,6 +16,7 @@ import {
   loadTopics as loadSectionTopics,
   unfollowTopic as unfollowTopicNow,
 } from "../lib/api";
+import { preloadedSection } from "../lib/preload";
 import { useResource } from "../lib/useResource";
 import { fill, strings } from "../strings";
 import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
@@ -63,6 +66,22 @@ export function useSort(): [FeedSort, (sort: FeedSort) => void] {
   return [sort, choose];
 }
 
+/**
+ * Popular's first page as the section's page, or its [topic]'s, came with it:
+ * what the feed shows until the live one, and when that one fails.
+ */
+export function useFirstLists(
+  section: string,
+  topic: string | null,
+  sort: FeedSort,
+): RememberedPage | null {
+  const page = useMemo(() => {
+    const came = preloadedSection(section);
+    return came === null || came.topic !== topic ? null : pageOf(came.lists, came.nextCursor);
+  }, [section, topic]);
+  return sort === "popular" ? page : null;
+}
+
 export interface SectionTopics {
   /** The approved ones, the most followed first. */
   approved: Topic[];
@@ -90,7 +109,10 @@ export function useSectionTopics(section: Section, topics: TopicDeps): SectionTo
   );
   const mine = useResource(`${section.id}:${account?.uid ?? ""}`, loadMyTopics);
 
-  const approved = (listed.state.status === "ready" ? listed.state.value.topics : [])
+  // The page came with them (functions/src/searchPages.ts): drawn until the live
+  // ones are here, and kept when those fail.
+  const came = useMemo(() => preloadedSection(section.id)?.topics ?? null, [section.id]);
+  const approved = (listed.state.status === "ready" ? listed.state.value.topics : (came ?? []))
     .filter((one) => one.status === "approved")
     .sort((a, b) => b.followerCount - a.followerCount);
   const waiting =
@@ -99,7 +121,7 @@ export function useSectionTopics(section: Section, topics: TopicDeps): SectionTo
           (one) => one.status === "pending" && (one.section ?? OTHER) === section.id,
         )
       : [];
-  const both = [listed.state.status, mine.state.status];
+  const both = [came === null ? listed.state.status : "ready", mine.state.status];
   const retry = () => {
     if (listed.state.status === "error") listed.retry();
     if (mine.state.status === "error") mine.retry();

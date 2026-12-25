@@ -11,6 +11,7 @@ import {
 import { buildVersionDefine } from "./config/build-version.ts";
 import { emulatorPort } from "./config/emulator-ports.ts";
 import { preloadApp } from "./config/preload-app.ts";
+import { searchPages } from "./config/search-pages.ts";
 
 // The same paths are Hosting rewrites in production, so the client never
 // needs a different base URL. In development they go to the backend's Firebase
@@ -44,6 +45,7 @@ export default defineConfig(({ command, mode }) => {
       react(),
       keepOutOfBundle([env[DEBUG_TOKEN_VAR], env[LEAKY_DEBUG_TOKEN_VAR]]),
       preloadApp(),
+      searchPages(),
     ],
     define: { ...debugTokenDefine(command, env), ...buildVersionDefine() },
     server: {

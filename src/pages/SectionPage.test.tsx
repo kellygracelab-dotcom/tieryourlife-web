@@ -2,7 +2,7 @@ import { SearchScopeContext, type SearchScope } from "../app/searchScope";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiFailure } from "../api/errors";
 import type { SectionStats, Topic } from "../api/sections";
 import type { ReportRequest } from "../api/community";
@@ -10,6 +10,7 @@ import type { FeedPage, FeedQuery, ListSummary } from "../api/types";
 import { SessionContext, type Session } from "../app/session";
 import { createSectionsStore, type SectionsDeps } from "../features/sections/useSections";
 import type { SignInOutcome } from "../lib/signIn";
+import { PRELOAD_ID, resetPreloadForTests } from "../lib/preload";
 import { memoryStore } from "../lib/storage";
 import { useHiddenStoreForTests } from "../features/community/useHidden";
 import { sayOnTheSite, siteNotice } from "../ui/siteNotice";
@@ -643,6 +644,74 @@ describe("SectionPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("No connection");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Ramen");
+  });
+});
+
+/*
+ * The page as the site's function sends it (functions/src/searchPages.ts):
+ * a search engine's browser is refused by App Check, and so is every live
+ * answer; what came with the page stays on it (audit WB30).
+ */
+describe("a page that came with its section", () => {
+  const summary = (id: string, title: string) => ({
+    ...{ id, title, authorUid: "", authorName: "", authorPhotoUrl: null, anonymous: true },
+    ...{ category: "games", itemCount: 5, takeCount: 1, coverImageUrl: null, previewImages: [] },
+    ...{ tierColors: [], updatedAt: 1, topicId: null, topicName: null },
+  });
+  const came = (topicId: string | null) => {
+    const script = document.createElement("script");
+    script.id = PRELOAD_ID;
+    script.type = "application/json";
+    script.textContent = JSON.stringify({
+      kind: "section",
+      section: { id: "boardgames", name: "Board games", status: "approved" },
+      topics: [{ ...topic("t1", "Classics"), section: "boardgames" }],
+      topic: topicId,
+      lists: [summary("l1", "Chess openings")],
+      nextCursor: null,
+    });
+    document.head.append(script);
+    resetPreloadForTests();
+  };
+  const refuse = () => {
+    const refused = new ApiFailure({ kind: "offline" });
+    load.mockRejectedValue(refused);
+    sectionsDeps.load.mockRejectedValue(refused);
+    topics.load.mockRejectedValue(refused);
+    loadOne.mockRejectedValue(refused);
+    topics.one.mockRejectedValue(refused);
+  };
+  afterEach(() => {
+    document.getElementById(PRELOAD_ID)?.remove();
+    resetPreloadForTests();
+  });
+
+  it("shows the section, its topics and its lists though every live answer is refused", async () => {
+    came(null);
+    refuse();
+    open("/s/boardgames", { kind: "guest", uid: "g" });
+    expect(screen.getByRole("heading", { level: 1, name: "Board games" })).toBeInTheDocument();
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    expect(await screen.findByText("Chess openings")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Classics/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows a topic of it the same way, and gives way to the live lists", async () => {
+    came("t1");
+    sectionsDeps.load.mockResolvedValue({ sections: [stats("boardgames")] });
+    topics.load.mockResolvedValue({
+      topics: [{ ...topic("t1", "Classics"), section: "boardgames" }],
+    });
+    load.mockResolvedValue({
+      lists: [summary("l2", "Go openings") as unknown as ListSummary],
+      nextCursor: null,
+    });
+    open("/s/boardgames/t/t1", { kind: "guest", uid: "g" });
+    expect(screen.getByText("Chess openings")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Classics" })).toBeInTheDocument();
+    expect(await screen.findByText("Go openings")).toBeInTheDocument();
+    expect(screen.queryByText("Chess openings")).toBeNull();
   });
 });
 

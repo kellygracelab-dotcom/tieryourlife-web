@@ -42,6 +42,7 @@ import {
 import {
   topicDeps,
   useCollapsed,
+  useFirstLists,
   useFollowFlow,
   useSectionTopics,
   useSort,
@@ -58,7 +59,8 @@ interface SectionViewProps {
 
 function SectionView({ section, load, store, topics, loadOne }: SectionViewProps) {
   const [sort, setSort] = useSort();
-  const feed = useFeed({ category: section.id, sort }, load);
+  const first = useFirstLists(section.id, null, sort);
+  const feed = useFeed({ category: section.id, sort }, load, undefined, undefined, first);
   const sectionTopics = useSectionTopics(section, topics);
   const { approved, waiting } = sectionTopics;
   const collapsed = useCollapsed();
