@@ -164,3 +164,24 @@ test("a page reloaded under an open window has no step left over", async ({ page
   await expect.poll(() => steps(page)).toBe(0);
   await leaves(page);
 });
+
+test("a page reloaded as its menu closes does reload", async ({ page }) => {
+  await arrive(page, `/l/${LIST_ID}`);
+  await expect(page.locator(".pool .tile").first()).toBeVisible();
+  await menu(page).click();
+  await expect.poll(() => steps(page)).toBe(1);
+  await page.evaluate(() => {
+    const open = document.querySelector<HTMLDetailsElement>(".menu[open]")!;
+    (window as { before?: boolean }).before = true;
+    open.open = false;
+    window.location.reload();
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as { before?: boolean }).before ?? false).catch(() => true),
+    )
+    .toBe(false);
+  await expect(page.locator(".pool .tile").first()).toBeVisible();
+  await expect.poll(() => steps(page)).toBe(0);
+  await leaves(page);
+});

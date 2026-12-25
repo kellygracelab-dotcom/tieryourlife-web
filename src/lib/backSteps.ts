@@ -38,6 +38,11 @@ const depthOf = (state: unknown): number => {
 let installed = false;
 /** Our own way back is under way; its popstate is nobody's Back. */
 let returning = false;
+/** The page is on its way out (a reload, another site): a step back now would call that off. */
+let unloading = false;
+const onUnload = (): void => {
+  unloading = true;
+};
 /** The router is about to go somewhere: no steps until it has. */
 let leaving = 0;
 let planned: ReturnType<typeof setTimeout> | null = null;
@@ -51,7 +56,7 @@ const GO_BACK_MS = 500;
 
 function settleNow(): void {
   planned = null;
-  if (!installed || returning) return;
+  if (!installed || returning || unloading) return;
   const state: unknown = window.history.state;
   const depth = depthOf(state);
   // Only the first page of the visit needs them; the router's blocker has the rest.
@@ -64,6 +69,9 @@ function settleNow(): void {
   for (let next = depth + 1; next <= wanted; next++) {
     window.history.pushState({ ...(state as object), backStep: next }, "");
   }
+  // Listened for only while there are steps: Firefox keeps no page that listens for its end.
+  if (wanted > 0) window.addEventListener("beforeunload", onUnload);
+  else window.removeEventListener("beforeunload", onUnload);
   if (leaving > 0) {
     const gone = waiting;
     waiting = [];
@@ -142,6 +150,8 @@ export function withBackSteps(router: DataRouter): DataRouter {
 export function addLayer(close: () => void): () => void {
   const layer = { close };
   layers.push(layer);
+  // Something opens, so the page has stayed after all.
+  unloading = false;
   settle();
   return () => {
     const at = layers.indexOf(layer);
