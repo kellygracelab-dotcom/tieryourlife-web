@@ -79,9 +79,14 @@ export function findVersion({
   const kept =
     here === undefined
       ? loadUnsaved(store, list.id, owner)
-      : here.trial.board && { board: here.trial.board, seen: here.seen, copy: here.copy };
+      : here.trial.board && {
+          board: here.trial.board,
+          seen: here.seen,
+          copy: here.copy,
+          ...(here.trial.ownOff && { ownOff: true }),
+        };
   if (kept === null) return null;
-  const trial = pickedUp(onListNow(kept, list, now, nextUid));
+  const trial = pickedUp(onListNow(kept, list, now, nextUid), kept.ownOff);
   return {
     trial: here === undefined ? trial : { ...trial, pickedUp: here.trial.pickedUp },
     copy: kept.copy,
@@ -102,5 +107,9 @@ export function keepVersion(
     open = { listId: list.id, owner, version: { trial, seen, copy } };
   }
   if (trial.board === null) dropUnsaved(store, list.id, owner);
-  else keepUnsaved(store, list.id, owner, { board: trial.board, seen, copy }, Date.now());
+  else {
+    const { board, ownOff } = trial;
+    const version = { board, seen, copy, ...(ownOff && { ownOff }) };
+    keepUnsaved(store, list.id, owner, version, Date.now());
+  }
 }

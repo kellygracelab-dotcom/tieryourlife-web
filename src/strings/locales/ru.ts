@@ -591,6 +591,7 @@ const ru: Translation = {
     backToYours: "Вернуться к своей версии",
     startFromScratch: "Начать с нуля",
     scratchDone: "Все карточки снова в колоде",
+    restoreRemoved: "Вернуть убранные ({n})",
     backToAuthors: "Вернуться к рейтингу: {name}",
     backToAuthorsUnnamed: "Вернуться к рейтингу автора",
     rankingsLink: "{rankings} — посмотрите, как разложили другие",

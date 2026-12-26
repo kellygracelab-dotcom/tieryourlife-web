@@ -572,6 +572,7 @@ const ptBR: Translation = {
     backToYours: "Voltar à sua",
     startFromScratch: "Começar do zero",
     scratchDone: "Todos os cartões voltaram ao monte",
+    restoreRemoved: "Restaurar cartões removidos ({n})",
     backToAuthors: "Voltar à classificação de {name}",
     backToAuthorsUnnamed: "Voltar à classificação do autor",
     rankingsLink: "{rankings} — veja como outros as posicionaram",

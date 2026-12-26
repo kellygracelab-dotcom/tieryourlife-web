@@ -16,7 +16,9 @@ import { SessionContext, type Session } from "../app/session";
 import { useHiddenStoreForTests } from "../features/community/useHidden";
 import { itemsIn, rankedTiers } from "../features/boards/model";
 import { boards } from "../features/boards/owners";
-import { memoryStore } from "../lib/storage";
+import { boardFromList } from "../features/boards/publish";
+import { keepUnsaved, seenOf } from "../features/boards/unsavedVersion";
+import { localStorageStore, memoryStore } from "../lib/storage";
 import { setStrings, strings } from "../strings";
 import ru from "../strings/locales/ru";
 import uk from "../strings/locales/uk";
@@ -844,6 +846,37 @@ describe("ListPage: showing one's ranking to others", () => {
           },
         ],
       },
+    );
+    localStorage.clear();
+  });
+
+  it("sends a card removed here unplaced, and no card of one's own that was removed", async () => {
+    localStorage.clear();
+    const kept = { title: "Lady Bird", imageUrl: null, tierIndex: null };
+    mocks.loadListRankings.mockResolvedValue({
+      rankings: [olena, { ...me, addedCards: [kept], allRows: [[0, 2], []] }],
+      nextCursor: null,
+    });
+    let id = 0;
+    const board = boardFromList(twoTiers, [[1], [0]], 10, () => `n${++id}`);
+    keepUnsaved(
+      localStorageStore,
+      list.id,
+      null,
+      { board, seen: seenOf(twoTiers), copy: null, ownOff: true },
+      Date.now(),
+    );
+    openAs();
+    const placed = await screen.findByRole("list", { name: "A" });
+    fireEvent.contextMenu(within(placed).getByRole("button", { name: list.items[0]!.title }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Remove from list" }));
+    await menu();
+    await userEvent.click(await inMenu().findByRole("button", { name: "Update in Rankings" }));
+    expect(await screen.findByText("Your ranking is in the list’s rankings")).toBeInTheDocument();
+    expect(mocks.keepListRanking).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "abc" }),
+      [[1], []],
+      expect.objectContaining({ uid: "u9" }),
     );
     localStorage.clear();
   });

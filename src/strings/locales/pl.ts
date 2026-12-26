@@ -579,6 +579,7 @@ const pl: Translation = {
     backToYours: "Wróć do swojej wersji",
     startFromScratch: "Zacznij od zera",
     scratchDone: "Wszystkie karty wróciły do talii",
+    restoreRemoved: "Przywróć usunięte karty ({n})",
     backToAuthors: "Wróć do rankingu: {name}",
     backToAuthorsUnnamed: "Wróć do rankingu autora",
     rankingsLink: "{rankings} — zobacz, jak ułożyli je inni",

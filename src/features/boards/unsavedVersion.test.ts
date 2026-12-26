@@ -8,10 +8,18 @@ import {
   liveItems,
   poolTier,
   rankedTiers,
+  removeItem,
   type Board,
 } from "./model";
 import { boardFromList } from "./publish";
-import { keepUnsaved, loadUnsaved, onListNow, seenOf } from "./unsavedVersion";
+import {
+  keepUnsaved,
+  loadUnsaved,
+  onListNow,
+  putAllBack,
+  seenOf,
+  takenOff,
+} from "./unsavedVersion";
 
 let id = 0;
 const nextUid = () => `n${++id}`;
@@ -90,6 +98,39 @@ describe("one's own version kept on the device", () => {
     }
     keepUnsaved(store, "other", null, { board: mine(), seen: seenOf(pets), copy: null }, 50);
     expect(loadUnsaved(store, "other", null)).toBeNull();
+  });
+});
+
+describe("cards taken off one's own version", () => {
+  const without = (board: Board, title: string) =>
+    removeItem(board, board.items.find((card) => card.title === title)!.uid, 25);
+
+  it("knows the list's cards that are gone, and not one of the reader's own", () => {
+    const board = without(without(mine(), "Fox"), "Hamster");
+    expect(takenOff(board, pets)).toEqual([2]);
+    expect(names(putAllBack(board, pets, 30, nextUid))).toEqual({
+      tiers: [
+        ["S", ["Dog", "Cat"]],
+        ["A", []],
+      ],
+      left: ["Owl", "Fox"],
+    });
+    expect(takenOff(putAllBack(board, pets, 30, nextUid), pets)).toEqual([]);
+  });
+
+  it("offers none of a copy saved from an older version", () => {
+    expect(takenOff(without(mine(), "Fox"), listOf([item("Dog", "d"), item("Eel")], 2))).toEqual(
+      [],
+    );
+  });
+
+  it("remembers that a card of one's own went, and a text without the word says no", () => {
+    const store = memoryStore();
+    const version = { board: mine(), seen: seenOf(pets), copy: null };
+    keepUnsaved(store, "abc", null, { ...version, ownOff: true }, 1);
+    expect(loadUnsaved(store, "abc", null)?.ownOff).toBe(true);
+    keepUnsaved(store, "abc", null, version, 1);
+    expect(loadUnsaved(store, "abc", null)).not.toHaveProperty("ownOff");
   });
 });
 
