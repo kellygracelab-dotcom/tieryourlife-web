@@ -262,6 +262,55 @@ test("a phone hands the picture to its share sheet, with the list's link beside 
   ]);
 });
 
+/** A browser that refuses the clipboard; its older copy command answers [command]. */
+const refuseClipboard = (page: Page, command: boolean) =>
+  page.evaluate((allowed) => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+    Object.assign(window, { byCommand: [] });
+    document.execCommand = () => {
+      const field = document.activeElement as HTMLTextAreaElement;
+      (window as unknown as { byCommand: string[] }).byCommand.push(field.value);
+      return allowed;
+    };
+  }, command);
+
+test("a link the clipboard refuses is copied the older way", async ({ page, baseURL }) => {
+  await openList(page, baseURL);
+  await refuseClipboard(page, true);
+  await share(page).click();
+  await expect(page.locator(".snackbar")).toContainText("Link copied");
+  expect(
+    await page.evaluate(() => (window as unknown as { byCommand: string[] }).byCommand),
+  ).toEqual([`${new URL(baseURL!).origin}/l/${LIST_ID}`]);
+});
+
+for (const locale of ["en", "ar"]) {
+  test(`a link that cannot be copied at all is there to be selected: ${locale}`, async ({
+    page,
+    baseURL,
+  }) => {
+    await openList(page, baseURL, { locale });
+    await refuseClipboard(page, false);
+    await share(page).click();
+    const notice = page.locator(".snackbar");
+    const field = notice.getByRole("textbox");
+    const link = `${new URL(baseURL!).origin}/l/${LIST_ID}`;
+    await expect(field).toHaveValue(link);
+    const box = (await notice.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await field.click();
+    expect(
+      await field.evaluate((element) => {
+        const { value, selectionStart, selectionEnd } = element as HTMLInputElement;
+        return value.slice(selectionStart!, selectionEnd!);
+      }),
+    ).toBe(link);
+    await notice.getByRole("button").click();
+    await expect(notice).toHaveCount(0);
+  });
+}
+
 test("inside another app, which saves no files, the picture is shown to be held", async ({
   page,
   baseURL,

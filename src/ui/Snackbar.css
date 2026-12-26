@@ -40,6 +40,28 @@
   min-width: 0;
 }
 
+/* 16 px: an iPhone draws the page larger for a field of smaller words. */
+.snackbar__address {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid #918f9a;
+  border-radius: 4px;
+  background: transparent;
+  color: #f2eff7;
+  font: 400 16px/24px var(--font);
+  direction: ltr;
+  text-overflow: ellipsis;
+}
+
+.snackbar__address:focus-visible {
+  outline: 2px solid #dee0ff;
+  outline-offset: 1px;
+}
+
 /* Up and down stay the page's scroll; sideways is the notice's own swipe. */
 .snackbar {
   touch-action: pan-y;
