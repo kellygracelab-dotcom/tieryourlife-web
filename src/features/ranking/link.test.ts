@@ -193,7 +193,6 @@ describe("the link kept up without a press", () => {
     await saveLink({ ...withOwn, rows: [[1, 3], [0]], pool: [2], own: [fox] }, "me", store, api);
     // The elk is new: the person was not told who will see it.
     await refreshLink(withOwn, "me", store, api);
-    expect(api.cards).toHaveBeenCalledTimes(1);
     expect(api.change).toHaveBeenLastCalledWith("made1234", {
       version: 5,
       rows: [[1], [0]],
@@ -207,6 +206,41 @@ describe("the link kept up without a press", () => {
       rows: [[1], [0]],
       poolOrder: [2],
     });
+    // Back by an Undo: its photo is gone from the server, and goes again with a press alone.
+    await refreshLink(withOwn, "me", store, api);
+    expect(api.change).not.toHaveBeenLastCalledWith(
+      "made1234",
+      expect.objectContaining({ ownCards: expect.anything() }),
+    );
+    expect(api.cards).toHaveBeenCalledTimes(1);
+    await saveLink(withOwn, "me", store, api);
+    expect(api.cards).toHaveBeenLastCalledWith("animals", [fox, elk], "me");
+  });
+
+  it("names fewer of the cards kept with the press, and lets the rest go at the next one", async () => {
+    await saveLink(withOwn, "me", store, api);
+    const less = { ...withOwn, rows: [[1], [0]], pool: [3, 2], own: [fox] };
+    await refreshLink(less, "me", store, api);
+    expect(api.change).toHaveBeenLastCalledWith(
+      "made1234",
+      expect.objectContaining({ ownCards: { revision: 1, keys: ["u-fox"] } }),
+    );
+    expect(api.cards).toHaveBeenCalledTimes(1);
+    await saveLink({ ...less, rows: [[0], [1]] }, "me", store, api);
+    expect(api.cards).toHaveBeenLastCalledWith("animals", [fox], "me");
+  });
+
+  it("goes on without the cards the server has no more, and never keeps them again itself", async () => {
+    await saveLink(withOwn, "me", store, api);
+    api.change.mockRejectedValueOnce(refuse({ kind: "ownCardsGone" }));
+    await refreshLink({ ...withOwn, rows: [[4, 1], [0]] }, "me", store, api);
+    expect(api.cards).toHaveBeenCalledTimes(1);
+    expect(api.change).toHaveBeenLastCalledWith("made1234", {
+      version: 5,
+      rows: [[1], [0]],
+      poolOrder: [2],
+    });
+    expect(readKept(store, "animals")?.own).toBeUndefined();
   });
 
   it("keeps the last ranking when nothing it may show is placed", async () => {

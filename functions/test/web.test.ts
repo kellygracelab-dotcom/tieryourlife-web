@@ -1774,6 +1774,32 @@ describe("the pages a link opens", () => {
     assert.equal((await call(deps, "GET", "/og/r/abcdefgh.png")).status, 404);
   });
 
+  // Proxy #284: a guest cleared away, or a report upheld, takes the cards and leaves the link.
+  it("opens a link whose cards were all somebody's own and are gone", async () => {
+    const { deps, table } = setup();
+    for (const removed of [[], [0, 1, 2]]) {
+      table("rankings").set("abcdefgh", {
+        ...ranking("person", false),
+        rows: [{ items: [3] }, { items: [4] }],
+        removed,
+        sharedCards: { id: `${LIST_ID}_person`, revision: 2, keys: ["mine", "other"] },
+      });
+      const answer = await call(deps, "GET", "/api/rank/abcdefgh");
+      assert.equal(answer.status, 200);
+      const shown = answer.body as {
+        rows: unknown;
+        ownCards?: number;
+        snapshot: { items: Data[] };
+      };
+      assert.deepEqual(shown.rows, [[], []]);
+      assert.equal(shown.ownCards, undefined);
+      assert.equal(shown.snapshot.items.length, 3 - removed.length);
+      const html = htmlOf(await withHosting(true, () => call(deps, "GET", "/r/abcdefgh")));
+      assert.ok(metaOf(html, "og:image"));
+      assert.notEqual(html, SHELL);
+    }
+  });
+
   it("takes the address's language over the reader's, hl before lang, and keeps it in og:url", async () => {
     const { deps, table } = setup();
     table("rankings").set("abcdefgh", ranking("guest", true));

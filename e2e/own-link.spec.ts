@@ -206,6 +206,9 @@ for (const locale of ["en", "uk"]) {
     await expect(box).toContainText(
       locale === "en" ? "Sign in to share a link with your own cards" : "Увійдіть, щоб поділитися",
     );
+    await expect(
+      box.getByRole("button", { name: locale === "en" ? "Sign in" : "Увійти" }),
+    ).toBeVisible();
     await expect(page.locator(".share-ranking__picture")).toBeVisible();
     await shot(page, `copy-${locale}`);
     await copyLink(page).click();
@@ -266,6 +269,8 @@ test("an account's link has its own cards, and says what is moved afterwards", a
   await copyLink(page).click();
   await expect(address(page)).toBeVisible();
   expect(cards).toHaveLength(1);
+  await expect(window_(page)).toContainText("A card of your own you add later");
+  await shot(page, "own-made");
   expect(sent[0]!.body).toMatchObject({
     rows: [[1, 3], []],
     poolOrder: [2],

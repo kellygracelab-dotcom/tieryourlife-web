@@ -40,6 +40,8 @@ export interface RankingLink {
   owner: string | null;
   /** The link was made, changed or turned off: the page shows its address, or its own again. */
   onChange: () => void;
+  /** A guest's way to a link with cards of their own. */
+  onSignIn: () => void;
 }
 
 interface ShareRankingProps {
@@ -247,7 +249,6 @@ function planNotes(plan: Arranged | NoLink | null, owner: string | null): string
     ...(none === "empty" ? [strings.share.noLinkEmpty] : []),
     ...(owner !== null && own > 0 ? [strings.share.ownSeen] : []),
     ...(unseen > 0 ? [fill(strings.share.ownUnseen, { n: unseen })] : []),
-    ...(owner === null && unseen > 0 ? [strings.share.signInOwn] : []),
   ];
 }
 
@@ -279,6 +280,8 @@ export function ShareRanking({
   const { state, plan } = own;
   const blocked = noLinkFor(plan, link.owner) !== null;
   const notes = planNotes(plan, link.owner);
+  const signsIn =
+    link.owner === null && plan !== null && typeof plan !== "string" && plan.own.length > 0;
   const [sheet] = useState(() => onPhone() && typeof navigator.share === "function");
   const { title } = ranking.list;
   useModal(box, onClose, ".share-ranking__main");
@@ -386,6 +389,20 @@ export function ShareRanking({
               {notes.map((note) => (
                 <p key={note}>{note}</p>
               ))}
+              {signsIn && (
+                <>
+                  <p>{strings.share.signInOwn}</p>
+                  <Button
+                    variant="tonal"
+                    onClick={() => {
+                      onClose();
+                      link.onSignIn();
+                    }}
+                  >
+                    {strings.nav.signIn}
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -477,6 +494,9 @@ export function ShareRanking({
               )}
             </span>
           </div>
+        )}
+        {own.made !== null && link.owner !== null && (
+          <p className="share-ranking__note">{strings.share.ownLater}</p>
         )}
         {own.made !== null && (
           <TurnOff

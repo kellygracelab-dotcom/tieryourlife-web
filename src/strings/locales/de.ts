@@ -2569,7 +2569,7 @@ const de: Translation = {
     copyPicture: "Bild kopieren",
     pictureCopied: "Bild kopiert",
     linkNote: "Öffnet die Liste ohne deine Einordnung",
-    mineNote: "Öffnet deine Rangliste, auch mit späteren Änderungen",
+    mineNote: "Öffnet deine Rangliste, auch mit späteren Änderungen. Hier abschaltbar",
     makingLink: "Link wird erstellt…",
     mineAddress: "Adresse deiner Rangliste",
     listLink: "Link zur Liste",
@@ -2577,6 +2577,8 @@ const de: Translation = {
       "Deine eigenen Karten ({n}) sind über diesen Link noch nicht zu sehen. Auf dem Bild sind sie zu sehen.",
     ownSeen: "Alle, die den Link haben, sehen deine eigenen Karten und die Fotos darauf",
     signInOwn: "Melde dich an, um einen Link mit deinen eigenen Karten zu teilen",
+    ownLater:
+      "Eine eigene Karte, die du später hinzufügst, ist dort zu sehen, sobald du erneut auf „Link kopieren“ tippst.",
     noLinkEmpty: "Für einen Link muss mindestens eine Karte der Liste in einer Stufe liegen.",
     noLinkGone:
       "Die ursprüngliche Liste ist nicht mehr verfügbar, daher gibt es keinen Link. Teile stattdessen das Bild.",

@@ -1116,6 +1116,7 @@ function OpenList({
               loadListAsWritten(list.id).then((written) => arrangedOf(board, written)),
             owner: ownUid ?? null,
             onChange: linkChanged,
+            onSignIn: () => void signIn(),
           },
         }
       : null;
