@@ -6,7 +6,7 @@ import {
   type QueuedSubject,
   type SubjectDecision,
 } from "../api/moderation";
-import type { SubjectTarget } from "../api/community";
+import type { StaffTarget } from "../api/community";
 import { initialOf } from "../lib/initial";
 import { fill, plural, strings } from "../strings";
 import { Button } from "../ui/Button";
@@ -18,7 +18,7 @@ import { agoText, reasonCounts } from "../features/moderation/queue";
 
 /** Staff's decision on a person or a thing of theirs, sent with the target the queue gave. */
 export type SettleSubject = (
-  target: SubjectTarget,
+  target: StaffTarget,
   decision: SubjectDecision,
   ban: BanLength | null,
 ) => Promise<void>;
@@ -151,9 +151,11 @@ export function SubjectCard({
 
   const bans: readonly (BanLength | null)[] = person ? BAN_LENGTHS : [null, ...BAN_LENGTHS];
   const link =
-    item.kind === "ranking" && item.listId !== null
-      ? { to: `/l/${encodeURIComponent(item.listId)}`, text: strings.mod.openList }
-      : { to: `/u/${encodeURIComponent(item.uid)}`, text: strings.mod.openProfile };
+    item.linkCode !== undefined
+      ? { to: `/r/${encodeURIComponent(item.linkCode)}`, text: strings.mod.openLink }
+      : item.kind === "ranking" && item.listId !== null
+        ? { to: `/l/${encodeURIComponent(item.listId)}`, text: strings.mod.openList }
+        : { to: `/u/${encodeURIComponent(item.uid)}`, text: strings.mod.openProfile };
 
   return (
     <li className={acting ? "queue__card queue__card--acting" : "queue__card"}>

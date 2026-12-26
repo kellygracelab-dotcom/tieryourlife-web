@@ -49,6 +49,8 @@ describe("moderation", () => {
       reportCount: 2,
       newestAtMs: 5,
       gone: true,
+      // Reported on a link, where the person's own cards are (26.12.2026).
+      linkCode: "abcdefgh",
     };
     const { client } = recordingClient({
       reports: [],

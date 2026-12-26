@@ -27,6 +27,8 @@ export function apiStubs() {
     embeddedRanking: vi.fn(() => null),
     loadRanking: pending(),
     rearrangeRanking: pending(),
+    changeRanking: pending(),
+    keepOwnCards: pending(),
     carryGuest: pending(),
     claimKept: pending(),
     loadMyRankings: pending(),

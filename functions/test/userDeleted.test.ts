@@ -4,6 +4,7 @@ import {
   onUserDeleted,
   PAGE_SIZE,
   releaseRankings,
+  removeRankings,
   scrubAuthor,
   type RankingStore,
 } from "../src/userDeleted";
@@ -51,6 +52,10 @@ function memoryStore(
       calls.push(`release ${codes.length}`);
       if (++releases === failOnRelease) throw new Error("Firestore went away");
       for (const code of codes) rankings.set(code, { ...RELEASED });
+    },
+    async remove(codes) {
+      calls.push(`remove ${codes.length}`);
+      for (const code of codes) rankings.delete(code);
     },
     async forgetQuota(uid) {
       calls.push(`forgetQuota ${uid}`);
@@ -157,6 +162,27 @@ describe("releaseRankings", () => {
     assert.equal(await releaseRankings(again.store, "gone"), 0);
     assert.deepEqual(rankings, settled);
     assert.deepEqual(again.calls, [`ownedBy ${PAGE_SIZE}`, "forgetQuota gone"]);
+  });
+});
+
+describe("removeRankings", () => {
+  it("takes every link of the account and its pictures, and nobody else's", async () => {
+    const rankings: Rankings = new Map([...owned("gone", PAGE_SIZE + 2), ...owned("other", 2)]);
+    const cards = new Set([...rankings.keys()]);
+    const quotas = new Set(["gone", "other"]);
+    const { store, calls } = memoryStore(rankings, quotas, 0, cards);
+
+    assert.equal(await removeRankings(store, "gone"), PAGE_SIZE + 2);
+    assert.deepEqual([...rankings.keys()], ["other-0", "other-1"]);
+    assert.deepEqual([...cards], ["other-0", "other-1"]);
+    assert.deepEqual(quotas, new Set(["other"]));
+    // Pictures before the documents that lead to them.
+    assert.deepEqual(calls.slice(0, 3), [
+      `ownedBy ${PAGE_SIZE}`,
+      `forgetCards ${PAGE_SIZE}`,
+      `remove ${PAGE_SIZE}`,
+    ]);
+    assert.equal(await removeRankings(store, "gone"), 0);
   });
 });
 

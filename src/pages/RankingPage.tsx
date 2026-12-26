@@ -10,10 +10,17 @@ import type { Dock } from "../features/tierboard/dock";
 import { RankingBoard, type EditMode } from "../features/tierboard/RankingBoard";
 import { ReadOnlyBoard } from "../features/tierboard/ReadOnlyBoard";
 import { bylineName } from "../features/community/rankings";
+import { useReporting, type ReportSubject } from "../features/community/useReporting";
 import { keptBy, readKept } from "../features/ranking/kept";
 import { downloadShare, type Share } from "../features/ranking/share";
 import { copyText } from "../lib/copyText";
-import { embeddedRanking, loadRanking, rearrangeRanking } from "../lib/api";
+import {
+  embeddedRanking,
+  loadRanking,
+  rearrangeRanking,
+  report,
+  reportSubject as sendSubjectReport,
+} from "../lib/api";
 import { type KeyValueStore, localStorageStore, memoryStore } from "../lib/storage";
 import { listIn } from "../lib/translated";
 import { useResource } from "../lib/useResource";
@@ -33,6 +40,7 @@ import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
 import { Skeleton } from "../ui/Skeleton";
+import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
 import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
 import "./ListPage.css";
 import { drawLinkPicture } from "../lib/linkPicture";
@@ -42,7 +50,6 @@ import { shared } from "../lib/usageEvents";
 export type Rearrange = (
   code: string,
   rows: readonly (readonly number[])[],
-  tierLabels?: undefined,
   poolOrder?: readonly number[],
 ) => Promise<unknown>;
 
@@ -52,6 +59,7 @@ interface RankingPageProps {
   rearrange?: Rearrange;
   share?: Share;
   copy?: (text: string) => Promise<void>;
+  reportSubject?: ReportSubject;
 }
 
 /** How long "Link copied" stays on the button. */
@@ -96,6 +104,40 @@ const inReadersLanguage = (ranking: Ranking): Ranking => {
   };
 };
 
+/** The owner turned the link off: said so, with the way on, since the address will never open again. */
+function LinkOff({ listId }: { listId: string | null }) {
+  return (
+    <section className="list-page list-page--trouble">
+      <PageTitle title={strings.ranking.offTitle} />
+      <h1>{strings.ranking.offTitle}</h1>
+      <p>{listId === null ? strings.ranking.offBodyGone : strings.ranking.offBody}</p>
+      <Button variant="filled" href={listId === null ? "/" : `/l/${encodeURIComponent(listId)}`}>
+        {listId === null ? strings.sections.community : strings.ranking.offOpen}
+      </Button>
+    </section>
+  );
+}
+
+/** The person's own cards on a link are nobody's list: they are reported from here (CONTRACT, 26.12.2026). */
+function ReportCards({ code, reportSubject }: { code: string; reportSubject: ReportSubject }) {
+  const [notice, setNotice] = useState<SnackbarNotice | null>(null);
+  const clear = useCallback(() => setNotice(null), []);
+  const reporting = useReporting({ report, reportSubject, notify: setNotice });
+  return (
+    <>
+      <Button
+        icon="flag"
+        className="list-page__report"
+        onClick={() => reporting.startSubject({ target: { kind: "link", code }, name: null })}
+      >
+        {strings.report.titleRanking}
+      </Button>
+      {reporting.dialog}
+      <Snackbar notice={notice} onDone={clear} />
+    </>
+  );
+}
+
 interface BodyProps {
   ranking: Ranking;
   viewer: Viewer;
@@ -110,6 +152,7 @@ interface BodyProps {
   copy: (text: string) => Promise<void>;
   frame: BoardFrame;
   setHeadSlot: (slot: HTMLElement | null) => void;
+  reportSubject: ReportSubject;
 }
 
 /**
@@ -213,6 +256,7 @@ function Body({
   copy,
   frame,
   setHeadSlot,
+  reportSubject,
 }: BodyProps) {
   const [view, setView] = useState<View>("visitor");
   // The clipboard said no: the link is spelled out, to be copied by hand.
@@ -391,6 +435,9 @@ function Body({
                 )}
               </div>
             )}
+            {viewer === "visitor" && (ranking.ownCards ?? 0) > 0 && (
+              <ReportCards code={ranking.code} reportSubject={reportSubject} />
+            )}
           </div>
         </div>
       )}
@@ -412,6 +459,7 @@ function OpenRanking({
   rearrange = rearrangeRanking,
   share = downloadShare,
   copy = copyText,
+  reportSubject = sendSubjectReport,
 }: RankingPageProps & { code: string }) {
   const [params, setParams] = useSearchParams();
   const { account } = useSession();
@@ -459,7 +507,7 @@ function OpenRanking({
   const save = useCallback(
     async (next: readonly (readonly number[])[], order?: readonly number[]) => {
       if (order === undefined) await rearrange(code, next);
-      else await rearrange(code, next, undefined, order);
+      else await rearrange(code, next, order);
       setPoolOrder(order === undefined ? undefined : [...order]);
       setRows(next.map((row) => [...row]));
       leaveEditing();
@@ -468,6 +516,8 @@ function OpenRanking({
     [rearrange, code, leaveEditing],
   );
 
+  if (state.status === "error" && state.error.kind === "linkOff")
+    return <LinkOff listId={state.error.listId} />;
   if (state.status === "error") {
     return <ListPageTrouble error={state.error} retry={retry} words={strings.ranking} />;
   }
@@ -512,6 +562,7 @@ function OpenRanking({
         copy={copy}
         frame={frame}
         setHeadSlot={setHeadSlot}
+        reportSubject={reportSubject}
       />
     </article>
   );

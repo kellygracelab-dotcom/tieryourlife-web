@@ -11,6 +11,8 @@ import { shot, signIn } from "./signedIn";
 interface Kept {
   rows: number[][];
   poolOrder?: number[];
+  removed?: number[];
+  ownCards?: { revision: number; keys: string[] };
   tierLabels?: (string | null)[];
 }
 
@@ -202,13 +204,15 @@ for (const locale of ["en", "uk"]) {
     const box = window_(page);
     await expect(box).toContainText(locale === "en" ? "Your own cards (1)" : "власних карток (1)");
     await expect(box).toContainText(
-      locale === "en" ? "Cards you took away (1)" : "Прибрані вами картки (1)",
+      locale === "en" ? "Sign in to share a link with your own cards" : "Увійдіть, щоб поділитися",
     );
     await expect(page.locator(".share-ranking__picture")).toBeVisible();
     await shot(page, `copy-${locale}`);
     await copyLink(page).click();
     await expect(address(page)).toBeVisible();
-    expect(sent[0]!.body).toMatchObject({ poolOrder: [2, 0] });
+    // The card taken away is said, the guest's own is not.
+    expect(sent[0]!.body).toMatchObject({ poolOrder: [2], removed: [0] });
+    expect(sent[0]!.body).not.toHaveProperty("ownCards");
     expect(sent[0]!.body!.rows[0]).toEqual([1]);
     // The whole window is in the screen, whatever it has to say.
     const seen = (await box.boundingBox())!;
@@ -236,6 +240,142 @@ test("a copy whose list is gone offers the picture alone", async ({ page }) => {
   await shareButton(page).click();
   await expect(window_(page)).toContainText("The original list isn’t available anymore");
   await expect(copyLink(page)).toHaveAttribute("aria-disabled", "true");
+});
+
+test("an account's link has its own cards, and says what is moved afterwards", async ({ page }) => {
+  const account = await signIn(page);
+  const sent = await rankings(page, true);
+  account.boards.set(copy.uid, {
+    uid: copy.uid,
+    revision: 1,
+    title: copy.title,
+    deleted: false,
+    body: copy,
+  });
+  await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: list }));
+  const cards: unknown[] = [];
+  await page.route(`**/lists/${LIST_ID}/shared-cards/mine`, (route) => {
+    cards.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: "set1", revision: 3, addedCards: 1 } });
+  });
+  await page.goto(`/b/${copy.uid}`);
+  await shareButton(page).click();
+  await expect(window_(page)).toContainText("Anyone with the link will see your own cards");
+  await shot(page, "own-cards");
+  expect(cards).toEqual([]);
+  await copyLink(page).click();
+  await expect(address(page)).toBeVisible();
+  expect(cards).toHaveLength(1);
+  expect(sent[0]!.body).toMatchObject({
+    rows: [[1, 3], []],
+    poolOrder: [2],
+    removed: [0],
+    ownCards: { revision: 3, keys: ["c2"] },
+  });
+  await page.keyboard.press("Escape");
+  await expect(window_(page)).toHaveCount(0);
+
+  // Moved and left alone: the same link says it, without a press, the cards not sent again.
+  await place(page, "My own film", "2");
+  await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(2);
+  expect(sent[1]).toMatchObject({ method: "PUT", body: { rows: [[1], [3]] } });
+  expect(cards).toHaveLength(1);
+  // Moved, and another tab or app opened at once.
+  await place(page, "My own film", "1");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]!.body!.rows[1]).toEqual([]);
+});
+
+for (const [who, locale] of [
+  ["guest", "en"],
+  ["guest", "de"],
+] as const) {
+  test(`a ${who} turns the link off where it was made: ${locale}`, async ({ page }) => {
+    await mockBackend(page);
+    const sent = await rankings(page);
+    await page.addInitScript((locale) => localStorage.setItem("tyl:locale", locale), locale);
+    await page.goto(`/l/${LIST_ID}`);
+    await place(page, "The Witch", "1");
+    await shareButton(page).click();
+    await copyLink(page).click();
+    await expect(address(page)).toBeVisible();
+    const box = window_(page);
+    await expect(box).toContainText(
+      locale === "en" ? "only turn this link off in this browser" : "nur in diesem Browser",
+    );
+    // The whole window is in the screen, whatever it has to say.
+    const seen = (await box.boundingBox())!;
+    expect(seen.y).toBeGreaterThanOrEqual(0);
+    expect(seen.y + seen.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+    await shot(page, `guest-${locale}`);
+    await box.locator(".share-ranking__off").click();
+    await box
+      .getByRole("button", { name: locale === "en" ? "Turn off the link" : "Link abschalten" })
+      .click();
+    await expect.poll(() => sent.map((one) => one.method)).toEqual(["POST", "DELETE"]);
+    await expect.poll(() => path(page)).toBe(`/l/${LIST_ID}`);
+    // Off is off: a card moved afterwards makes no other link.
+    await place(page, "The Witch", "2");
+    await page.locator('a[href="/"]:visible').first().click();
+    await expect.poll(() => path(page)).toBe("/");
+    expect(sent).toHaveLength(2);
+  });
+}
+
+for (const listId of [LIST_ID, undefined]) {
+  test(`a friend is told the link is off, ${listId ? "with the list to open" : "and the list gone"}`, async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    await page.route(`**/api/rank/${CODE}`, (route) =>
+      route.fulfill({ status: 410, json: { code: "LINK_OFF", listId } }),
+    );
+    await page.goto(`/r/${CODE}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This link is turned off");
+    await shot(page, `off-${listId ? "list" : "gone"}`);
+    if (listId) {
+      await page.getByRole("link", { name: "Open the original list" }).click();
+      await expect(page).toHaveURL(new RegExp(`/l/${LIST_ID}$`));
+    } else {
+      await page.locator("main").getByRole("link", { name: "Community" }).click();
+      await expect.poll(() => path(page)).toBe("/");
+    }
+  });
+}
+
+test("a friend reports the cards somebody added", async ({ page }) => {
+  await mockBackend(page);
+  await page.route(`**/api/rank/${CODE}`, (route) =>
+    route.fulfill({
+      json: {
+        code: CODE,
+        listId: LIST_ID,
+        listAvailable: true,
+        createdAt: 0,
+        rows: [[0], []],
+        snapshot: list,
+        ownCards: 1,
+        yours: false,
+      },
+    }),
+  );
+  const reports: unknown[] = [];
+  await page.route("**/lists/report", (route) => {
+    reports.push(route.request().postDataJSON());
+    return route.fulfill({ json: {} });
+  });
+  await page.goto(`/r/${CODE}`);
+  await page.getByRole("button", { name: "Report this ranking" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio").first().check();
+  await shot(page, "report");
+  await dialog.getByRole("button", { name: "Report", exact: true }).click();
+  await expect.poll(() => reports).toHaveLength(1);
+  expect(reports[0]).toMatchObject({ target: { kind: "link", code: CODE } });
 });
 
 test("an account turns its link off, and the bar has the page's own address again", async ({

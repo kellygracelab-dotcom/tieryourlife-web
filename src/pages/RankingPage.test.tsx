@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider, type RouteObject } from "react-rout
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiFailure, type ApiError } from "../api/errors";
 import type { Ranking } from "../api/rank";
+import type { ReportSubject } from "../features/community/useReporting";
 import { writeKept } from "../features/ranking/kept";
 import type { Share } from "../features/ranking/shareImage";
 import { localStorageStore } from "../lib/storage";
@@ -36,12 +37,16 @@ const ranking: Ranking = {
 
 const load = vi.fn<(code: string) => Promise<Ranking>>();
 
+const report = vi.fn<ReportSubject>();
 const share = vi.fn<Share>();
 const copy = vi.fn<(text: string) => Promise<void>>();
 
 const open = (code = "abcdefgh") => {
   const routes: RouteObject[] = [
-    { path: "/r/:code", element: <RankingPage load={load} share={share} copy={copy} /> },
+    {
+      path: "/r/:code",
+      element: <RankingPage load={load} share={share} copy={copy} reportSubject={report} />,
+    },
   ];
   render(
     <RouterProvider router={createMemoryRouter(routes, { initialEntries: [`/r/${code}`] })} />,
@@ -50,6 +55,7 @@ const open = (code = "abcdefgh") => {
 
 beforeEach(() => {
   load.mockReset();
+  report.mockReset().mockResolvedValue(undefined);
   share.mockReset();
   share.mockResolvedValue(undefined);
   copy.mockReset();
@@ -283,6 +289,45 @@ describe("RankingPage", () => {
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByRole("link", { name: "Rank this list" })).toBeNull();
     expect(screen.getByText(/The list this ranking was made from/)).toBeInTheDocument();
+  });
+
+  it("says a link was turned off, with the list to open, or Community once that is gone", async () => {
+    load.mockRejectedValue(new ApiFailure({ kind: "linkOff", listId: "list1" }));
+    open();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "This link is turned off",
+    );
+    expect(screen.getByRole("link", { name: "Open the original list" })).toHaveAttribute(
+      "href",
+      "/l/list1",
+    );
+    cleanup();
+    load.mockRejectedValue(new ApiFailure({ kind: "linkOff", listId: null }));
+    open();
+    expect(await screen.findByText(/the original list isn’t available anymore/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Community" })).toHaveAttribute("href", "/");
+  });
+
+  it("lets a visitor report the cards the person added, and offers it for nothing else", async () => {
+    load.mockResolvedValue({ ...ranking, ownCards: 1 });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Report this ranking" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getAllByRole("radio")[0]!);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Report" }));
+    expect(report).toHaveBeenCalledWith({ kind: "link", code: "abcdefgh" }, expect.anything());
+    cleanup();
+    const none = async (plain: Ranking) => {
+      load.mockResolvedValue(plain);
+      open();
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.queryByRole("button", { name: "Report this ranking" })).toBeNull();
+      cleanup();
+    };
+    await none(ranking);
+    // The person's own link has nothing to report to them.
+    writeKept(localStorageStore, ranking.listId, { code: "abcdefgh", claimToken: "t" });
+    await none({ ...ranking, ownCards: 1 });
   });
 
   it.each<ApiError>([{ kind: "notFound" }])(
