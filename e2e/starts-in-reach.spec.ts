@@ -187,16 +187,21 @@ for (const width of [420, 600, 700, 800]) {
       await page.keyboard.press("5");
       await expect(page.getByText("2 of 15 placed")).toBeVisible();
 
-      // The mouse: from the tray into a tier's row, over the board.
+      // The mouse: from the tray into the first tier's row. On its way the card passes the
+      // board's edge, which scrolls it: a hand follows the row, and so does this one.
       const card = (await page.locator(".pool button[data-item]").first().boundingBox())!;
-      const row = (await page.locator('[data-drop="tier"], .tier').nth(1).boundingBox())!;
+      const row = page.locator(".tier").first();
       await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
       await page.mouse.down();
       await page.mouse.move(card.x + 40, card.y - 30, { steps: 5 });
-      await page.mouse.move(row.x + row.width * 0.6, row.y + row.height / 2, { steps: 10 });
+      for (let aim = 0; aim < 4; aim++) {
+        const at = (await row.boundingBox())!;
+        await page.mouse.move(at.x + at.width * 0.6, at.y + at.height / 2, { steps: 10 });
+        await page.waitForTimeout(100);
+      }
       await page.mouse.up();
       await expect(page.getByText("3 of 15 placed")).toBeVisible();
-      await expect(page.locator(".tier").nth(1).locator("button[data-item]")).toHaveCount(1);
+      await expect(row.locator("button[data-item]")).toHaveCount(2);
     });
   }
 }
