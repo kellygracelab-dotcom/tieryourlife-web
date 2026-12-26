@@ -10,8 +10,7 @@ import {
   decideClaimToken,
   decideEdit,
   decideListId,
-  decideOwner,
-  decideRows,
+  decideRemover,
   decideTierLabels,
   firstImageOf,
   fromStoredRows,
@@ -48,40 +47,6 @@ describe("stored rows", () => {
       [1],
     ]);
   });
-});
-
-describe("decideRows", () => {
-  it("accepts rows that place each card at most once", () => {
-    const decision = decideRows({ listId: "wMRMFDxo8UejcAi2VVMW", rows: [[2, 0], [], [1]] }, 3, 3);
-    assert.deepEqual(decision, {
-      ok: true,
-      listId: "wMRMFDxo8UejcAi2VVMW",
-      rows: [[2, 0], [], [1]],
-    });
-  });
-
-  const refusals: [string, unknown][] = [
-    ["no list id", { rows: [[0]] }],
-    ["a list id that could be a path", { listId: "../x", rows: [[0]] }],
-    ["rows for another number of tiers", { listId: "abcdefgh", rows: [[0]] }],
-    ["rows that are not arrays", { listId: "abcdefgh", rows: [0, 1] }],
-    ["a card outside the list", { listId: "abcdefgh", rows: [[5], []] }],
-    ["a negative card", { listId: "abcdefgh", rows: [[-1], []] }],
-    ["a fractional card", { listId: "abcdefgh", rows: [[0.5], []] }],
-    ["a card placed twice", { listId: "abcdefgh", rows: [[0], [0]] }],
-    ["nothing placed", { listId: "abcdefgh", rows: [[], []] }],
-    ["no body", null],
-  ];
-  for (const [name, body] of refusals) {
-    it(`refuses ${name} with 400 INVALID`, () => {
-      const decision = decideRows(body, 2, 3);
-      assert.equal(decision.ok, false);
-      if (!decision.ok) {
-        assert.equal(decision.status, 400);
-        assert.equal(decision.code, "INVALID");
-      }
-    });
-  }
 });
 
 describe("decideListId", () => {
@@ -282,7 +247,7 @@ describe("decideTierLabels and withTierLabels", () => {
   });
 
   it("refuses words that do not fit the tiers", () => {
-    for (const tierLabels of [["Top"], "Top", [5, null], ["x".repeat(41), null]]) {
+    for (const tierLabels of [["Top"], "Top", [5, null], ["x".repeat(81), null]]) {
       const decision = decideTierLabels({ tierLabels }, 2);
       assert.equal(decision.ok, false, JSON.stringify(tierLabels));
     }
@@ -367,34 +332,52 @@ describe("decideEdit", () => {
   }
 });
 
-describe("decideOwner and isKeptBy", () => {
+describe("decideRemover and isKeptBy", () => {
   const owner = (ownerUid: string | null, ownerAnonymous: boolean): StoredOwner => ({
     ownerUid,
     ownerAnonymous,
-    claimHash: "h",
+    claimHash: claimHashOf("token"),
   });
+  const account = { uid: "person", isAnonymous: false };
+  const guest = { uid: "person", isAnonymous: true };
 
-  it("lets the account that keeps a ranking change it", () => {
-    assert.deepEqual(decideOwner(owner("person", false), "person"), { ok: true });
-    assert.equal(isKeptBy(owner("person", false), "person"), true);
-  });
-
-  const refusals: [string, StoredOwner, string][] = [
-    ["another account", owner("someone", false), "person"],
-    ["a guest's copy, even with the same uid", owner("person", true), "person"],
-    ["a ranking nobody keeps", owner(null, false), "person"],
+  const allowed: [string, StoredOwner, typeof account, string | null][] = [
+    ["the account that keeps it", owner("person", false), account, null],
+    ["the guest who made it", owner("person", true), guest, null],
+    ["that guest once signed in, before it is claimed", owner("person", true), account, null],
+    ["another guest of the same browser, by the token", owner("before", true), guest, "token"],
+    ["the token's holder when the guest is gone", owner(null, true), account, "token"],
   ];
-  for (const [name, stored, uid] of refusals) {
+  for (const [name, stored, identity, token] of allowed) {
+    it(`lets ${name} turn the link off`, () => {
+      assert.deepEqual(decideRemover(stored, identity, token), { ok: true });
+    });
+  }
+
+  const refusals: [string, StoredOwner, typeof account, string | null][] = [
+    ["another account", owner("someone", false), account, null],
+    ["the token once an account keeps it", owner("someone", false), guest, "token"],
+    ["a guest under an account's uid", owner("person", false), guest, null],
+    ["another guest without the token", owner("before", true), guest, null],
+    ["a wrong token", owner("before", true), guest, "nekot"],
+  ];
+  for (const [name, stored, identity, token] of refusals) {
     it(`refuses ${name} with 403 NOT_YOURS`, () => {
-      const decision = decideOwner(stored, uid);
+      const decision = decideRemover(stored, identity, token);
       assert.equal(decision.ok, false);
       if (!decision.ok) {
         assert.equal(decision.status, 403);
         assert.equal(decision.code, "NOT_YOURS");
       }
-      assert.equal(isKeptBy(stored, uid), false);
     });
   }
+
+  it("calls a ranking kept only by its account", () => {
+    assert.equal(isKeptBy(owner("person", false), "person"), true);
+    assert.equal(isKeptBy(owner("someone", false), "person"), false);
+    assert.equal(isKeptBy(owner("person", true), "person"), false);
+    assert.equal(isKeptBy(owner(null, false), "person"), false);
+  });
 
   it("is nobody's when nobody is asking", () => {
     assert.equal(isKeptBy(owner("person", false), null), false);

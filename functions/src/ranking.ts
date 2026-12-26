@@ -109,10 +109,7 @@ export interface Refusal {
   error: string;
 }
 
-export type RankDecision =
-  { ok: true; listId: string; rows: number[][]; poolOrder?: number[] } | Refusal;
-
-const refuse = (status: number, code: string, error: string): Refusal => ({
+export const refuse = (status: number, code: string, error: string): Refusal => ({
   ok: false,
   status,
   code,
@@ -168,17 +165,6 @@ export function decidePlacement(
   return { ok: true, rows: clean };
 }
 
-export function decideRows(body: unknown, tierCount: number, itemCount: number): RankDecision {
-  const source = body as { listId?: unknown; rows?: unknown; poolOrder?: unknown } | null;
-  const listId = decideListId(source);
-  if (listId === null) return refuse(400, "INVALID", "Which list?");
-  const placement = decidePlacement(source?.rows, tierCount, itemCount, source?.poolOrder);
-  if (!placement.ok) return placement;
-  if (!placement.rows.some((row) => row.length > 0))
-    return refuse(400, "INVALID", "Nothing is placed yet");
-  return { ...placement, listId };
-}
-
 /**
  * Rows are card positions, so they mean something only against the version
  * of the list they were placed on. A Finish that names its version is refused
@@ -198,17 +184,26 @@ export function decideEdit(body: unknown, tierCount: number, itemCount: number):
   return decidePlacement(source?.rows, tierCount, itemCount, source?.poolOrder);
 }
 
-/** Only the account that keeps a ranking may change it; a guest's copy is not an account. */
-export function decideOwner(owner: StoredOwner, uid: string): { ok: true } | Refusal {
-  return owner.ownerUid === uid && !owner.ownerAnonymous
-    ? { ok: true }
-    : refuse(403, "NOT_YOURS", "This ranking is kept by someone else");
+/**
+ * Who may turn a link off: the account that keeps it; while no account does,
+ * the guest who made it, by the uid or by the claim token their browser holds.
+ */
+export function decideRemover(
+  owner: StoredOwner,
+  identity: { uid: string; isAnonymous: boolean },
+  claimToken: string | null,
+): { ok: true } | Refusal {
+  const theirs = owner.ownerAnonymous
+    ? owner.ownerUid === identity.uid ||
+      (claimToken !== null && claimMatches(owner.claimHash, claimToken))
+    : owner.ownerUid === identity.uid && !identity.isAnonymous;
+  return theirs ? { ok: true } : refuse(403, "NOT_YOURS", "This ranking is kept by someone else");
 }
 
 /**
  * Who may re-arrange a ranking: the account that keeps it, or the guest who
  * made it while nobody has claimed it, so a Finish again on the list page
- * changes the one behind the link. Claiming and deleting stay an account's.
+ * changes the one behind the link. Claiming stays an account's.
  */
 export function decideEditor(
   owner: StoredOwner,
@@ -343,12 +338,8 @@ function usedTranslations(
   return languages.length === 0 ? null : Object.fromEntries(languages);
 }
 
-/**
- * The longest tier word a ranking keeps. The editors let a list's tiers carry
- * up to 80 characters, so a reader's placing can wear longer words; the site
- * cuts them to this before it sends a version started from that placing.
- */
-export const MAX_TIER_LABEL_LENGTH = 40;
+/** The longest tier word a ranking keeps: what the editors let a list's tiers carry. */
+export const MAX_TIER_LABEL_LENGTH = 80;
 
 export type TierLabelsDecision = { ok: true; labels: (string | null)[] | null } | Refusal;
 
@@ -472,6 +463,12 @@ export interface StoredRanking {
   rows: unknown;
   createdAt?: { toMillis(): number };
   updatedAt?: { toMillis(): number };
+  ownerUid?: string | null;
+  /** The list's cards the person took away, and the cards of their own (ownLink.ts). */
+  removed?: number[];
+  sharedCards?: { id: string; revision: number; keys: string[] };
+  /** On a ranking as shown: which set of one's own cards it shows. */
+  cardsVersion?: string;
 }
 
 export const placedCount = (rows: number[][]): number =>
@@ -500,7 +497,8 @@ export function summaryOf(
     authorPhotoUrl: snapshot.authorPhotoUrl,
     category: snapshot.category,
     placed: placedCount(fromStoredRows(doc.rows)),
-    itemCount: snapshot.items.length,
+    itemCount:
+      snapshot.items.length - (doc.removed?.length ?? 0) + (doc.sharedCards?.keys.length ?? 0),
     imageUrl: firstImageOf(snapshot.items),
     createdAt: doc.createdAt?.toMillis() ?? 0,
   };

@@ -23,6 +23,21 @@ import {
   unavailablePage,
   withdrawnByModeration,
 } from "./pages";
+import {
+  cardsNow,
+  cardsOf,
+  decideArrangement,
+  decideOwnTiers,
+  isTurnedOff,
+  OWN_CARDS_GONE,
+  SHARED_CARDS,
+  sharedCardsIdOf,
+  shownNumbers,
+  shownRanking,
+  withOwnTiers,
+  type OwnCards,
+  type SharedRef,
+} from "./ownLink";
 import { sendPicture, storagePictures, storedCopies, type PictureDeps } from "./pictures";
 import { collageScaleOf, collageSizeOf, sendCollage, type CollageDeps } from "./collage";
 import { sendHomeFirst, type HomeFirst } from "./homeFirst";
@@ -39,8 +54,7 @@ import {
   decideClaimToken,
   decideEdit,
   decideEditor,
-  decideOwner,
-  decideRows,
+  decideRemover,
   decideTierLabels,
   decideVersion,
   fromStoredRows,
@@ -51,6 +65,7 @@ import {
   makeCode,
   MAX_BODY_BYTES,
   rankingFits,
+  refuse,
   MY_RANKINGS_CAP,
   newestFirst,
   shownSnapshot,
@@ -59,6 +74,7 @@ import {
   tooSoon,
   toStoredRows,
   withTierLabels,
+  type Refusal,
   type Snapshot,
   type StoredRow,
 } from "./ranking";
@@ -77,6 +93,9 @@ interface RankingDocument {
   snapshot: Snapshot;
   rows: StoredRow[];
   poolOrder?: number[];
+  /** Numbers of the snapshot's cards the person took away, and the cards of their own (ownLink.ts). */
+  removed?: number[];
+  sharedCards?: SharedRef;
   ownerUid: string | null;
   ownerAnonymous: boolean;
   claimHash: string;
@@ -401,9 +420,17 @@ export async function route(
     }
     if (request.method === "DELETE" && code !== undefined) {
       if (!(await deps.appCheck(request, response))) return;
-      const identity = await deps.account(request, response);
+      // A guest may turn off the link they made; deleteRanking checks it is theirs.
+      const identity = await deps.user(request, response);
       if (!identity) return;
-      return await deleteRanking(deps.db(), identity, response, code, deps.forgetPictures);
+      return await deleteRanking(
+        deps.db(),
+        request.body,
+        identity,
+        response,
+        code,
+        deps.forgetPictures,
+      );
     }
     methodNotAllowed(response);
   } catch (error) {
@@ -431,8 +458,14 @@ async function readRanking(
   const ranking = doc.data() as RankingDocument;
   // A ranking outlives a list its author took away; the page only needs to
   // know whether the list is still there to link back to.
-  const list = await db.collection(PUBLISHED).doc(ranking.listId).get();
+  const [list, cards] = await Promise.all([
+    db.collection(PUBLISHED).doc(ranking.listId).get(),
+    isTurnedOff(doc.data()) ? null : cardsOf(db, ranking),
+  ]);
   const listAvailable = list.exists && list.get("underReview") !== true;
+  if (isTurnedOff(doc.data())) {
+    return linkOff(response, listAvailable ? ranking.listId : undefined);
+  }
   // A list that stands without an author gives no name to its rankings either.
   const standing = list.exists
     ? { authorUid: list.get("authorUid") as unknown, anonymous: list.get("anonymous") as unknown }
@@ -457,14 +490,15 @@ async function readRanking(
     return notFound(response, "No such ranking");
   }
 
+  const shown = shownRanking(ranking, cards);
   response.setHeader("Cache-Control", "no-store");
   response.status(200).json({
     code,
     listId: ranking.listId,
     listAvailable,
-    snapshot: shownSnapshot(ranking.snapshot, standing),
-    rows: fromStoredRows(ranking.rows),
-    ...(ranking.poolOrder === undefined ? {} : { poolOrder: ranking.poolOrder }),
+    snapshot: shownSnapshot(shown.snapshot, standing),
+    rows: fromStoredRows(shown.rows),
+    ...(shown.poolOrder === undefined ? {} : { poolOrder: shown.poolOrder }),
     createdAt: ranking.createdAt?.toMillis() ?? 0,
     yours: isKeptBy(ranking, viewer?.uid ?? null),
   });
@@ -506,16 +540,18 @@ async function saveRanking(
   if (stale !== null) {
     return void response.status(stale.status).json({ error: stale.error, code: stale.code });
   }
-  const snapshot = snapshotOf(list.data() ?? {});
-  const decision = decideRows(body, snapshot.tiers.length, snapshot.items.length);
-  if (!decision.ok) {
-    return void response
-      .status(decision.status)
-      .json({ error: decision.error, code: decision.code });
-  }
-  const words = decideTierLabels(body, snapshot.tiers.length);
-  if (!words.ok) {
-    return void response.status(words.status).json({ error: words.error, code: words.code });
+  const decision = decideWhole(body, list);
+  if (!decision.ok) return refused(response, decision);
+  const { own } = decision;
+  const cards =
+    own === undefined
+      ? null
+      : db.collection(SHARED_CARDS).doc(sharedCardsIdOf(list.id, identity.uid));
+  if (own !== undefined && cards !== null) {
+    if (identity.isAnonymous) return refused(response, OWN_NEEDS_ACCOUNT);
+    // Before the day's count is taken; asked again as the link is written.
+    if (!cardsAreKept((await cards.get()).data(), identity.uid, own))
+      return refused(response, OWN_CARDS_GONE);
   }
 
   const now = Date.now();
@@ -528,10 +564,9 @@ async function saveRanking(
   const claimToken = randomBytes(24).toString("base64url");
   const author = listAuthorOf(list.data() ?? {});
   const document: RankingDocument = {
-    listId: decision.listId,
-    snapshot: withTierLabels(snapshot, words.labels),
-    rows: toStoredRows(decision.rows),
-    ...(decision.poolOrder === undefined ? {} : { poolOrder: decision.poolOrder }),
+    listId: list.id,
+    ...decision.kept,
+    ...(own === undefined || cards === null ? {} : { sharedCards: { id: cards.id, ...own } }),
     ownerUid: identity.uid,
     ownerAnonymous: identity.isAnonymous,
     claimHash: claimHashOf(claimToken),
@@ -599,6 +634,18 @@ async function saveRanking(
     try {
       // The ranking and the caller's last write go in one commit: one round
       // trip, and never a ranking without its quota mark.
+      if (own !== undefined && cards !== null) {
+        const made = await db.runTransaction(async (transaction) => {
+          if (!cardsAreKept((await transaction.get(cards)).data(), identity.uid, own)) return false;
+          transaction.create(db.collection(RANKINGS).doc(code), {
+            ...document,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+          return true;
+        });
+        if (!made) return refused(response, OWN_CARDS_GONE);
+        return void response.status(201).json({ code, claimToken });
+      }
       const batch = db.batch();
       batch.create(db.collection(RANKINGS).doc(code), {
         ...document,
@@ -635,6 +682,7 @@ async function claimRanking(
   const decision = await db.runTransaction(async (transaction) => {
     const doc = await transaction.get(ref);
     if (!doc.exists) return null;
+    if (isTurnedOff(doc.data())) return LINK_OFF;
     const verdict = decideClaim(doc.data() as RankingDocument, identity.uid, claimToken);
     if (verdict.ok && verdict.write) {
       if (
@@ -666,6 +714,70 @@ async function claimRanking(
 }
 
 const BUSY = { ok: false, status: 429, error: "One at a time", code: "BUSY" } as const;
+const LINK_OFF = refuse(410, "LINK_OFF", "This link is turned off");
+const LIST_GONE = refuse(409, "LIST_GONE", "The list is not here any more");
+const OWN_NEEDS_ACCOUNT = refuse(403, "NOT_SIGNED_IN", "Sign in to share your own cards");
+
+const refused = (response: Response, { status, error, code }: Refusal): void =>
+  void response.status(status).json({ error, code });
+
+/** Said on the link's page with the way to the list, while everybody may open it. */
+function linkOff(response: Response, listId?: string): void {
+  response.setHeader("Cache-Control", "no-store");
+  response
+    .status(LINK_OFF.status)
+    .json({ error: LINK_OFF.error, code: LINK_OFF.code, ...(listId ? { listId } : {}) });
+}
+
+/** The Proxy's document as the client said it kept it: these cards, and theirs. */
+const cardsAreKept = (
+  data: Record<string, unknown> | undefined,
+  uid: string,
+  own: OwnCards,
+): boolean => data !== undefined && data.uid === uid && data.revision === own.revision;
+
+/** The whole arrangement of a list as it stands now: what a new link keeps, and a changed one instead. */
+function decideWhole(body: unknown, list: FirebaseFirestore.DocumentSnapshot) {
+  const fresh = snapshotOf(list.data() ?? {});
+  const tiers = decideOwnTiers(body);
+  if (!tiers.ok) return tiers;
+  const snapshot = withOwnTiers(fresh, tiers.tiers);
+  const placed = decideArrangement(body, snapshot.tiers.length, snapshot.items.length);
+  if (!placed.ok) return placed;
+  const words = decideTierLabels(tiers.tiers === null ? body : null, snapshot.tiers.length);
+  if (!words.ok) return words;
+  const { rows, own, ...rest } = placed.arrangement;
+  return {
+    ok: true as const,
+    own,
+    kept: {
+      snapshot: withTierLabels(snapshot, words.labels),
+      rows: toStoredRows(rows),
+      ...rest,
+    },
+  };
+}
+
+/**
+ * The document of one's own cards a link stops naming, when it should go with
+ * it: no other link names it, and it is still the one this link was kept with,
+ * a newer one being kept for another link. The Proxy's trigger takes its pictures.
+ */
+async function cardsToForget(
+  db: Firestore,
+  transaction: FirebaseFirestore.Transaction,
+  code: string,
+  was: SharedRef | undefined,
+): Promise<FirebaseFirestore.DocumentReference | null> {
+  if (was === undefined) return null;
+  const ref = db.collection(SHARED_CARDS).doc(was.id);
+  const [doc, links] = await Promise.all([
+    transaction.get(ref),
+    transaction.get(db.collection(RANKINGS).where("sharedCards.id", "==", was.id).limit(2)),
+  ]);
+  const others = links.docs.some((link) => link.id !== code);
+  return doc.exists && doc.get("revision") === was.revision && !others ? ref : null;
+}
 
 async function editRanking(
   db: Firestore,
@@ -684,34 +796,109 @@ async function editRanking(
   const ref = db.collection(RANKINGS).doc(code);
   const quota = db.collection(QUOTA).doc(identity.uid);
   const now = Date.now();
-  const decision = await db.runTransaction(async (transaction) => {
-    const [doc, mark] = await Promise.all([transaction.get(ref), transaction.get(quota)]);
-    if (!doc.exists) return null;
-    const ranking = doc.data() as RankingDocument;
-    const owner = decideEditor(ranking, identity);
-    if (!owner.ok) return owner;
-    const edit = decideEdit(body, ranking.snapshot.tiers.length, ranking.snapshot.items.length);
-    if (!edit.ok) return edit;
-    // A Finish again from the list page may bring a reader's tier words; the /r/ page's Edit brings none.
-    const words = decideTierLabels(body, ranking.snapshot.tiers.length);
-    if (!words.ok) return words;
-    // One save at a time per person, as for a new ranking: a change takes the
-    // same mark, so a burst of them goes through one by one (QA S32).
+  const replaceWhole = async (
+    ranking: RankingDocument,
+    transaction: FirebaseFirestore.Transaction,
+    mark: FirebaseFirestore.DocumentSnapshot,
+  ): Promise<{ ok: true } | Refusal> => {
+    const list = await transaction.get(db.collection(PUBLISHED).doc(ranking.listId));
+    if (!list.exists || list.get("underReview") === true) return LIST_GONE;
+    const stale = decideVersion(
+      body,
+      (list.get("updatedAt") as FirebaseFirestore.Timestamp | undefined)?.toMillis() ?? 0,
+    );
+    if (stale !== null) return stale;
+    const whole = decideWhole(body, list);
+    if (!whole.ok) return whole;
+    if (whole.own !== undefined && identity.isAnonymous) return OWN_NEEDS_ACCOUNT;
+    let shared: SharedRef | undefined;
+    if (whole.own !== undefined) {
+      const cards = db.collection(SHARED_CARDS).doc(sharedCardsIdOf(ranking.listId, identity.uid));
+      if (!cardsAreKept((await transaction.get(cards)).data(), identity.uid, whole.own))
+        return OWN_CARDS_GONE;
+      shared = { id: cards.id, ...whole.own };
+    }
     if (tooSoon((mark.get("lastWriteAt") as number | undefined) ?? null, now)) return BUSY;
-    const snapshot = withTierLabels(ranking.snapshot, words.labels);
-    const rows = toStoredRows(edit.rows);
-    const pool = edit.poolOrder === undefined ? {} : { poolOrder: edit.poolOrder };
-    if (!rankingFits({ ...ranking, ...pool, snapshot, rows, updatedAt: now }))
-      return RANK_TOO_LARGE;
+    const forgotten =
+      shared === undefined ? await cardsToForget(db, transaction, code, ranking.sharedCards) : null;
+    const author = listAuthorOf(list.data() ?? {});
+    const {
+      snapshot: _s,
+      rows: _r,
+      poolOrder: _p,
+      removed: _c,
+      sharedCards: _o,
+      ...rest
+    } = ranking;
+    const next = {
+      ...rest,
+      ...whole.kept,
+      ...(shared === undefined ? {} : { sharedCards: shared }),
+    };
+    if (!rankingFits({ ...next, updatedAt: now })) return RANK_TOO_LARGE;
     transaction.update(ref, {
-      rows,
-      ...pool,
-      ...(snapshot === ranking.snapshot ? {} : { snapshot }),
+      ...whole.kept,
+      poolOrder: whole.kept.poolOrder ?? FieldValue.delete(),
+      removed: whole.kept.removed ?? FieldValue.delete(),
+      sharedCards: shared ?? FieldValue.delete(),
+      listAuthorUid: author ?? FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
     transaction.set(quota, { lastWriteAt: now }, { merge: true });
-    return edit;
-  });
+    if (forgotten !== null) transaction.delete(forgotten);
+    return { ok: true };
+  };
+  const decision = await db.runTransaction(
+    async (transaction): Promise<{ ok: true } | Refusal | null> => {
+      const [doc, mark] = await Promise.all([transaction.get(ref), transaction.get(quota)]);
+      if (!doc.exists) return null;
+      if (isTurnedOff(doc.data())) return LINK_OFF;
+      const ranking = doc.data() as RankingDocument;
+      const owner = decideEditor(ranking, identity);
+      if (!owner.ok) return owner;
+      // With the list's version it is the whole arrangement, in place of the one kept.
+      if (typeof (body as { version?: unknown } | null)?.version === "number")
+        return await replaceWhole(ranking, transaction, mark);
+      // Without it, the cards are numbered as the ranking's own page shows them.
+      const cards =
+        ranking.sharedCards === undefined
+          ? null
+          : cardsNow(
+              (
+                await transaction.get(db.collection(SHARED_CARDS).doc(ranking.sharedCards.id))
+              ).data(),
+              ranking.ownerUid,
+            );
+      const numbers = shownNumbers(ranking, cards);
+      const placed = decideEdit(body, ranking.snapshot.tiers.length, numbers.length);
+      if (!placed.ok) return placed;
+      const keptNumbers = (shown: number[]) => shown.map((card) => numbers[card]!);
+      const edit = {
+        ok: true as const,
+        rows: placed.rows.map(keptNumbers),
+        ...(placed.poolOrder === undefined ? {} : { poolOrder: keptNumbers(placed.poolOrder) }),
+      };
+      // A Finish again from the list page may bring a reader's tier words; the /r/ page's Edit brings none.
+      const words = decideTierLabels(body, ranking.snapshot.tiers.length);
+      if (!words.ok) return words;
+      // One save at a time per person, as for a new ranking: a change takes the
+      // same mark, so a burst of them goes through one by one (QA S32).
+      if (tooSoon((mark.get("lastWriteAt") as number | undefined) ?? null, now)) return BUSY;
+      const snapshot = withTierLabels(ranking.snapshot, words.labels);
+      const rows = toStoredRows(edit.rows);
+      const pool = edit.poolOrder === undefined ? {} : { poolOrder: edit.poolOrder };
+      if (!rankingFits({ ...ranking, ...pool, snapshot, rows, updatedAt: now }))
+        return RANK_TOO_LARGE;
+      transaction.update(ref, {
+        rows,
+        ...pool,
+        ...(snapshot === ranking.snapshot ? {} : { snapshot }),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      transaction.set(quota, { lastWriteAt: now }, { merge: true });
+      return edit;
+    },
+  );
   if (decision === null) return notFound(response, "No such ranking");
   if (decision === BUSY) response.setHeader("Retry-After", "2");
   if (!decision.ok) {
@@ -723,9 +910,14 @@ async function editRanking(
   response.status(200).json({ code });
 }
 
-/** Takes a ranking away for good. Only the account that keeps it may; its list is not touched. */
+/**
+ * Turns a link off for good. Whose it is may; its list is not touched. What
+ * stays under the address says only that it is off and which list it was of,
+ * so that a friend is not left with "not found".
+ */
 async function deleteRanking(
   db: Firestore,
+  body: unknown,
   identity: Identity,
   response: Response,
   code: string,
@@ -736,8 +928,16 @@ async function deleteRanking(
   const decision = await db.runTransaction(async (transaction) => {
     const doc = await transaction.get(ref);
     if (!doc.exists) return null;
-    const owner = decideOwner(doc.data() as RankingDocument, identity.uid);
-    if (owner.ok) transaction.delete(ref);
+    if (isTurnedOff(doc.data())) return LINK_OFF;
+    const ranking = doc.data() as RankingDocument;
+    const owner = decideRemover(ranking, identity, decideClaimToken(body));
+    if (!owner.ok) return owner;
+    const forgotten = await cardsToForget(db, transaction, code, ranking.sharedCards);
+    transaction.set(ref, {
+      listId: ranking.listId,
+      turnedOffAt: FieldValue.serverTimestamp(),
+    });
+    if (forgotten !== null) transaction.delete(forgotten);
     return owner;
   });
   if (decision === null) return notFound(response, "No such ranking");

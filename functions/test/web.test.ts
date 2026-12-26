@@ -52,9 +52,16 @@ function memoryFirestore(clock = () => 1_000) {
     Object.fromEntries(
       Object.entries(data).map(([key, value]) => [
         key,
-        value instanceof FieldValue ? { toMillis: clock } : value,
+        value instanceof FieldValue
+          ? value.isEqual(FieldValue.delete())
+            ? undefined
+            : { toMillis: clock }
+          : value,
       ]),
     );
+  /** A field, or one inside a map: "sharedCards.id". */
+  const fieldOf = (data: Data, path: string): unknown =>
+    path.split(".").reduce<unknown>((at, name) => (at as Data | undefined)?.[name], data);
   const snapshotOf = (id: string, data: Data | undefined) => ({
     id,
     exists: data !== undefined,
@@ -87,7 +94,7 @@ function memoryFirestore(clock = () => 1_000) {
       where: (field: string, _op: "==", value: unknown) => {
         const found = async (max = Infinity) => {
           const docs = [...table(name)]
-            .filter(([, data]) => data[field] === value)
+            .filter(([, data]) => fieldOf(data, field) === value)
             .slice(0, max)
             .map(([id, data]) => snapshotOf(id, data));
           return { docs, size: docs.length };
@@ -135,6 +142,7 @@ function memoryFirestore(clock = () => 1_000) {
       const run = queue.then(() =>
         work({
           get: (ref: Ref) => ref.get(),
+          create: (ref: Ref, data: Data) => ref.create(data),
           set: (ref: Ref, data: Data, options?: { merge?: boolean }) => void ref.set(data, options),
           update: (ref: Ref, data: Data) => void ref.update(data),
           delete: (ref: Ref) => void ref.delete(),
@@ -804,8 +812,6 @@ describe("PUT and DELETE /api/rank/{code} — the owner's own", () => {
     for (const code of ["bbbbbbbb", "cccccccc", "dddddddd"]) {
       assert.equal((await call(deps, "PUT", `/api/rank/${code}`, { rows: [[0], []] })).status, 403);
     }
-    // Deleting stays an account's: a guest is told to sign in.
-    assert.equal((await call(deps, "DELETE", "/api/rank/abcdefgh")).status, 401);
     // An account does not change a guest's ranking under the same uid until it claims it.
     const signedIn = setup({ uid: "guest", isAnonymous: false, banKeys: [] });
     signedIn.table("rankings").set("abcdefgh", ranking("guest", true));
@@ -813,13 +819,258 @@ describe("PUT and DELETE /api/rank/{code} — the owner's own", () => {
     assert.equal(put.status, 403);
   });
 
-  it("deletes the owner's ranking for good, with its share pictures", async () => {
+  it("turns the owner's link off for good, with its share pictures, and says so", async () => {
     const { deps, table, forgotten } = setup(PERSON);
     table("rankings").set("abcdefgh", ranking("person", false));
     assert.equal((await call(deps, "DELETE", "/api/rank/abcdefgh")).status, 204);
-    assert.equal(table("rankings").has("abcdefgh"), false);
+    assert.deepEqual(Object.keys(table("rankings").get("abcdefgh")!), ["listId", "turnedOffAt"]);
     assert.deepEqual(forgotten, ["abcdefgh"]);
-    assert.equal((await call(deps, "DELETE", "/api/rank/abcdefgh")).status, 404);
+    const off = await call(deps, "GET", "/api/rank/abcdefgh");
+    assert.equal(off.status, 410);
+    assert.deepEqual(off.body, {
+      error: "This link is turned off",
+      code: "LINK_OFF",
+      listId: LIST_ID,
+    });
+    for (const method of ["PUT", "PATCH", "DELETE"]) {
+      const answer = await call(deps, method, "/api/rank/abcdefgh", {
+        claimToken: "token",
+        rows: [[0], []],
+      });
+      assert.equal(answer.status, 410, method);
+    }
+    const mine = (await call(deps, "GET", "/api/me/rankings")).body as { rankings: unknown[] };
+    assert.deepEqual(mine.rankings, []);
+    // The way to the list goes with the list.
+    table("publishedLists").delete(LIST_ID);
+    const gone = (await call(deps, "GET", "/api/rank/abcdefgh")).body as Data;
+    assert.equal("listId" in gone, false);
+  });
+});
+
+describe("/api/rank — the board as the person has it", () => {
+  const own = { revision: 3, keys: ["mine-a", "mine-b"] };
+  const cards = (extra: Data = {}): Data => ({
+    uid: "person",
+    listId: LIST_ID,
+    folder: "shared-1",
+    revision: 3,
+    updatedAt: { toMillis: () => 70 },
+    addedCards: [
+      { key: "mine-a", title: "Aftersun", imageUrl: "https://pics.test/a.webp" },
+      { key: "mine-b", title: "Past Lives", imageUrl: null },
+    ],
+    ...extra,
+  });
+  const CARDS_ID = `${LIST_ID}_person`;
+  const TIERS = [
+    { label: "Again", caption: "any day", colorLight: "#112233", colorDark: "#445566" },
+    { label: "Fine", caption: "", colorLight: "#112233", colorDark: "#445566" },
+    { label: "No", colorLight: "#112233", colorDark: "#445566" },
+  ];
+  const next = (table: (name: string) => Map<string, Data>) => table("rankQuota").clear();
+  const made = async (deps: WebDeps, body: Data) => {
+    const answer = await call(deps, "POST", "/api/rank", { listId: LIST_ID, ...body });
+    assert.equal(answer.status, 201, JSON.stringify(answer.body));
+    return (answer.body as { code: string }).code;
+  };
+  const read = async (deps: WebDeps, code: string) =>
+    (await call(deps, "GET", `/api/rank/${code}`)).body as {
+      snapshot: { tiers: Data[]; items: Data[] };
+      rows: number[][];
+      poolOrder?: number[];
+    };
+
+  it("answers a plain ranking: without what was taken away, one's own cards last", async () => {
+    const { deps, table } = setup(PERSON);
+    table("sharedCards").set(CARDS_ID, cards());
+    // Of the list's 0–2, card 0 is taken away; 3 and 4 are one's own.
+    const code = await made(deps, {
+      rows: [[4], [2]],
+      poolOrder: [3, 1],
+      removed: [0],
+      ownCards: own,
+    });
+    assert.deepEqual(table("rankings").get(code)?.sharedCards, { id: CARDS_ID, ...own });
+    const shown = await read(deps, code);
+    assert.deepEqual(
+      shown.snapshot.items.map((item) => item.title),
+      ["Moonlight", "Lady Bird", "Aftersun", "Past Lives"],
+    );
+    assert.deepEqual(shown.rows, [[3], [1]]);
+    assert.deepEqual(shown.poolOrder, [2, 0]);
+    // The document's name holds the person's uid.
+    assert.equal(JSON.stringify(shown).includes("person"), false);
+    const mine = (await call(deps, "GET", "/api/me/rankings")).body as { rankings: Data[] };
+    assert.equal(mine.rankings[0]?.itemCount, 4);
+  });
+
+  it("leaves out at once a card that went, and all of them when the set is not the owner's", async () => {
+    const { deps, table } = setup(PERSON);
+    table("sharedCards").set(CARDS_ID, cards());
+    const code = await made(deps, { rows: [[3, 0], [4]], poolOrder: [1, 2], ownCards: own });
+    table("sharedCards").set(CARDS_ID, cards({ addedCards: [{ key: "mine-b", title: "B" }] }));
+    assert.deepEqual((await read(deps, code)).rows, [[0], [3]]);
+    for (const instead of [cards({ uid: "someone" }), undefined]) {
+      if (instead === undefined) table("sharedCards").delete(CARDS_ID);
+      else table("sharedCards").set(CARDS_ID, instead);
+      const shown = await read(deps, code);
+      assert.equal(shown.snapshot.items.length, 3);
+      assert.deepEqual(shown.rows, [[0], []]);
+    }
+  });
+
+  it("keeps tiers of one's own, and not the author's placing under them", async () => {
+    const { deps, table } = setup(GUEST);
+    table("publishedLists").set(LIST_ID, {
+      ...LIST,
+      items: [{ title: "Ex Machina", tierIndex: 1 }, { title: "Moonlight" }],
+    });
+    const code = await made(deps, { rows: [[], [0], [1]], tiers: TIERS });
+    const { snapshot } = await read(deps, code);
+    assert.deepEqual(
+      snapshot.tiers.map((tier) => [tier.label, tier.caption]),
+      [
+        ["Again", "any day"],
+        ["Fine", null],
+        ["No", null],
+      ],
+    );
+    assert.deepEqual(
+      snapshot.items.map((item) => item.tierIndex),
+      [null, null],
+    );
+  });
+
+  it("refuses what does not add up, and writes nothing", async () => {
+    const { deps, table } = setup(PERSON);
+    table("sharedCards").set(CARDS_ID, cards());
+    const tier = TIERS[0]!;
+    const bodies: [string, Data][] = [
+      ["rows for another number of tiers", { rows: [[0]] }],
+      ["rows that are not arrays", { rows: [0, 1] }],
+      ["a card outside the list", { rows: [[3], []] }],
+      ["a negative card", { rows: [[-1], []] }],
+      ["a fractional card", { rows: [[0.5], []] }],
+      ["a card placed twice", { rows: [[0], [0]] }],
+      ["nothing placed", { rows: [[], []] }],
+      ["a card placed and taken away", { rows: [[0], []], removed: [0] }],
+      ["one's own card taken away", { rows: [[0], []], removed: [3], ownCards: own }],
+      ["a pool that misses a card", { rows: [[0], []], poolOrder: [1], removed: [] }],
+      ["a key twice", { rows: [[0], []], ownCards: { revision: 3, keys: ["a", "a"] } }],
+      ["a key that is a path", { rows: [[0], []], ownCards: { revision: 3, keys: ["a/b"] } }],
+      ["no tiers", { rows: [], tiers: [] }],
+      ["a tier without a word", { rows: [[0]], tiers: [{ ...tier, label: " " }] }],
+      ["too long a word", { rows: [[0]], tiers: [{ ...tier, label: "x".repeat(81) }] }],
+      ["too long a caption", { rows: [[0]], tiers: [{ ...tier, caption: "x".repeat(61) }] }],
+      ["a colour that is not one", { rows: [[0]], tiers: [{ ...tier, colorDark: "red" }] }],
+      ["21 tiers", { rows: [[0], ...Array(20).fill([])], tiers: Array(21).fill(tier) }],
+    ];
+    for (const [name, body] of bodies) {
+      const answer = await call(deps, "POST", "/api/rank", { listId: LIST_ID, ...body });
+      assert.equal(answer.status, 400, name);
+      assert.equal((answer.body as Data).code, "INVALID", name);
+    }
+    assert.equal(table("rankings").size, 0);
+    assert.equal(table("rankUsage").size, 0);
+  });
+
+  it("asks for the cards again when they are not as they were kept, before counting the day", async () => {
+    const { deps, table } = setup(PERSON);
+    const body = { listId: LIST_ID, rows: [[3], []], ownCards: own };
+    for (const kept of [undefined, cards({ revision: 4 }), cards({ uid: "someone" })]) {
+      if (kept !== undefined) table("sharedCards").set(CARDS_ID, kept);
+      const answer = await call(deps, "POST", "/api/rank", body);
+      assert.equal(answer.status, 409);
+      assert.equal((answer.body as Data).code, "OWN_CARDS_GONE");
+    }
+    assert.equal(table("rankUsage").size, 0);
+    const guest = await call(setup(GUEST).deps, "POST", "/api/rank", body);
+    assert.equal(guest.status, 403);
+    assert.equal((guest.body as Data).code, "NOT_SIGNED_IN");
+  });
+
+  it("changes the whole arrangement under the same link, against the list as it is now", async () => {
+    const { deps, table } = setup(PERSON);
+    table("sharedCards").set(CARDS_ID, cards());
+    const code = await made(deps, { rows: [[0], []], removed: [1], tiers: undefined });
+    table("publishedLists").set(LIST_ID, {
+      ...LIST,
+      items: [...(LIST.items as Data[]), { title: "Minari" }],
+      updatedAt: { toMillis: () => 9 },
+    });
+    next(table);
+    const put = (body: Data) => call(deps, "PUT", `/api/rank/${code}`, body);
+    const stale = await put({ version: 8, rows: [[0], []] });
+    assert.equal(stale.status, 409);
+    assert.equal((stale.body as Data).code, "LIST_CHANGED");
+    const whole = { version: 9, rows: [[4], [3], []], tiers: TIERS, ownCards: own };
+    assert.equal((await put(whole)).status, 200);
+    const shown = await read(deps, code);
+    assert.equal(shown.snapshot.items.length, 6);
+    assert.deepEqual(shown.rows, [[4], [3], []]);
+    assert.equal(table("rankings").get(code)?.removed, undefined);
+    table("publishedLists").delete(LIST_ID);
+    next(table);
+    assert.equal(((await put(whole)).body as Data).code, "LIST_GONE");
+  });
+
+  it("takes an edit from the link's own page in the numbers that page shows", async () => {
+    const { deps, table } = setup(PERSON);
+    table("sharedCards").set(CARDS_ID, cards());
+    const code = await made(deps, {
+      rows: [[4], [2]],
+      poolOrder: [3, 1],
+      removed: [0],
+      ownCards: own,
+    });
+    next(table);
+    const edit = { rows: [[0], [3]], poolOrder: [2, 1] };
+    assert.equal((await call(deps, "PUT", `/api/rank/${code}`, edit)).status, 200);
+    assert.deepEqual(table("rankings").get(code)?.rows, [{ items: [1] }, { items: [4] }]);
+    const shown = await read(deps, code);
+    assert.deepEqual(shown.rows, edit.rows);
+    assert.deepEqual(shown.poolOrder, edit.poolOrder);
+  });
+
+  it("takes one's own cards away with the last link that shows them", async () => {
+    const { deps, table } = setup(PERSON, ["aaaaaaaa", "bbbbbbbb"]);
+    table("sharedCards").set(CARDS_ID, cards());
+    const body = { rows: [[3], []], ownCards: own };
+    const first = await made(deps, body);
+    next(table);
+    const second = await made(deps, body);
+    assert.notEqual(first, second);
+    assert.equal((await call(deps, "DELETE", `/api/rank/${first}`)).status, 204);
+    assert.ok(table("sharedCards").has(CARDS_ID));
+    next(table);
+    // Kept again without cards of one's own: the last link lets them go too.
+    const put = await call(deps, "PUT", `/api/rank/${second}`, { version: 0, rows: [[0], []] });
+    assert.equal(put.status, 200);
+    assert.equal(table("sharedCards").has(CARDS_ID), false);
+    assert.equal(table("rankings").get(second)?.sharedCards, undefined);
+  });
+
+  it("leaves a newer set, being kept for another link, where it is", async () => {
+    const { deps, table } = setup(PERSON);
+    table("sharedCards").set(CARDS_ID, cards());
+    const code = await made(deps, { rows: [[3], []], ownCards: own });
+    table("sharedCards").set(CARDS_ID, cards({ revision: 4 }));
+    assert.equal((await call(deps, "DELETE", `/api/rank/${code}`)).status, 204);
+    assert.ok(table("sharedCards").has(CARDS_ID));
+  });
+
+  it("lets a guest turn off their link, by who they are or by its token, until it is claimed", async () => {
+    const { deps, table } = setup(GUEST);
+    table("rankings").set("aaaaaaaa", ranking("guest", true));
+    table("rankings").set("bbbbbbbb", ranking("before", true));
+    table("rankings").set("cccccccc", ranking("someone", false));
+    const off = async (code: string, body?: Data) =>
+      (await call(deps, "DELETE", `/api/rank/${code}`, body)).status;
+    assert.equal(await off("aaaaaaaa"), 204);
+    assert.equal(await off("bbbbbbbb"), 403);
+    assert.equal(await off("bbbbbbbb", { claimToken: "token" }), 204);
+    assert.equal(await off("cccccccc", { claimToken: "token" }), 403);
   });
 });
 
@@ -1232,7 +1483,7 @@ describe("the router", () => {
         },
       };
       assert.equal((await call(shelfDown, "DELETE", "/api/rank/abcdefgh")).status, 204);
-      assert.equal(table("rankings").has("abcdefgh"), false);
+      assert.equal(table("rankings").get("abcdefgh")?.rows, undefined);
     } finally {
       console.warn = warned;
     }
@@ -1487,6 +1738,38 @@ describe("the pages a link opens", () => {
     );
     assert.ok(metaOf(html, "og:image")?.endsWith("&amp;hl=uk"));
     assert.ok(varies(answer));
+  });
+
+  it("draws one's own cards into the link's page, and nothing of a link turned off", async () => {
+    const { deps, table } = setup();
+    const id = `${LIST_ID}_person`;
+    table("rankings").set("abcdefgh", {
+      ...ranking("person", false),
+      rows: [{ items: [3] }, { items: [1] }],
+      removed: [0],
+      sharedCards: { id, revision: 2, keys: ["mine", "gone"] },
+    });
+    table("sharedCards").set(id, {
+      uid: "person",
+      revision: 2,
+      updatedAt: { toMillis: () => 70 },
+      addedCards: [{ key: "mine", title: "Aftersun", imageUrl: null }],
+    });
+    const page = async () =>
+      htmlOf(await withHosting(true, () => call(deps, "GET", "/r/abcdefgh")));
+    const html = await page();
+    assert.match(html, /Aftersun/);
+    assert.doesNotMatch(html, /Ex Machina/);
+    assert.equal(html.includes(id), false);
+    assert.match(metaOf(html, "og:description") ?? "", /2 (of|out of) (the )?3/);
+    // A new set of cards is a new picture: the chat asks under a new address.
+    const before = metaOf(html, "og:image");
+    table("sharedCards").set(id, { ...table("sharedCards").get(id), revision: 3 });
+    assert.notEqual(metaOf(await page(), "og:image"), before);
+
+    table("rankings").set("abcdefgh", { listId: LIST_ID, turnedOffAt: { toMillis: () => 1 } });
+    assert.equal(await page(), SHELL);
+    assert.equal((await call(deps, "GET", "/og/r/abcdefgh.png")).status, 404);
   });
 
   it("takes the address's language over the reader's, hl before lang, and keeps it in og:url", async () => {

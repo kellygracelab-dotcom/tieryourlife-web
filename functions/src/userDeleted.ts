@@ -10,8 +10,8 @@ const QUOTA = "rankQuota";
 export const PAGE_SIZE = 300;
 
 /**
- * What releasing and scrubbing need from the database, small enough to fake in
- * a test: the loops and their idempotency live in releaseRankings and
+ * What these need from the database, small enough to fake in a test: the loops
+ * and their idempotency live in removeRankings, releaseRankings and
  * scrubAuthor, the Firestore calls in firestoreStore.
  */
 export interface RankingStore<Ref> {
@@ -19,6 +19,8 @@ export interface RankingStore<Ref> {
   ownedBy(uid: string, limit: number): Promise<Ref[]>;
   /** Leaves these rankings without an owner, so ownedBy stops returning them. */
   release(refs: Ref[]): Promise<void>;
+  /** Deletes these rankings; nothing stays under their links. */
+  remove(refs: Ref[]): Promise<void>;
   forgetQuota(uid: string): Promise<void>;
   /** Up to `limit` rankings, anybody's, whose snapshot names `uid` as the list's author. */
   namingAuthor(uid: string, limit: number): Promise<Ref[]>;
@@ -29,8 +31,26 @@ export interface RankingStore<Ref> {
 }
 
 /**
- * A deleted user's rankings stay, as every ranking page promises; only nobody
- * owns them any more. Pages until the query comes back empty, so a second run
+ * An account that is erased takes its links with it (26.12.2026), their
+ * pictures first, so a run that stops between the two finds the rankings
+ * again. The cards of its own are the Proxy's to delete.
+ */
+export async function removeRankings<Ref>(store: RankingStore<Ref>, uid: string): Promise<number> {
+  let removed = 0;
+  for (;;) {
+    const refs = await store.ownedBy(uid, PAGE_SIZE);
+    if (refs.length === 0) break;
+    await store.forgetCards(refs);
+    await store.remove(refs);
+    removed += refs.length;
+  }
+  await store.forgetQuota(uid);
+  return removed;
+}
+
+/**
+ * A guest nobody used for a month is cleared away without anybody asking, so
+ * their links stay open; only nobody owns them any more. Pages until the query comes back empty, so a second run
  * after a crash, or a duplicate delivery of the event, finds nothing left to do.
  */
 export async function releaseRankings<Ref>(store: RankingStore<Ref>, uid: string): Promise<number> {
@@ -78,6 +98,11 @@ export function firestoreStore(db = getFirestore()): RankingStore<DocumentRefere
       }
       await batch.commit();
     },
+    async remove(refs) {
+      const batch = db.batch();
+      for (const ref of refs) batch.delete(ref);
+      await batch.commit();
+    },
     async forgetQuota(uid) {
       await db.collection(QUOTA).doc(uid).delete();
     },
@@ -111,9 +136,11 @@ export const onUserDeleted = region("europe-west1")
   .auth.user()
   .onDelete(async (user) => {
     const store = firestoreStore();
-    const released = await releaseRankings(store, user.uid);
+    // Only a guest has no way of signing in on their record.
+    const wasAccount = (user.providerData ?? []).length > 0;
+    const count = await (wasAccount ? removeRankings : releaseRankings)(store, user.uid);
     const scrubbed = await scrubAuthor(store, user.uid);
     console.log(
-      `User ${user.uid} deleted: ${released} ranking(s) released, ${scrubbed} cleared of their name`,
+      `User ${user.uid} deleted: ${count} ranking(s) ${wasAccount ? "removed" : "released"}, ${scrubbed} cleared of their name`,
     );
   });
