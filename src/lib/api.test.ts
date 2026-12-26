@@ -33,6 +33,12 @@ vi.mock("./preload", () => ({
             }
           : null,
   preloadedRanking: (code: string) => (code === "embedded" ? { code: "embedded" } : null),
+  preloadedNoRanking: (code: string) =>
+    code === "off"
+      ? { off: true, listId: "l1" }
+      : code === "never"
+        ? { off: false, listId: null }
+        : null,
 }));
 
 import {
@@ -111,6 +117,19 @@ describe("api", () => {
       title: "From HTML",
     });
     await expect(loadRanking("embedded")).resolves.toMatchObject({ code: "embedded" });
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it("says a link is off or never was as the page says it, to a guest and an account", async () => {
+    mocks.request.mockClear();
+    for (const asAccount of [false, true]) {
+      await expect(loadRanking("off", asAccount)).rejects.toMatchObject({
+        error: { kind: "linkOff", listId: "l1" },
+      });
+      await expect(loadRanking("never", asAccount)).rejects.toMatchObject({
+        error: { kind: "notFound" },
+      });
+    }
     expect(mocks.request).not.toHaveBeenCalled();
   });
 

@@ -21,7 +21,18 @@ import {
 export const SHARED_CARDS = "sharedCards";
 /** The Proxy's bound on one person's own cards on a list. */
 export const MAX_OWN_CARDS = 50;
-const KEY = /^[A-Za-z0-9_-]{1,64}$/;
+/**
+ * A card's key is its uid on the person's board, by the rule boards are kept
+ * under in the Proxy: a card found by search is "tmdb:603" or "wikidata:Q42",
+ * and the narrower rule before 26.12.2026 refused the link of nearly everyone
+ * who had added one.
+ */
+const isKey = (key: unknown): key is string =>
+  typeof key === "string" &&
+  key.length > 0 &&
+  key.length <= 100 &&
+  key.trim() === key &&
+  !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(key);
 
 /** What a ranking keeps of its owner's own cards. The Proxy's nightly sweep looks for `sharedCards.id`. */
 export interface SharedRef {
@@ -83,7 +94,7 @@ function decideOwnCards(value: unknown): OwnCards | null | Refusal {
     !Number.isInteger(revision) ||
     !Array.isArray(keys) ||
     keys.length > MAX_OWN_CARDS ||
-    !keys.every((key): key is string => typeof key === "string" && KEY.test(key)) ||
+    !keys.every(isKey) ||
     new Set(keys).size !== keys.length
   )
     return refuse(400, "INVALID", "Invalid own cards");

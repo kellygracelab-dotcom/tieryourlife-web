@@ -13,9 +13,17 @@ export interface SectionPreload {
   nextCursor: unknown;
 }
 
+/** Nothing to draw at a link's address: its owner turned it off, or there is no such link. */
+export interface NoRanking {
+  off: boolean;
+  /** The list a link turned off was of, while everybody may open it. */
+  listId: string | null;
+}
+
 export type Preload =
   | { kind: "list"; list: PublishedList }
   | { kind: "ranking"; ranking: Ranking }
+  | ({ kind: "noRanking"; code: string } & NoRanking)
   | ({ kind: "section" } & SectionPreload);
 
 export const PRELOAD_ID = "tyl-preload";
@@ -52,6 +60,10 @@ export function parsePreload(text: string | null): Preload | null {
     }
     if (kind === "ranking" && isRecord(ranking) && typeof ranking.code === "string") {
       return { kind, ranking: ranking as unknown as Ranking };
+    }
+    const { code, off, listId } = parsed as Record<string, unknown>;
+    if (kind === "noRanking" && typeof code === "string") {
+      return { kind, code, off: off === true, listId: typeof listId === "string" ? listId : null };
     }
     const { section, topics, topic, lists, nextCursor } = parsed as Record<string, unknown>;
     if (kind === "section" && isRecord(section) && typeof section.id === "string") {
@@ -91,6 +103,12 @@ export function preloadedList(id: string): PublishedList | null {
 export function preloadedRanking(code: string): Ranking | null {
   const preload = readPreload();
   return preload?.kind === "ranking" && preload.ranking.code === code ? preload.ranking : null;
+}
+
+/** What the page says instead of a ranking, when it has none to show. */
+export function preloadedNoRanking(code: string): NoRanking | null {
+  const preload = readPreload();
+  return preload?.kind === "noRanking" && preload.code === code ? preload : null;
 }
 
 /** What the page of section [id] came with, on that page or on one of its topics'. */
