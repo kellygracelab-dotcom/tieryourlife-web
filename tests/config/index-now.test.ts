@@ -38,10 +38,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("IndexNow after a release", () => {
+describe("the site known to search engines, and IndexNow after a release", () => {
   it("has its key on the site, in a file of that name", () => {
     expect(KEY).toMatch(/^[a-f0-9]{32}$/);
     expect(readFileSync(`public/${KEY}.txt`, "utf8")).toBe(KEY);
+  });
+
+  it("keeps Google's file, without which Search Console no longer knows the site as ours", () => {
+    const file = "google63c16d5f6bb3a9c2.html";
+    expect(readFileSync(`public/${file}`, "utf8").trim()).toBe(`google-site-verification: ${file}`);
   });
 
   it("sends every address the first time, and keeps when each list changed", async () => {
