@@ -64,7 +64,7 @@ import type {
   ShownRanking,
   ReportRequest,
   ReportTarget,
-  SubjectTarget,
+  StaffTarget,
   SuggestedAuthor,
   AddedCard,
 } from "../api/community";
@@ -78,7 +78,7 @@ import type { BanLength, ReportsQueue, SubjectDecision } from "../api/moderation
 import * as rank from "../api/rank";
 import * as sections from "../api/sections";
 import type { SectionProposal, SectionStats, Topic } from "../api/sections";
-import type { MyRankings, Ranking, SavedRanking, TierWords } from "../api/rank";
+import type { MyRankings, Ranking, SavedRanking } from "../api/rank";
 import type { FeedPage, FeedQuery, ListOpenedFrom, ListSummary, PublishedList } from "../api/types";
 import { currentLocale } from "../strings";
 import { getFirebaseAuth, tokenProviders } from "./firebase";
@@ -176,20 +176,25 @@ export const loadRanking = (code: string, asAccount = false): Promise<Ranking> =
   return preloaded === null ? rank.loadRanking(api, code, asAccount) : Promise.resolve(preloaded);
 };
 
-export const keepRanking = (
+export const keepRanking = (listId: string, body: rank.LinkBody): Promise<SavedRanking> =>
+  rank.keepRanking(api, listId, body);
+
+export const changeRanking = (code: string, body: rank.LinkBody): Promise<unknown> =>
+  rank.changeRanking(api, code, body);
+
+/** One's own cards for a link to `listId`: public to whoever has it, so the rules come first. */
+export const keepOwnCards = (
   listId: string,
-  rows: Rows,
-  version: number,
-  tierLabels?: TierWords,
-  poolOrder?: readonly number[],
-): Promise<SavedRanking> => rank.keepRanking(api, listId, rows, version, tierLabels, poolOrder);
+  cards: readonly rank.OwnLinkCard[],
+  action: AccountAction,
+): Promise<{ revision: number }> =>
+  withRules(() => rank.keepOwnCards(api, listId, cards, action), rulesDeps, action);
 
 export const rearrangeRanking = (
   code: string,
   rows: Rows,
-  tierLabels?: TierWords,
   poolOrder?: readonly number[],
-): Promise<{ code: string }> => rank.rearrangeRanking(api, code, rows, tierLabels, poolOrder);
+): Promise<{ code: string }> => rank.rearrangeRanking(api, code, rows, poolOrder);
 
 export const carryGuest = (guestToken: string): Promise<AdoptedGuest> =>
   account.carryGuest(api, guestToken);
@@ -199,7 +204,8 @@ export const claimKept = (code: string, claimToken: string): Promise<{ code: str
 
 export const loadMyRankings = (): Promise<MyRankings> => rank.loadMyRankings(api);
 
-export const removeRanking = (code: string): Promise<void> => rank.removeRanking(api, code);
+export const removeRanking = (code: string, claimToken?: string): Promise<void> =>
+  rank.removeRanking(api, code, claimToken);
 
 /**
  * Whether a ranking is still behind its link: false only when the server
@@ -346,7 +352,7 @@ export const reportSubject = (target: ReportTarget, request: ReportRequest): Pro
 export const loadReports = (): Promise<ReportsQueue> => moderation.loadReports(api);
 
 export const settleSubject = (
-  target: SubjectTarget,
+  target: StaffTarget,
   decision: SubjectDecision,
   ban: BanLength | null = null,
 ): Promise<void> => moderation.settleSubject(api, target, decision, ban);

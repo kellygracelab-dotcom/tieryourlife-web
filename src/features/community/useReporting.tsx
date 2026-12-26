@@ -63,7 +63,8 @@ interface Current {
 function authorOf(what: What): { uid: string; name: string } | null {
   if (what.kind === "subject") {
     const { subject } = what;
-    return subject.name === null ? null : { uid: subject.target.uid, name: subject.name };
+    const { target, name } = subject;
+    return name === null || target.kind === "link" ? null : { uid: target.uid, name };
   }
   const { list } = what;
   // An editorial list has no author to hide, and a snapshot without the uid nobody to hide by.

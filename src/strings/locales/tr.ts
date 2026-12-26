@@ -63,6 +63,7 @@ const tr: Translation = {
     takeDown: "Yayından kaldır",
     acting: "Kaydediliyor…",
     openList: "Listeyi aç",
+    openLink: "Paylaşılan bağlantıyı aç",
     banQuestion: "Yayından kaldır. Yazar yasaklansın mı?",
     banNone: "Yasak yok",
     banWeek: "Bir hafta",
@@ -166,7 +167,7 @@ const tr: Translation = {
       "Listeleriniz hesabınızda ve bu tarayıcıda kalır, yeniden giriş yapana kadar gizli olur. Oturum kapalıyken yalnızca hesapsız yapılan listeleri görürsünüz.",
     deleteAction: "Hesabı sil",
     deleteHelper:
-      "Her şey gider: listeleriniz, adınız ve arkalarındaki görseller. Sıralamalar bağlantılarını korur, adınız olmadan.",
+      "Her şey gider: listeleriniz, adınız ve arkalarındaki görseller. Sıralamalarınızın bağlantıları artık açılmaz.",
     deleteTitle: "Bu hesap silinsin mi?",
     deleteBody:
       "Hesap silinir; onunla birlikte listelerinizin kopyası, yayımladığınız her şey ve bunlara ait görseller de gider. Bu geri alınamaz.",
@@ -723,6 +724,11 @@ const tr: Translation = {
     unavailableTitle: "Bu sıralama kullanılamıyor",
     unavailableBody: "Bu adreste bir şey yok. Bağlantı yanlış kopyalanmış olabilir.",
     failedTitle: "Bu sıralama açılamadı",
+    offTitle: "Bu bağlantı kapalı",
+    offBody: "Sıralama artık burada açılmıyor. Yine de listeyi açıp kendiniz sıralayabilirsiniz.",
+    offOpen: "Asıl listeyi aç",
+    offBodyGone:
+      "Sıralama artık burada açılmıyor, asıl liste de artık kullanılamıyor. Toplulukta başka listeler var.",
   },
   boot: {
     title: "Site başlatılamadı",
@@ -2455,14 +2461,15 @@ const tr: Translation = {
     copyPicture: "Görseli kopyala",
     pictureCopied: "Görsel kopyalandı",
     linkNote: "Listeyi sıralamanız olmadan açar",
-    mineNote: "Sıralamanızı açar",
+    mineNote: "Sıralamanızı sonraki değişikliklerle açar. Buradan kapatabilirsiniz",
     makingLink: "Bağlantı oluşturuluyor…",
     mineAddress: "Sıralamanızın adresi",
     listLink: "Listenin bağlantısı",
     ownUnseen: "Kendi kartlarınız ({n}) bu bağlantıda henüz görünmüyor. Resimde görünürler.",
-    offSeen: "Çıkardığınız kartlar ({n}) orada şimdilik sıralanmamış duruyor.",
-    noLinkTiers:
-      "Bağlantı, eklediğiniz veya çıkardığınız seviyeleri henüz gösteremiyor. Bunun yerine resmi paylaşın.",
+    ownSeen: "Bağlantıya sahip olan herkes kendi kartlarınızı ve üzerlerindeki fotoğrafları görür",
+    signInOwn: "Kendi kartlarınızı içeren bir bağlantı paylaşmak için oturum açın",
+    ownLater:
+      "Sonradan eklediğiniz kendi kartınız, “Bağlantıyı kopyala”ya yeniden bastığınızda orada görünür.",
     noLinkEmpty: "Bağlantı için listenin en az bir kartı bir seviyede olmalı.",
     noLinkGone:
       "Asıl liste artık kullanılamıyor, bu yüzden bağlantı yok. Bunun yerine resmi paylaşın.",
@@ -2470,6 +2477,8 @@ const tr: Translation = {
     turnOffAsk: "Bu adres artık sıralamanızı açmayacak. Yeni bağlantının adresi farklı olacak.",
     turnOffFailed: "Bağlantı kapatılamadı. Yeniden deneyin.",
     turnedOff: "Bağlantı kapalı",
+    turnOffGuest:
+      "Hesabınız yoksa bu bağlantıyı yalnızca bu tarayıcıda kapatabilirsiniz. Hesabınızda saklamak için oturum açın.",
     linkFailed: "Bağlantı oluşturulamadı. Yeniden deneyin.",
     linkLimit:
       "Şu anda yeni bağlantı oluşturulamıyor. Daha sonra yeniden deneyin ya da resmi paylaşın.",

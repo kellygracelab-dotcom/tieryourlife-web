@@ -195,6 +195,15 @@ describe("shareCardOf", () => {
     assert.ok(text.includes("Film 2"));
   });
 
+  it("draws a ranking with nothing in it, its cards having been somebody's own and gone", async () => {
+    const offline = () => Promise.reject(new Error("offline"));
+    for (const items of [ranking.items, []]) {
+      const bare = { ...ranking, rows: ranking.rows.map(() => []), items };
+      assert.deepEqual(picturesWanted(bare), []);
+      assert.match(await renderShareSvg(bare, new Map(), offline), /^<svg width="1200"/);
+    }
+  });
+
   it("names nobody on an editorial list's card, nor on a ranking made from it", () => {
     const ofList = textOf(shareCardOf({ ...list, editorial: true }, new Map())).join(" | ");
     assert.match(ofList, /\| 30 cards · Film & TV/);

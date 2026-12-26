@@ -51,10 +51,15 @@ export type ReportTarget =
   | { kind: "list"; listId: string }
   | { kind: "ranking"; listId: string; uid: string }
   | { kind: "author"; uid: string }
-  | { kind: "avatar"; uid: string };
+  | { kind: "avatar"; uid: string }
+  /** Somebody's own cards on the link /r/{code}; whose it is, the reporter is not told (26.12.2026). */
+  | { kind: "link"; code: string };
 
 /** A report about a person or a thing of theirs: everything but a list, which has its own. */
 export type SubjectTarget = Exclude<ReportTarget, { kind: "list" }>;
+
+/** The same as staff read it: a link's cards are told as its owner's ranking. */
+export type StaffTarget = Exclude<SubjectTarget, { kind: "link" }>;
 
 /**
  * Files a report about anything a person can report, a guest too: 204 once

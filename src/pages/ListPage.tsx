@@ -70,6 +70,7 @@ import { useRankings } from "../features/community/useRankings";
 import { arrangedOf } from "../features/boards/rankingLink";
 import { usePublicAddress } from "../features/boards/publicAddress";
 import { finishedHere } from "../features/ranking/kept";
+import { useLinkUpkeep } from "../features/boards/useLinkUpkeep";
 import { linkMadeFor, saveLink } from "../features/ranking/link";
 import { arrange } from "../features/tierboard/arrange";
 import { BoardFrameContext } from "../features/tierboard/boardFrame";
@@ -975,6 +976,13 @@ function OpenList({
       ? linkMadeFor(localStorageStore, list.id, ownUid)
       : null,
   );
+  // Its link says what is changed here afterwards, without a press.
+  useLinkUpkeep(
+    list.id,
+    !own && !outOfSight && shown === "mine" && !peeking ? board : null,
+    ownUid,
+    linkChanged,
+  );
   const showToOthers = async () => {
     if (!signedIn) {
       void signIn();
@@ -1108,6 +1116,7 @@ function OpenList({
               loadListAsWritten(list.id).then((written) => arrangedOf(board, written)),
             owner: ownUid ?? null,
             onChange: linkChanged,
+            onSignIn: () => void signIn(),
           },
         }
       : null;

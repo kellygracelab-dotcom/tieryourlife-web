@@ -40,6 +40,7 @@ import {
   type AskedLanguage,
 } from "./previewWords";
 import { varyOn } from "./compress";
+import { cardsOf, isTurnedOff, shownRanking } from "./ownLink";
 import {
   fromStoredRows,
   isCode,
@@ -854,9 +855,11 @@ export const rankingVersion = (stored: StoredRanking, listChangedAt: number): nu
  * with the name would be the one sent again. [listChangedAt] is null then.
  */
 export const rankingCardVersion = (stored: StoredRanking, listChangedAt: number | null): string =>
-  listChangedAt === null
+  (listChangedAt === null
     ? `${rankingVersion(stored, 0)}-gone`
-    : `${rankingVersion(stored, listChangedAt)}`;
+    : `${rankingVersion(stored, listChangedAt)}`) +
+  // One's own cards change, and go, without the ranking changing.
+  (stored.cardsVersion === undefined ? "" : `-own-${stored.cardsVersion}`);
 
 /** When a list last changed, or null when it is gone. */
 const changedAt = (list: FirebaseFirestore.DocumentSnapshot): number | null =>
@@ -890,9 +893,13 @@ export async function rankingShareImage(
 ): Promise<void> {
   const db = database();
   const doc = isCode(code) ? await db.collection(RANKINGS).doc(code).get() : null;
-  if (doc === null || !doc.exists) return sendShareImage(response, null);
-  const stored = doc.data() as StoredRanking;
-  const list = await db.collection(PUBLISHED).doc(stored.listId).get();
+  if (doc === null || !doc.exists || isTurnedOff(doc.data())) return sendShareImage(response, null);
+  const kept = doc.data() as StoredRanking;
+  const [list, cards] = await Promise.all([
+    db.collection(PUBLISHED).doc(kept.listId).get(),
+    cardsOf(db, kept),
+  ]);
+  const stored = shownRanking(kept, cards);
   // The card would draw the hidden list's cards for any chat that asks.
   if (await withdrawnByModeration(db, stored.listId, list)) return sendShareImage(response, null);
   const snapshot =
@@ -969,8 +976,12 @@ export async function rankingPage(
   try {
     const db = database();
     const doc = isCode(code) ? await db.collection(RANKINGS).doc(code).get() : null;
-    const stored = doc?.exists ? (doc.data() as StoredRanking) : null;
-    const list = stored === null ? null : await db.collection(PUBLISHED).doc(stored.listId).get();
+    const kept = doc?.exists && !isTurnedOff(doc.data()) ? (doc.data() as StoredRanking) : null;
+    const [list, cards] =
+      kept === null
+        ? [null, null]
+        : await Promise.all([db.collection(PUBLISHED).doc(kept.listId).get(), cardsOf(db, kept)]);
+    const stored = kept === null ? null : shownRanking(kept, cards);
     // A ranking of a list moderation took away gets the bare shell, as the
     // list's own page does: the site then says it is not there.
     found =
@@ -991,6 +1002,7 @@ export async function rankingPage(
     snapshot,
     rows: fromStoredRows(stored.rows),
     ...(stored.poolOrder === undefined ? {} : { poolOrder: stored.poolOrder }),
+    ...(stored.ownCards ? { ownCards: stored.ownCards } : {}),
     createdAt: stored.createdAt?.toMillis() ?? 0,
   };
   const { locale, named } = language;

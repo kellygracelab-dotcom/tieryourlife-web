@@ -1,5 +1,5 @@
 import type { ApiClient } from "./client";
-import { REPORT_REASONS, type ReportReason, type SubjectTarget } from "./community";
+import { REPORT_REASONS, type ReportReason, type StaffTarget } from "./community";
 
 /** How long a ban can be, in the moderator's words; null bans nobody. */
 export const BAN_LENGTHS = ["week", "month", "three_months", "six_months", "forever"] as const;
@@ -34,8 +34,8 @@ export interface QueuedList {
  * about it. `target` goes back to the server exactly as it came.
  */
 export interface QueuedSubject {
-  kind: SubjectTarget["kind"];
-  target: SubjectTarget;
+  kind: StaffTarget["kind"];
+  target: StaffTarget;
   /** The list a ranking is of; null for a person or a face. */
   listId: string | null;
   uid: string;
@@ -49,6 +49,8 @@ export interface QueuedSubject {
   newestAtMs: number;
   /** A ranking withdrawn since it was reported. */
   gone: boolean;
+  /** The shared link whose cards were reported (since 26.12.2026): /r/{linkCode} shows them. */
+  linkCode?: string;
 }
 
 export interface ReportsQueue {
@@ -62,7 +64,7 @@ const SUBJECT_KINDS: readonly string[] = ["ranking", "author", "avatar"];
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 /** The target as the server gave it, when it is one this site knows how to send back. */
-function targetOf(value: unknown): SubjectTarget | null {
+function targetOf(value: unknown): StaffTarget | null {
   if (typeof value !== "object" || value === null) return null;
   const raw = value as Record<string, unknown>;
   const uid = text(raw.uid);
@@ -102,6 +104,7 @@ export function subjectsOf(value: unknown): QueuedSubject[] {
         reportCount: typeof raw.reportCount === "number" ? raw.reportCount : 0,
         newestAtMs: typeof raw.newestAtMs === "number" ? raw.newestAtMs : 0,
         gone: raw.gone === true,
+        ...(text(raw.linkCode) ? { linkCode: text(raw.linkCode)! } : {}),
       },
     ];
   });
@@ -125,7 +128,7 @@ export type SubjectDecision = "dismiss" | "takedown";
  */
 export function settleSubject(
   client: ApiClient,
-  target: SubjectTarget,
+  target: StaffTarget,
   decision: SubjectDecision,
   ban: BanLength | null = null,
 ): Promise<void> {
