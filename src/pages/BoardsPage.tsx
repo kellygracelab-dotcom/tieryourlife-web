@@ -49,8 +49,10 @@ import { START_PARAM } from "../features/boards/suggested";
 import { nextUid, useBoards } from "../features/boards/useBoards";
 import type { UnpublishBoard } from "../features/boards/BoardSettings";
 import "../features/boards/boards.css";
+import { copyText } from "../lib/copyText";
 import { drawLinkPicture } from "../lib/linkPicture";
 import { loadFeed, unpublish as unpublishList } from "../lib/api";
+import { copyByHand } from "../ui/copyByHand";
 import { TIP_CARDS } from "../ui/tipMemory";
 import {
   startedLists,
@@ -88,8 +90,6 @@ interface BoardsPageProps {
   /** New here?'s list; a test hands in its own. */
   loadReady?: LoadReadyList;
 }
-
-const clipboardCopy = (text: string): Promise<void> => navigator.clipboard.writeText(text);
 
 /** The way into a list from the keyboard, where its focus goes back to after a rename. */
 const MAIN = ".board-tile__main, .board-card__main";
@@ -364,7 +364,7 @@ export function BoardsPage({
   unpublish = unpublishList,
   fewLists = FEW_LISTS,
   share = shareBoardPicture,
-  copy = clipboardCopy,
+  copy = copyText,
   loadReady = popularReady,
 }: BoardsPageProps) {
   usePageTitle(strings.boards.title);
@@ -639,7 +639,7 @@ export function BoardsPage({
         shared("link");
         setNotices([{ text: strings.list.linkCopied }]);
       },
-      () => setNotices([{ text: fill(strings.list.copyFailed, { link }) }]),
+      () => setNotices([copyByHand(link)]),
     );
   };
   const openBoard = (board: Board, state?: BoardPageState) =>

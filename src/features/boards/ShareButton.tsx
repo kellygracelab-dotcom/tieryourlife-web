@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { copyText } from "../../lib/copyText";
 import { drawLinkPicture } from "../../lib/linkPicture";
 import { siteOrigin } from "../../lib/links";
 import { shared } from "../../lib/usageEvents";
 import { fill, strings } from "../../strings";
 import { useBackLayer } from "../../ui/backLayers";
 import { Icon } from "../../ui/Icon";
+import { wholeText } from "../../ui/wholeText";
 import { liveItems, rankedTiers, type Board } from "./model";
 import { AS_COMMUNITY } from "./ownList";
 import "./publishing.css";
@@ -104,8 +106,7 @@ export function ShareButton({
       );
       return;
     }
-    const copied = navigator.clipboard?.writeText(address) ?? Promise.reject(new Error("none"));
-    copied.then(
+    copyText(address).then(
       () => {
         shared("link");
         setOpen("copied");
@@ -150,12 +151,7 @@ export function ShareButton({
           </p>
           <label className="share-card__address">
             <Icon name="link" />
-            <input
-              readOnly
-              value={address}
-              aria-label={strings.share.address}
-              onFocus={(event) => event.currentTarget.select()}
-            />
+            <input {...wholeText} value={address} aria-label={strings.share.address} />
           </label>
           <ul className="share-card__actions">
             <li>
