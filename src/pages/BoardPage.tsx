@@ -259,14 +259,14 @@ function TitleEditor({
   onKeep: (title: string) => void;
 }) {
   const [draft, setDraft] = useState(board.title);
+  // The name on screen is what is edited: in the field before it is chosen whole,
+  // since a value that changes under a selection loses it.
+  if (!editing && draft !== board.title) setDraft(board.title);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!editing) return;
-    setDraft(board.title);
     input.current?.focus();
     input.current?.select();
-    // The name on screen is what is edited; what the board holds at that moment is enough.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
   // Done from the keyboard, the field goes and the focus with it: the pencil takes it back.
