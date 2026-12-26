@@ -605,6 +605,7 @@ export const en = {
     progressSignIn: "Sign in to share",
     progressShare: "Show in Rankings",
     updateInRankings: "Update in Rankings",
+    misfiled: "Your ranking was saved with a mistake. Update it, and it will show your tiers.",
     removeFromRankings: "Remove from Rankings",
     progressLater: "Not now",
     progressOriginal: "Original list and rankings",

@@ -8,6 +8,8 @@ import { useBoardSync, type SyncRefusal } from "./boardSync";
 import { trashEntriesOf } from "./model";
 import { saveExport } from "./saveExport";
 import { useBoards } from "./useBoards";
+import { inWords } from "./copyWords";
+import { useKeptCopyWords } from "./useCopyWords";
 
 /** The day and time the reader's language writes them. */
 const whenOf = (at: number): string =>
@@ -45,6 +47,7 @@ export function DataCard({ now = Date.now }: { now?: () => number }) {
   // Back up now pressed: whatever it came to is said at once.
   const [pressed, setPressed] = useState(false);
   const boards = useBoards();
+  const wordsOf = useKeptCopyWords();
   const trashed = trashEntriesOf(boards).length;
   const [asking, setAsking] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -57,7 +60,7 @@ export function DataCard({ now = Date.now }: { now?: () => number }) {
   }, []);
   const onExport = () => {
     try {
-      setExported(saveExport(boards));
+      setExported(saveExport(boards.map((board) => inWords(board, wordsOf(board.uid)))));
     } catch {
       setExported("failed");
     }

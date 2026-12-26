@@ -265,6 +265,8 @@ function Notice({
     <div
       ref={box}
       className={swiped ? "snackbar snackbar--swiped" : "snackbar"}
+      // Gone in a moment by itself: a newcomer's tip waits for it (Tips.tsx).
+      data-brief={notice.long === true || notice.address !== undefined ? undefined : ""}
       style={
         {
           "--snackbar-lift": `${lift}px`,

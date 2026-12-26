@@ -602,6 +602,7 @@ const uk: Translation = {
     progressSignIn: "Увійти, щоб поділитися",
     progressShare: "Показати в рейтингах",
     updateInRankings: "Оновити в рейтингах",
+    misfiled: "Ваш рейтинг зберігся з помилкою. Оновіть його, і він покаже ваші рівні.",
     removeFromRankings: "Прибрати з рейтингів",
     progressLater: "Не зараз",
     progressOriginal: "Початковий список і рейтинги",

@@ -9,6 +9,7 @@ import {
   tipWanted,
   useTipsStoreForTests,
 } from "./tipMemory";
+import { Snackbar } from "./Snackbar";
 import { TIP_DELAY_MS, TIP_RING, Tips } from "./Tips";
 
 let store: KeyValueStore;
@@ -68,6 +69,49 @@ describe("the newcomer's tips", () => {
     expect(screen.getByRole("button", { name: "place" })).not.toHaveClass(TIP_RING);
     await wait();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("waits for a notice to have its say, and comes once it has gone", async () => {
+    const notice = document.createElement("div");
+    notice.className = "snackbar";
+    notice.dataset.brief = "";
+    document.body.append(notice);
+    page([{ tip: "place" }]);
+    await wait();
+    await wait();
+    expect(screen.queryByRole("status")).toBeNull();
+    // Not shown, so not spent either.
+    expect(tipWanted("place")).toBe(true);
+    await act(async () => notice.remove());
+    await wait();
+    expect(screen.getByRole("status")).toHaveTextContent("Start here");
+  });
+
+  it("steps aside for a notice that comes over it, and is back after", async () => {
+    page([{ tip: "place" }]);
+    await wait();
+    const notice = document.createElement("div");
+    notice.className = "snackbar";
+    notice.dataset.brief = "";
+    await act(async () => document.body.append(notice));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("button", { name: "place" })).not.toHaveClass(TIP_RING);
+    await act(async () => notice.remove());
+    expect(screen.getByRole("status")).toHaveTextContent("Start here");
+  });
+
+  it("does not wait for a notice that stays, such as Start from scratch's Undo", async () => {
+    render(<Snackbar notice={{ text: "Cleared", long: true }} onDone={() => undefined} />);
+    page([{ tip: "place" }]);
+    await wait();
+    expect(screen.getByText(/Start here/)).toBeInTheDocument();
+  });
+
+  it("waits for a board's own brief notice", async () => {
+    render(<Snackbar notice={{ text: "Saved" }} onDone={() => undefined} />);
+    page([{ tip: "place" }]);
+    await wait();
+    expect(screen.queryByText(/Start here/)).toBeNull();
   });
 
   it("names the number keys where there is a mouse and a keyboard", async () => {

@@ -69,6 +69,39 @@ function listCardsOf(
   return byUid;
 }
 
+/**
+ * The cards that came from the list and match none of its words now: the
+ * place they keep says they are the list's, and the picture says which one.
+ * A translation put right leaves the copies saved before it with the old
+ * wording, on a person's list under the same version (Proxy, putTranslations);
+ * taken for one's own, such a card would go out twice over, or in a guest's
+ * link not at all. A name the person gave a card of the list stays theirs on
+ * their board, and is the list's to everybody else, as in the app.
+ */
+function addByPicture(
+  theList: Map<string, number>,
+  cards: readonly BoardItem[],
+  items: readonly PublishedItem[],
+  sameVersion: boolean,
+): void {
+  const used = new Set(theList.values());
+  const free = new Map<string, number[]>();
+  items.forEach((item, at) => {
+    const picture = used.has(at) ? null : pictureKey(item.imageUrl);
+    if (picture !== null) free.set(picture, [...(free.get(picture) ?? []), at]);
+  });
+  for (const card of cards) {
+    if (theList.has(card.uid) || card.sourceIndex === undefined || card.pictureId !== null)
+      continue;
+    const picture = pictureKey(card.imageUrl);
+    const places = picture === null ? undefined : free.get(picture);
+    if (places === undefined) continue;
+    const own = sameVersion ? places.indexOf(card.sourceIndex) : 0;
+    const [at] = own === -1 ? [] : places.splice(own, 1);
+    if (at !== undefined) theList.set(card.uid, at);
+  }
+}
+
 /** A card of one's own as the ranking takes it: as a publish sends a card, without a place. */
 export function addedCardOf(card: BoardItem): AddedCard {
   return {
@@ -101,6 +134,7 @@ export function numberedCards(board: Board, source: PublishedList): Numbered {
     const found = listCardsOf(cards, listIn(source, locale).items, sameVersion);
     if (found.size > theList.size) theList = found;
   }
+  addByPicture(theList, cards, source.items, sameVersion);
   const pool = poolTier(board);
   const own = [...rankedTiers(board), ...(pool === null ? [] : [pool])]
     .flatMap((tier) => itemsIn(board, tier.uid))

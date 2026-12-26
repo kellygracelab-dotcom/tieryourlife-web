@@ -582,3 +582,62 @@ for (const who of ["guest", "account"] as const) {
     expect(ownCards).toEqual([]);
   });
 }
+
+/*
+ * Two rankings went out so before 26.12.2026: the list's cards counted as the
+ * person's own. Nothing on the server is changed; they are told, and send it again.
+ */
+test("a ranking sent with the list's cards as one's own offers to be put right", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route(/img\/|firebasestorage/, (route) => route.abort());
+  await page.route(`**/lists/${LIST_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        ...list,
+        items: list.items.map((item, at) => ({
+          ...item,
+          imageUrl: apiPicture(LIST_ID, `w-${at}`),
+        })),
+      },
+    }),
+  );
+  const mine = {
+    uid: "me",
+    authorName: "Danylo",
+    authorPhotoUrl: null,
+    arrangement: [null, null, null],
+    rows: [[], []],
+    allRows: [[3], []],
+    addedCards: [
+      {
+        title: "Відьма",
+        imageUrl: apiPicture(`ranking-${LIST_ID}_me`, `${LIST_ID}-w-1`),
+        tierIndex: null,
+        credit: null,
+      },
+    ],
+    tierLabels: ["S", "A"],
+    updatedAtMs: 1,
+    mine: true,
+  };
+  await page.route(`**/lists/${LIST_ID}/rankings*`, (route) =>
+    route.fulfill({ json: { rankings: [mine], nextCursor: null } }),
+  );
+  const sent: { rows: number[][]; addedCards?: unknown[] }[] = [];
+  await page.route(`**/lists/${LIST_ID}/rankings/mine`, (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...mine, addedCards: [], rows: [[0, 1], []] } });
+  });
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  const notice = page.locator(".snackbar");
+  await expect(notice).toContainText("saved with a mistake");
+  await shot(page, `misfiled-${test.info().project.name}`);
+  await notice.getByRole("button", { name: "Update in Rankings" }).click();
+  await expect(notice).toContainText("Your ranking is in the list’s rankings");
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.rows).toEqual([[0, 1], []]);
+  expect(sent[0]!.addedCards ?? []).toEqual([]);
+});

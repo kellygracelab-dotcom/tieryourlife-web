@@ -165,6 +165,49 @@ describe("a board begun in the reader's language", () => {
   });
 });
 
+describe("a card whose translation was put right after the copy was saved", () => {
+  const inUk = (picture: typeof pagePicture, face: string, updatedAt = 7) => ({
+    ...listWith(picture, updatedAt),
+    translations: { uk: { Face: face } },
+  });
+  const begun = boardFromList(listIn(inUk(pagePicture, "Обличчя"), "uk"), null, 100, uid);
+  const board = arrangeItems(begun, [uidsOf(begun, "Обличчя", "Mot"), []], 200);
+
+  it.each([
+    ["a person's list, whose version stays", 7],
+    ["a house list, whose version moves on", 8],
+  ])("is the list's still: %s", (_name, version) => {
+    const source = inUk(apiPicture, "Фейс", version);
+    expect(copyRankingOf(board, source)).toMatchObject({ rows: [[1, 3], []], addedCards: [] });
+    expect(arrangedOf(board, source)).toMatchObject({ rows: [[1, 3], []], removed: [], own: [] });
+  });
+
+  it("is one's own with a picture of one's own, or added beside the list's", () => {
+    const source = inUk(apiPicture, "Фейс");
+    const face = uidsOf(board, "Обличчя")[0]!;
+    const change = (what: object) => ({
+      ...board,
+      items: board.items.map((card) => (card.uid === face ? { ...card, ...what } : card)),
+    });
+    for (const own of [
+      change({ pictureId: "p1", imageUrl: null }),
+      change({ imageUrl: "https://image.tmdb.org/t/p/w500/a.jpg" }),
+      change({ sourceIndex: undefined }),
+    ])
+      expect(arrangedOf(own, source)).toMatchObject({ removed: [1], own: [{ title: "Обличчя" }] });
+  });
+
+  it("is the one at its place when two of the list share a picture", () => {
+    const twins = (names: string[]) => {
+      const list = listWith(apiPicture, 7, names);
+      return { ...list, items: list.items.map((i) => ({ ...i, imageUrl: apiPicture(ID, "one") })) };
+    };
+    const saved = boardFromList(twins(["Old A", "Old B"]), null, 100, uid);
+    const arranged = arrangeItems(saved, [uidsOf(saved, "Old B"), uidsOf(saved, "Old A")], 200);
+    expect(arrangedOf(arranged, twins(["New A", "New B"]))).toMatchObject({ rows: [[1], [0]] });
+  });
+});
+
 describe("a ranking sent before 26.12.2026 with the list's cards as one's own", () => {
   // As the backend keeps an added card: a copy in the ranking's folder, named for the list's.
   const kept = (title: string, name: string) => ({
