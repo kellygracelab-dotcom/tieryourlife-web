@@ -549,6 +549,7 @@ const ja: Translation = {
     authorsRankingUnnamed: "作者のランキング",
     yoursTab: "自分の",
     yoursTabUnsaved: "自分の · 未保存",
+    yoursTabInRankings: "自分の・ランキングに公開中",
     backToYours: "自分のバージョンに戻る",
     startFromScratch: "最初からやり直す",
     scratchDone: "すべてのカードを山札に戻しました",
@@ -1891,8 +1892,9 @@ const ja: Translation = {
     poolEmpty: "名前やカタログからカードを追加するか、画像のリンクを欄に貼り付けます。",
     cardTrashed: "{name}を削除しました",
     boardTrashed: "「{name}」をゴミ箱に移動しました",
-    notFound: "リストが見つかりません。",
-    notFoundBody: "削除されたか、別の端末にあるのかもしれません。",
+    personal: "これは個人のリストです",
+    personalBody:
+      "このアドレスで開けるのは持ち主だけです。ほかの人に見せるには、持ち主がリストを開いて「共有」を押します。あなたのリストなら、作成したアカウントでログインしてください。削除された可能性もあります。",
     inTrash: "「{name}」はゴミ箱にあります。",
     inTrashBody: "復元すると、また並べ替えたり編集したりできます。",
     more: "このリストについて",
@@ -2441,8 +2443,26 @@ const ja: Translation = {
       "画像を長押しして保存してください。何も起きない場合は、スクリーンショットを撮ってください。",
     copyPicture: "画像をコピー",
     pictureCopied: "画像をコピーしました",
-    pictureNote: "あなたのティアをそのまま投稿できます。",
     linkNote: "あなたのランキングなしでリストを開きます",
+    mineNote: "あなたのランキングを開きます",
+    makingLink: "リンクを作成中…",
+    mineAddress: "あなたのランキングのアドレス",
+    listLink: "リストへのリンク",
+    ownUnseen:
+      "自分で追加したカード（{n}）は、このリンクではまだ見えません。画像には入っています。",
+    offSeen: "外したカード（{n}）は、今のところ未配置として表示されます。",
+    noLinkTiers:
+      "追加または削除したティアは、まだリンクで表示できません。代わりに画像を共有してください。",
+    noLinkEmpty: "リンクには、リストのカードが少なくとも1枚ティアに必要です。",
+    noLinkGone:
+      "元のリストはもう利用できないため、リンクはありません。代わりに画像を共有してください。",
+    turnOff: "リンクを無効にする",
+    turnOffAsk:
+      "このアドレスではランキングが開かなくなります。新しいリンクは別のアドレスになります。",
+    turnOffFailed: "リンクを無効にできませんでした。もう一度お試しください。",
+    turnedOff: "リンクを無効にしました",
+    linkFailed: "リンクを作成できませんでした。もう一度お試しください。",
+    linkLimit: "現在、新しいリンクを作成できません。時間をおいて試すか、画像を共有してください。",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

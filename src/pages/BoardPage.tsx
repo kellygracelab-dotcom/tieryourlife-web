@@ -54,6 +54,8 @@ import {
 } from "../features/boards/model";
 import { addEditorCard } from "../features/boards/addEditorCard";
 import { PublishButton, publishKindOf } from "../features/boards/PublishButton";
+import { CopyShare } from "../features/boards/CopyShare";
+import { linkMadeFor } from "../features/ranking/link";
 import { ShareButton } from "../features/boards/ShareButton";
 import {
   BoardSettings,
@@ -324,8 +326,8 @@ function TitleEditor({
 function NotFound() {
   return (
     <section className="list-page list-page--trouble">
-      <h1>{strings.boards.notFound}</h1>
-      <p>{strings.boards.notFoundBody}</p>
+      <h1>{strings.boards.personal}</h1>
+      <p>{strings.boards.personalBody}</p>
       <Link className="btn btn--filled" to="/b">
         <span>{strings.boards.back}</span>
       </Link>
@@ -576,7 +578,14 @@ function OpenBoard({
       me !== null
       ? own.publishedId
       : null,
+    // A copy of somebody else's list that a link was made to: one's ranking's address.
+    house === null && own !== null && own.deletedAt === null && own.takenFrom !== null
+      ? linkMadeFor(localStorageStore, own.takenFrom, account === null ? undefined : me)
+      : null,
   );
+  const [sharingRanking, setSharingRanking] = useState<HTMLElement | null>(null);
+  const [, setLinkRound] = useState(0);
+  const linkChanged = useCallback(() => setLinkRound((round) => round + 1), []);
   // A new list does not open with its name being edited, at any width: the
   // name is changed with a press on it. On a computer the cursor goes to the
   // field that adds cards (Danylo, 25.11); on a phone a name being edited
@@ -1545,6 +1554,25 @@ function OpenBoard({
         onShareImage={() => void shareBoard()}
         onSettings={() => openPublish()}
       />
+    ) : house === null && board.takenFrom !== null && board.publishedId === null ? (
+      // A copy of somebody else's list: one's ranking of it, by its own link (Danylo, 26.12.2026).
+      <button
+        type="button"
+        className={
+          inTray ? "btn btn--text share-button tray-line__icon" : "btn btn--outlined share-button"
+        }
+        {...(!inTray && { "data-share": true })}
+        aria-haspopup="dialog"
+        aria-expanded={sharingRanking !== null}
+        onClick={(event) => {
+          // Safari focuses no button it presses, and the window hands the focus back to it.
+          event.currentTarget.focus();
+          setSharingRanking(event.currentTarget);
+        }}
+      >
+        <Icon name="share" className="btn__icon" />
+        <span className="share-button__word">{strings.share.button}</span>
+      </button>
     ) : undefined;
 
   const tools = (inSheet: boolean) => (
@@ -1743,6 +1771,19 @@ function OpenBoard({
           repository={repository}
           notify={setNotice}
           afterGame={afterGame}
+          onLink={linkChanged}
+        />
+      )}
+      {sharingRanking !== null && board.takenFrom !== null && (
+        <CopyShare
+          board={board}
+          sourceId={board.takenFrom}
+          drawing={view}
+          owner={me}
+          anchor={sharingRanking}
+          notify={setNotice}
+          onChange={linkChanged}
+          onClose={() => setSharingRanking(null)}
         />
       )}
       {house !== null && (

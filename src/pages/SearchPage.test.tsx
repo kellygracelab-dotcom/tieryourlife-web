@@ -41,6 +41,7 @@ vi.mock("../lib/api", async () => ({
   loadRanking: vi.fn(),
   noteTake: vi.fn(),
   claimKept: vi.fn(),
+  keepRanking: vi.fn(),
   loadMyRankings: vi.fn(),
   loadMyLists: vi.fn(),
   rearrangeRanking: vi.fn(),

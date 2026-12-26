@@ -576,6 +576,7 @@ const fr: Translation = {
     authorsRankingUnnamed: "Classement de l’auteur",
     yoursTab: "Le vôtre",
     yoursTabUnsaved: "Le vôtre · brouillon",
+    yoursTabInRankings: "Le vôtre · Dans les classements",
     backToYours: "Revenir au vôtre",
     startFromScratch: "Repartir de zéro",
     scratchDone: "Toutes les cartes sont de retour dans la pioche",
@@ -2089,8 +2090,9 @@ const fr: Translation = {
       "Ajoutez des cartes par leur nom ou depuis le catalogue, ou collez le lien d’une image dans le champ.",
     cardTrashed: "Supprimé : {name}",
     boardTrashed: "« {name} » a été déplacé vers la corbeille",
-    notFound: "Liste introuvable.",
-    notFoundBody: "Elle a peut-être été supprimée, ou elle se trouve sur un autre appareil.",
+    personal: "C’est une liste personnelle",
+    personalBody:
+      "À cette adresse, seule la personne qui l’a créée peut l’ouvrir. Pour la montrer, elle doit l’ouvrir et appuyer sur « Partager ». Si elle est à vous, connectez-vous au compte avec lequel vous l’avez créée. Elle a peut-être aussi été supprimée.",
     inTrash: "« {name} » est dans la corbeille.",
     inTrashBody: "Restaurez-la pour la classer et la modifier à nouveau.",
     more: "Plus sur cette liste",
@@ -2666,8 +2668,27 @@ const fr: Translation = {
       "Maintenez le doigt sur l’image pour l’enregistrer. Si rien ne se passe, faites une capture d’écran.",
     copyPicture: "Copier l’image",
     pictureCopied: "Image copiée",
-    pictureNote: "Vos rangs, prêts à publier.",
     linkNote: "Ouvre la liste sans votre classement",
+    mineNote: "Ouvre votre classement",
+    makingLink: "Création du lien…",
+    mineAddress: "Adresse de votre classement",
+    listLink: "Lien vers la liste",
+    ownUnseen:
+      "Vos propres cartes ({n}) ne sont pas encore visibles avec ce lien. Elles sont sur l’image.",
+    offSeen: "Les cartes que vous avez retirées ({n}) y restent non classées pour l’instant.",
+    noLinkTiers:
+      "Un lien ne peut pas encore montrer les niveaux ajoutés ou retirés. Partagez plutôt l’image.",
+    noLinkEmpty: "Il faut au moins une carte de la liste dans un niveau pour créer un lien.",
+    noLinkGone:
+      "La liste d’origine n’est plus disponible, il n’y a donc pas de lien. Partagez plutôt l’image.",
+    turnOff: "Désactiver le lien",
+    turnOffAsk:
+      "Cette adresse n’ouvrira plus votre classement. Un nouveau lien aura une autre adresse.",
+    turnOffFailed: "Impossible de désactiver le lien. Réessayez.",
+    turnedOff: "Le lien est désactivé",
+    linkFailed: "Impossible de créer le lien. Réessayez.",
+    linkLimit:
+      "Impossible de créer d’autres liens pour le moment. Réessayez plus tard ou partagez l’image.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

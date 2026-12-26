@@ -1,3 +1,4 @@
+import { showOwnAddress } from "./shownAddress";
 import { FirebaseError } from "firebase/app";
 import {
   browserPopupRedirectResolver,
@@ -190,6 +191,8 @@ async function redirectInstead(
   blocked = true,
 ): Promise<SignInOutcome> {
   if (guestToken !== null) deps.stash.put(guestToken);
+  // The way back is to the page itself, not to an address it only shows.
+  showOwnAddress();
   try {
     if (user === null) await signInWithRedirect(auth, google(), browserPopupRedirectResolver);
     else await linkWithRedirect(user, google(), browserPopupRedirectResolver);

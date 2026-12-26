@@ -620,7 +620,7 @@ describe("BoardPage", () => {
 
   it("says so when there is no such board", () => {
     open(boardsRepository(memoryStore()), "/b/nowhere");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("List not found.");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This is a personal list");
     // Back above the head on a wide window, an arrow in it on a phone: both to Your lists.
     for (const back of screen.getAllByRole("link", { name: "Your lists" }))
       expect(back).toHaveAttribute("href", "/b");
@@ -692,7 +692,7 @@ describe("BoardPage: a board that may still come", () => {
     };
   };
   const opening = () => screen.queryByText("Opening the list…");
-  const notFound = () => screen.queryByRole("heading", { name: "List not found." });
+  const notFound = () => screen.queryByRole("heading", { name: "This is a personal list" });
 
   it("is on its way while the session is being read, on a device somebody was signed in on", () => {
     window.localStorage.setItem(SIGNED_IN_KEY, "1");
@@ -819,7 +819,7 @@ describe("BoardPage: a list made without an account, once somebody is signed in"
     };
   };
   const opening = () => screen.queryByText("Opening the list…");
-  const notFound = () => screen.queryByRole("heading", { name: "List not found." });
+  const notFound = () => screen.queryByRole("heading", { name: "This is a personal list" });
 
   it("is on its way while the question waits, and opens once it is moved in", () => {
     const { owners, kept } = arrive();
@@ -3488,7 +3488,9 @@ describe("BoardPage: a house list", () => {
       return { houseRepository, houseStore, board };
     };
     const closed = async (houseRepository: BoardsRepository, board: Board) => {
-      expect(await screen.findByRole("heading", { name: "List not found." })).toBeInTheDocument();
+      expect(
+        await screen.findByRole("heading", { name: "This is a personal list" }),
+      ).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "House list" })).toBeNull();
       expect(screen.queryByRole("textbox", { name: "Add a card" })).toBeNull();
       expect(screen.queryByText("Ex Machina")).toBeNull();

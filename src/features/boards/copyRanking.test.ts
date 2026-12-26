@@ -71,6 +71,7 @@ describe("copyRankingOf", () => {
     const board = placed(boardFromList(source, null, 200, ids()), "Brazil", 0);
     expect(copyRankingOf(board, source)).toEqual({
       rows: source.tiers.map((_, i) => (i === 0 ? [1] : [])),
+      pool: source.items.flatMap((_, i) => (i === 1 ? [] : [i])),
       tierLabels: source.tiers.map((tier) => tier.label),
       addedCards: [],
     });

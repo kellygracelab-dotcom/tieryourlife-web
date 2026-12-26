@@ -1,0 +1,379 @@
+import { expect, test, type Page } from "@playwright/test";
+import { CODE, LIST_ID, list, mockBackend } from "./fixtures";
+import { shot, signIn } from "./signedIn";
+
+/*
+ * Danylo, 26.12.2026: they arranged somebody's list their own way, pressed
+ * Share, and the link opened the original. The link is to one's own ranking
+ * now, from the list's page, from its copy in Your lists and from the bar.
+ */
+
+interface Kept {
+  rows: number[][];
+  poolOrder?: number[];
+  tierLabels?: (string | null)[];
+}
+
+/** The site's own rankings, kept for the test: what a friend then opens is what was sent. */
+async function rankings(page: Page, owner = false) {
+  const sent: { method: string; body: Kept | null }[] = [];
+  let kept: Kept | null = null;
+  const note = (method: string, body: Kept | null) => {
+    sent.push({ method, body });
+    kept = body;
+  };
+  await page.route("**/api/me/rankings", (route) =>
+    route.fulfill({ json: { rankings: [], more: false } }),
+  );
+  await page.route("**/api/rank", (route) => {
+    note("POST", route.request().postDataJSON() as Kept);
+    return route.fulfill({ status: 201, json: { code: CODE, claimToken: "secret" } });
+  });
+  await page.route(`**/api/rank/${CODE}`, (route) => {
+    const method = route.request().method();
+    if (method === "PUT") {
+      note("PUT", route.request().postDataJSON() as Kept);
+      return route.fulfill({ json: { code: CODE } });
+    }
+    if (method === "DELETE") {
+      note("DELETE", null);
+      return route.fulfill({ status: 204, body: "" });
+    }
+    if (kept === null) return route.fulfill({ status: 404, json: { code: "NOT_FOUND" } });
+    return route.fulfill({
+      json: {
+        code: CODE,
+        listId: LIST_ID,
+        listAvailable: true,
+        createdAt: 0,
+        rows: kept.rows,
+        poolOrder: kept.poolOrder,
+        snapshot: list,
+        yours: owner,
+      },
+    });
+  });
+  return sent;
+}
+
+const window_ = (page: Page) => page.locator(".share-ranking");
+const shareButton = (page: Page) => page.locator("[data-share]:visible").first();
+const copyLink = (page: Page) => window_(page).locator(".share-ranking__main");
+const address = (page: Page) => window_(page).locator(".share-ranking__address input");
+const path = (page: Page) => page.evaluate(() => location.pathname + location.search);
+
+/** A card to the tier by its number key, as from any keyboard. */
+async function place(page: Page, title: string, key: string) {
+  await page.getByRole("button", { name: title, exact: true }).first().click();
+  await page.keyboard.press(key);
+}
+
+test("a guest's link opens their ranking, is one for the list, and stands in the bar", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await mockBackend(page);
+  const sent = await rankings(page);
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+  await shareButton(page).click();
+  await expect(copyLink(page)).toBeFocused();
+  await expect(window_(page)).toContainText("Opens your ranking");
+  await page.waitForTimeout(300);
+  // Nothing leaves the browser before the press, and the bar has the page's own address.
+  expect(sent).toEqual([]);
+  expect(await path(page)).toBe(`/l/${LIST_ID}`);
+
+  await copyLink(page).click();
+  await expect(address(page)).toHaveValue(`${new URL(baseURL!).origin}/r/${CODE}`);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ method: "POST", body: { listId: LIST_ID } });
+  const first = sent[0]!.body!.rows;
+  expect(first[0]).toContain(1);
+  // Every card of the list is said, placed or not.
+  expect([...first.flat(), ...sent[0]!.body!.poolOrder!].sort()).toEqual(
+    list.items.map((_, at) => at),
+  );
+  await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+  await page.keyboard.press("Escape");
+  await expect(window_(page)).toHaveCount(0);
+  await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+
+  // The same again asks nothing; a changed one changes the same link.
+  await shareButton(page).click();
+  await copyLink(page).click();
+  await expect(address(page)).toBeVisible();
+  expect(sent).toHaveLength(1);
+  await page.keyboard.press("Escape");
+  await expect(window_(page)).toHaveCount(0);
+  await place(page, "The Witch", "2");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  await expect(address(page)).toHaveValue(new RegExp(`/r/${CODE}$`));
+  expect(sent.map((one) => one.method)).toEqual(["POST", "PUT"]);
+  expect(sent[1]!.body!.rows[1]).toContain(1);
+  await page.keyboard.press("Escape");
+
+  // Reloaded, it is the person's own board still, not the page a friend sees.
+  await page.reload();
+  await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+  await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+
+  // Another page and Back.
+  await page.locator('a[href="/"]:visible').first().click();
+  await expect.poll(() => path(page)).toBe("/");
+  await page.goBack();
+  await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+  await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+
+  // A friend with that address.
+  const context = await browser.newContext({ baseURL });
+  const friend = await context.newPage();
+  await mockBackend(friend);
+  await friend.route(`**/api/rank/${CODE}`, (route) =>
+    route.fulfill({
+      json: {
+        code: CODE,
+        listId: LIST_ID,
+        listAvailable: true,
+        createdAt: 0,
+        rows: sent[1]!.body!.rows,
+        poolOrder: sent[1]!.body!.poolOrder,
+        snapshot: list,
+        yours: false,
+      },
+    }),
+  );
+  await friend.goto(`/r/${CODE}`);
+  await expect(
+    friend.getByRole("list", { name: "A", exact: true }).getByRole("button", { name: "The Witch" }),
+  ).toBeVisible();
+  await shot(friend, "friend");
+  // The way to rank it oneself is in sight at once, on a phone and with a board of any length.
+  await expect(friend.getByRole("link", { name: "Rank this list" })).toBeInViewport();
+  await friend.getByRole("link", { name: "Rank this list" }).click();
+  await expect(friend).toHaveURL(new RegExp(`/l/${LIST_ID}$`));
+  await context.close();
+});
+
+/** A copy of the list in this browser's Your lists: one card of one's own, one of the list's gone. */
+const copy = {
+  uid: "copy1",
+  title: "Every A24 film, ranked",
+  editedAt: 2_000_000,
+  takenFrom: LIST_ID,
+  tiers: [
+    ...list.tiers.map((tier, position) => ({
+      uid: `t${position}`,
+      label: tier.label,
+      caption: tier.caption,
+      isPool: false,
+      position,
+      colorLight: tier.colorLight,
+      colorDark: tier.colorDark,
+    })),
+    { uid: "pool", label: "Pool", isPool: true, position: 9 },
+  ],
+  items: [
+    { uid: "c1", title: list.items[1]!.title, tierUid: "t0", position: 0 },
+    { uid: "c2", title: "My own film", tierUid: "t0", position: 1 },
+    { uid: "c3", title: list.items[2]!.title, tierUid: "pool", position: 0 },
+  ].map((item) => ({ imageUrl: null, deletedAt: null, ...item })),
+};
+
+for (const locale of ["en", "uk"]) {
+  test(`a copy in Your lists has Share, which says what its link leaves out: ${locale}`, async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    const sent = await rankings(page);
+    await page.addInitScript(
+      ({ copy, locale }) => {
+        localStorage.setItem("tyl:locale", locale);
+        if (localStorage.getItem(`tyl:board:${copy.uid}`) === null)
+          localStorage.setItem(`tyl:board:${copy.uid}`, JSON.stringify(copy));
+      },
+      { copy, locale },
+    );
+    await page.goto(`/b/${copy.uid}`);
+    await shareButton(page).click();
+    const box = window_(page);
+    await expect(box).toContainText(locale === "en" ? "Your own cards (1)" : "власних карток (1)");
+    await expect(box).toContainText(
+      locale === "en" ? "Cards you took away (1)" : "Прибрані вами картки (1)",
+    );
+    await expect(page.locator(".share-ranking__picture")).toBeVisible();
+    await shot(page, `copy-${locale}`);
+    await copyLink(page).click();
+    await expect(address(page)).toBeVisible();
+    expect(sent[0]!.body).toMatchObject({ poolOrder: [2, 0] });
+    expect(sent[0]!.body!.rows[0]).toEqual([1]);
+    // The whole window is in the screen, whatever it has to say.
+    const seen = (await box.boundingBox())!;
+    expect(seen.y).toBeGreaterThanOrEqual(0);
+    expect(seen.y + seen.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+    expect(await box.evaluate((one) => one.scrollWidth <= one.clientWidth)).toBe(true);
+    await shot(page, `copy-made-${locale}`);
+    await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+    await page.reload();
+    await expect(page.locator(".board-page")).toBeVisible();
+    await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+  });
+}
+
+test("a copy whose list is gone offers the picture alone", async ({ page }) => {
+  await mockBackend(page);
+  await page.route(`**/lists/${LIST_ID}`, (route) =>
+    route.fulfill({ status: 404, json: { code: "NOT_FOUND" } }),
+  );
+  await page.addInitScript(
+    (copy) => localStorage.setItem(`tyl:board:${copy.uid}`, JSON.stringify(copy)),
+    copy,
+  );
+  await page.goto(`/b/${copy.uid}`);
+  await shareButton(page).click();
+  await expect(window_(page)).toContainText("The original list isn’t available anymore");
+  await expect(copyLink(page)).toHaveAttribute("aria-disabled", "true");
+});
+
+test("an account turns its link off, and the bar has the page's own address again", async ({
+  page,
+}) => {
+  await signIn(page);
+  const sent = await rankings(page, true);
+  await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: list }));
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  await expect(address(page)).toBeVisible();
+  await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+  const off = window_(page).getByRole("button", { name: "Turn off the link" });
+  await off.click();
+  await expect(window_(page)).toContainText("The address will stop opening your ranking");
+  await shot(page, "turn-off");
+  await off.click();
+  await expect(page.locator(".snackbar")).toContainText("The link is off");
+  expect(sent.map((one) => one.method)).toEqual(["POST", "DELETE"]);
+  await expect.poll(() => path(page)).toBe(`/l/${LIST_ID}`);
+});
+
+test("a personal list's address tells a stranger what it is", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto("/b/c7ad8f2e-0000-4000-8000-000000000000");
+  await expect(page.getByRole("heading", { name: "This is a personal list" })).toBeVisible();
+  await shot(page, "stranger");
+});
+
+test("Show in Rankings puts the ranking's address in the bar, and one's own is one tab", async ({
+  page,
+}) => {
+  await signIn(page);
+  const sent = await rankings(page, true);
+  let shown = false;
+  // The author has Ex Machina in S: with The Witch beside it that is what is sent.
+  const mine = {
+    uid: "me",
+    authorName: "Danylo",
+    authorPhotoUrl: null,
+    mine: true,
+    likedByMe: false,
+    updatedAtMs: 1_700_000_000_000,
+    rows: [[0, 1], []],
+    arrangement: [0, 0, null],
+    tierLabels: [],
+  };
+  await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: list }));
+  await page.route(`**/lists/${LIST_ID}/rankings*`, (route) =>
+    route.fulfill({ json: { rankings: shown ? [mine] : [], nextCursor: null } }),
+  );
+  await page.route(`**/lists/${LIST_ID}/rankings/mine`, (route) => {
+    if (route.request().method() !== "PUT")
+      return route.fulfill({ status: 404, json: { code: "NOT_FOUND" } });
+    shown = true;
+    return route.fulfill({ json: { ...mine, created: true } });
+  });
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  expect(sent).toEqual([]);
+  const more = page.getByLabel("More about this list");
+  await more.click();
+  await page.getByRole("button", { name: "Show in Rankings" }).click();
+  await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+  expect(sent.map((one) => one.method)).toEqual(["POST"]);
+
+  // The one sent and the one on the board are the same: no second tab of one's own.
+  const openMine = async () => {
+    await more.click();
+    await page.getByRole("button", { name: /^Rankings/ }).click();
+    await page
+      .getByRole("dialog", { name: "Rankings" })
+      .getByRole("button", { name: /^(Danylo|You)/ })
+      .first()
+      .click();
+    await expect(page.getByRole("dialog", { name: "Rankings" })).toHaveCount(0);
+  };
+  await openMine();
+  await expect(page.getByRole("tab", { name: /^Yours/ })).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  // Changed since: two, each saying which it is.
+  await place(page, "The Witch", "2");
+  await openMine();
+  await expect(page.getByRole("tab", { name: "Yours · In Rankings" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("tab", { name: "Yours · Unsaved" })).toBeVisible();
+});
+
+test("a day with no more links says so and leaves the picture", async ({ page }) => {
+  await mockBackend(page);
+  await rankings(page);
+  await page.route("**/api/rank", (route) =>
+    route.fulfill({ status: 503, json: { code: "DAILY_CEILING", error: "Daily limit reached" } }),
+  );
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  await expect(window_(page).getByRole("alert")).toContainText(
+    "No more links can be made right now. Try again later, or share the picture.",
+  );
+  await expect(window_(page).locator(".share-ranking__image")).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
+});
+
+test("inside another app that refuses the clipboard, the address is there to be held", async ({
+  page,
+  baseURL,
+}) => {
+  await mockBackend(page);
+  await rankings(page);
+  await page.addInitScript(() => {
+    const own = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", { get: () => `${own} Barcelona 361.0.0.46` });
+    Object.defineProperty(navigator, "clipboard", { get: () => undefined });
+    document.execCommand = () => false;
+  });
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  await expect(window_(page)).toContainText("Copy the address by hand:");
+  const link = `${new URL(baseURL!).origin}/r/${CODE}`;
+  await expect(address(page)).toHaveValue(link);
+  await address(page).click();
+  expect(
+    await address(page).evaluate((element) => {
+      const field = element as HTMLInputElement;
+      return field.value.slice(field.selectionStart!, field.selectionEnd!);
+    }),
+  ).toBe(link);
+});

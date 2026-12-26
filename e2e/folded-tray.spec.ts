@@ -292,6 +292,8 @@ test.describe("on a phone", () => {
     page,
     baseURL,
   }) => {
+    // Short enough for the head to leave the screen whole: by a few pixels it did or did not.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 640 });
     await openList(page);
     const link = `${new URL(baseURL!).origin}/l/${LIST_ID}`;
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -311,7 +313,8 @@ test.describe("on a phone", () => {
     await expect(sheet).toHaveCount(0);
     await expect(trayShare(page)).toBeFocused();
     await trayShare(page).click();
-    await sheet.getByRole("button", { name: /Copy link/ }).click();
+    // The window's main button is one's own ranking's link (own-link.spec); the list's is below it.
+    await sheet.getByRole("button", { name: /Link to the list/ }).click();
     await expect.poll(() => links(page)).toEqual([link, link]);
     // The word of it stands right over the line.
     const said = (await page.locator(".snackbar").boundingBox())!;

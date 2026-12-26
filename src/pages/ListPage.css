@@ -57,8 +57,22 @@
   order: 1;
 }
 
+/*
+ * A friend's phone shows the way to rank the list at once, at the screen's
+ * foot while the board is longer than it. Not above the board: whose ranking
+ * it is comes late, and the cards would move under the eyes.
+ */
 .ranking--read .list-page__foot {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 2;
   order: 6;
+  justify-content: space-between;
+  padding-block: 8px;
+  padding-inline: 16px 8px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.22);
 }
 
 .ranking--read .handout {
@@ -97,6 +111,10 @@
   }
 
   .ranking--read .list-page__foot {
+    position: static;
+    padding: 0;
+    background: none;
+    box-shadow: none;
     flex-direction: column;
     align-items: stretch;
     gap: 10px;

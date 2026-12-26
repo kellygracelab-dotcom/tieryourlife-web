@@ -78,7 +78,7 @@ import type { BanLength, ReportsQueue, SubjectDecision } from "../api/moderation
 import * as rank from "../api/rank";
 import * as sections from "../api/sections";
 import type { SectionProposal, SectionStats, Topic } from "../api/sections";
-import type { MyRankings, Ranking, TierWords } from "../api/rank";
+import type { MyRankings, Ranking, SavedRanking, TierWords } from "../api/rank";
 import type { FeedPage, FeedQuery, ListOpenedFrom, ListSummary, PublishedList } from "../api/types";
 import { currentLocale } from "../strings";
 import { getFirebaseAuth, tokenProviders } from "./firebase";
@@ -175,6 +175,14 @@ export const loadRanking = (code: string, asAccount = false): Promise<Ranking> =
   const preloaded = asAccount ? null : embeddedRanking(code);
   return preloaded === null ? rank.loadRanking(api, code, asAccount) : Promise.resolve(preloaded);
 };
+
+export const keepRanking = (
+  listId: string,
+  rows: Rows,
+  version: number,
+  tierLabels?: TierWords,
+  poolOrder?: readonly number[],
+): Promise<SavedRanking> => rank.keepRanking(api, listId, rows, version, tierLabels, poolOrder);
 
 export const rearrangeRanking = (
   code: string,

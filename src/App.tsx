@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router";
 import { withPageTransitions } from "./app/pageTransitions";
 import { installBackSteps, withBackSteps } from "./lib/backSteps";
+import { installShownAddress } from "./lib/shownAddress";
 import { routes } from "./app/routes";
 import { SiteRouter } from "./app/SiteRouter";
 import { SessionProvider } from "./app/SessionProvider";
@@ -14,6 +15,7 @@ import { NameTip } from "./ui/NameTip";
 import { Tips } from "./ui/Tips";
 import { sayOnTheSite } from "./ui/siteNotice";
 
+installShownAddress();
 installBackSteps();
 const router = withBackSteps(withPageTransitions(createBrowserRouter(routes)));
 
