@@ -236,13 +236,14 @@ for (const width of [390, 1280]) {
   });
 }
 
-test("beside Start from scratch in a narrow window + Add is an icon with a hint and the name Add cards", async ({
+test("beside Start from scratch in a narrow and low window + Add is an icon with a hint and the name Add cards", async ({
   page,
   baseURL,
   hasTouch,
 }) => {
   test.skip(hasTouch, "a phone's tray at the window's foot has its own Add");
-  await page.setViewportSize({ width: 390, height: 800 });
+  // Too low for the tray to be docked: it is down the page, its own Add with it.
+  await page.setViewportSize({ width: 390, height: 400 });
   await openLongList(page, baseURL);
   const bar = page.locator(".ranking__bar");
   const icon = bar.getByRole("button", { name: "Add cards", exact: true });
@@ -264,3 +265,30 @@ test("beside Start from scratch in a narrow window + Add is an icon with a hint 
   await expect(add).toBeVisible();
   await expect(add).not.toHaveAttribute("title");
 });
+
+for (const locale of ["en-US", "ar"]) {
+  test.describe(`one line under the tabs: ${locale}`, () => {
+    test.use({ locale });
+    test("the header's, with the open tab's over it", async ({ page, baseURL, hasTouch }) => {
+      test.skip(hasTouch, "a wide window");
+      await page.setViewportSize({ width: 1066, height: 760 });
+      await openList(page, baseURL);
+      const head = page.locator(".list-head");
+      const before = (await head.boundingBox())!;
+      await page.locator(".ranking__stand-in").click();
+      const open = page.locator('.version-tabs [aria-selected="true"] > .version-tabs__label');
+      for (const turn of [0, 1]) {
+        await page
+          .locator(".version-tabs [role=tab]")
+          .nth(1 - turn)
+          .click();
+        const box = (await head.boundingBox())!;
+        expect(box).toEqual(before);
+        await expect(head).toHaveCSS("border-bottom-width", "1px");
+        await expect(page.locator(".version-tabs__list")).toHaveCSS("border-bottom-width", "0px");
+        const label = (await open.boundingBox())!;
+        expect(label.y + label.height).toBeCloseTo(box.y + box.height, 0);
+      }
+    });
+  });
+}

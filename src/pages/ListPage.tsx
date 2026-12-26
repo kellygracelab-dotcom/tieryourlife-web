@@ -35,6 +35,7 @@ import {
   isBehind,
   MAX_RANKED_TIERS,
   rankedTiers,
+  removeItem,
   sentAsItIs,
 } from "../features/boards/model";
 import { sameAsPublished } from "../features/boards/publishedChanges";
@@ -43,10 +44,17 @@ import { AuthorLine } from "../features/community/AuthorLine";
 import { isAuthorHidden, isOutOfSight } from "../features/community/hidden";
 import { keepingReader, placedBy, readerKeptIn, readerName } from "../features/community/rankings";
 import { captureAccountAction } from "../lib/accountAction";
+import { cardLabel } from "../lib/cardText";
 import { listGameBoardKey, startedOwner } from "../lib/startedKeys";
 import { unsavedGameKey } from "../lib/unsavedKeys";
 import { findVersion, keepVersion, listOpen } from "../features/boards/openVersion";
-import { sameStamp, stampOf, withoutCopy } from "../features/boards/unsavedVersion";
+import {
+  putAllBack,
+  sameStamp,
+  stampOf,
+  takenOff,
+  withoutCopy,
+} from "../features/boards/unsavedVersion";
 import { useCommunityTrial } from "../features/boards/useCommunityTrial";
 import { boardFromList } from "../features/boards/publish";
 import { boardView } from "../features/boards/view";
@@ -59,7 +67,10 @@ import { RankingsSheet } from "../features/community/RankingsSheet";
 import { shareBoard } from "../features/ranking/share";
 import { useHidden } from "../features/community/useHidden";
 import { useRankings } from "../features/community/useRankings";
-import { readKept } from "../features/ranking/kept";
+import { arrangedOf } from "../features/boards/rankingLink";
+import { usePublicAddress } from "../features/boards/publicAddress";
+import { finishedHere } from "../features/ranking/kept";
+import { linkMadeFor, saveLink } from "../features/ranking/link";
 import { arrange } from "../features/tierboard/arrange";
 import { BoardFrameContext } from "../features/tierboard/boardFrame";
 import type { Dock } from "../features/tierboard/dock";
@@ -151,7 +162,7 @@ const mineBegun = (store: KeyValueStore, list: PublishedList): boolean =>
 
 /** This device began ranking the list, or finished: then it opens on one's own version. */
 const begunHere = (store: KeyValueStore, list: PublishedList): boolean =>
-  mineBegun(store, list) || readKept(store, list.id) !== null;
+  mineBegun(store, list) || finishedHere(store, list.id);
 
 /**
  * Changing boards moves the same cards rather than swapping one picture for
@@ -596,9 +607,28 @@ function OpenList({
   const peeking = !own && shown === "mine" && peek;
   const page = useRef<HTMLElement>(null);
   const remember = useCardsMove(page);
+  // One's own ranking as it was sent, while the board still stands so: one version, one tab (26.12).
+  const isTheBoard = (ranking: ReaderRanking): boolean => {
+    if (!ranking.mine || shown !== "mine") return false;
+    const sent = placedBy(list, ranking);
+    const cards = (rows: Rows, items: readonly { title: string }[]) =>
+      rows.map((row) => row.map((at) => items[at]?.title));
+    return (
+      JSON.stringify([sent.tiers.map((tier) => tier.label), cards(sent.rows, sent.items)]) ===
+      JSON.stringify([
+        drawing.list.tiers.map((tier) => tier.label),
+        cards(drawing.rows, drawing.list.items),
+      ])
+    );
+  };
   const choose = (ranking: ReaderRanking | null) => {
     remember();
     setSheet(false);
+    if (ranking !== null && isTheBoard(ranking)) {
+      keepChosen(null);
+      setPeek(false);
+      return;
+    }
     keepChosen(ranking);
     if (shown === "mine") setPeek(ranking !== null || author.known);
     else {
@@ -635,6 +665,17 @@ function OpenList({
     if (change((current) => arrangeItems(current, rows.map(ids), Date.now(), ids(pool)))) {
       listFinished(drawing.uids.length, pool.length);
     }
+  };
+  // Off one's own version alone: the author's list, and everybody's rankings of it, stay as they are.
+  const remove = (item: number) => {
+    const uid = drawing.uids[item];
+    const card = uid === undefined ? undefined : liveItems(trial.read()).find((c) => c.uid === uid);
+    if (card === undefined) return;
+    if (!change((current) => removeItem(current, card.uid, Date.now()))) return;
+    setNotice({
+      text: fill(strings.boards.cardTrashed, { name: cardLabel(card.title) }),
+      action: { text: strings.list.undo, onClick: undo },
+    });
   };
   const store = useMemo(() => {
     const memory = memoryStore();
@@ -868,7 +909,8 @@ function OpenList({
   const theirsTab =
     peeking && chosen !== null
       ? chosen.mine
-        ? strings.list.viewYours
+        ? // Beside one's own version not sent yet: which of the two is which (Danylo, 26.12).
+          strings.list.yoursTabInRankings
         : chosen.authorName
           ? fill(strings.list.authorsRanking, { name: chosen.authorName })
           : strings.list.authorsRankingUnnamed
@@ -906,6 +948,14 @@ function OpenList({
             });
           },
         };
+  const off = own || outOfSight || peeking || shown !== "mine" ? 0 : takenOff(board, list).length;
+  const restoreRemoved =
+    off === 0
+      ? null
+      : {
+          count: off,
+          run: () => void change((current) => putAllBack(current, list, Date.now(), nextUid)),
+        };
   const rankingsEntry = outOfSight
     ? null
     : {
@@ -914,6 +964,17 @@ function OpenList({
       };
   const [showing, setShowing] = useState(false);
   const signedIn = account?.kind === "signedIn";
+  // The link to one's own ranking, once one was made: read again when it was made, changed or
+  // turned off. Its address stands in the bar while one's own is on the board.
+  const [, setLinkRound] = useState(0);
+  const linkChanged = useCallback(() => setLinkRound((round) => round + 1), []);
+  const ownUid = account === null ? undefined : signedIn ? account.uid : null;
+  usePublicAddress(
+    null,
+    !own && !outOfSight && shown === "mine" && !peeking
+      ? linkMadeFor(localStorageStore, list.id, ownUid)
+      : null,
+  );
   const showToOthers = async () => {
     if (!signedIn) {
       void signIn();
@@ -941,7 +1002,8 @@ function OpenList({
         return false;
       }
       let sent = result;
-      if (!savedCopy && !result.addedCards.length) {
+      // One's own cards of a ranking sent from elsewhere stay in it, unless they were taken off here.
+      if (!savedCopy && !result.addedCards.length && !trial.ownOff) {
         const known =
           rankings.state.rankings.find((one) => one.mine && !one.isAuthor) ??
           (await findMyRanking((after) => loadListRankings(list.id, after)));
@@ -961,6 +1023,11 @@ function OpenList({
       rankings.put(ranking);
       setMineShown(true);
       setNotice({ text: strings.rankings.shown });
+      // Shown to all by the person's own press: its link says the same. The
+      // ranking is out whether or not a link comes of it.
+      const linked = arrangedOf(snapshot, fresh);
+      if (typeof linked !== "string")
+        void saveLink(linked, action.uid, localStorageStore).then(linkChanged, () => undefined);
       return true;
     } catch (reason) {
       if (action.isCurrent()) setNotice({ text: rankingFailureText(errorOf(reason)) });
@@ -1031,7 +1098,19 @@ function OpenList({
     />
   );
   // What Share hands on, in the head and in a phone's folded tray alike.
-  const sharedRanking = shown === "mine" && !peeking && arranged ? drawing : null;
+  const sharedRanking =
+    shown === "mine" && !peeking && arranged && !own
+      ? {
+          ...drawing,
+          link: {
+            listId: list.id,
+            arranged: () =>
+              loadListAsWritten(list.id).then((written) => arrangedOf(board, written)),
+            owner: ownUid ?? null,
+            onChange: linkChanged,
+          },
+        }
+      : null;
   const poolTools = canEditCopy ? (inSheet: boolean) => copyEditor("add", inSheet) : undefined;
   // View updated list: the board as it is now takes the focus, and comes into sight.
   useEffect(() => {
@@ -1191,6 +1270,7 @@ function OpenList({
                 showMine={showMine}
                 startFromScratch={startFromScratch}
                 backToAuthors={backToAuthors}
+                restoreRemoved={restoreRemoved}
                 ranking={sharedRanking}
               />
             </>
@@ -1246,6 +1326,7 @@ function OpenList({
                 rows: drawing.rows,
                 pool: drawing.pool,
                 move,
+                remove,
                 startOver: trial.pickedUp ? startOver : undefined,
               }}
               communityTools={poolTools}

@@ -132,7 +132,7 @@ test.describe("the count on a long board (Codex review 22.12, 2)", () => {
     await expect(chip).toHaveCount(0);
   });
 
-  test("offers + Add beside Undo in a narrow window with a mouse, and the page stays where it was after Add", async ({
+  test("offers + Add beside Undo in a window too low for the tray, and the page stays where it was after Add", async ({
     page,
     hasTouch,
   }) => {
@@ -140,7 +140,7 @@ test.describe("the count on a long board (Codex review 22.12, 2)", () => {
       hasTouch,
       "a phone's tray at the window's foot has its own Add: the bar never repeats it",
     );
-    await page.setViewportSize({ width: 700, height: 900 });
+    await page.setViewportSize({ width: 700, height: 400 });
     await openLongVersion(page);
     const bar = page.locator(".ranking__bar");
     const add = bar.getByRole("button", { name: "Add", exact: true });

@@ -54,6 +54,7 @@ export function apiStubs() {
     loadListRankings: pending(),
     withdrawListRanking: pending(),
     keepListRanking: pending(),
+    keepRanking: pending(),
     likeListRanking: pending(),
     suggestedAuthors: pending(),
     loadFollowing: pending(),

@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import type { CSSProperties, MouseEvent } from "react";
 import type { PublishedItem, PublishedTier } from "../../api/types";
 import { forWhiteLetter } from "../../lib/whiteLetter";
@@ -10,6 +11,7 @@ import { Icon } from "../../ui/Icon";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { CardName } from "./CardName";
 import { ExpandMark } from "./ExpandMark";
+import { beforeView } from "./pictureAhead";
 import type { BoardSize } from "./nameFit";
 import { shownLight } from "../../lib/tierColour";
 import { cardLabel, isNamed } from "../../lib/cardText";
@@ -37,6 +39,8 @@ interface OneByOneProps {
   onUnplace: () => void;
   /** The card's picture whole, over the window. */
   onView: () => void;
+  /** The view is about to open: its picture is asked for. */
+  onAhead: () => void;
 }
 
 /**
@@ -68,6 +72,7 @@ export function OneByOne({
   onSkip,
   onUnplace,
   onView,
+  onAhead,
 }: OneByOneProps) {
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const pictured = card.imageUrl !== null && !broken;
@@ -94,6 +99,7 @@ export function OneByOne({
               aria-label={strings.look.view}
               title={strings.look.view}
               onClick={pressed(onView)}
+              {...beforeView(onAhead)}
             >
               <span className="one__view-mark">
                 <ExpandMark />
@@ -155,7 +161,9 @@ export function OneByOne({
                 disabled={locked}
                 onClick={pressed(() => onPlace(index))}
               >
-                <bdi className="one__tier-label">{tier.label}</bdi>
+                <bdi className="one__tier-label" {...letterKept(tier.label)}>
+                  {tier.label}
+                </bdi>
               </button>
             );
           })}

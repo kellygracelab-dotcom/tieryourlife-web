@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import { useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { PublishedTier } from "../../api/types";
@@ -183,7 +184,9 @@ export function MoveSheet({
                   disabled={index === current}
                   onClick={() => onPlace(index)}
                 >
-                  <bdi className="move-sheet__label">{tier.label}</bdi>
+                  <bdi className="move-sheet__label" {...letterKept(tier.label)}>
+                    {tier.label}
+                  </bdi>
                   {hasCaption(tier.caption) && (
                     <bdi className="move-sheet__caption">{tier.caption}</bdi>
                   )}

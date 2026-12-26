@@ -43,7 +43,8 @@ import { RenameCard } from "./RenameCard";
 import { DragGhost } from "./DragGhost";
 import { AboutPicture, hasAbout, openPage, pageOf, type Anchor } from "./AboutPicture";
 import { CardCredit, CardFocusing } from "./cardCredit";
-import { CardViewing, viewedCards } from "./cardViewing";
+import { CardViewAhead, CardViewing, viewedCards } from "./cardViewing";
+import { askLarge } from "./pictureAhead";
 import { pictureOnTile } from "./pictureFit";
 import { PickedCard, PickedWays } from "./PickedCard";
 import { PictureView } from "./PictureView";
@@ -53,6 +54,8 @@ import { flyIn } from "./flight";
 import { carried, DOUBLE_TAP_MS, type DragState } from "./drag";
 import { draftKey, loadDraft, loadPoolOrder, saveDraft, scopeOf } from "./draft";
 import { subscribeStarted } from "../../lib/startedChanges";
+import { letterKept } from "../../lib/translator";
+import { useMedia } from "../../lib/useMedia";
 import {
   canUndo,
   init,
@@ -177,6 +180,8 @@ interface VisitingArrangement {
   rows: Rows;
   pool: readonly number[];
   move: (rows: Rows, pool: readonly number[]) => void;
+  /** Takes a card off, for this version alone. */
+  remove?: (item: number) => void;
   /**
    * The rows were kept from an earlier visit and not changed since: the pool
    * says so, with the way back to the list as it opens without them.
@@ -339,6 +344,7 @@ const Tile = memo(function Tile({
   const credit = useContext(CardCredit);
   const focusing = useContext(CardFocusing);
   const view = useContext(CardViewing);
+  const ahead = useContext(CardViewAhead);
   const [adjusting, setAdjusting] = useState(false);
   const owner = useContext(PrivatePictureOwner);
   const preview = pickedPicture(card?.imageUrl, owner);
@@ -365,6 +371,8 @@ const Tile = memo(function Tile({
     // Nothing picked while the menu is open: a number key does nothing, and a
     // move from the menu does not pass the pick on to the next card.
     dispatch({ type: "select", item: null });
+    // Its window or its menu has View picture: by the time it is pressed the picture is here.
+    ahead?.(item);
     setMoving(how);
   };
   // From the keyboard the menu opens at the card's lower start corner.
@@ -751,6 +759,8 @@ export function RankingBoard({
   );
   const boardSize = useBoardSize();
   const coarse = fingerFirst();
+  // No room for a docked tray (ranking.css).
+  const low = useMedia("(max-height: 420px)");
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const locked = save.status === "saving";
   const drag = useTileDrag(dispatch, hitTest);
@@ -761,12 +771,20 @@ export function RankingBoard({
   const dropTarget = drag.state.phase === "dragging" ? drag.state.target : null;
   // The owner's way to take a card off, one function for every tile: the
   // page hands a new one with each render, and every tile would draw again.
-  const removeNow = useRef(edit?.owner?.remove);
+  const removal = edit?.owner?.remove ?? arrangement?.remove;
+  const removeNow = useRef(removal);
   useEffect(() => {
-    removeNow.current = edit?.owner?.remove;
+    removeNow.current = removal;
   });
-  const removeCard = useCallback((item: number) => removeNow.current?.(item), []);
-  const onRemove = edit?.owner?.remove === undefined ? undefined : removeCard;
+  const removeCard = useCallback(
+    (item: number) => {
+      // The cards after it take its number and the ones after: a pick left would be another card's.
+      dispatch({ type: "select", item: null });
+      removeNow.current?.(item);
+    },
+    [dispatch],
+  );
+  const onRemove = removal === undefined ? undefined : removeCard;
   // And for Rename, the same way.
   const renameNow = useRef(edit?.owner?.rename);
   useEffect(() => {
@@ -829,6 +847,14 @@ export function RankingBoard({
     (item: number) =>
       section.current?.querySelector<HTMLElement>(`.tile[data-item="${item}"]`) ?? null,
     [],
+  );
+  const cardsNow = useRef(list.items);
+  useEffect(() => {
+    cardsNow.current = list.items;
+  });
+  const viewAhead = useCallback(
+    (item: number) => askLarge(cardsNow.current[item]?.imageUrl, pictureOnTile(tileOf(item))),
+    [tileOf],
   );
   const poolBox = useRef<HTMLDivElement>(null);
   const boardEnd = useRef<HTMLDivElement>(null);
@@ -1333,6 +1359,10 @@ export function RankingBoard({
         return;
       }
       if (event.key === "Escape") return dispatch({ type: "select", item: null });
+      if (event.key === "Delete" && selected !== null && onRemove !== undefined) {
+        event.preventDefault();
+        return onRemove(selected);
+      }
       if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && selected !== null) {
         const tier = tierOf(state, selected);
         // A card in the pool steps among the pool's cards in sight.
@@ -1379,6 +1409,7 @@ export function RankingBoard({
     placeOne,
     skipOne,
     unplaceOne,
+    onRemove,
   ]);
 
   const pointerDownFor = drag.onPointerDown;
@@ -1484,7 +1515,12 @@ export function RankingBoard({
   // move, leaves the line its count, Add and One by one.
   const byHand = state.pickedByBoard !== true;
   const pickedRow = !wide && byHand && pickedCard !== undefined && selected !== null && (
-    <PickedCard key={pickedCard.imageUrl} card={pickedCard} onView={() => viewCard(selected)} />
+    <PickedCard
+      key={pickedCard.imageUrl}
+      card={pickedCard}
+      onView={() => viewCard(selected)}
+      onAhead={() => viewAhead(selected)}
+    />
   );
   const returningToEmpty = allPlaced && lifted !== null && (under || !wide);
   const returnHint = returningToEmpty && (
@@ -1497,7 +1533,7 @@ export function RankingBoard({
       </strong>
     </div>
   );
-  // The pool under the window's foot: the count offers the way down to it.
+  // The pool under the window's foot: the count says how many wait in it, and leads down to it.
   const toPool = usePoolBelow(poolBox, !seeded && !noTray && !allPlaced, shown[0]);
   const current = single && selected !== null ? list.items[selected] : undefined;
   const panel =
@@ -1515,6 +1551,7 @@ export function RankingBoard({
         onSkip={skipOne}
         onUnplace={unplaceOne}
         onView={() => viewCard(selected)}
+        onAhead={() => viewAhead(selected)}
       />
     ) : null;
 
@@ -1525,9 +1562,9 @@ export function RankingBoard({
   const untouched = entryHint !== undefined;
   const undoOffered = !locked && (canUndo(state) || undoPast !== null);
   // One Undo on the screen: the line's while the tray is folded, the bar's otherwise. A
-  // narrow window with a mouse has the tray in the page, under the board, where Undo
-  // would be out of sight: there it stays in the bar, which sticks to the window's top.
-  const undoInLine = folded && !noneToPlace && undoOffered && coarse;
+  // window too short for a docked tray, used with a mouse, has it in the page, under the
+  // board, where Undo would be out of sight: there it stays in the bar, which sticks to the top.
+  const undoInLine = folded && !noneToPlace && undoOffered && (coarse || !low);
   const trayHeight = useRef(0);
   // The place to drop a carried card stands still from the first: nothing moves for it.
   useTrayMotion(poolBox, folded || (returningToEmpty && !wide), trayHeight);
@@ -1677,10 +1714,12 @@ export function RankingBoard({
     >
       {inHead && edit?.owner?.status}
       <p className="ranking__progress">
-        {/* The tier read under the bar, its letter as the band's small words take it (tierColour). */}
-        {readTier !== undefined && (
+        {/* The tier read under the bar, its letter as the band's small words take it (tierColour).
+            Not beside the way down to the pool: together they read as "a card for S" (Danylo, 26.12). */}
+        {readTier !== undefined && !toPool.below && (
           <span
             className="ranking__tier band"
+            {...letterKept(readTier.label)}
             aria-hidden="true"
             title={readTier.label}
             style={
@@ -1694,7 +1733,7 @@ export function RankingBoard({
             {readTier.label}
           </span>
         )}
-        {/* The count stays for a screen reader while Pick a card stands in its place. */}
+        {/* The count stays for a screen reader while the way to the pool stands in its place. */}
         <span aria-live="polite" className={toPool.below ? "visually-hidden" : "ranking__count"}>
           {placedText}
         </span>
@@ -1706,7 +1745,7 @@ export function RankingBoard({
         )}
         {toPool.below && (
           <button type="button" className="ranking__to-pool" onClick={toPool.goToPool}>
-            <span>{strings.rank.toPool}</span>
+            <span>{plural(strings.rank.left, left.length)}</span>
             <Icon name="arrow_downward" />
           </button>
         )}
@@ -2058,7 +2097,13 @@ export function RankingBoard({
                         {hint}
                       </div>
                       {!single && !noneToPlace && (
-                        <PickedWays keys={`1–${keyboardTiers}`} onView={viewPicked} />
+                        <PickedWays
+                          keys={`1–${keyboardTiers}`}
+                          onView={viewPicked}
+                          onAhead={() => {
+                            if (viewPicked !== null && selected !== null) viewAhead(selected);
+                          }}
+                        />
                       )}
                     </div>
                   ) : (
@@ -2117,7 +2162,9 @@ export function RankingBoard({
   return (
     <CardCredit.Provider value={cardCredit}>
       <CardFocusing.Provider value={cardFocusing}>
-        <CardViewing.Provider value={viewCard}>{drawn}</CardViewing.Provider>
+        <CardViewing.Provider value={viewCard}>
+          <CardViewAhead.Provider value={viewAhead}>{drawn}</CardViewAhead.Provider>
+        </CardViewing.Provider>
       </CardFocusing.Provider>
     </CardCredit.Provider>
   );

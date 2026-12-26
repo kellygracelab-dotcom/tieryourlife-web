@@ -1,7 +1,7 @@
 import type { KeyValueStore } from "../../lib/storage";
 import { decodeGame, EXPIRES_AFTER, playKey } from "../play/savedGames";
 import type { Draft, OutdatedDraft } from "../tierboard/draft";
-import { KEPT_PREFIX } from "../ranking/kept";
+import { finishedHere } from "../ranking/kept";
 import {
   listGameBoardKey,
   startedChangedKey,
@@ -175,7 +175,7 @@ export function startedLists(
 ): Started[] {
   const found: Started[] = [];
   for (const listId of startedIdsOf(store, owner)) {
-    if (saved.has(listId) || store.read(`${KEPT_PREFIX}${listId}`) !== null) continue;
+    if (saved.has(listId) || finishedHere(store, listId)) continue;
     const draft = readDraft(store.read(startedKeysOf(listId, owner)[0]));
     if (draft === null || draft.listId !== listId || typeof draft.title !== "string") continue;
     if (!Array.isArray(draft.rows) || typeof draft.itemCount !== "number") continue;

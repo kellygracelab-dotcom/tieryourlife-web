@@ -14,6 +14,7 @@ import { noteRankingEdit } from "./sourceRanking";
 import { boardView } from "./view";
 
 vi.mock("../../lib/api", () => ({ keepListRanking: vi.fn(), loadListAsWritten: vi.fn() }));
+vi.mock("../ranking/link", () => ({ saveLink: vi.fn(async () => "abcdefgh") }));
 vi.mock("../../lib/firebase", () => ({ getFirebaseAuth: () => actionAuth }));
 
 it.each([

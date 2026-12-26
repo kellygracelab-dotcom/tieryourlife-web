@@ -15,6 +15,8 @@ import { cardLabel } from "../../lib/cardText";
 export interface CopyRanking {
   /** One row per tier of the list, left to right as on the board. */
   rows: number[][];
+  /** The list's cards in no tier, in the board's order. */
+  pool: number[];
   /** The board's words for its tiers, which the ranking keeps as the reader's. */
   tierLabels: string[];
   /** At most fifty: the ranked ones first, tier by tier, then the pool's. */
@@ -117,6 +119,8 @@ export function copyRankingOf(board: Board, source: PublishedList): CopyRanking 
         return at === undefined ? [] : [at];
       }),
     ),
+    pool:
+      pool === null ? [] : itemsIn(board, pool.uid).flatMap((card) => theList.get(card.uid) ?? []),
     tierLabels: tiers.map((tier) => tier.label),
     addedCards,
   };

@@ -43,13 +43,15 @@ export interface UnsavedVersion {
   seen: ListSeen;
   /** Null when it was begun with no copy in one's lists. */
   copy: CopyStamp | null;
+  /** A card of one's own was taken off it. */
+  ownOff?: boolean;
 }
 
 export function keepUnsaved(
   store: KeyValueStore,
   listId: string,
   owner: string | null,
-  { board, seen, copy }: UnsavedVersion,
+  { board, seen, copy, ownOff }: UnsavedVersion,
   now: number,
 ): void {
   const cards = seen.cards.map(({ title, imageUrl }) => [title, imageUrl]);
@@ -57,7 +59,14 @@ export function keepUnsaved(
     store,
     unsavedBoardKey(listId, owner),
     // The time first: which list was touched last is read without the rest (unsavedKeys).
-    JSON.stringify({ at: now, version: seen.version, copy, cards, board }),
+    JSON.stringify({
+      at: now,
+      version: seen.version,
+      copy,
+      ...(ownOff && { ownOff }),
+      cards,
+      board,
+    }),
   );
 }
 
@@ -98,6 +107,7 @@ export function loadUnsaved(
       typeof copy.uid === "string" && typeof copy.editedAt === "number"
         ? { uid: copy.uid, editedAt: copy.editedAt }
         : null,
+    ...(kept.ownOff === true && { ownOff: true }),
   };
 }
 
@@ -201,6 +211,34 @@ export function onListNow(
     ...(copy === null && { title, category, authorName, coverImageUrl, coverImageUrls }),
     origin: { listId: list.id, version: list.updatedAt },
   };
+}
+
+/**
+ * The list's cards the reader took off their version, by their places in the
+ * list. Nothing is kept for it: they are the ones the board has not got. Only
+ * over the very version of the list the board is of: over another, a card the
+ * author has added since would be taken for one of them.
+ */
+export function takenOff(board: Board, list: PublishedList): number[] {
+  if (board.takenFrom !== list.id || board.origin?.version !== list.updatedAt) return [];
+  const here = new Set(placesOf(board, seenOf(list)).values());
+  return list.items.flatMap((_, at) => (here.has(at) ? [] : [at]));
+}
+
+/** Those cards back, at the end of Cards left, as many as the board has room for. */
+export function putAllBack(
+  board: Board,
+  list: PublishedList,
+  now: number,
+  nextUid: NextUid,
+): Board {
+  const pool = poolTier(board);
+  const live = liveItems(board).length;
+  const places = takenOff(board, list).slice(0, Math.max(0, BOARD_LIMITS.items - live));
+  if (pool === null || places.length === 0) return board;
+  const { items } = boardFromList(list, null, now, nextUid);
+  const cards = places.map((at, i) => ({ ...items[at]!, tierUid: pool.uid, position: live + i }));
+  return { ...board, editedAt: now, items: [...board.items, ...cards] };
 }
 
 /** Each of the board's cards that is the list's, by its place in the version `seen`. */

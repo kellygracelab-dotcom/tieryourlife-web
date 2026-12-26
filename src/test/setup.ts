@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { forgetOpenListForTests } from "../features/boards/openVersion";
 import { resetRunsForTests } from "../features/boards/publicationRuns";
@@ -9,6 +9,11 @@ import { resetStorageTroubleForTests } from "../lib/storage";
 import { forgetPicturesCome } from "../lib/picturesCome";
 
 afterEach(cleanup);
+
+// A page of a hundred cards answers in a moment alone and in more than the
+// default second with every worker busy: ListPage.test.tsx failed so, 26.12.2026.
+// What does not come is still a failure, within the test's own fifteen seconds.
+configure({ asyncUtilTimeout: 5_000 });
 
 // jsdom cannot scroll, and says so loudly every time the router asks it to.
 window.scrollTo = () => undefined;

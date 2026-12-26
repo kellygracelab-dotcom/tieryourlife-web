@@ -50,6 +50,35 @@ describe("copyText", () => {
     expect(button).toHaveFocus();
   });
 
+  it("promises a text on its way within the press, for Safari", async () => {
+    const given: Record<string, Promise<Blob>>[] = [];
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(data: Record<string, Promise<Blob>>) {
+          given.push(data);
+        }
+      },
+    );
+    const write = vi.fn(async () => void (await given[0]!["text/plain"]));
+    Object.defineProperty(navigator, "clipboard", { value: { write }, configurable: true });
+    let come: (text: string) => void = () => undefined;
+    const copying = copyText(new Promise<string>((resolve) => (come = resolve)));
+    expect(write).toHaveBeenCalledTimes(1);
+    come(LINK);
+    await copying;
+    expect((await given[0]!["text/plain"]!).size).toBe(LINK.length);
+    vi.unstubAllGlobals();
+  });
+
+  it("copies a text on its way once it comes where a promise is refused, and fails with it", async () => {
+    const write = vi.fn(async () => undefined);
+    clipboard(write);
+    await copyText(Promise.resolve(LINK));
+    expect(write).toHaveBeenCalledWith(LINK);
+    await expect(copyText(Promise.reject(new Error("no link")))).rejects.toThrow("no link");
+  });
+
   it("says no when the browser allows neither", async () => {
     clipboard();
     await expect(copyText(LINK)).rejects.toThrow();

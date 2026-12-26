@@ -31,6 +31,17 @@
   -webkit-touch-callout: default;
 }
 
+/* It comes over the small copy that stood in for it, never in one jump. */
+.whole__large {
+  transition: opacity 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whole__large {
+    transition: none;
+  }
+}
+
 /* Over the window, dark in either theme, as a picture is looked at. */
 .picture-view {
   position: fixed;

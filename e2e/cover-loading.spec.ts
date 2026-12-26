@@ -181,7 +181,13 @@ test("a board's collage is glued on this device and shown alone the next time", 
   await expect(tile.locator(".art__shown")).toHaveCount(6);
   await expect.poll(kept).toHaveLength(1);
   const first = (await kept())[0]!;
-  expect(first).toMatch(/^-\/glued-pictures\/\d+x\d+\/[a-z0-9]+$/);
+  // Kept for this screen's own density: one drawn for another is not shown here, blurred.
+  const density = await page.evaluate(() => Math.min(Math.max(devicePixelRatio, 1), 2));
+  const [who, board, size, pictureSet] = first.split("/");
+  expect([who, board]).toEqual(["-", "glued-pictures"]);
+  expect(size).toMatch(/^\d+x\d+@[\d.]+$/);
+  expect(Number(size!.split("@")[1])).toBeCloseTo(density, 1);
+  expect(pictureSet).toMatch(/^[a-z0-9]+$/);
 
   // The next time: the one picture from this browser, none of the six asked for.
   asked.length = 0;

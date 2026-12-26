@@ -60,6 +60,26 @@
   color: var(--ink);
 }
 
+/* What the link will not show, above the button that makes it. */
+.share-ranking__first {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--ink);
+  font: var(--text-small);
+}
+
+.share-ranking__first p {
+  margin: 0;
+}
+
+.share-ranking__first p + p {
+  margin-top: 6px;
+}
+
 .share-ranking__body {
   display: flex;
   gap: 16px;
@@ -100,11 +120,13 @@
   white-space: normal;
 }
 
+.share-ranking__side > .btn.share-ranking__image,
 .share-ranking__side > .btn.share-ranking__copy {
   background: var(--primary-container);
   color: var(--on-primary-container);
 }
 
+.share-ranking__side > .btn.share-ranking__image:hover,
 .share-ranking__side > .btn.share-ranking__copy:hover {
   background: color-mix(in srgb, var(--on-primary-container) 8%, var(--primary-container));
 }
@@ -117,6 +139,95 @@
 
 .share-ranking__note--failed {
   color: var(--error);
+}
+
+/* A press that waits, or that this ranking has no link for. */
+.share-ranking .btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The link once it is made: said, and there to be read or copied by hand. */
+.share-ranking__made {
+  margin-top: 16px;
+}
+
+.share-ranking__said {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font: var(--text-label);
+  color: var(--ink);
+}
+
+.share-ranking__ok {
+  color: var(--ok);
+}
+
+.share-ranking__sending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-ranking__address {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink-dim);
+}
+
+.share-ranking__address input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--text-small);
+  text-overflow: ellipsis;
+}
+
+.share-ranking__address:focus-within {
+  border-color: var(--primary);
+}
+
+.share-ranking__address input:focus-visible {
+  outline: none;
+}
+
+.share-ranking__off {
+  align-self: flex-start;
+  min-height: 40px;
+  margin: 4px 0 -4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-dim);
+  font: var(--text-small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.share-ranking__off:hover {
+  color: var(--ink);
+}
+
+.share-ranking__asking {
+  margin-top: 8px;
+}
+
+.share-ranking__answers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 /* Under a line across the window; the row itself is as wide as the padding lets a finger be sure of. */

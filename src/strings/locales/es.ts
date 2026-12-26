@@ -566,9 +566,11 @@ const es: Translation = {
     authorsRankingUnnamed: "Clasificación del autor",
     yoursTab: "La tuya",
     yoursTabUnsaved: "La tuya · sin guardar",
+    yoursTabInRankings: "La tuya · En clasificaciones",
     backToYours: "Volver a la tuya",
     startFromScratch: "Empezar de cero",
     scratchDone: "Todas las tarjetas vuelven al mazo",
+    restoreRemoved: "Recuperar las tarjetas quitadas ({n})",
     backToAuthors: "Volver a la clasificación de {name}",
     backToAuthorsUnnamed: "Volver a la clasificación del autor",
     rankingsLink: "{rankings} — mira cómo las colocaron otros",
@@ -660,7 +662,6 @@ const es: Translation = {
     placedShort: "{n}/{total}",
     yours: "Tu clasificación",
     placed: "{n} de {total} colocadas",
-    toPool: "Elige una tarjeta",
     left: { one: "Queda {n} tarjeta", many: "Quedan {n} tarjetas", other: "Quedan {n} tarjetas" },
     hintPick: "Elige una tarjeta y luego toca un nivel o pulsa {keys}",
     hintPlace: "Haz clic en un nivel para colocar {name}, o pulsa su número.",
@@ -2072,8 +2073,9 @@ const es: Translation = {
       "Añade tarjetas por su nombre o desde el catálogo, o pega el enlace de una imagen en el campo.",
     cardTrashed: "Se quitó {name}",
     boardTrashed: "«{name}» se movió a la papelera",
-    notFound: "No se encontró la lista.",
-    notFoundBody: "Puede que se haya eliminado o que viva en otro dispositivo.",
+    personal: "Esta es una lista personal",
+    personalBody:
+      "En esta dirección solo puede abrirla quien la creó. Para enseñársela a otros, tiene que abrirla y pulsar «Compartir». Si es tuya, entra en la cuenta con la que la creaste. También puede que se haya eliminado.",
     inTrash: "«{name}» está en la papelera.",
     inTrashBody: "Restáurala para volver a clasificarla y editarla.",
     more: "Más sobre esta lista",
@@ -2652,8 +2654,27 @@ const es: Translation = {
       "Mantén pulsada la imagen para guardarla. Si no pasa nada, haz una captura de pantalla.",
     copyPicture: "Copiar imagen",
     pictureCopied: "Imagen copiada",
-    pictureNote: "Tus niveles, listos para publicar.",
     linkNote: "Abre la lista sin tu clasificación",
+    mineNote: "Abre tu clasificación",
+    makingLink: "Creando el enlace…",
+    mineAddress: "Dirección de tu clasificación",
+    listLink: "Enlace a la lista",
+    ownUnseen:
+      "Tus propias tarjetas ({n}) todavía no se ven con este enlace. En la imagen sí aparecen.",
+    offSeen: "Las tarjetas que quitaste ({n}) aparecen ahí sin clasificar por ahora.",
+    noLinkTiers:
+      "Un enlace todavía no puede mostrar niveles que añadiste o quitaste. Comparte la imagen.",
+    noLinkEmpty: "El enlace necesita al menos una tarjeta de la lista en un nivel.",
+    noLinkGone:
+      "La lista original ya no está disponible, así que no hay enlace. Comparte la imagen.",
+    turnOff: "Desactivar el enlace",
+    turnOffAsk:
+      "Esta dirección dejará de abrir tu clasificación. Un enlace nuevo tendrá otra dirección.",
+    turnOffFailed: "No se pudo desactivar el enlace. Inténtalo de nuevo.",
+    turnedOff: "El enlace está desactivado",
+    linkFailed: "No se pudo crear el enlace. Inténtalo de nuevo.",
+    linkLimit:
+      "Ahora mismo no se pueden crear más enlaces. Inténtalo más tarde o comparte la imagen.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

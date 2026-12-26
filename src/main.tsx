@@ -6,6 +6,7 @@ import { recover } from "./lib/freshChunk";
 import { markSamsung } from "./lib/samsung";
 import { askHomeFirst } from "./lib/homeFirst";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
+import { installTranslatorGuard } from "./lib/translator";
 import {
   applyLocale,
   choiceInAddress,
@@ -24,6 +25,8 @@ import "./index.css";
 import "./app/RouteError.css";
 
 markSamsung(document.documentElement, navigator.userAgent);
+// Before React draws anything a translator could take out of its hands.
+installTranslatorGuard();
 
 // Community's first screen, before the language and the app: Hosting asked
 // for it with the page, and this takes it over (src/lib/homeFirst.ts).

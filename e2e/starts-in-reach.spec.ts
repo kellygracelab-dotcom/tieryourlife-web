@@ -138,31 +138,72 @@ async function openSchool(page: Page, title: string) {
   return first;
 }
 
-for (const [width, height] of [
-  [420, 772],
-  [390, 844],
-] as const) {
-  test(`the count turns into Pick a card while the pool is under the window, ${width}x${height}`, async ({
-    page,
-  }, info) => {
-    // A phone docks the pool at the window's foot: it is in sight already.
-    test.skip(info.project.use.hasTouch === true, "a narrow window with a mouse");
-    await page.setViewportSize({ width, height });
-    const first = await openSchool(page, "School subjects");
-    await expect(first).not.toBeInViewport();
-    const pick = page.getByRole("button", { name: "Pick a card" });
-    await expect(pick).toBeVisible();
-    // The count is still said, to a screen reader.
-    await expect(page.locator(".ranking__progress")).toContainText("0 of 15 placed");
+test("in a window too low for the tray the count says how many cards are left, and leads to them", async ({
+  page,
+}, info) => {
+  test.skip(info.project.use.hasTouch === true, "a phone on its side has its cards over the board");
+  await page.setViewportSize({ width: 700, height: 400 });
+  const first = await openSchool(page, "School subjects");
+  await expect(first).not.toBeInViewport();
+  const way = page.locator(".ranking__to-pool");
+  await expect(way).toHaveAccessibleName("15 cards left");
+  // The count is still said, to a screen reader.
+  await expect(page.locator(".ranking__progress")).toContainText("0 of 15 placed");
+  // Down the board, no tier's letter beside it: "S, 15 cards left" read as cards for S.
+  await page.evaluate(() => window.scrollTo(0, 330));
+  await expect(way).toBeVisible();
+  await expect(page.locator(".ranking__tier")).toHaveCount(0);
 
-    // By keyboard: the button, then Enter.
-    await pick.focus();
-    await page.keyboard.press("Enter");
-    await expect(first).toBeFocused();
-    await expect(first).toBeInViewport();
-    await expect(pick).toBeHidden();
-    await expect(page.getByText("0 of 15 placed")).toBeVisible();
-  });
+  // By keyboard: the button, then Enter.
+  await way.focus();
+  await page.keyboard.press("Enter");
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport();
+  await expect(way).toBeHidden();
+  await expect(page.getByText("0 of 15 placed")).toBeVisible();
+});
+
+// Danylo, 26.12.2026: a narrow window with a mouse had its cards under the window's foot.
+for (const width of [420, 600, 700, 800]) {
+  for (const height of [600, 900]) {
+    test(`the cards wait at the window's foot, for a mouse too, ${width}x${height}`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height });
+      const first = await openSchool(page, "School subjects");
+      const pool = (await page.locator(".pool").boundingBox())!;
+      expect(pool.y + pool.height).toBeCloseTo(height, 0);
+      await expect(first).toBeInViewport({ ratio: 1 });
+      await page.waitForTimeout(300);
+      await expect(page.locator(".ranking__to-pool")).toHaveCount(0);
+      if (info.project.use.hasTouch === true) return;
+
+      // The keys: pick, then a tier's number. The next card is up at once, and nothing jumps.
+      const top = (await page.locator(".pool__items").boundingBox())!.y;
+      await first.click();
+      expect((await page.locator(".pool__items").boundingBox())!.y).toBeCloseTo(top, 0);
+      await page.keyboard.press("1");
+      await expect(page.getByText("1 of 15 placed")).toBeVisible();
+      await page.keyboard.press("5");
+      await expect(page.getByText("2 of 15 placed")).toBeVisible();
+
+      // The mouse: from the tray into the first tier's row. On its way the card passes the
+      // board's edge, which scrolls it: a hand follows the row, and so does this one.
+      const card = (await page.locator(".pool button[data-item]").first().boundingBox())!;
+      const row = page.locator(".tier").first();
+      await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(card.x + 40, card.y - 30, { steps: 5 });
+      for (let aim = 0; aim < 4; aim++) {
+        const at = (await row.boundingBox())!;
+        await page.mouse.move(at.x + at.width * 0.6, at.y + at.height / 2, { steps: 10 });
+        await page.waitForTimeout(100);
+      }
+      await page.mouse.up();
+      await expect(page.getByText("3 of 15 placed")).toBeVisible();
+      await expect(row.locator("button[data-item]")).toHaveCount(2);
+    });
+  }
 }
 
 test.describe("in Russian", () => {
@@ -175,8 +216,8 @@ test.describe("in Russian", () => {
       "Школьные предметы, которые мы любили и ненавидели все одиннадцать лет учёбы",
     );
     await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-    // One action at most: Pick a card where the cards are out of sight, a click on the card itself where not.
-    const pick = page.getByRole("button", { name: "Выбрать карточку" });
+    // One action at most: the way to the cards where they are out of sight, a click on the card itself where not.
+    const pick = page.getByRole("button", { name: "Осталось 15 карточек" });
     await expect(pick.or(first).first()).toBeVisible();
     if (await pick.isVisible()) {
       await pick.click();

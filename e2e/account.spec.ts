@@ -214,12 +214,12 @@ for (const kept of [true, false]) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
     answer.resolve();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      kept ? FROM_THE_PHONE.title : "List not found.",
+      kept ? FROM_THE_PHONE.title : "This is a personal list",
     );
     await expect(opening).toHaveCount(0);
     if (kept) {
       await expect(page.getByRole("button", { name: "Heat", exact: true })).toBeVisible();
-      expect(await headings()).not.toContain("List not found.");
+      expect(await headings()).not.toContain("This is a personal list");
     }
   });
 }
@@ -288,7 +288,7 @@ for (const answer of ["keep", "move"] as const) {
     const seen = await page.evaluate(
       () => (window as unknown as { headingsSeen?: string[] }).headingsSeen ?? [],
     );
-    expect(seen).not.toContain("List not found.");
+    expect(seen).not.toContain("This is a personal list");
   });
 }
 

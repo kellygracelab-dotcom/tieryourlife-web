@@ -20,7 +20,7 @@ import {
   playKey,
 } from "../play/savedGames";
 import { fromSynced, toSynced } from "../play/syncedGames";
-import { KEPT_PREFIX } from "../ranking/kept";
+import { finishedHere } from "../ranking/kept";
 import { draftKey, type Draft } from "../tierboard/draft";
 import {
   listGameBoardKey,
@@ -169,7 +169,7 @@ function localOf(
     play,
   };
   const placed = rows.reduce((sum, row) => sum + row.length, 0);
-  const kept = store.read(`${KEPT_PREFIX}${listId}`) !== null;
+  const kept = finishedHere(store, listId);
   const reason = saved.has(listId) ? "saved" : kept || placed >= itemCount ? "done" : "discard";
   return {
     content,
