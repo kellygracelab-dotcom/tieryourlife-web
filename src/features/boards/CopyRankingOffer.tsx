@@ -11,6 +11,8 @@ import type { SnackbarNotice } from "../../ui/Snackbar";
 import { liveItems, rankedCount, setRanking, type Board } from "./model";
 import { hasRankingEdit } from "./sourceRanking";
 import { copyRankingOf, rankingFailureText } from "./copyRanking";
+import { saveLink } from "../ranking/link";
+import { arrangedOf } from "./rankingLink";
 import type { BoardsRepository } from "./repository";
 
 /**
@@ -25,6 +27,7 @@ export function CopyRankingOffer({
   repository,
   notify,
   afterGame = false,
+  onLink,
 }: {
   board: Board;
   sourceId: string;
@@ -32,6 +35,8 @@ export function CopyRankingOffer({
   notify: (notice: SnackbarNotice) => void;
   /** A game has just put its result on the board. */
   afterGame?: boolean;
+  /** Shown, and its link says the same. */
+  onLink?: () => void;
 }) {
   const { account } = useSession();
   const owner = account?.kind === "signedIn" ? account.uid : null;
@@ -93,6 +98,9 @@ export function CopyRankingOffer({
       if (!action.isCurrent() || repository.get(board.uid) !== board) return false;
       repository.save(setRanking(board, sourceId, Date.now()));
       notify({ text: strings.rankings.shown });
+      const arranged = arrangedOf(board, source);
+      if (typeof arranged !== "string")
+        void saveLink(arranged, action.uid, localStorageStore).then(onLink, () => undefined);
       return true;
     } catch (reason: unknown) {
       if (!action.isCurrent()) return false;

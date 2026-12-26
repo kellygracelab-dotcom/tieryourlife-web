@@ -134,7 +134,7 @@ test("the author's ranking is a link in one press; one's own opens the window wi
   await share(page).click();
   const sheet = sheetOf(page);
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Save picture" })).toBeFocused();
+  await expect(sheet.getByRole("button", { name: "Copy link" })).toBeFocused();
   // The frame holds the picture's room from the start: nothing moves when it comes.
   const frame = await page.locator(".share-ranking__frame").boundingBox();
   await expect(picture(page)).toBeVisible();
@@ -157,7 +157,7 @@ test("the author's ranking is a link in one press; one's own opens the window wi
   expect(copied?.size).toBeGreaterThan(1000);
 
   await share(page).click();
-  await sheet.getByRole("button", { name: /Copy link/ }).click();
+  await sheet.getByRole("button", { name: /Link to the list/ }).click();
   await expect(page.locator(".snackbar")).toContainText("Link copied");
   expect((await taken(page)).links).toEqual([link, link]);
 
@@ -251,7 +251,7 @@ test("a phone hands the picture to its share sheet, with the list's link beside 
   const sheet = sheetOf(page);
   await expect(picture(page)).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Copy picture" })).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Share", exact: true }).click();
+  await sheet.getByRole("button", { name: "Share as image" }).click();
   await expect(sheet).toHaveCount(0);
   const { sent } = await taken(page);
   expect(sent).toEqual([

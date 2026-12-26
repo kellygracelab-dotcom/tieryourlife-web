@@ -11,7 +11,17 @@ export interface KeptRanking {
   rows?: number[][];
   /** The list's updatedAt when it was finished: the rows' numbers mean that version's cards. */
   version?: number;
+  /** The order of the cards in no tier, and the tiers' words, as the link says them. */
+  pool?: number[];
+  labels?: string[];
+  /** A link made by Share: the list may be half ranked, unlike one Finish made before 14.11.2026. */
+  link?: true;
 }
+
+const listOf = <T>(value: unknown, is: (one: unknown) => one is T): value is T[] =>
+  Array.isArray(value) && value.every(is);
+const isIndex = (value: unknown): value is number => Number.isInteger(value);
+const isWord = (value: unknown): value is string => typeof value === "string";
 
 const isRows = (value: unknown): value is number[][] =>
   Array.isArray(value) &&
@@ -28,7 +38,7 @@ export function readKept(store: KeyValueStore, listId: string): KeptRanking | nu
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed === null || typeof parsed !== "object") return null;
-    const { code, claimToken, claimedBy, refusedTo, rows, version } =
+    const { code, claimToken, claimedBy, refusedTo, rows, version, pool, labels, link } =
       parsed as Partial<KeptRanking>;
     if (typeof code !== "string" || typeof claimToken !== "string") return null;
     return {
@@ -38,10 +48,18 @@ export function readKept(store: KeyValueStore, listId: string): KeptRanking | nu
       ...(typeof refusedTo === "string" ? { refusedTo } : {}),
       ...(isRows(rows) ? { rows } : {}),
       ...(typeof version === "number" ? { version } : {}),
+      ...(listOf(pool, isIndex) ? { pool } : {}),
+      ...(listOf(labels, isWord) ? { labels } : {}),
+      ...(link === true ? { link } : {}),
     };
   } catch {
     return null;
   }
+}
+
+/** The list was ranked to its end here, with Finish: a link made on the way is no end. */
+export function finishedHere(store: KeyValueStore, listId: string): boolean {
+  return store.read(keptKey(listId)) !== null && readKept(store, listId)?.link !== true;
 }
 
 export function writeKept(store: KeyValueStore, listId: string, kept: KeptRanking): void {

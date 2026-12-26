@@ -3,16 +3,44 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublishedList } from "../../api/types";
+import type { Arranged, NoLink } from "./link";
 import { ShareRanking } from "./ShareRanking";
 
-const mocks = vi.hoisted(() => ({ draw: vi.fn(), hand: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  draw: vi.fn(),
+  hand: vi.fn(),
+  save: vi.fn(),
+  off: vi.fn(),
+  made: vi.fn(),
+}));
 vi.mock("./share", () => ({ drawRanking: mocks.draw, handRanking: mocks.hand }));
+vi.mock("../../lib/linkPicture", () => ({ drawLinkPicture: vi.fn() }));
+vi.mock("./link", async (original) => ({
+  ...(await original<typeof import("./link")>()),
+  saveLink: mocks.save,
+  turnLinkOff: mocks.off,
+  linkMadeFor: mocks.made,
+}));
 
 const list = { id: "abc", title: "Pizza styles" } as PublishedList;
 const ranking = { list, rows: [[1], [0]] };
 const blob = new Blob(["png"], { type: "image/png" });
 
 const said = vi.fn();
+const changed = vi.fn();
+const arranged: Arranged = {
+  listId: "abc",
+  version: 5,
+  cards: [],
+  tiers: ["S", "A"],
+  labels: ["S", "A"],
+  rows: [[1], [0]],
+  pool: [],
+  own: 0,
+  off: 0,
+};
+const plan = vi.fn<() => Promise<Arranged | NoLink>>();
+const link = { listId: "abc", arranged: plan, owner: null as string | null, onChange: changed };
 const copyLink = vi.fn();
 
 /** The page's part: a Share button the window stands under. */
@@ -32,6 +60,7 @@ function Page() {
       {anchor !== null && (
         <ShareRanking
           ranking={ranking}
+          link={link}
           address="https://tieryourlife.com/l/abc"
           anchor={anchor}
           onCopyLink={copyLink}
@@ -45,6 +74,7 @@ function Page() {
 
 const opener = () => screen.getByRole("button", { name: "Open", hidden: true });
 const main = (name = "Save picture") => screen.getByRole("button", { name });
+const copyMine = () => screen.getByRole("button", { name: "Copy link" });
 const gone = () => expect(screen.queryByRole("dialog")).toBeNull();
 async function openWindow() {
   render(<Page />);
@@ -67,6 +97,12 @@ function clipboard(write: (items: unknown[]) => Promise<void>) {
 }
 
 beforeEach(() => {
+  mocks.save.mockReset().mockResolvedValue("abcdefgh");
+  mocks.off.mockReset().mockResolvedValue(undefined);
+  mocks.made.mockReset().mockReturnValue(null);
+  link.owner = null;
+  plan.mockReset().mockResolvedValue(arranged);
+  changed.mockReset();
   mocks.draw.mockReset().mockResolvedValue(blob);
   mocks.hand.mockReset().mockResolvedValue("saved");
   said.mockReset();
@@ -86,10 +122,10 @@ afterEach(() => {
 describe("ShareRanking", () => {
   it("draws the ranking as it opens, says whose it is, and saves it", async () => {
     const box = await openWindow();
-    expect(main()).toHaveFocus();
+    expect(copyMine()).toHaveFocus();
+    expect(box).toHaveTextContent("Opens your ranking");
     expect(mocks.draw).toHaveBeenCalledWith(list, [[1], [0]], "https://tieryourlife.com/l/abc");
     expect(await screen.findByRole("img")).toHaveAccessibleName("My ranking · Pizza styles");
-    expect(box).toHaveTextContent("Your rows, ready to post.");
 
     await userEvent.click(main());
     await waitFor(gone);
@@ -103,7 +139,9 @@ describe("ShareRanking", () => {
   it("copies the link under its own words, and closes on Escape and a press outside", async () => {
     await openWindow();
     await userEvent.click(
-      screen.getByRole("button", { name: /Copy link\s*Opens the list without your ranking/ }),
+      screen.getByRole("button", {
+        name: /Link to the list\s*Opens the list without your ranking/,
+      }),
     );
     expect(copyLink).toHaveBeenCalledTimes(1);
     gone();
@@ -187,10 +225,84 @@ describe("ShareRanking", () => {
     Object.assign(navigator, { share: vi.fn(), canShare: () => true });
     mocks.hand.mockResolvedValueOnce("closed").mockResolvedValueOnce("sent");
     await openWindow();
-    await userEvent.click(main("Share"));
+    await userEvent.click(main("Share as image"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    await userEvent.click(main("Share"));
+    await userEvent.click(main("Share as image"));
     await waitFor(gone);
     expect(said).not.toHaveBeenCalled();
+  });
+
+  it("makes the link at the press and never before, copies it and shows it", async () => {
+    const write = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: write },
+      configurable: true,
+    });
+    await openWindow();
+    await waitFor(() => expect(plan).toHaveBeenCalledTimes(1));
+    expect(mocks.save).not.toHaveBeenCalled();
+    await userEvent.click(copyMine());
+    expect(await screen.findByText("Link copied")).toBeVisible();
+    expect(mocks.save).toHaveBeenCalledWith(arranged, null, expect.anything());
+    const address = `${window.location.origin}/r/abcdefgh`;
+    expect(screen.getByRole("textbox", { name: "Your ranking’s address" })).toHaveValue(address);
+    expect(write).toHaveBeenCalledWith(address);
+    expect(changed).toHaveBeenCalledTimes(1);
+    // A guest cannot turn it off yet, and is not offered to.
+    expect(screen.queryByRole("button", { name: "Turn off the link" })).toBeNull();
+  });
+
+  it("leaves the address to be copied by hand when the browser refuses", async () => {
+    await openWindow();
+    await userEvent.click(copyMine());
+    expect(await screen.findByText("Copy the address by hand:")).toBeVisible();
+    expect(screen.getByRole("textbox")).toHaveValue(`${window.location.origin}/r/abcdefgh`);
+  });
+
+  it("says what the link leaves out", async () => {
+    plan.mockResolvedValue({ ...arranged, own: 4, off: 2 });
+    const box = await openWindow();
+    await waitFor(() => expect(box).toHaveTextContent("Your own cards (4) can’t be seen by"));
+    expect(box).toHaveTextContent("Cards you took away (2) are still there for now");
+  });
+
+  it.each([
+    ["gone", "The original list isn’t available anymore"],
+    ["tiers", "A link can’t show tiers you added or removed yet"],
+    ["empty", "A link needs at least one of the list’s cards in a tier"],
+  ] as const)("offers the picture alone when there can be no link: %s", async (why, words) => {
+    plan.mockResolvedValue(why);
+    const box = await openWindow();
+    await waitFor(() => expect(box).toHaveTextContent(words));
+    expect(copyMine()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(copyMine());
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(main()).toHaveAttribute("aria-disabled", "false");
+    expect(screen.queryByRole("button", { name: /Link to the list/ }) === null).toBe(
+      why === "gone",
+    );
+  });
+
+  it("says a link that could not be made, and makes it at the next press", async () => {
+    mocks.save.mockRejectedValueOnce(new Error("no"));
+    await openWindow();
+    await userEvent.click(copyMine());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not make the link");
+    await userEvent.click(copyMine());
+    expect(await screen.findByRole("textbox")).toBeVisible();
+  });
+
+  it("turns an account's link off once it is asked again", async () => {
+    link.owner = "me";
+    mocks.made.mockReturnValue("abcdefgh");
+    await openWindow();
+    await userEvent.click(screen.getByRole("button", { name: "Turn off the link" }));
+    expect(mocks.off).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toHaveTextContent("The address will stop opening");
+    await userEvent.click(screen.getByRole("button", { name: "Turn off the link" }));
+    await waitFor(gone);
+    expect(mocks.off).toHaveBeenCalledWith("abcdefgh", "abc", expect.anything());
+    expect(said).toHaveBeenCalledWith("The link is off");
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 });

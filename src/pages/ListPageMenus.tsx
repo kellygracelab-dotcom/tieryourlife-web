@@ -19,7 +19,7 @@ import { useReporting } from "../features/community/useReporting";
 import { report as sendReport, unpublish as unpublishList } from "../lib/api";
 import { isEditorial } from "../lib/editorial";
 import { fill, formatCount, strings } from "../strings";
-import { ShareRanking, type OwnRanking } from "../features/ranking/ShareRanking";
+import { ShareRanking, type OwnRanking, type RankingLink } from "../features/ranking/ShareRanking";
 import { Button } from "../ui/Button";
 import { AboutPicture } from "../features/tierboard/AboutPicture";
 import { CardNamesItem } from "../features/boards/ViewButton";
@@ -70,7 +70,8 @@ function useListLink(list: PublishedList) {
  * is the only link button in the head: the Copy link chip beside it did the
  * same (Designer, 25.11). With one's own ranking on the board it opens a
  * window instead, the ranking's picture first and the link under it (UX
- * review of 23.12, item 2): the link opens the list without that ranking.
+ * review of 23.12, item 2): the link to that ranking, its picture, and the
+ * list's own link under them.
  */
 export function ShareButton({
   list,
@@ -80,14 +81,17 @@ export function ShareButton({
 }: {
   list: PublishedList;
   notify: Notify;
-  /** One's own arrangement, while it is what the board shows. */
-  ranking?: OwnRanking | null;
+  /** One's own arrangement, while it is what the board shows, and the link to it. */
+  ranking?: (OwnRanking & { link: RankingLink }) | null;
   /** The same Share in a phone's folded tray, there while the head's is out of sight. */
   inTray?: boolean;
 }) {
   const { link, copy, refused, canShare, share } = useListLink(list);
   // As it stood at the press: the window's picture does not change under it.
-  const [sharing, setSharing] = useState<{ ranking: OwnRanking; button: HTMLElement } | null>(null);
+  const [sharing, setSharing] = useState<{
+    ranking: OwnRanking & { link: RankingLink };
+    button: HTMLElement;
+  } | null>(null);
   const copyLink = () => {
     copy().then(
       () => notify({ text: strings.list.linkCopied }),
@@ -118,6 +122,7 @@ export function ShareButton({
       {sharing !== null && (
         <ShareRanking
           ranking={sharing.ranking}
+          link={sharing.ranking.link}
           address={link}
           anchor={sharing.button}
           onCopyLink={copyLink}
@@ -185,7 +190,16 @@ function VersionItems({ startFromScratch, backToAuthors, restoreRemoved }: Versi
  * where there is one: the web's way to hand a list on, which the app's
  * menu has no need of.
  */
-function LinkItems({ list, notify }: { list: PublishedList; notify: Notify }) {
+function LinkItems({
+  list,
+  notify,
+  ranked = false,
+}: {
+  list: PublishedList;
+  notify: Notify;
+  /** One's own ranking is on the board: the head's Share hands that on, and these say they are the list's. */
+  ranked?: boolean;
+}) {
   const { copy, refused, canShare, share } = useListLink(list);
   return (
     <>
@@ -200,10 +214,10 @@ function LinkItems({ list, notify }: { list: PublishedList; notify: Notify }) {
             );
           }}
         >
-          {strings.list.copyLink}
+          {ranked ? strings.share.listLink : strings.list.copyLink}
         </button>
       </li>
-      {canShare && (
+      {canShare && !ranked && (
         <li>
           <button type="button" className="menu__action" onClick={share}>
             {strings.list.share}
@@ -346,6 +360,7 @@ function VisitorMenu({
   startFromScratch,
   backToAuthors,
   restoreRemoved,
+  ranked,
 }: VersionWays & {
   list: PublishedList;
   report: Report;
@@ -353,6 +368,7 @@ function VisitorMenu({
   saving: SaveButton;
   rankings: RankingsEntry | null;
   showMine: ShowMineEntry | null;
+  ranked: boolean;
 }) {
   const { hideList } = useHidden();
   const leave = useLeave();
@@ -392,7 +408,7 @@ function VisitorMenu({
               </Link>
             </li>
           )}
-          <LinkItems list={list} notify={notify} />
+          <LinkItems list={list} notify={notify} ranked={ranked} />
           <CoverAboutItem list={list} onOpen={() => setCoverAbout(true)} />
           {inFeed(list) && <PinToTopItem listId={list.id} notify={notify} />}
           {/* The head's own Save button, where a phone's head has no room for it. */}
@@ -501,7 +517,7 @@ export function VisitorTools({
   backToAuthors?: BackToAuthors | null;
   restoreRemoved?: RestoreRemoved | null;
   /** One's own arrangement, while it is what the board shows: Share hands it on. */
-  ranking?: OwnRanking | null;
+  ranking?: (OwnRanking & { link: RankingLink }) | null;
 }) {
   return (
     <>
@@ -517,6 +533,7 @@ export function VisitorTools({
         startFromScratch={startFromScratch}
         backToAuthors={backToAuthors}
         restoreRemoved={restoreRemoved}
+        ranked={ranking !== null}
       />
     </>
   );

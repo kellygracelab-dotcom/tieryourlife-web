@@ -547,6 +547,7 @@ const tr: Translation = {
     authorsRankingUnnamed: "Yazarın sıralaması",
     yoursTab: "Sizinki",
     yoursTabUnsaved: "Sizinki · kaydedilmedi",
+    yoursTabInRankings: "Sizinki · Sıralamalarda",
     backToYours: "Sürümünüze dönün",
     startFromScratch: "Sıfırdan başla",
     scratchDone: "Tüm kartlar desteye geri döndü",
@@ -1897,8 +1898,9 @@ const tr: Translation = {
     poolEmpty: "Adıyla ya da katalogdan kart ekleyin veya alana bir görsel bağlantısı yapıştırın.",
     cardTrashed: "{name} silindi",
     boardTrashed: "“{name}” çöp kutusuna taşındı",
-    notFound: "Liste bulunamadı.",
-    notFoundBody: "Silinmiş olabilir ya da başka bir cihazda duruyor.",
+    personal: "Bu kişisel bir liste",
+    personalBody:
+      "Bu adreste onu yalnızca sahibi açabilir. Başkalarına göstermek için sahibi listeyi açıp “Paylaş”a basar. Liste sizinse onu oluşturduğunuz hesapla oturum açın. Silinmiş de olabilir.",
     inTrash: "“{name}” çöp kutusunda.",
     inTrashBody: "Yeniden sıralamak ve düzenlemek için geri yükleyin.",
     more: "Bu liste hakkında",
@@ -2452,8 +2454,25 @@ const tr: Translation = {
     holdToSave: "Kaydetmek için görsele basılı tutun. Hiçbir şey olmazsa ekran görüntüsü alın.",
     copyPicture: "Görseli kopyala",
     pictureCopied: "Görsel kopyalandı",
-    pictureNote: "Seviyeleriniz paylaşıma hazır.",
     linkNote: "Listeyi sıralamanız olmadan açar",
+    mineNote: "Sıralamanızı açar",
+    makingLink: "Bağlantı oluşturuluyor…",
+    mineAddress: "Sıralamanızın adresi",
+    listLink: "Listenin bağlantısı",
+    ownUnseen: "Kendi kartlarınız ({n}) bu bağlantıda henüz görünmüyor. Resimde görünürler.",
+    offSeen: "Çıkardığınız kartlar ({n}) orada şimdilik sıralanmamış duruyor.",
+    noLinkTiers:
+      "Bağlantı, eklediğiniz veya çıkardığınız seviyeleri henüz gösteremiyor. Bunun yerine resmi paylaşın.",
+    noLinkEmpty: "Bağlantı için listenin en az bir kartı bir seviyede olmalı.",
+    noLinkGone:
+      "Asıl liste artık kullanılamıyor, bu yüzden bağlantı yok. Bunun yerine resmi paylaşın.",
+    turnOff: "Bağlantıyı kapat",
+    turnOffAsk: "Bu adres artık sıralamanızı açmayacak. Yeni bağlantının adresi farklı olacak.",
+    turnOffFailed: "Bağlantı kapatılamadı. Yeniden deneyin.",
+    turnedOff: "Bağlantı kapalı",
+    linkFailed: "Bağlantı oluşturulamadı. Yeniden deneyin.",
+    linkLimit:
+      "Şu anda yeni bağlantı oluşturulamıyor. Daha sonra yeniden deneyin ya da resmi paylaşın.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

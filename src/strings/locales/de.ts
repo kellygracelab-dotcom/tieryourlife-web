@@ -562,6 +562,7 @@ const de: Translation = {
     authorsRankingUnnamed: "Ranking des Autors",
     yoursTab: "Deins",
     yoursTabUnsaved: "Deins · offen",
+    yoursTabInRankings: "Deins · In Ranglisten",
     backToYours: "Zurück zu deiner Version",
     startFromScratch: "Von vorn beginnen",
     scratchDone: "Alle Karten sind wieder auf dem Stapel",
@@ -1990,8 +1991,9 @@ const de: Translation = {
       "Füg Karten per Name oder aus dem Katalog hinzu, oder füg einen Bildlink ins Feld ein.",
     cardTrashed: "{name} entfernt",
     boardTrashed: "„{name}“ wurde in den Papierkorb verschoben",
-    notFound: "Liste wurde nicht gefunden.",
-    notFoundBody: "Sie wurde vielleicht gelöscht oder liegt auf einem anderen Gerät.",
+    personal: "Das ist eine persönliche Liste",
+    personalBody:
+      "Unter dieser Adresse kann nur ihr Besitzer sie öffnen. Um sie anderen zu zeigen, öffnet er sie und drückt „Teilen“. Gehört sie dir, melde dich mit dem Konto an, in dem du sie erstellt hast. Vielleicht wurde sie auch gelöscht.",
     inTrash: "„{name}“ ist im Papierkorb.",
     inTrashBody: "Stell sie wieder her, um sie wieder einzustufen und zu bearbeiten.",
     more: "Mehr zu dieser Liste",
@@ -2559,8 +2561,27 @@ const de: Translation = {
       "Halte das Bild gedrückt, um es zu speichern. Passiert nichts, mach einen Screenshot.",
     copyPicture: "Bild kopieren",
     pictureCopied: "Bild kopiert",
-    pictureNote: "Deine Stufen, bereit zum Posten.",
     linkNote: "Öffnet die Liste ohne deine Einordnung",
+    mineNote: "Öffnet deine Rangliste",
+    makingLink: "Link wird erstellt…",
+    mineAddress: "Adresse deiner Rangliste",
+    listLink: "Link zur Liste",
+    ownUnseen:
+      "Deine eigenen Karten ({n}) sind über diesen Link noch nicht zu sehen. Auf dem Bild sind sie zu sehen.",
+    offSeen: "Karten, die du entfernt hast ({n}), stehen dort vorerst uneingeordnet.",
+    noLinkTiers:
+      "Ein Link kann hinzugefügte oder entfernte Stufen noch nicht zeigen. Teile stattdessen das Bild.",
+    noLinkEmpty: "Für einen Link muss mindestens eine Karte der Liste in einer Stufe liegen.",
+    noLinkGone:
+      "Die ursprüngliche Liste ist nicht mehr verfügbar, daher gibt es keinen Link. Teile stattdessen das Bild.",
+    turnOff: "Link abschalten",
+    turnOffAsk:
+      "Unter dieser Adresse öffnet sich deine Rangliste dann nicht mehr. Ein neuer Link bekommt eine andere Adresse.",
+    turnOffFailed: "Der Link konnte nicht abgeschaltet werden. Versuche es noch einmal.",
+    turnedOff: "Der Link ist abgeschaltet",
+    linkFailed: "Der Link konnte nicht erstellt werden. Versuche es noch einmal.",
+    linkLimit:
+      "Gerade können keine weiteren Links erstellt werden. Versuche es später noch einmal oder teile das Bild.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {
