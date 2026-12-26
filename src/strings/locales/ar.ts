@@ -641,6 +641,7 @@ const ar: Translation = {
     progressSignIn: "تسجيل الدخول للمشاركة",
     progressShare: "عرض في الترتيبات",
     updateInRankings: "تحديث في الترتيبات",
+    misfiled: "حُفظ ترتيبك بخطأ. حدّثه وسيعرض مستوياتك.",
     removeFromRankings: "إزالة من الترتيبات",
     progressLater: "ليس الآن",
     progressOriginal: "القائمة الأصلية والترتيبات",

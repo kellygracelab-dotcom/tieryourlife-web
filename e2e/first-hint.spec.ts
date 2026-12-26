@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { list, LIST_ID, mockBackend, nameNewList, openPoolSearch } from "./fixtures";
+import { list, LIST_ID, mockBackend, nameNewList, openPoolSearch, saveVisit } from "./fixtures";
 
 /*
  * The card the "Start here" tip rings is the board's pick while the tip is up
@@ -215,4 +215,30 @@ test("on one's own list the letter takes the ringed card, then is the tier's aga
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await pressLetter(page, 0, hasTouch);
   await expect(page.getByRole("dialog", { name: "Edit tier" })).toBeVisible();
+});
+
+test("a newcomer who saves at once reads the notice first and the next tip after it", async ({
+  page,
+  hasTouch,
+}) => {
+  await openUnranked(page);
+  await pressLetter(page, 0, hasTouch);
+  await expect(inTier(page, "S", "Ex Machina")).toBeVisible();
+  // Within the second the next tip takes to come.
+  await saveVisit(page);
+  const notice = page.locator(".snackbar");
+  const tip = page.locator(".tip");
+  await expect(notice).toBeVisible();
+  // Both are looked at in one go for as long as the notice stands.
+  const together = await page.evaluate(async () => {
+    let both = false;
+    while (document.querySelector(".snackbar") !== null) {
+      both ||= document.querySelector(".tip") !== null;
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    return both;
+  });
+  expect(together).toBe(false);
+  await expect(tip).toContainText("Play");
+  await expect(notice).toHaveCount(0);
 });

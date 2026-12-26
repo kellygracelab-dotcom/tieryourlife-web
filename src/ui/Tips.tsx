@@ -34,7 +34,7 @@ const withKeys = (): boolean =>
   window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 /** What a tip's place depends on: a window opened over it takes it away, as its own attribute going does. */
-const WATCHED = ["data-tip", "aria-modal"];
+const WATCHED = ["data-tip", "aria-modal", "data-brief"];
 
 /**
  * Whether tips wait for now: something on the page keeps its room clear of
@@ -46,8 +46,22 @@ const held = (at: HTMLElement): boolean =>
   document.querySelector("[data-tip-hold]") !== null ||
   [...document.querySelectorAll("[aria-modal='true']")].some((window) => !window.contains(at));
 
-/** The first tip a page offers that is still wanted, in the tips' order. */
+/**
+ * A brief notice is up: it and a tip take turns, the notice first. One that
+ * stays (Start from scratch's Undo, ten seconds) is not waited for, or the
+ * first tip would come long after the board it explains: the strip stands
+ * over it.
+ */
+const noticeUp = (): boolean => document.querySelector(".snackbar[data-brief]") !== null;
+
+/**
+ * The first tip a page offers that is still wanted, in the tips' order. None
+ * while a brief notice says something: a newcomer who saves after a few cards read
+ * "Saved" and "Play" one over the other (Coordinator, 26.12.2026). The tip
+ * comes once the notice has gone.
+ */
 function offered(): { id: TipId; at: HTMLElement } | null {
+  if (noticeUp()) return null;
   for (const id of TIP_IDS) {
     const at = placeOf(id);
     // A place hidden from sight (the other half of a list, a closed panel) offers nothing.
@@ -72,6 +86,8 @@ function offered(): { id: TipId; at: HTMLElement } | null {
  */
 export function Tips() {
   const [shown, setShown] = useState<{ id: TipId; at: HTMLElement } | null>(null);
+  // The tip a notice came over: it steps aside, and is back once the notice has gone.
+  const [aside, setAside] = useState<typeof shown>(null);
   const waiting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -91,6 +107,7 @@ export function Tips() {
       const watch = new MutationObserver(() => {
         if (!shown.at.isConnected || shown.at.dataset.tip !== shown.id || held(shown.at))
           setShown(null);
+        setAside(noticeUp() ? shown : null);
       });
       watch.observe(document.body, {
         subtree: true,
@@ -133,7 +150,7 @@ export function Tips() {
   );
 
   const close = useCallback(() => setShown(null), []);
-  if (shown === null) return null;
+  if (shown === null || aside === shown) return null;
   return createPortal(<Strip id={shown.id} at={shown.at} onClose={close} />, document.body);
 }
 

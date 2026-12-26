@@ -1,9 +1,9 @@
 import type { AddedCard, RankingsPage, ReaderRanking } from "../../api/community";
 import type { PublishedItem, PublishedList } from "../../api/types";
-import { listIn } from "../../lib/translated";
+import { pictureKey } from "../../lib/samePicture";
 import { copyRankingOf } from "./copyRanking";
 import type { Board } from "./model";
-import { sameCardNow } from "./publishedChanges";
+import { prepareSent, prepareShown, samePrepared } from "./publishedChanges";
 
 /**
  * One's own cards in a ranking of a list (K3): the cards, and the rows with
@@ -14,10 +14,26 @@ export interface OwnCards {
   addedCards: readonly AddedCard[];
 }
 
-/** A card without a picture was never taken for one's own by mistake. */
-const isOneOf = (items: readonly PublishedItem[], card: PublishedItem): boolean =>
-  card.imageUrl !== null &&
-  items.some((item) => sameCardNow({ ...card, pictureId: null }, item) === true);
+/**
+ * A card added to a ranking that is the list's own (samePicture): its picture
+ * was copied from the list's folder, as the backend names such a copy
+ * (`{list}-{file}`), and a card of the list shows it. The name does not tell:
+ * it went out in whichever language the board was in.
+ */
+function isOfList(card: PublishedItem, list: PublishedList): boolean {
+  const [, folder, file] =
+    /^published\/([^/]+)\/([^/]+)$/.exec(pictureKey(card.imageUrl) ?? "") ?? [];
+  if (folder === undefined || file === undefined) return false;
+  const copied = file.startsWith(`${list.id}-`);
+  if (folder !== list.id && !copied) return false;
+  const name = copied ? file.slice(list.id.length + 1) : file;
+  const sent = prepareSent({ imageUrl: `published/${list.id}/${name}`, pictureId: null });
+  return list.items.some((item) => samePrepared(sent, prepareShown(item.imageUrl)) === true);
+}
+
+/** Whether a ranking went out with cards of the list among one's own, and is worth sending again. */
+export const isMisfiled = (ranking: ReaderRanking, list: PublishedList): boolean =>
+  (ranking.addedCards ?? []).some((card) => isOfList(card, list));
 
 /** The cards of one's own on the board saved from the list, where they stand on it; null when it has none. */
 export function ownCardsOfBoard(board: Board, list: PublishedList): OwnCards | null {
@@ -36,10 +52,7 @@ export function ownCardsOfBoard(board: Board, list: PublishedList): OwnCards | n
  */
 export function ownCardsOfRanking(ranking: ReaderRanking, list: PublishedList): OwnCards | null {
   const all = ranking.addedCards ?? [];
-  const theirs = ["", ...Object.keys(list.translations ?? {})].flatMap(
-    (locale) => listIn(list, locale).items,
-  );
-  const kept = all.flatMap((card, k) => (isOneOf(theirs, card) ? [] : [k]));
+  const kept = all.flatMap((card, k) => (isOfList(card, list) ? [] : [k]));
   if (kept.length === 0) return null;
   const count = list.items.length;
   const cards = kept.map((k) => all[k]!);

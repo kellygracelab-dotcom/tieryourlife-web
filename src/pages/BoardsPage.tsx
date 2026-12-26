@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -31,6 +32,8 @@ import {
   type BoardSort,
 } from "../features/boards/model";
 import { type BoardsRepository } from "../features/boards/repository";
+import { forgetCopyWords, inWords, wordedBoards } from "../features/boards/copyWords";
+import { useKeptCopyWords } from "../features/boards/useCopyWords";
 import { boards as site } from "../features/boards/owners";
 import { ContinueBlock } from "../features/started/ContinueBlock";
 import { useBoardSync } from "../features/boards/boardSync";
@@ -357,7 +360,7 @@ function Empty({ ready, begun, phone }: { ready: ReactNode; begun: boolean; phon
  * of them to show. Nothing here needs an account.
  */
 export function BoardsPage({
-  repository = site,
+  repository: ownBoards = site,
   now = Date.now,
   store = localStorageStore,
   shelfStore = sessionStorageStore,
@@ -368,7 +371,17 @@ export function BoardsPage({
   loadReady = popularReady,
 }: BoardsPageProps) {
   usePageTitle(strings.boards.title);
-  const all = useBoards(repository);
+  // A copy is found, sorted, drawn and shared in the words it was last opened in.
+  const wordsOf = useKeptCopyWords();
+  const repository = useMemo(() => wordedBoards(ownBoards, wordsOf), [ownBoards, wordsOf]);
+  const keptHere = useBoards(ownBoards);
+  const all = useMemo(
+    () => keptHere.map((board) => inWords(board, wordsOf(board.uid))),
+    [keptHere, wordsOf],
+  );
+  useEffect(() => {
+    forgetCopyWords(localStorageStore, new Set(keptHere.map((board) => board.uid)));
+  }, [keptHere]);
   const { signedIn } = useBoardSync();
   const { account } = useSession();
   const navigate = useNavigate();

@@ -14,6 +14,8 @@ import { type BoardsRepository } from "../features/boards/repository";
 import { boards as site } from "../features/boards/owners";
 import { takenDown } from "../features/boards/takeDown";
 import { useBoards } from "../features/boards/useBoards";
+import { inWords } from "../features/boards/copyWords";
+import { useKeptCopyWords } from "../features/boards/useCopyWords";
 import type { UnpublishBoard } from "../features/boards/BoardSettings";
 import { unpublish as unpublishList } from "../lib/api";
 import { fill, plural, strings } from "../strings";
@@ -72,6 +74,8 @@ export function TrashPage({
 }: TrashPageProps) {
   usePageTitle(strings.trash.title);
   const boards = useBoards(repository);
+  const wordsOf = useKeptCopyWords();
+  const titleOf = (board: Board) => boardTitle(inWords(board, wordsOf(board.uid)));
   const entries = trashEntriesOf(boards);
   // Cards trashed elsewhere are not listed, but Settings sends a board that
   // holds too many here, so the trash can still be emptied of them.
@@ -191,7 +195,7 @@ export function TrashPage({
       ) : (
         <ul className="trash__rows" aria-label={strings.trash.title}>
           {entries.map((entry) => {
-            const title = boardTitle(entry.board);
+            const title = titleOf(entry.board);
             const meta = fill(strings.trash.listMeta, {
               count: plural(strings.boards.cards, entry.itemCount),
               when: agoText(agoOf(entry.deletedAt, at)),
@@ -238,7 +242,7 @@ export function TrashPage({
           narrow
           title={strings.trash.removeTitle}
           body={fill(strings.trash.removeBodyList, {
-            title: boardTitle(asking.entry.board),
+            title: titleOf(asking.entry.board),
             count: plural(strings.boards.cards, asking.entry.itemCount),
           })}
           confirmLabel={strings.trash.remove}

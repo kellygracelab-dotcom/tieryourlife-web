@@ -22,6 +22,7 @@ import { localStorageStore, memoryStore } from "../lib/storage";
 import { setStrings, strings } from "../strings";
 import ru from "../strings/locales/ru";
 import uk from "../strings/locales/uk";
+import { apiPicture } from "../test/addresses";
 
 const mocks = vi.hoisted(() => ({
   loadList: vi.fn<(id: string) => Promise<PublishedList>>(),
@@ -847,6 +848,62 @@ describe("ListPage: showing one's ranking to others", () => {
         ],
       },
     );
+    localStorage.clear();
+  });
+
+  it("offers to put right a ranking that went out with the list's cards as one's own", async () => {
+    localStorage.clear();
+    const pictured = {
+      ...twoTiers,
+      items: twoTiers.items.map((item, at) => ({
+        ...item,
+        imageUrl: apiPicture("abc", `w-${at}`),
+      })),
+    };
+    mocks.loadList.mockResolvedValue(pictured);
+    mocks.loadListAsWritten.mockResolvedValue(pictured);
+    const added = (title: string, name: string) => ({
+      title,
+      imageUrl: apiPicture("ranking-abc_u9", name),
+      tierIndex: null,
+      credit: null,
+    });
+    const own = added("Lady Bird", "w-9");
+    const misfiled = {
+      ...me,
+      rows: [[], []],
+      addedCards: [added("Из машины", "abc-w-0"), own],
+      allRows: [[2], [3]],
+    };
+    mocks.loadListRankings.mockResolvedValue({ rankings: [olena, misfiled], nextCursor: null });
+    openAs();
+    await arrangeMine();
+    const said = await screen.findByText(/saved with a mistake/);
+    const again = within(said.closest<HTMLElement>(".snackbar")!);
+    await userEvent.click(again.getByRole("button", { name: "Update in Rankings" }));
+    await waitFor(() => expect(mocks.keepListRanking).toHaveBeenCalledTimes(1));
+    const [, rows, , sent] = mocks.keepListRanking.mock.calls[0] as unknown[];
+    // The list's card is at its own place once, and the person's own stays.
+    expect(rows).toEqual([[], [0, 2]]);
+    expect(sent).toEqual({ addedCards: [{ title: "Lady Bird", imageUrl: own.imageUrl }] });
+    expect(await screen.findByText("Your ranking is in the list’s rankings")).toBeInTheDocument();
+    expect(screen.queryByText(/saved with a mistake/)).toBeNull();
+    localStorage.clear();
+  });
+
+  it("says nothing of a ranking whose added cards are one's own", async () => {
+    localStorage.clear();
+    const kept = { title: "Lady Bird", imageUrl: apiPicture("ranking-abc_u9", "w-9") };
+    mocks.loadListRankings.mockResolvedValue({
+      rankings: [{ ...me, addedCards: [{ ...kept, tierIndex: null, credit: null }] }],
+      nextCursor: null,
+    });
+    openAs();
+    await arrangeMine();
+    await waitFor(() => expect(mocks.loadListRankings).toHaveBeenCalled());
+    await menu();
+    await inMenu().findByRole("button", { name: "Update in Rankings" });
+    expect(screen.queryByText(/saved with a mistake/)).toBeNull();
     localStorage.clear();
   });
 
