@@ -899,6 +899,7 @@ describe("/api/rank — the board as the person has it", () => {
     );
     assert.deepEqual(shown.rows, [[3], [1]]);
     assert.deepEqual(shown.poolOrder, [2, 0]);
+    assert.equal(shown.ownCards, 2);
     // The document's name holds the person's uid.
     assert.equal(JSON.stringify(shown).includes("person"), false);
     const mine = (await call(deps, "GET", "/api/me/rankings")).body as { rankings: Data[] };
