@@ -2,6 +2,7 @@ import { attributionOf } from "../../api/pictureAttribution";
 import { creditOf } from "../../api/pictureCredit";
 import type { PublishedList } from "../../api/types";
 import { askUploads, publishedPictureOf, type UploadedPicture } from "../../lib/pictures";
+import { pictureKey } from "../../lib/samePicture";
 import type { KeyValueStore } from "../../lib/storage";
 import { draftOf, loadEditorDraft, NEW_DRAFT_KEY, type Draft } from "../editor/model";
 import { type Board, type NextUid } from "./model";
@@ -153,7 +154,7 @@ export async function boardForOwnList(
   // editor kept does not carry: found again on the list.
   const cardKey = (card: { title: string; imageUrl: string | null }) =>
     `${card.title}
-${card.imageUrl ?? ""}`;
+${pictureKey(card.imageUrl) ?? ""}`;
   const credits = new Map(list.items.map((item) => [cardKey(item), creditOf(item.credit)]));
   const attributions = new Map(
     list.items.map((item) => [

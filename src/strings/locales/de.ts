@@ -62,6 +62,7 @@ const de: Translation = {
     takeDown: "Entfernen",
     acting: "Wird gespeichert…",
     openList: "Liste öffnen",
+    openLink: "Geteilten Link öffnen",
     banQuestion: "Entfernen. Den Autor sperren?",
     banNone: "Keine Sperre",
     banWeek: "Eine Woche",
@@ -168,7 +169,7 @@ const de: Translation = {
       "Deine Listen bleiben in deinem Konto und in diesem Browser, versteckt, bis du dich wieder anmeldest. Abgemeldet siehst du nur Listen, die ohne Konto gemacht wurden.",
     deleteAction: "Konto löschen",
     deleteHelper:
-      "Alles geht: deine Listen, dein Name und die Bilder dahinter. Ranglisten behalten ihre Links, ohne deinen Namen.",
+      "Alles geht: deine Listen, dein Name und die Bilder dahinter. Links zu deinen Ranglisten öffnen sich nicht mehr.",
     deleteTitle: "Dieses Konto löschen?",
     deleteBody:
       "Das Konto verschwindet, und mit ihm die Kopie deiner Listen, alles Veröffentlichte und die zugehörigen Bilder. Das lässt sich nicht rückgängig machen.",
@@ -742,6 +743,12 @@ const de: Translation = {
     unavailableBody:
       "Unter dieser Adresse gibt es nichts. Vielleicht wurde der Link falsch kopiert.",
     failedTitle: "Diese Rangliste ließ sich nicht öffnen",
+    offTitle: "Dieser Link ist abgeschaltet",
+    offBody:
+      "Die Rangliste ist hier nicht mehr zu sehen. Du kannst aber die Liste öffnen und sie selbst einordnen.",
+    offOpen: "Ursprüngliche Liste öffnen",
+    offBodyGone:
+      "Die Rangliste ist hier nicht mehr zu sehen, und auch die ursprüngliche Liste ist nicht mehr verfügbar. Andere Listen findest du in der Community.",
   },
   boot: {
     title: "Die Seite konnte nicht starten",
@@ -2562,15 +2569,16 @@ const de: Translation = {
     copyPicture: "Bild kopieren",
     pictureCopied: "Bild kopiert",
     linkNote: "Öffnet die Liste ohne deine Einordnung",
-    mineNote: "Öffnet deine Rangliste",
+    mineNote: "Öffnet deine Rangliste, auch mit späteren Änderungen. Hier abschaltbar",
     makingLink: "Link wird erstellt…",
     mineAddress: "Adresse deiner Rangliste",
     listLink: "Link zur Liste",
     ownUnseen:
       "Deine eigenen Karten ({n}) sind über diesen Link noch nicht zu sehen. Auf dem Bild sind sie zu sehen.",
-    offSeen: "Karten, die du entfernt hast ({n}), stehen dort vorerst uneingeordnet.",
-    noLinkTiers:
-      "Ein Link kann hinzugefügte oder entfernte Stufen noch nicht zeigen. Teile stattdessen das Bild.",
+    ownSeen: "Alle, die den Link haben, sehen deine eigenen Karten und die Fotos darauf",
+    signInOwn: "Melde dich an, um einen Link mit deinen eigenen Karten zu teilen",
+    ownLater:
+      "Eine eigene Karte, die du später hinzufügst, ist dort zu sehen, sobald du erneut auf „Link kopieren“ tippst.",
     noLinkEmpty: "Für einen Link muss mindestens eine Karte der Liste in einer Stufe liegen.",
     noLinkGone:
       "Die ursprüngliche Liste ist nicht mehr verfügbar, daher gibt es keinen Link. Teile stattdessen das Bild.",
@@ -2579,6 +2587,8 @@ const de: Translation = {
       "Unter dieser Adresse öffnet sich deine Rangliste dann nicht mehr. Ein neuer Link bekommt eine andere Adresse.",
     turnOffFailed: "Der Link konnte nicht abgeschaltet werden. Versuche es noch einmal.",
     turnedOff: "Der Link ist abgeschaltet",
+    turnOffGuest:
+      "Ohne Konto kannst du diesen Link nur in diesem Browser abschalten. Melde dich an, um ihn in deinem Konto zu behalten.",
     linkFailed: "Der Link konnte nicht erstellt werden. Versuche es noch einmal.",
     linkLimit:
       "Gerade können keine weiteren Links erstellt werden. Versuche es später noch einmal oder teile das Bild.",

@@ -75,6 +75,9 @@ async function copyNameOf(url: string): Promise<string | null> {
   return `w-${hex.join("").slice(0, 32)}`;
 }
 
+/** What each publication put after the file's name: `_p_` and its UUID, once more for a copy of a copy. */
+const PUBLICATIONS = /(?:_p_(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-z]+))+$/i;
+
 /** A list's id as the backend makes them, before the `-` of a copy taken from it. */
 const FROM_LIST = /^([A-Za-z0-9]{12,})-(.+)$/;
 
@@ -101,7 +104,7 @@ export function pictureNames(
     // A list's own copy, at Storage, through the site's pictures or at a smaller size.
     const published = /(?:^|\/)published\/[^/]+\/(?:w\d+\/)?([^/]+)$/.exec(path)?.[1];
     if (published !== undefined) {
-      const file = published.replace(/_p_[0-9a-z]+$/i, "").replace(/\.[a-z0-9]+$/i, "");
+      const file = published.replace(PUBLICATIONS, "").replace(/\.[a-z0-9]+$/i, "");
       names.add(`file:${file}`);
       const taken = FROM_LIST.exec(file)?.[2];
       if (taken !== undefined) names.add(`file:${taken}`);

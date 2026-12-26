@@ -1,4 +1,5 @@
 import type { PublishedList } from "../../api/types";
+import { pictureKey } from "../../lib/samePicture";
 import { localStorageStore } from "../../lib/storage";
 import { listIn } from "../../lib/translated";
 import { liveItems, rankedTiers, itemsIn, type Board } from "./model";
@@ -37,7 +38,7 @@ export function sourceIndexes(board: Board, source: PublishedList): Map<string, 
     )
       continue;
     const cardKey = (c: { title: string; imageUrl: string | null; credit?: string | null }) =>
-      JSON.stringify([words(c.title), c.imageUrl]);
+      JSON.stringify([words(c.title), pictureKey(c.imageUrl)]);
     const byUid = new Map<string, number>();
     const used = new Set<number>();
     if (board.origin?.version === source.updatedAt) {

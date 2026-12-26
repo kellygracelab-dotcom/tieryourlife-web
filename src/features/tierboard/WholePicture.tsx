@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Size } from "../../lib/framing";
 import { largeCopy } from "../../lib/pictureSize";
-import { pictureCame, sizeCame } from "../../lib/picturesCome";
+import { hasCome, pictureCame, sizeCame } from "../../lib/picturesCome";
 import { MediaImage } from "../../ui/MediaImage";
 import { aheadFor } from "./pictureAhead";
 import { likelyLarge, pixelsWide, wholeSize, type SmallPicture } from "./pictureFit";
@@ -100,7 +100,8 @@ export function WholePicture({ url, alt, small, frame, onCame, onGone }: WholePi
             src={src}
             alt={alt}
             draggable={false}
-            style={drawnLarge ? undefined : { opacity: 0 }}
+            // Come already, asked for ahead or seen before: there from the first frame, with no fade.
+            style={drawnLarge || hasCome(src) ? undefined : { opacity: 0 }}
             onLoad={(event) => {
               const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
               if (width > 0 && height > 0) {

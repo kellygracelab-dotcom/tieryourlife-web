@@ -1,4 +1,5 @@
-import type { ApiClient } from "./client";
+import type { AccountAction, ApiClient } from "./client";
+import type { AddedCard } from "./community";
 import { ApiFailure } from "./errors";
 import { itemsOf, tiersOf } from "./lists";
 import type { PublishedItem, PublishedList, PublishedTier } from "./types";
@@ -23,27 +24,6 @@ export interface RankingSnapshot {
  */
 export type TierWords = readonly (string | null)[];
 
-/**
- * The longest tier word the site's functions keep on a ranking. The editors
- * let a list's tiers carry up to 80, and a reader's ranking keeps whatever
- * words the list had, so a version started from that placing would otherwise
- * be refused on every Finish and every Try again.
- */
-export const RANKING_TIER_WORD_MAX = 40;
-
-/** Each word as the functions will take it: trimmed, and cut short where it is longer. */
-export function tierWordsToSend(words: TierWords): (string | null)[] {
-  return words.map((word) => {
-    if (word === null) return null;
-    const said = word.trim();
-    if (said.length <= RANKING_TIER_WORD_MAX) return said;
-    const cut = said.slice(0, RANKING_TIER_WORD_MAX);
-    // Never half a character: a cut through a surrogate pair drops its first half too.
-    const last = cut.charCodeAt(cut.length - 1);
-    return (last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut).trimEnd();
-  });
-}
-
 export interface Ranking {
   code: string;
   listId: string;
@@ -51,6 +31,8 @@ export interface Ranking {
   snapshot: RankingSnapshot;
   rows: number[][];
   poolOrder?: number[];
+  /** How many of the last cards are the person's own, not the list's; absent for none. */
+  ownCards?: number;
   createdAt: number;
   /** Set when the caller's account keeps this ranking; pages made before it asked never carry it. */
   yours?: boolean;
@@ -88,31 +70,60 @@ export async function onceMoreWhenBusy<T>(
   }
 }
 
+/** A card of one's own a link shows; `key` is its lasting name, the board's own. */
+export type OwnLinkCard = AddedCard & { key: string };
+
 /**
- * `version` is the list's updatedAt as the rows were placed on it: the
- * server refuses them (409 LIST_CHANGED) once the list was republished since.
+ * One's own arrangement whole, as a link keeps it (CONTRACT-part2): the
+ * list's cards by their place in it, and `N + k` for `ownCards.keys[k]`.
+ * `version` is the list's updatedAt as they were placed on it: the server
+ * refuses them (409 LIST_CHANGED) once the list was republished since.
  */
+export interface LinkBody {
+  version: number;
+  rows: number[][];
+  poolOrder: number[];
+  removed?: number[];
+  /** Tiers other than the list's; `tierLabels` where only the words are one's own. */
+  tiers?: Pick<PublishedTier, "label" | "caption" | "colorLight" | "colorDark">[];
+  tierLabels?: TierWords;
+  ownCards?: { revision: number; keys: string[] };
+  /** Without a press alone: the set of own cards this browser knows the link to have, null for none. */
+  knownRevision?: number | null;
+}
+
 export function keepRanking(
   client: ApiClient,
   listId: string,
-  rows: readonly (readonly number[])[],
-  version: number,
-  tierLabels?: TierWords,
-  poolOrder?: readonly number[],
+  body: LinkBody,
 ): Promise<SavedRanking> {
   return onceMoreWhenBusy(() =>
     client.request<SavedRanking>("POST", "/api/rank", {
       // The server spends this token as it checks it, so it is a one-use one (QA S25).
       appCheck: "limited",
-      body: {
-        listId,
-        ...(poolOrder === undefined ? {} : { poolOrder }),
-        rows: rows.map((row) => [...row]),
-        version,
-        ...(tierLabels === undefined ? {} : { tierLabels: tierWordsToSend(tierLabels) }),
-      },
+      body: { listId, ...body },
     }),
   );
+}
+
+/** The same link says this arrangement now. It may go as the page is left, and then outlives it. */
+export function changeRanking(client: ApiClient, code: string, body: LinkBody): Promise<unknown> {
+  return onceMoreWhenBusy(() =>
+    client.request("PUT", `/api/rank/${encodeURIComponent(code)}`, { body, keepalive: true }),
+  );
+}
+
+/** One's own cards for links to a list, checked and copied by the backend, in place of the ones kept before. */
+export async function keepOwnCards(
+  client: ApiClient,
+  listId: string,
+  cards: readonly OwnLinkCard[],
+  action: AccountAction,
+): Promise<{ revision: number }> {
+  return client.request("PUT", `/lists/${encodeURIComponent(listId)}/shared-cards/mine`, {
+    body: { addedCards: cards },
+    action,
+  });
 }
 
 /** Read as an account when there is one, so the answer can say whether it is yours. */
@@ -159,7 +170,6 @@ export function rearrangeRanking(
   client: ApiClient,
   code: string,
   rows: readonly (readonly number[])[],
-  tierLabels?: TierWords,
   poolOrder?: readonly number[],
 ): Promise<{ code: string }> {
   return onceMoreWhenBusy(() =>
@@ -167,7 +177,6 @@ export function rearrangeRanking(
       body: {
         ...(poolOrder === undefined ? {} : { poolOrder }),
         rows: rows.map((row) => [...row]),
-        ...(tierLabels === undefined ? {} : { tierLabels: tierWordsToSend(tierLabels) }),
       },
     }),
   );
@@ -183,9 +192,11 @@ export function claimKept(
   });
 }
 
-/** Takes a kept ranking away for good; only the account that keeps it may. */
-export function removeRanking(client: ApiClient, code: string): Promise<void> {
-  return client.request<void>("DELETE", `/api/rank/${encodeURIComponent(code)}`);
+/** Turns a link off for good: the account that keeps it may, or the guest who made it. */
+export function removeRanking(client: ApiClient, code: string, claimToken?: string): Promise<void> {
+  return client.request<void>("DELETE", `/api/rank/${encodeURIComponent(code)}`, {
+    ...(claimToken ? { body: { claimToken } } : {}),
+  });
 }
 
 export interface RankingSummary {

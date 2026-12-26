@@ -1,63 +1,59 @@
-import { errorOf } from "../../api/errors";
-import type { MyRankings, Ranking, SavedRanking, TierWords } from "../../api/rank";
+import { errorOf, type ApiError } from "../../api/errors";
+import { ApiFailure } from "../../api/errors";
+import type { LinkBody, MyRankings, OwnLinkCard, SavedRanking } from "../../api/rank";
+import { captureAccountAction } from "../../lib/accountAction";
 import {
+  changeRanking,
   claimKept,
+  keepOwnCards,
   keepRanking,
   loadMyRankings,
-  loadRanking,
-  rearrangeRanking,
   removeRanking,
 } from "../../lib/api";
 import { siteOrigin } from "../../lib/links";
 import type { KeyValueStore } from "../../lib/storage";
 import { forgetKept, keptBy, readKept, writeKept, type KeptRanking } from "./kept";
 
-type Rows = readonly (readonly number[])[];
-
-/** One's own arrangement of a list by the list's cards, as a link keeps it. */
-export interface Arranged {
+/** One's own arrangement of a list, as a link keeps it: `count + k` in the rows and the pool is `own[k]`. */
+export interface Arranged extends Pick<LinkBody, "tiers" | "tierLabels"> {
   listId: string;
-  /** The list's updatedAt: the rows' numbers mean that version's cards. */
+  /** The list's updatedAt: the numbers mean that version's cards. */
   version: number;
-  cards: readonly { title: string; imageUrl: string | null }[];
-  /** The list's own words for its tiers, and the person's. */
-  tiers: readonly string[];
-  labels: readonly string[];
+  /** How many cards the list has. */
+  count: number;
   rows: number[][];
-  /** Every card of the list in no tier, in order. */
   pool: number[];
-  /** Cards of one's own in the arrangement, and the list's cards taken out of it: a link cannot say either yet. */
-  own: number;
-  off: number;
+  /** The list's cards the person took away. */
+  removed: number[];
+  own: OwnLinkCard[];
+  /** Cards of one's own past what a link takes. */
+  over: number;
 }
 
-/** Why an arrangement can have no link: its list is gone, its tiers are not the list's, no card of the list is placed. */
-export type NoLink = "gone" | "tiers" | "empty";
+/** Why an arrangement can have no link: its list is gone, or no card is placed. */
+export type NoLink = "gone" | "empty";
 
 export interface LinkApi {
-  keep: (
+  keep: (listId: string, body: LinkBody) => Promise<SavedRanking>;
+  change: (code: string, body: LinkBody) => Promise<unknown>;
+  cards: (
     listId: string,
-    rows: Rows,
-    version: number,
-    labels: TierWords | undefined,
-    pool: readonly number[],
-  ) => Promise<SavedRanking>;
-  change: (
-    code: string,
-    rows: Rows,
-    labels: TierWords | undefined,
-    pool: readonly number[],
-  ) => Promise<unknown>;
-  read: (code: string, asAccount: boolean) => Promise<Ranking>;
+    cards: readonly OwnLinkCard[],
+    owner: string,
+  ) => Promise<{ revision: number }>;
   mine: () => Promise<MyRankings>;
   claim: (code: string, claimToken: string) => Promise<unknown>;
-  remove: (code: string) => Promise<void>;
+  remove: (code: string, claimToken?: string) => Promise<void>;
 }
 
 const site: LinkApi = {
   keep: keepRanking,
-  change: rearrangeRanking,
-  read: loadRanking,
+  change: changeRanking,
+  cards: async (listId, cards, owner) => {
+    const action = captureAccountAction(owner);
+    if (action === null) throw new ApiFailure({ kind: "notSignedIn" });
+    return keepOwnCards(listId, cards, action);
+  },
   mine: loadMyRankings,
   claim: claimKept,
   remove: removeRanking,
@@ -66,127 +62,245 @@ const site: LinkApi = {
 export const rankingPath = (code: string): string => `/r/${code}`;
 export const rankingAddress = (code: string): string => `${siteOrigin()}${rankingPath(code)}`;
 
-/**
- * The link the person here made for their ranking of a list. One finished
- * before 14.11.2026 is not one until it is shared again: it was another day's.
- */
-export function linkMadeFor(
+/** The person's link for the list, one made by Share: a ranking finished before 14.11.2026 was another day's. */
+function linkOf(
   store: KeyValueStore,
   listId: string,
   who: string | null | undefined,
-): string | null {
+): KeptRanking | null {
   const kept = keptBy(readKept(store, listId), who);
-  return kept?.link === true ? kept.code : null;
+  return kept?.link === true ? kept : null;
+}
+
+export const linkMadeFor = (
+  store: KeyValueStore,
+  listId: string,
+  who: string | null | undefined,
+): string | null => linkOf(store, listId, who)?.code ?? null;
+
+/** Changed here and not said by the link yet; a link not made has nothing to say. */
+export function noteUnsent(store: KeyValueStore, listId: string, who: string | null): void {
+  const kept = linkOf(store, listId, who);
+  if (kept !== null && kept.unsent !== true) writeKept(store, listId, { ...kept, unsent: true });
+}
+
+export const hasUnsent = (store: KeyValueStore, listId: string, who: string | null): boolean =>
+  linkOf(store, listId, who)?.unsent === true;
+
+/** The arrangement with these of its own cards, and none of the others. */
+function bodyWith(arranged: Arranged, own: readonly OwnLinkCard[]): LinkBody {
+  const { version, count, removed, tiers, tierLabels } = arranged;
+  const at = new Map(own.map(({ key }, k) => [key, count + k]));
+  const numbered = (cards: readonly number[]) =>
+    cards.flatMap((card) =>
+      card < count ? card : (at.get(arranged.own[card - count]!.key) ?? []),
+    );
+  return {
+    version,
+    rows: arranged.rows.map(numbered),
+    poolOrder: numbered(arranged.pool),
+    ...(removed.length === 0 ? {} : { removed }),
+    ...(tiers === undefined ? {} : { tiers }),
+    ...(tierLabels === undefined ? {} : { tierLabels }),
+  };
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** Whether a kept ranking was made of the very cards the list has now: then its numbers still mean them. */
-const ofTheseCards = ({ snapshot }: Ranking, { cards, tiers }: Arranged): boolean =>
-  snapshot.tiers.length === tiers.length &&
-  same(
-    snapshot.items.map(({ title, imageUrl }) => [title, imageUrl]),
-    cards.map(({ title, imageUrl }) => [title, imageUrl]),
-  );
+/** The link is not this person's to change any more: turned off, erased, or an account's by now. */
+const isNoMore = ({ kind }: ApiError): boolean =>
+  kind === "notFound" || kind === "linkOff" || kind === "notYours";
 
-/** The words to send where the link says others: none for a tier that stays as it is there. */
-function wordsFor(labels: readonly string[], there: readonly string[]): TierWords | undefined {
-  const words = labels.map((label, at) => (label === there[at] ? null : label));
-  return words.every((word) => word === null) ? undefined : words;
+/** One at a time: what was arranged last is what the link says, whichever answer is slower. */
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = turn.then(work);
+  turn = mine.catch(() => undefined);
+  return mine;
 }
 
-/** A link of this person's for the list that can be changed in place, and its tiers' words. */
+/** The link that says one's arrangement of the list now, when there is one to change. */
 async function linkToChange(
-  arranged: Arranged,
+  listId: string,
   owner: string | null,
   kept: KeptRanking | null,
   api: LinkApi,
-): Promise<{ code: string; claimToken: string; labels: readonly string[] } | null> {
+): Promise<{ code: string; claimToken: string } | null> {
   if (kept !== null) {
     // A guest's, and the person has signed in since: it becomes the account's first.
     if (owner !== null && kept.claimedBy === undefined) await api.claim(kept.code, kept.claimToken);
-    if (kept.version === arranged.version && kept.labels !== undefined)
-      return { ...kept, labels: kept.labels };
-    const ranking = await api.read(kept.code, owner !== null);
-    return ofTheseCards(ranking, arranged)
-      ? { ...kept, labels: ranking.snapshot.tiers.map((tier) => tier.label) }
-      : null;
+    return kept;
   }
   if (owner === null) return null;
   // Made on another device: one arrangement has one link.
   const { rankings } = await api.mine();
-  const made = rankings.find((ranking) => ranking.listId === arranged.listId);
-  if (made === undefined) return null;
-  const ranking = await api.read(made.code, true);
-  return ranking.yours === true && ofTheseCards(ranking, arranged)
-    ? {
-        code: made.code,
-        claimToken: "",
-        labels: ranking.snapshot.tiers.map((tier) => tier.label),
-      }
-    : null;
+  const made = rankings.find((ranking) => ranking.listId === listId);
+  return made === undefined ? null : { code: made.code, claimToken: "" };
 }
 
 /**
- * The code of the link to one's own arrangement, saying it as it is now: the
- * same link for the same list, changed in place, and a new one only when
- * there is none or the author has changed the list's cards since. Called
- * from a press alone: before it the server knows nothing.
+ * Says the arrangement with these own cards by the person's link; null when
+ * there is none and none may be made. `press`: the person asked for it, having
+ * been told who sees their cards, so a link may be made and the cards kept.
  */
-export async function saveLink(
+async function say(
   arranged: Arranged,
+  own: readonly OwnLinkCard[],
   owner: string | null,
   store: KeyValueStore,
-  api: LinkApi = site,
-): Promise<string> {
-  const { listId, version, rows, pool, labels, tiers } = arranged;
-  const kept = keptBy(readKept(store, listId), owner);
-  if (
-    kept?.version === version &&
-    same(kept.rows, rows) &&
-    same(kept.pool, pool) &&
-    same(kept.labels, labels)
-  )
+  api: LinkApi,
+  kept: KeptRanking | null,
+  press: boolean,
+): Promise<string | null> {
+  const { listId, version, rows } = arranged;
+  const body = bodyWith(arranged, own);
+  const said = JSON.stringify([body, own]);
+  // Kept elsewhere, the cards may say something else there: a press sends them.
+  const elsewhere = kept?.own?.keys !== undefined;
+  if (kept?.said === said && !(press && elsewhere)) {
+    if (kept.unsent === true) writeKept(store, listId, { ...kept, unsent: undefined });
     return kept.code;
-  const keep = (code: string, claimToken: string) => {
+  }
+  const keepCards = async (): Promise<KeptRanking["own"]> =>
+    own.length === 0 || owner === null
+      ? undefined
+      : { revision: (await api.cards(listId, own, owner)).revision, cards: [...own] };
+  // Without a press the set kept with the last one stays as it is, and the link names fewer of it.
+  let cards: KeptRanking["own"];
+  if (!press)
+    cards =
+      own.length === 0 || kept?.own === undefined
+        ? undefined
+        : { ...kept.own, ...(elsewhere && { cards: [...own] }) };
+  else cards = !elsewhere && same(kept?.own?.cards ?? [], own) ? kept?.own : await keepCards();
+  /** Sent with one's own cards as they are kept; kept again once when the server has others. */
+  const send = async <T>(write: (whole: LinkBody) => Promise<T>): Promise<T> => {
+    const whole = (): LinkBody => ({
+      ...body,
+      ...(cards !== undefined && {
+        ownCards: { revision: cards.revision, keys: own.map(({ key }) => key) },
+      }),
+      ...(!press && { knownRevision: kept?.own?.revision ?? null }),
+    });
+    try {
+      return await write(whole());
+    } catch (reason) {
+      if (!press || errorOf(reason).kind !== "ownCardsGone") throw reason;
+      cards = await keepCards();
+      return write(whole());
+    }
+  };
+  const keep = ({ code, claimToken }: SavedRanking) => {
     writeKept(store, listId, {
       code,
       claimToken,
       ...(owner !== null && { claimedBy: owner }),
       rows,
-      pool,
-      labels: [...labels],
       version,
+      said,
+      ...(cards !== undefined && { own: cards }),
       link: true,
     });
     return code;
   };
-  try {
-    const there = await linkToChange(arranged, owner, kept, api);
-    if (there !== null) {
-      await api.change(there.code, rows, wordsFor(labels, there.labels), pool);
-      return keep(there.code, there.claimToken);
+  // The one this browser knows, and then, if it is no more, the account's own made elsewhere since.
+  for (const known of kept !== null && owner !== null && press ? [kept, null] : [kept]) {
+    try {
+      const there = await linkToChange(listId, owner, known, api);
+      if (there !== null) {
+        await send((whole) => api.change(there.code, whole));
+        return keep(there);
+      }
+    } catch (reason) {
+      const error = errorOf(reason);
+      if (!isNoMore(error) && error.kind !== "conflict") throw reason;
+      if (!press) {
+        if (kept !== null && isNoMore(error)) forgetKept(store, listId, kept.code);
+        return null;
+      }
     }
-  } catch (reason) {
-    // Turned off elsewhere, or somebody else's by now: a new one is made.
-    const { kind } = errorOf(reason);
-    if (kind !== "notFound" && kind !== "notYours" && kind !== "conflict") throw reason;
   }
-  const made = await api.keep(listId, rows, version, wordsFor(labels, tiers), pool);
-  return keep(made.code, made.claimToken);
+  return press ? keep(await send((whole) => api.keep(listId, whole))) : null;
 }
 
-/** Turns an account's link off for good: its address opens nothing after that. */
-export async function turnLinkOff(
+/**
+ * The code of the link to one's own arrangement, saying it as it is now: the
+ * same link for the same list, changed in place, and a new one only when
+ * there is none. Called from a press alone: before it the server knows
+ * nothing. A guest's link has none of their own cards: those take an account.
+ */
+export function saveLink(
+  arranged: Arranged,
+  owner: string | null,
+  store: KeyValueStore,
+  api: LinkApi = site,
+): Promise<string> {
+  return inTurn(async () => {
+    const kept = keptBy(readKept(store, arranged.listId), owner);
+    const own = owner === null ? [] : arranged.own;
+    return (await say(arranged, own, owner, store, api, kept, true))!;
+  });
+}
+
+/**
+ * A link already made says what the person changed since, without a press.
+ * No link is ever made here, and no card of one's own goes that did not go
+ * with a press: the person was told of those alone.
+ */
+export function refreshLink(
+  arranged: Arranged,
+  owner: string | null,
+  store: KeyValueStore,
+  api: LinkApi = site,
+): Promise<void> {
+  return inTurn(async () => {
+    const kept = linkOf(store, arranged.listId, owner);
+    if (kept === null) return;
+    const here = new Set(arranged.own.map(({ key }) => key));
+    const sayWith = async (now: KeptRanking) => {
+      const keys = now.own?.keys;
+      const own =
+        keys === undefined
+          ? (now.own?.cards ?? []).filter(({ key }) => here.has(key))
+          : arranged.own.filter(({ key }) => keys.includes(key));
+      // What is placed may be new cards alone: the link keeps what it showed last.
+      if (bodyWith(arranged, own).rows.every((row) => row.length === 0)) return;
+      await say(arranged, own, owner, store, api, now, false);
+    };
+    try {
+      await sayWith(kept);
+    } catch (reason) {
+      const error = errorOf(reason);
+      if (error.kind !== "ownCardsGone") throw reason;
+      // Pressed on another device since: its cards stay, by the keys the boards share. Taken
+      // down: the link goes on without them. No photo goes again without a press.
+      const now: KeptRanking = {
+        ...kept,
+        said: undefined,
+        unsent: true,
+        own: error.ownCards && { ...error.ownCards, cards: [] },
+      };
+      writeKept(store, arranged.listId, now);
+      await sayWith(now);
+    }
+  });
+}
+
+/** Turns the link off for good: its address says so to whoever opens it after that. */
+export function turnLinkOff(
   code: string,
   listId: string,
   store: KeyValueStore,
   api: LinkApi = site,
 ): Promise<void> {
-  try {
-    await api.remove(code);
-  } catch (reason) {
-    if (errorOf(reason).kind !== "notFound") throw reason;
-  }
-  forgetKept(store, listId, code);
+  return inTurn(async () => {
+    const kept = readKept(store, listId);
+    try {
+      await api.remove(code, kept?.code === code ? kept.claimToken : undefined);
+    } catch (reason) {
+      const { kind } = errorOf(reason);
+      if (kind !== "notFound" && kind !== "linkOff") throw reason;
+    }
+    forgetKept(store, listId, code);
+  });
 }

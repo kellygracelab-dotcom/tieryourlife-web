@@ -64,6 +64,7 @@ const es: Translation = {
     takeDown: "Retirar",
     acting: "Guardando…",
     openList: "Abrir la lista",
+    openLink: "Abrir el enlace compartido",
     banQuestion: "Retirarla. ¿Bloquear al autor?",
     banNone: "Sin bloqueo",
     banWeek: "Una semana",
@@ -168,7 +169,7 @@ const es: Translation = {
       "Tus listas se quedan en tu cuenta y en este navegador, ocultas hasta que vuelvas a iniciar sesión. Sin sesión, solo verás las listas hechas sin cuenta.",
     deleteAction: "Eliminar la cuenta",
     deleteHelper:
-      "Se va todo: tus listas, tu nombre y sus imágenes. Las clasificaciones conservan sus enlaces, sin tu nombre.",
+      "Se va todo: tus listas, tu nombre y sus imágenes. Los enlaces a tus clasificaciones dejarán de abrirse.",
     deleteTitle: "¿Eliminar esta cuenta?",
     deleteBody:
       "La cuenta desaparece, y con ella la copia de tus listas, todo lo que publicaste y sus imágenes. Esto no se puede deshacer.",
@@ -751,6 +752,11 @@ const es: Translation = {
     unavailableTitle: "Esta clasificación no está disponible",
     unavailableBody: "No hay nada en esta dirección. Puede que el enlace se haya copiado mal.",
     failedTitle: "No se pudo abrir esta clasificación",
+    offTitle: "Este enlace está desactivado",
+    offBody: "La clasificación ya no se abre aquí, pero puedes abrir la lista y clasificarla tú.",
+    offOpen: "Abrir la lista original",
+    offBodyGone:
+      "La clasificación ya no se abre aquí y la lista original tampoco está disponible. Hay otras listas en la comunidad.",
   },
   boot: {
     title: "El sitio no pudo iniciarse",
@@ -2655,15 +2661,16 @@ const es: Translation = {
     copyPicture: "Copiar imagen",
     pictureCopied: "Imagen copiada",
     linkNote: "Abre la lista sin tu clasificación",
-    mineNote: "Abre tu clasificación",
+    mineNote: "Abre tu clasificación con los cambios posteriores. Se desactiva aquí",
     makingLink: "Creando el enlace…",
     mineAddress: "Dirección de tu clasificación",
     listLink: "Enlace a la lista",
     ownUnseen:
       "Tus propias tarjetas ({n}) todavía no se ven con este enlace. En la imagen sí aparecen.",
-    offSeen: "Las tarjetas que quitaste ({n}) aparecen ahí sin clasificar por ahora.",
-    noLinkTiers:
-      "Un enlace todavía no puede mostrar niveles que añadiste o quitaste. Comparte la imagen.",
+    ownSeen: "Cualquiera que tenga el enlace verá tus propias tarjetas y sus fotos",
+    signInOwn: "Inicia sesión para compartir un enlace con tus propias tarjetas",
+    ownLater:
+      "Una tarjeta propia que añadas después aparecerá ahí cuando vuelvas a pulsar «Copiar enlace».",
     noLinkEmpty: "El enlace necesita al menos una tarjeta de la lista en un nivel.",
     noLinkGone:
       "La lista original ya no está disponible, así que no hay enlace. Comparte la imagen.",
@@ -2672,6 +2679,8 @@ const es: Translation = {
       "Esta dirección dejará de abrir tu clasificación. Un enlace nuevo tendrá otra dirección.",
     turnOffFailed: "No se pudo desactivar el enlace. Inténtalo de nuevo.",
     turnedOff: "El enlace está desactivado",
+    turnOffGuest:
+      "Sin una cuenta, solo puedes desactivar este enlace en este navegador. Inicia sesión para guardarlo en tu cuenta.",
     linkFailed: "No se pudo crear el enlace. Inténtalo de nuevo.",
     linkLimit:
       "Ahora mismo no se pueden crear más enlaces. Inténtalo más tarde o comparte la imagen.",

@@ -1,6 +1,7 @@
 import { ADDED_CARDS_MAX, type AddedCard } from "../../api/community";
 import type { ApiError } from "../../api/errors";
 import type { PublishedItem, PublishedList } from "../../api/types";
+import { pictureKey } from "../../lib/samePicture";
 import { listIn } from "../../lib/translated";
 import { fill, strings } from "../../strings";
 import { failureText } from "../editor/failureText";
@@ -25,7 +26,7 @@ export interface CopyRanking {
 
 const words = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
 const cardKey = (card: { title: string; imageUrl: string | null }) =>
-  JSON.stringify([words(card.title), card.imageUrl]);
+  JSON.stringify([words(card.title), pictureKey(card.imageUrl)]);
 
 /**
  * Which of the board's cards are the list's, by place: the place it was
@@ -82,6 +83,33 @@ export function addedCardOf(card: BoardItem): AddedCard {
   };
 }
 
+/** Every card on the board by its number: the list's by their place in it, `N + k` for one's own `added[k]`. */
+export interface Numbered {
+  numbers: ReadonlyMap<string, number>;
+  /** At most fifty: the ranked ones first, tier by tier, then the pool's. */
+  added: BoardItem[];
+  /** Cards of one's own past the fiftieth, which have no number. */
+  over: number;
+}
+
+export function numberedCards(board: Board, source: PublishedList): Numbered {
+  const cards = liveItems(board);
+  const sameVersion = board.origin?.version === source.updatedAt;
+  // The list in whichever of its languages the board was saved in.
+  let theList = new Map<string, number>();
+  for (const locale of ["", ...Object.keys(source.translations ?? {})]) {
+    const found = listCardsOf(cards, listIn(source, locale).items, sameVersion);
+    if (found.size > theList.size) theList = found;
+  }
+  const pool = poolTier(board);
+  const own = [...rankedTiers(board), ...(pool === null ? [] : [pool])]
+    .flatMap((tier) => itemsIn(board, tier.uid))
+    .filter((card) => !theList.has(card.uid));
+  const added = own.slice(0, ADDED_CARDS_MAX);
+  added.forEach((card, k) => theList.set(card.uid, source.items.length + k));
+  return { numbers: theList, added, over: own.length - added.length };
+}
+
 /**
  * The board as one's ranking of the list it was saved from, or null when it
  * cannot be one: not saved from that list, or with other tiers than the
@@ -92,37 +120,15 @@ export function copyRankingOf(board: Board, source: PublishedList): CopyRanking 
   if (board.takenFrom !== source.id) return null;
   const tiers = rankedTiers(board);
   if (tiers.length !== source.tiers.length) return null;
-  const cards = liveItems(board);
-  const sameVersion = board.origin?.version === source.updatedAt;
-  // The list in whichever of its languages the board was saved in.
-  let theList = new Map<string, number>();
-  for (const locale of ["", ...Object.keys(source.translations ?? {})]) {
-    const found = listCardsOf(cards, listIn(source, locale).items, sameVersion);
-    if (found.size > theList.size) theList = found;
-  }
+  const { numbers, added } = numberedCards(board, source);
   const pool = poolTier(board);
-  const inOrder = [
-    ...tiers.flatMap((tier) => itemsIn(board, tier.uid)),
-    ...(pool === null ? [] : itemsIn(board, pool.uid)),
-  ];
-  const added = new Map<string, number>();
-  const addedCards: AddedCard[] = [];
-  for (const card of inOrder) {
-    if (theList.has(card.uid) || addedCards.length >= ADDED_CARDS_MAX) continue;
-    added.set(card.uid, source.items.length + addedCards.length);
-    addedCards.push(addedCardOf(card));
-  }
+  const placed = (tier: { uid: string }) =>
+    itemsIn(board, tier.uid).flatMap((card) => numbers.get(card.uid) ?? []);
   return {
-    rows: tiers.map((tier) =>
-      itemsIn(board, tier.uid).flatMap((card) => {
-        const at = theList.get(card.uid) ?? added.get(card.uid);
-        return at === undefined ? [] : [at];
-      }),
-    ),
-    pool:
-      pool === null ? [] : itemsIn(board, pool.uid).flatMap((card) => theList.get(card.uid) ?? []),
+    rows: tiers.map(placed),
+    pool: pool === null ? [] : placed(pool).filter((at) => at < source.items.length),
     tierLabels: tiers.map((tier) => tier.label),
-    addedCards,
+    addedCards: added.map(addedCardOf),
   };
 }
 
