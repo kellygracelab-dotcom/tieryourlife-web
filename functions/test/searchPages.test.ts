@@ -240,7 +240,7 @@ describe("which pages search engines may show (audit WB30)", () => {
         "https://tieryourlife.com/l/house0005",
       ],
     );
-    assert.match(xml, /house0001<\/loc><lastmod>2026-12-25<\/lastmod>/);
+    assert.match(xml, /house0001<\/loc><lastmod>2026-12-25T12:00:00\.000Z<\/lastmod>/);
   });
 
   it("answers /sitemap.xml through the function, kept at the edge", async () => {
