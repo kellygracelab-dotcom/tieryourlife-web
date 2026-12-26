@@ -115,14 +115,14 @@ describe("linkKeeper", () => {
 });
 
 describe("useLinkUpkeep", () => {
-  const use = (first = placed(0)) =>
+  const open = (first = placed(0)) =>
     renderHook(({ board }) => useLinkUpkeep("animals", board, null, sent), {
       initialProps: { board: first as typeof first | null },
     });
 
   it("sends nothing for opening the page, and what is moved on it", async () => {
     writeKept(localStorageStore, "animals", link);
-    const page = use();
+    const page = open();
     page.rerender({ board: { ...placed(0), title: "Renamed" } });
     await vi.advanceTimersByTimeAsync(LINK_PAUSE_MS);
     expect(mocks.refresh).not.toHaveBeenCalled();
@@ -133,7 +133,7 @@ describe("useLinkUpkeep", () => {
 
   it("sends at once when somebody else's version is looked at, and as the page goes", async () => {
     writeKept(localStorageStore, "animals", link);
-    const page = use();
+    const page = open();
     page.rerender({ board: placed(1) });
     page.rerender({ board: null });
     await settle();
@@ -147,7 +147,7 @@ describe("useLinkUpkeep", () => {
 
   it("sends at the next opening what did not go before", async () => {
     writeKept(localStorageStore, "animals", { ...link, unsent: true });
-    use();
+    open();
     await vi.advanceTimersByTimeAsync(LINK_PAUSE_MS);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
