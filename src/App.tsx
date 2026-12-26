@@ -9,15 +9,30 @@ import { ColourSync } from "./features/account/ColourSync";
 import { BoardSyncProvider } from "./features/boards/BoardSyncProvider";
 import { StartedSync } from "./features/started/StartedSyncRunner";
 import { announceWith, reloadInto } from "./lib/freshChunk";
+import { withFreshPages } from "./lib/freshTab";
 import { spendPreload } from "./lib/preload";
 import { strings } from "./strings";
 import { NameTip } from "./ui/NameTip";
 import { Tips } from "./ui/Tips";
-import { sayOnTheSite } from "./ui/siteNotice";
+import { sayOnTheSite, siteNotice } from "./ui/siteNotice";
+import type { SnackbarNotice } from "./ui/Snackbar";
 
 installShownAddress();
 installBackSteps();
-const router = withBackSteps(withPageTransitions(createBrowserRouter(routes)));
+let updated: SnackbarNotice | null = null;
+const sayUpdated = (reload: () => void) => {
+  updated = {
+    text: strings.boot.updated,
+    action: { text: strings.boot.reload, onClick: reload },
+    long: true,
+  };
+  sayOnTheSite(updated);
+};
+/** Another word than this one goes on to the next page. */
+const saying = () => siteNotice() !== null && siteNotice() !== updated;
+const router = withBackSteps(
+  withFreshPages(withPageTransitions(createBrowserRouter(routes)), { say: sayUpdated, saying }),
+);
 
 // A page's chunk a deploy took away reloads the tab into that page, the one
 // that was asked for, rather than the one being left.
@@ -27,13 +42,7 @@ reloadInto(() => {
 });
 // A newer release found while someone is in the middle of something: the page
 // stays, and the shell says a new version of the site is ready, with Reload.
-announceWith(() =>
-  sayOnTheSite({
-    text: strings.boot.updated,
-    action: { text: strings.boot.reload, onClick: () => window.location.reload() },
-    long: true,
-  }),
-);
+announceWith(() => sayUpdated(() => window.location.reload()));
 
 // The page's own copy of its list is good for that page only: once the tab
 // has been anywhere else, coming back asks the proxy how the list is now.

@@ -1957,7 +1957,7 @@ export const en = {
     boardTrashed: "“{name}” moved to the trash",
     personal: "This is a personal list",
     personalBody:
-      "Only its owner can open it at this address. To show it to others, the owner opens it and presses Share. If it’s yours, sign in to the account you made it with. It may also have been deleted.",
+      "Only its owner can open it at this address. To show it to others, the owner opens it and presses Share or Publish. If it’s yours, sign in to the account you made it with. It may also have been deleted.",
     inTrash: "“{name}” is in the trash.",
     inTrashBody: "Restore it to rank and edit it again.",
     more: "More about this list",

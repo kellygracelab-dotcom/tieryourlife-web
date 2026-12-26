@@ -1217,7 +1217,8 @@ body:has(.fab) .boards__local-only {
   }
 
   /* Share, once out: an icon in the row, beside Update when there is one (the Designer, 23.11). */
-  .board-page .list-head__tools > .share-anchor {
+  .board-page .list-head__tools > .share-anchor,
+  .board-page .list-head__tools > .share-button {
     grid-row: 1;
     grid-column: 4;
   }
@@ -1273,6 +1274,7 @@ body:has(.fab) .boards__local-only {
   .board-page .list-head--tight > .list-head__back,
   .board-page .list-head--tight .list-head__tools > .publish-button,
   .board-page .list-head--tight .list-head__tools > .share-anchor,
+  .board-page .list-head--tight .list-head__tools > .share-button,
   .board-page .list-head--tight .list-head__tools > .play-button,
   .board-page .list-head--tight .list-head__tools > .menu:last-child {
     grid-row: 1 / 3;
@@ -1303,6 +1305,27 @@ body:has(.fab) .boards__local-only {
     min-height: 48px;
     padding-inline: 14px;
     font-size: 13px;
+  }
+
+  /* A long word takes a second line before the row outgrows the window: French at 390, English at 320. */
+  .board-page .list-head__tools > .btn.publish-button {
+    min-width: 0;
+    line-height: 16px;
+    white-space: normal;
+  }
+
+  @media (max-width: 389px) {
+    .board-page .list-head__tools > .btn.publish-button,
+    .board-page .list-head__tools > .btn.play-button {
+      padding-inline: 8px;
+    }
+
+    /* Three lines at the most, in French and German: they stand in the row's 48. */
+    .board-page .list-head__tools > .btn.publish-button {
+      padding-block: 0;
+      font-size: 12px;
+      line-height: 14px;
+    }
   }
 
   .board-page .list-head__tools > .btn.publish-button .btn__icon,

@@ -405,7 +405,11 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
     favouritedAt: time(source.favouritedAt),
     ...(favouriteChangedAt === null ? {} : { favouriteChangedAt }),
     arrivedFrom: text(source.arrivedFrom),
-    publishedEditedAt: time(source.publishedEditedAt),
+    // A ranking whose time of sending was lost, as a copy moved on another device lost it until
+    // 26.12.2026: it offers Update, rather than never again.
+    publishedEditedAt:
+      time(source.publishedEditedAt) ??
+      (text(source.rankingOf) === null ? null : (time(source.editedAt) ?? 0) - 1),
     ...(source.publishedEditedAtGuessed === true ? { publishedEditedAtGuessed: true } : {}),
     topic: topicOf(source.topic),
     ...(source.topicOff === true ? { topicOff: true } : {}),

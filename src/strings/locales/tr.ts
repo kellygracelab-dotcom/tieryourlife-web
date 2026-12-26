@@ -1907,7 +1907,7 @@ const tr: Translation = {
     boardTrashed: "“{name}” çöp kutusuna taşındı",
     personal: "Bu kişisel bir liste",
     personalBody:
-      "Bu adreste onu yalnızca sahibi açabilir. Başkalarına göstermek için sahibi listeyi açıp “Paylaş”a basar. Liste sizinse onu oluşturduğunuz hesapla oturum açın. Silinmiş de olabilir.",
+      "Bu adreste onu yalnızca sahibi açabilir. Başkalarına göstermek için sahibi listeyi açıp “Paylaş”a ya da “Yayımla”ya basar. Liste sizinse onu oluşturduğunuz hesapla oturum açın. Silinmiş de olabilir.",
     inTrash: "“{name}” çöp kutusunda.",
     inTrashBody: "Yeniden sıralamak ve düzenlemek için geri yükleyin.",
     more: "Bu liste hakkında",

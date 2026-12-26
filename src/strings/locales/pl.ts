@@ -2200,7 +2200,7 @@ const pl: Translation = {
     boardTrashed: "„{name}” przeniesiono do kosza",
     personal: "To jest lista osobista",
     personalBody:
-      "Pod tym adresem może ją otworzyć tylko właściciel. Aby pokazać ją innym, właściciel otwiera ją i naciska „Udostępnij”. Jeśli jest Twoja, zaloguj się na konto, na którym powstała. Możliwe też, że została usunięta.",
+      "Pod tym adresem może ją otworzyć tylko właściciel. Aby pokazać ją innym, właściciel otwiera ją i naciska „Udostępnij” lub „Opublikuj”. Jeśli jest Twoja, zaloguj się na konto, na którym powstała. Możliwe też, że została usunięta.",
     inTrash: "„{name}” jest w koszu.",
     inTrashBody: "Przywróć ją, aby znów ją układać i edytować.",
     more: "Więcej o tej liście",

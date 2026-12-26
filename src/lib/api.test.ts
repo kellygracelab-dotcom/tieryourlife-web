@@ -71,13 +71,29 @@ import {
   withdrawListRanking,
   warmShareImage,
 } from "./api";
+import { working } from "./work";
 import { setStrings } from "../strings";
 import { ApiFailure } from "../api/errors";
 import { onListChanged } from "./listChanges";
 
 describe("api", () => {
-  it("is one client built on the Firebase token providers", () => {
-    expect(api.request).toBe(mocks.request);
+  it("is one client built on the Firebase token providers, whose writes count as work", async () => {
+    mocks.request.mockClear();
+    let answer = (_said: { id: string }) => {};
+    const answered = () =>
+      mocks.request.mockReturnValueOnce(new Promise((said) => (answer = said)));
+    answered();
+    const read = api.request("GET", "/lists/abc");
+    expect(working()).toBe(false);
+    answer({ id: "read" });
+    await expect(read).resolves.toEqual({ id: "read" });
+    answered();
+    const write = api.request("PUT", "/lists/abc", { body: {} });
+    expect(mocks.request).toHaveBeenLastCalledWith("PUT", "/lists/abc", { body: {} });
+    expect(working()).toBe(true);
+    answer({ id: "kept" });
+    await expect(write).resolves.toEqual({ id: "kept" });
+    expect(working()).toBe(false);
   });
 
   it("loads a list through that client", async () => {

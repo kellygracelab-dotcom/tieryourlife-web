@@ -2002,7 +2002,7 @@ const de: Translation = {
     boardTrashed: "„{name}“ wurde in den Papierkorb verschoben",
     personal: "Das ist eine persönliche Liste",
     personalBody:
-      "Unter dieser Adresse kann nur ihr Besitzer sie öffnen. Um sie anderen zu zeigen, öffnet er sie und drückt „Teilen“. Gehört sie dir, melde dich mit dem Konto an, in dem du sie erstellt hast. Vielleicht wurde sie auch gelöscht.",
+      "Unter dieser Adresse kann nur ihr Besitzer sie öffnen. Um sie anderen zu zeigen, öffnet er sie und drückt „Teilen“ oder „Veröffentlichen“. Gehört sie dir, melde dich mit dem Konto an, in dem du sie erstellt hast. Vielleicht wurde sie auch gelöscht.",
     inTrash: "„{name}“ ist im Papierkorb.",
     inTrashBody: "Stell sie wieder her, um sie wieder einzustufen und zu bearbeiten.",
     more: "Mehr zu dieser Liste",

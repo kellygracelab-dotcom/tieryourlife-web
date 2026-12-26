@@ -520,6 +520,35 @@ describe("syncBoards", () => {
     });
   });
 
+  it("offers Update for a ranking moved on another device, and not for one only renamed", async () => {
+    const { repository, account, run } = setUp();
+    repository.save(films());
+    await run();
+    const here = repository.get("films")!;
+    repository.save({
+      ...here,
+      takenFrom: "src",
+      rankingOf: "src",
+      publishedEditedAt: here.editedAt,
+    });
+    const arrives = async (change: object) => {
+      const theirs = account.kept.get("films")!;
+      account.kept.set("films", {
+        ...theirs,
+        ...change,
+        revision: theirs.revision + 1,
+        fingerprint: `other${theirs.revision}`,
+      });
+      await run();
+      return isBehind(repository.get("films")!);
+    };
+    expect(await arrives({ title: "Their name" })).toBe(false);
+    const [first, ...rest] = account.kept.get("films")!.items;
+    expect(await arrives({ items: [{ ...first!, title: "Moved elsewhere" }, ...rest] })).toBe(true);
+    // Renamed once more, it still has the change to send.
+    expect(await arrives({ title: "Another name" })).toBe(true);
+  });
+
   it("takes the account's version when only the account moved on, and keeps the star, sent since, and the topic", async () => {
     const { repository, records, account, run } = setUp();
     repository.save(films());

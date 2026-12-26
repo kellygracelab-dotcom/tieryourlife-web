@@ -2101,7 +2101,7 @@ const fr: Translation = {
     boardTrashed: "« {name} » a été déplacé vers la corbeille",
     personal: "C’est une liste personnelle",
     personalBody:
-      "À cette adresse, seule la personne qui l’a créée peut l’ouvrir. Pour la montrer, elle doit l’ouvrir et appuyer sur « Partager ». Si elle est à vous, connectez-vous au compte avec lequel vous l’avez créée. Elle a peut-être aussi été supprimée.",
+      "À cette adresse, seule la personne qui l’a créée peut l’ouvrir. Pour la montrer, elle doit l’ouvrir et appuyer sur « Partager » ou « Publier ». Si elle est à vous, connectez-vous au compte avec lequel vous l’avez créée. Elle a peut-être aussi été supprimée.",
     inTrash: "« {name} » est dans la corbeille.",
     inTrashBody: "Restaurez-la pour la classer et la modifier à nouveau.",
     more: "Plus sur cette liste",
