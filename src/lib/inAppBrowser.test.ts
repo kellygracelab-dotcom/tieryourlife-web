@@ -20,6 +20,11 @@ describe("isInAppBrowser", () => {
       "a bare Android WebView",
       `${ANDROID}; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0 Mobile Safari/537.36`,
     ],
+    ["Threads on iOS", `${IOS} Mobile/15E148 Barcelona 361.0.0.38.109`],
+    [
+      "Threads on Android",
+      `${ANDROID}; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0 Mobile Safari/537.36 Barcelona 361.0.0.46.107 Android`,
+    ],
     ["a bare WKWebView on iOS", `${IOS} Mobile/15E148`],
     ["TikTok on iOS", `${IOS} Mobile/15E148 musical_ly_34.0.0`],
   ])("knows %s", (_, userAgent) => {

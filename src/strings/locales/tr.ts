@@ -2449,6 +2449,7 @@ const tr: Translation = {
     settings: "Yayın ayarları",
     rankingTitle: "Sıralamanızı paylaşın",
     savePicture: "Görseli kaydet",
+    holdToSave: "Kaydetmek için görsele basılı tutun. Hiçbir şey olmazsa ekran görüntüsü alın.",
     copyPicture: "Görseli kopyala",
     pictureCopied: "Görsel kopyalandı",
     pictureNote: "Seviyeleriniz paylaşıma hazır.",

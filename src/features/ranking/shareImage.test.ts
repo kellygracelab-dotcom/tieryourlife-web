@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { PublishedList, PublishedTier } from "../../api/types";
 import { usage } from "../../lib/usage";
@@ -8,6 +9,7 @@ import {
   downloadShare,
   drawShare,
   fileNameFor,
+  handPicture,
   IMAGE_WAIT_MS,
   loadCanvasImage,
   planShare,
@@ -781,9 +783,48 @@ describe("a board's picture", () => {
     share.mockRejectedValueOnce(new DOMException("too late", "NotAllowedError"));
     await shareBoardPicture(board, [[1], [], []], "host/l/L1", true, render, save, sheet);
     expect(save).toHaveBeenCalledTimes(2);
-    expect(save).toHaveBeenCalledWith(blob, "films-tieryourlife.png");
+    expect(save).toHaveBeenCalledWith(blob, "films-tieryourlife.png", "Films");
     // Each picture saved is one shared too.
     expect(count).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("keepPicture", () => {
+  const picture = new Blob(["png"], { type: "image/png" });
+  const inside = (userAgent: string) => {
+    const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+    onTestFinished(() => agent.mockRestore());
+  };
+
+  it("shows the picture to be held in a browser inside another app, and says no file was saved", async () => {
+    inside("Mozilla/5.0 (Linux; Android 16; wv) Chrome/143.0 Mobile Safari/537.36 Barcelona 361.0");
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click");
+    onTestFinished(() => clicked.mockRestore());
+    let how: unknown;
+    await act(async () => {
+      how = await handPicture(picture, "Films", "host/l/L1", undefined, null);
+    });
+    expect(how).toBe("held");
+    expect(clicked).not.toHaveBeenCalled();
+    const view = document.querySelector<HTMLElement>(".held-picture")!;
+    expect(view.querySelector("img")).toHaveAttribute(
+      "src",
+      `data:image/png;base64,${btoa("png")}`,
+    );
+    expect(view.querySelector("img")).toHaveAttribute("alt", "Films");
+    expect(view).toHaveTextContent(/Press and hold the picture/);
+    await act(async () => view.querySelector("button")!.click());
+    expect(document.querySelector(".held-picture")).toBeNull();
+  });
+
+  it("saves a file everywhere else", async () => {
+    inside("Mozilla/5.0 (Linux; Android 16) Chrome/143.0 Mobile Safari/537.36");
+    Object.assign(URL, { createObjectURL: () => "blob:tyl/1", revokeObjectURL: vi.fn() });
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockReturnValue();
+    onTestFinished(() => clicked.mockRestore());
+    expect(await handPicture(picture, "Films", "host/l/L1", undefined, null)).toBe("saved");
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".held-picture")).toBeNull();
   });
 });
 
@@ -830,7 +871,11 @@ describe("downloadShare", () => {
       // In the scheme the page is shown in: light here, where nothing chose dark.
       dark: false,
     });
-    expect(save).toHaveBeenCalledWith(blob, "oscar-films-2025-tieryourlife.png");
+    expect(save).toHaveBeenCalledWith(
+      blob,
+      "oscar-films-2025-tieryourlife.png",
+      "Oscar films 2025",
+    );
   });
 
   it("draws dark while the site is dark", async () => {

@@ -2662,6 +2662,8 @@ const fr: Translation = {
     settings: "Réglages de publication",
     rankingTitle: "Partager votre classement",
     savePicture: "Enregistrer l’image",
+    holdToSave:
+      "Maintenez le doigt sur l’image pour l’enregistrer. Si rien ne se passe, faites une capture d’écran.",
     copyPicture: "Copier l’image",
     pictureCopied: "Image copiée",
     pictureNote: "Vos rangs, prêts à publier.",
