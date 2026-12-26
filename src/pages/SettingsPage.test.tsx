@@ -231,7 +231,9 @@ describe("the site to someone else, the app and a word to us", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Share TierYourLife/ }));
     await waitFor(() =>
       expect(siteNotice()).toEqual({
-        text: `Could not copy the link: ${window.location.origin}/`,
+        text: "Copy the address by hand:",
+        address: `${window.location.origin}/`,
+        long: true,
       }),
     );
   });
