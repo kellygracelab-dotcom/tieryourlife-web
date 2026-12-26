@@ -147,7 +147,7 @@ describe("useLinkUpkeep", () => {
 
   it("sends at the next opening what did not go before", async () => {
     writeKept(localStorageStore, "animals", { ...link, unsent: true });
-    use();
+    open();
     await vi.advanceTimersByTimeAsync(LINK_PAUSE_MS);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
