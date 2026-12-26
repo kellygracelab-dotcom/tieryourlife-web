@@ -43,7 +43,8 @@ import { RenameCard } from "./RenameCard";
 import { DragGhost } from "./DragGhost";
 import { AboutPicture, hasAbout, openPage, pageOf, type Anchor } from "./AboutPicture";
 import { CardCredit, CardFocusing } from "./cardCredit";
-import { CardViewing, viewedCards } from "./cardViewing";
+import { CardViewAhead, CardViewing, viewedCards } from "./cardViewing";
+import { askLarge } from "./pictureAhead";
 import { pictureOnTile } from "./pictureFit";
 import { PickedCard, PickedWays } from "./PickedCard";
 import { PictureView } from "./PictureView";
@@ -341,6 +342,7 @@ const Tile = memo(function Tile({
   const credit = useContext(CardCredit);
   const focusing = useContext(CardFocusing);
   const view = useContext(CardViewing);
+  const ahead = useContext(CardViewAhead);
   const [adjusting, setAdjusting] = useState(false);
   const owner = useContext(PrivatePictureOwner);
   const preview = pickedPicture(card?.imageUrl, owner);
@@ -367,6 +369,8 @@ const Tile = memo(function Tile({
     // Nothing picked while the menu is open: a number key does nothing, and a
     // move from the menu does not pass the pick on to the next card.
     dispatch({ type: "select", item: null });
+    // Its window or its menu has View picture: by the time it is pressed the picture is here.
+    ahead?.(item);
     setMoving(how);
   };
   // From the keyboard the menu opens at the card's lower start corner.
@@ -833,6 +837,14 @@ export function RankingBoard({
     (item: number) =>
       section.current?.querySelector<HTMLElement>(`.tile[data-item="${item}"]`) ?? null,
     [],
+  );
+  const cardsNow = useRef(list.items);
+  useEffect(() => {
+    cardsNow.current = list.items;
+  });
+  const viewAhead = useCallback(
+    (item: number) => askLarge(cardsNow.current[item]?.imageUrl, pictureOnTile(tileOf(item))),
+    [tileOf],
   );
   const poolBox = useRef<HTMLDivElement>(null);
   const boardEnd = useRef<HTMLDivElement>(null);
@@ -1488,7 +1500,12 @@ export function RankingBoard({
   // move, leaves the line its count, Add and One by one.
   const byHand = state.pickedByBoard !== true;
   const pickedRow = !wide && byHand && pickedCard !== undefined && selected !== null && (
-    <PickedCard key={pickedCard.imageUrl} card={pickedCard} onView={() => viewCard(selected)} />
+    <PickedCard
+      key={pickedCard.imageUrl}
+      card={pickedCard}
+      onView={() => viewCard(selected)}
+      onAhead={() => viewAhead(selected)}
+    />
   );
   const returningToEmpty = allPlaced && lifted !== null && (under || !wide);
   const returnHint = returningToEmpty && (
@@ -1519,6 +1536,7 @@ export function RankingBoard({
         onSkip={skipOne}
         onUnplace={unplaceOne}
         onView={() => viewCard(selected)}
+        onAhead={() => viewAhead(selected)}
       />
     ) : null;
 
@@ -2064,7 +2082,13 @@ export function RankingBoard({
                         {hint}
                       </div>
                       {!single && !noneToPlace && (
-                        <PickedWays keys={`1–${keyboardTiers}`} onView={viewPicked} />
+                        <PickedWays
+                          keys={`1–${keyboardTiers}`}
+                          onView={viewPicked}
+                          onAhead={() => {
+                            if (viewPicked !== null && selected !== null) viewAhead(selected);
+                          }}
+                        />
                       )}
                     </div>
                   ) : (
@@ -2123,7 +2147,9 @@ export function RankingBoard({
   return (
     <CardCredit.Provider value={cardCredit}>
       <CardFocusing.Provider value={cardFocusing}>
-        <CardViewing.Provider value={viewCard}>{drawn}</CardViewing.Provider>
+        <CardViewing.Provider value={viewCard}>
+          <CardViewAhead.Provider value={viewAhead}>{drawn}</CardViewAhead.Provider>
+        </CardViewing.Provider>
       </CardFocusing.Provider>
     </CardCredit.Provider>
   );

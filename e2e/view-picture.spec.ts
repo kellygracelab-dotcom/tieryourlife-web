@@ -371,3 +371,82 @@ test("Back closes the picture over the card's own window, then the window", asyn
   await expect(sheet).toHaveCount(0);
   expect(page.url()).toBe(here);
 });
+
+/*
+ * Danylo, 26.12.2026: the large picture came up blurred. The small copy
+ * stood stretched while the large one was asked for: 355 to 572 ms on the
+ * site. It is asked for before the press now, and fades in over the small.
+ */
+test("the large picture is asked for before its view opens, and never for a card only picked", async ({
+  page,
+  hasTouch,
+}) => {
+  await open(page, hasTouch ? 390 : 1440, hasTouch ? 664 : 900);
+  const asked: string[] = [];
+  const file = (n: number) => `https://image.tmdb.org/t/p/w342/card${n}.jpg`;
+  await page.route("https://image.tmdb.org/**", async (route) => {
+    const url = route.request().url();
+    const large = /w780|original/.test(url);
+    if (large) {
+      asked.push(url);
+      await new Promise((done) => setTimeout(done, 400));
+    }
+    const [w, h] = large ? [780, 1170] : [342, 513];
+    await route
+      .fulfill({
+        contentType: "image/svg+xml",
+        headers: { "cache-control": "max-age=600" },
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#497bcb"/></svg>`,
+      })
+      .catch(() => undefined);
+  });
+  await page.route(`**/lists/${LIST_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        ...list,
+        items: [0, 1, 2].map((n) => ({ title: `Film ${n}`, imageUrl: file(n), tierIndex: null })),
+      },
+    }),
+  );
+  await page.reload();
+  await tile(page, 0).click();
+  const button = page.getByRole("button", { name: "View picture" });
+  await expect(button).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(asked).toEqual([]);
+  if (hasTouch) await button.dispatchEvent("pointerdown");
+  else await button.hover();
+  await expect.poll(() => asked.length).toBe(1);
+  await page.waitForTimeout(500);
+  await button.click();
+  // It is the very copy asked for, there from the first moment.
+  await expect(page.locator(".whole__large")).toHaveCSS("opacity", "1", { timeout: 400 });
+  const shown = await page.locator(".whole__large").getAttribute("src");
+  expect(shown).toBe(asked[0]);
+  expect(asked.filter((url) => url === shown)).toHaveLength(1);
+  // The small one under it goes once it is covered.
+  await expect(page.locator(".whole__picture")).toHaveCount(1);
+});
+
+test("a card's menu asks for its large picture as it opens", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "a computer's");
+  await open(page, 1440, 900);
+  await page.route("https://image.tmdb.org/**", (route) => route.abort());
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (/tmdb.*(w780|original)/.test(request.url())) asked.push(request.url());
+  });
+  await page.route(`**/lists/${LIST_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        ...list,
+        items: [
+          { title: "Film", imageUrl: "https://image.tmdb.org/t/p/w342/one.jpg", tierIndex: null },
+        ],
+      },
+    }),
+  );
+  await page.reload();
+  await tile(page, 0).click({ button: "right" });
+  await expect.poll(() => asked.length).toBe(1);
+});

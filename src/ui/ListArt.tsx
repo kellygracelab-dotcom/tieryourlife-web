@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CoverFocus } from "../lib/coverFocus";
 import { FocusedPicture } from "./FocusedPicture";
 import { hasCome } from "../lib/picturesCome";
@@ -7,6 +7,7 @@ import "./ListArt.css";
 import { painted, shownLight } from "../lib/tierColour";
 import { mosaicImage, sizedFor } from "../lib/pictureSize";
 import { PICTURE_WAIT_MS } from "../lib/pictureWait";
+import { useDensity } from "../lib/useDensity";
 import { onceOnScreen } from "./onceOnScreen";
 import {
   askReadable,
@@ -16,6 +17,7 @@ import {
   gluedKept,
   gluedKey,
   gluedNow,
+  gluedScale,
   checkedGlued,
   partialKey,
   glueLater,
@@ -113,6 +115,8 @@ const collageOffers = (src: string) => ({
 });
 /** A little longer than a picture's fade-in (ListArt.css, 200 ms). */
 export const FADED_IN_MS = 250;
+/** A tile's new size counts once it has stood still this long: a window dragged by its edge draws one collage, not fifty. */
+export const RESIZED_MS = 200;
 
 /**
  * The collage each list last showed on this visit, by its address without the
@@ -239,11 +243,6 @@ export function ListArt({
   );
   const add = (set: typeof setLoaded, key: string) => () =>
     set((seen) => (seen.has(key) ? seen : new Set(seen).add(key)));
-  const cells = previews.slice(0, MOSAIC_MAX).map((url, at) => ({
-    url,
-    key: `${at}-${url}`,
-    focus: cellFocus?.get(url) ?? previewFocus?.[at] ?? null,
-  }));
   // A board's own: its tile's shape once laid out, then the picture kept for
   // its pictures, looked for before any of them is asked for.
   const box = useRef<HTMLDivElement | null>(null);
@@ -263,9 +262,23 @@ export function ListArt({
     }
     return onceOnScreen(tile, () => setOnScreen(true));
   }, [onScreen, tile]);
-  const [shape, setShape] = useState<Shape | null>(null);
+  const scale = gluedScale(useDensity());
+  const [size, setSize] = useState<Shape | null>(null);
+  const shape = useMemo(() => (size === null ? null : { ...size, scale }), [size, scale]);
   const gluing =
-    glue !== undefined && cover === null && collage === null && cells.length >= GLUED_MIN;
+    glue !== undefined &&
+    cover === null &&
+    collage === null &&
+    Math.min(previews.length, MOSAIC_MAX) >= GLUED_MIN;
+  // A board's own pictures are asked for anew at each size and density of its
+  // tile: the browser then takes the copies sharp enough for them, and the
+  // collage is glued from those, not from the ones a smaller tile had.
+  const round = gluing && size !== null ? `${size.width}x${size.height}@${scale}-` : "";
+  const cells = previews.slice(0, MOSAIC_MAX).map((url, at) => ({
+    url,
+    key: `${round}${at}-${url}`,
+    focus: cellFocus?.get(url) ?? previewFocus?.[at] ?? null,
+  }));
   const gluedAs =
     gluing && shape !== null && shape.width > 0
       ? gluedKey(
@@ -295,15 +308,36 @@ export function ListArt({
   } | null>(null);
   const [gluedFailed, setGluedFailed] = useState<string | null>(null);
   useLayoutEffect(() => {
-    if (!gluing || shape !== null || box.current === null) return;
+    if (!gluing || size !== null || box.current === null) return;
     const { width, height } = box.current.getBoundingClientRect();
     // Not laid out (a test's page): the mosaic, as before.
-    setShape(
+    setSize(
       width >= 1 && height >= 1
         ? { width: Math.round(width), height: Math.round(height) }
         : { width: 0, height: 0 },
     );
-  }, [gluing, shape]);
+  }, [gluing, size]);
+  // Then as often as it changes: a collage drawn for a narrow window stayed,
+  // stretched, in a wide one until the page was loaded again (Danylo, 26.12).
+  useEffect(() => {
+    if (!gluing || tile === null || typeof ResizeObserver === "undefined") return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const { width, height } = tile.getBoundingClientRect();
+        // Out of sight for the moment, it keeps the size it had.
+        if (width < 1 || height < 1) return;
+        const now = { width: Math.round(width), height: Math.round(height) };
+        setSize((was) => (was?.width === now.width && was.height === now.height ? was : now));
+      }, RESIZED_MS);
+    });
+    observer.observe(tile);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [gluing, tile]);
   useLayoutEffect(() => {
     if (gluedAs === null || found?.key === gluedAs) return;
     const now = gluedNow(gluedAs);

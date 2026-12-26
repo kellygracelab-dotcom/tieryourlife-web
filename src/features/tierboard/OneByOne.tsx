@@ -11,6 +11,7 @@ import { Icon } from "../../ui/Icon";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { CardName } from "./CardName";
 import { ExpandMark } from "./ExpandMark";
+import { beforeView } from "./pictureAhead";
 import type { BoardSize } from "./nameFit";
 import { shownLight } from "../../lib/tierColour";
 import { cardLabel, isNamed } from "../../lib/cardText";
@@ -38,6 +39,8 @@ interface OneByOneProps {
   onUnplace: () => void;
   /** The card's picture whole, over the window. */
   onView: () => void;
+  /** The view is about to open: its picture is asked for. */
+  onAhead: () => void;
 }
 
 /**
@@ -69,6 +72,7 @@ export function OneByOne({
   onSkip,
   onUnplace,
   onView,
+  onAhead,
 }: OneByOneProps) {
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const pictured = card.imageUrl !== null && !broken;
@@ -95,6 +99,7 @@ export function OneByOne({
               aria-label={strings.look.view}
               title={strings.look.view}
               onClick={pressed(onView)}
+              {...beforeView(onAhead)}
             >
               <span className="one__view-mark">
                 <ExpandMark />
