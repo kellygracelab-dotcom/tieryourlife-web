@@ -879,6 +879,7 @@ describe("/api/rank — the board as the person has it", () => {
       snapshot: { tiers: Data[]; items: Data[] };
       rows: number[][];
       poolOrder?: number[];
+      ownCards?: number;
     };
 
   it("answers a plain ranking: without what was taken away, one's own cards last", async () => {
