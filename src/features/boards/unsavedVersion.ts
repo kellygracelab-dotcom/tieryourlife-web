@@ -1,5 +1,6 @@
 import type { PublishedList } from "../../api/types";
 import { pairCards, sameWords, type CardWords } from "../../lib/sameCards";
+import { samePictureAddress } from "../../lib/samePicture";
 import type { KeyValueStore } from "../../lib/storage";
 import { unsavedBoardKey, writeUnsaved } from "../../lib/unsavedKeys";
 import {
@@ -115,7 +116,8 @@ const sameSeen = (a: ListSeen, b: ListSeen): boolean =>
   a.version === b.version &&
   a.cards.length === b.cards.length &&
   a.cards.every(
-    (card, i) => card.title === b.cards[i]?.title && card.imageUrl === b.cards[i]?.imageUrl,
+    (card, i) =>
+      card.title === b.cards[i]!.title && samePictureAddress(card.imageUrl, b.cards[i]!.imageUrl),
   );
 
 /**
@@ -173,7 +175,7 @@ export function onListNow(
     const old = seen.cards[before]!;
     const { attribution: _source, pictureFocus: _focus, ...bare } = card;
     return {
-      ...(card.pictureId === null && card.imageUrl === old.imageUrl
+      ...(card.pictureId === null && samePictureAddress(card.imageUrl, old.imageUrl)
         ? {
             ...bare,
             imageUrl: next.imageUrl,

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RankingsPage, ReaderRanking } from "../../api/community";
+import type { PublishedList } from "../../api/types";
 import { findMyRanking, ownCardsOfRanking, withOwnCards } from "./ownCards";
 
 const ranking = (uid: string, more: Partial<ReaderRanking> = {}): ReaderRanking => ({
@@ -13,6 +14,10 @@ const ranking = (uid: string, more: Partial<ReaderRanking> = {}): ReaderRanking 
   mine: false,
   ...more,
 });
+
+const list = {
+  items: ["A", "B"].map((title) => ({ title, imageUrl: null, tierIndex: null })),
+} as unknown as PublishedList;
 
 describe("one's own cards in a ranking", () => {
   it("puts them after Mine's list cards, in the tiers they stood in, and drops what names no card", () => {
@@ -28,13 +33,14 @@ describe("one's own cards in a ranking", () => {
   });
 
   it("reads them back from a ranking as the backend kept them", () => {
-    expect(ownCardsOfRanking(ranking("me"))).toBeNull();
+    expect(ownCardsOfRanking(ranking("me"), list)).toBeNull();
     expect(
       ownCardsOfRanking(
         ranking("me", {
           addedCards: [{ title: "X", imageUrl: null, tierIndex: null, credit: null }],
           allRows: [[2]],
         }),
+        list,
       ),
     ).toEqual({ rows: [[2]], addedCards: [{ title: "X" }] });
   });

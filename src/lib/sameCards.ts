@@ -1,3 +1,5 @@
+import { pictureKey } from "./samePicture";
+
 /** What a card of a published list is told by: it has no id of its own. */
 export interface CardWords {
   title: string;
@@ -18,9 +20,9 @@ export function pairCards(from: readonly CardWords[], to: readonly CardWords[]):
   const found: (number | null)[] = from.map(() => null);
   const taken = new Set<number>();
   const passes: ((card: CardWords) => string | null)[] = [
-    (card) => JSON.stringify([tidy(card.title), card.imageUrl]),
+    (card) => JSON.stringify([tidy(card.title), pictureKey(card.imageUrl)]),
     (card) => tidy(card.title) || null,
-    (card) => card.imageUrl || null,
+    (card) => pictureKey(card.imageUrl) || null,
   ];
   for (const keyOf of passes) {
     const free = new Map<string, number[]>();

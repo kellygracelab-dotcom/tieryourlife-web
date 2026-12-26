@@ -1016,7 +1016,7 @@ function OpenList({
           rankings.state.rankings.find((one) => one.mine && !one.isAuthor) ??
           (await findMyRanking((after) => loadListRankings(list.id, after)));
         if (!action.isCurrent()) return false;
-        const extras = known && ownCardsOfRanking(known);
+        const extras = known && ownCardsOfRanking(known, fresh);
         if (extras) sent = { ...result, ...withOwnCards(result.rows, fresh.items.length, extras) };
       }
       const wordsChanged = sent.tierLabels.some((label, i) => label !== fresh.tiers[i]?.label);

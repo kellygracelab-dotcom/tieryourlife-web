@@ -1,6 +1,7 @@
 import { ADDED_CARDS_MAX, type AddedCard } from "../../api/community";
 import type { ApiError } from "../../api/errors";
 import type { PublishedItem, PublishedList } from "../../api/types";
+import { pictureKey } from "../../lib/samePicture";
 import { listIn } from "../../lib/translated";
 import { fill, strings } from "../../strings";
 import { failureText } from "../editor/failureText";
@@ -25,7 +26,7 @@ export interface CopyRanking {
 
 const words = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
 const cardKey = (card: { title: string; imageUrl: string | null }) =>
-  JSON.stringify([words(card.title), card.imageUrl]);
+  JSON.stringify([words(card.title), pictureKey(card.imageUrl)]);
 
 /**
  * Which of the board's cards are the list's, by place: the place it was
