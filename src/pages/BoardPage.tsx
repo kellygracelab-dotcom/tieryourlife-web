@@ -102,6 +102,8 @@ import {
 } from "../lib/api";
 import { usePublishedChanges } from "../features/boards/publishedChanges";
 import { houseBoards, type BoardsRepository } from "../features/boards/repository";
+import { inWords, wordedBoards } from "../features/boards/copyWords";
+import { useCopyWords } from "../features/boards/useCopyWords";
 import { boards as site, owners as siteOwners, type BoardOwners } from "../features/boards/owners";
 import { usePublicAddress } from "../features/boards/publicAddress";
 import { takenDown, unpublished } from "../features/boards/takeDown";
@@ -536,8 +538,11 @@ function OpenBoard({
   const asked =
     own === null && (forHouse !== null || staff) ? houseLinkOfParam(params.get(HOUSE_PARAM)) : null;
   const house = remembered ?? asked ?? (forHouse === null ? null : { listId: null });
-  const repository = house === null ? ownBoards : houseRepository;
-  const stored = house === null ? own : forHouse;
+  // A copy of somebody's list is drawn in the reader's language and kept in its own words.
+  const wordsOf = useCopyWords(house === null ? own : null);
+  const ownWorded = useMemo(() => wordedBoards(ownBoards, wordsOf), [ownBoards, wordsOf]);
+  const repository = house === null ? ownWorded : houseRepository;
+  const stored = house === null ? own && inWords(own, wordsOf(own.uid)) : forHouse;
   const { account, signIn } = useSession();
   const sync = useBoardSync();
   const { sections, homes } = useSections(store);
