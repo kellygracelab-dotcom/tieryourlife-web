@@ -163,6 +163,23 @@ describe("community", () => {
     });
   });
 
+  it("does not say a ranking is out when the answer has another one", async () => {
+    const action = { uid: "u1", isCurrent: () => true, idToken: async () => "t" };
+    const placing = { tierLabels: ["S", "A"], rows: [[1, 0], []] };
+    const answering = (rows: number[][]) =>
+      keepListRanking(
+        recordingClient({ uid: "u1", mine: true, rows }).client,
+        "abc",
+        placing,
+        action,
+      );
+    await expect(answering([[1, 0], []])).resolves.toMatchObject({ mine: true });
+    // An empty tier at the end may be left out of the answer.
+    await expect(answering([[1, 0]])).resolves.toMatchObject({ mine: true });
+    await expect(answering([[0, 1], []])).rejects.toMatchObject({ error: { kind: "unknown" } });
+    await expect(answering([[1], [0]])).rejects.toMatchObject({ error: { kind: "unknown" } });
+  });
+
   it("likes a ranking and takes the like back", async () => {
     const { client, request } = recordingClient({ likedByMe: true });
     await expect(likeListRanking(client, "a b", "u/1", true)).resolves.toEqual({ likedByMe: true });

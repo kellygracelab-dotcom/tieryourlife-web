@@ -1,4 +1,5 @@
 import { rememberPickedPicture } from "./pickedPictures";
+import { whileWorking } from "./work";
 import { mediaSrc } from "../../functions/src/publicMedia";
 import { errorOf } from "../api/errors";
 import type { UploadAllowance } from "../api/pictures";
@@ -292,7 +293,10 @@ function ownerUid(): string | null {
  * bytes already made (a face's square, a section's WebP crop) hands in a
  * shrink that returns them; they go up as the type they say they are.
  */
-export async function uploadPicture(
+export const uploadPicture = (...args: Parameters<typeof sendPicture>): Promise<UploadedPicture> =>
+  whileWorking(sendPicture(...args));
+
+async function sendPicture(
   file: Blob,
   shrink: Shrink = shrinkOnCanvas,
   newId: () => string = () => crypto.randomUUID(),
@@ -340,7 +344,10 @@ const KEPT_REFUSALS: Partial<Record<string, PictureFailure>> = {
  * that site does, as it keeps an upload. Shown from the copy, or from where it
  * was found while the copy's address cannot be had.
  */
-export async function keepWebPicture(
+export const keepWebPicture = (...args: Parameters<typeof copyOfWeb>): Promise<UploadedPicture> =>
+  whileWorking(copyOfWeb(...args));
+
+async function copyOfWeb(
   url: string,
   keep: (url: string) => Promise<string>,
 ): Promise<UploadedPicture> {

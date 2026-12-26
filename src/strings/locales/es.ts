@@ -2082,7 +2082,7 @@ const es: Translation = {
     boardTrashed: "«{name}» se movió a la papelera",
     personal: "Esta es una lista personal",
     personalBody:
-      "En esta dirección solo puede abrirla quien la creó. Para enseñársela a otros, tiene que abrirla y pulsar «Compartir». Si es tuya, entra en la cuenta con la que la creaste. También puede que se haya eliminado.",
+      "En esta dirección solo puede abrirla quien la creó. Para enseñársela a otros, tiene que abrirla y pulsar «Compartir» o «Publicar». Si es tuya, entra en la cuenta con la que la creaste. También puede que se haya eliminado.",
     inTrash: "«{name}» está en la papelera.",
     inTrashBody: "Restáurala para volver a clasificarla y editarla.",
     more: "Más sobre esta lista",

@@ -27,6 +27,9 @@ export const topLayer = (): (() => void) | undefined => layers.at(-1)?.close;
 
 const open = (): readonly Layer[] => (layers.length > 0 ? layers : ofPage === null ? [] : [ofPage]);
 
+/** A window, a menu, a sheet or a game stands over the page. */
+export const somethingOpen = (): boolean => open().length > 0;
+
 const read = (state: unknown, name: string): unknown =>
   (state as Record<string, unknown> | null)?.[name];
 const depthOf = (state: unknown): number => {

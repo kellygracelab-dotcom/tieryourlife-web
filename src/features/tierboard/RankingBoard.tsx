@@ -1737,8 +1737,8 @@ export function RankingBoard({
         <span aria-live="polite" className={toPool.below ? "visually-hidden" : "ranking__count"}>
           {placedText}
         </span>
-        {/* Short of room beside + Add, the eye reads "265/265"; a screen reader still hears it whole. */}
-        {barAdd && !toPool.below && (
+        {/* Short of room beside + Add, or in a head's one row, the eye reads "265/265"; a screen reader still hears it whole. */}
+        {(barAdd || inHead) && !toPool.below && (
           <span className="ranking__count-short" aria-hidden="true">
             {fill(strings.rank.placedShort, { n: placedCount(state), total: list.items.length })}
           </span>

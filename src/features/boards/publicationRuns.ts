@@ -5,6 +5,7 @@ import { errorOf } from "../../api/errors";
 import type { PublishRequest } from "../../api/lists";
 import type { PublishedList } from "../../api/types";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
+import { beginWork } from "../../lib/work";
 
 /**
  * Publish and Update run in the background (Designer's decision, Danylo's yes
@@ -107,6 +108,12 @@ export const probing = { off: false };
 /** How many sends each board started on this visit: a probe answered after one keeps nothing. */
 export const sendsStarted = new Map<string, number>();
 const controllers = new Map<string, AbortController>();
+/** Runs under way, their waits between tries too: a tab does not load a newer release over them. */
+const work = new Map<string, () => void>();
+const workOver = (key: string): void => {
+  work.get(key)?.();
+  work.delete(key);
+};
 /** The word on each run's button, to be taken off; that of an earlier Update never cuts a newer one short. */
 const words = new Map<string, ReturnType<typeof setTimeout>>();
 /** The request of each run that is with the server right now. */
@@ -215,6 +222,7 @@ export function beginRun(key: string, busy: PublishBusy, now = Date.now()): Abor
   controllers.get(key)?.abort();
   const controller = new AbortController();
   controllers.set(key, controller);
+  if (!work.has(key)) work.set(key, beginWork());
   changeRun(key, {
     busy,
     waiting: false,
@@ -254,6 +262,7 @@ export const runsOfBoard = (board: string): string[] =>
 export function endRun(key: string, signal: AbortSignal | null): void {
   if (signal !== null && controllers.get(key)?.signal !== signal) return;
   controllers.delete(key);
+  workOver(key);
   changeRun(key, { busy: "idle" });
 }
 
@@ -279,6 +288,7 @@ export async function cancelRun(key: string): Promise<void> {
   const controller = controllers.get(key);
   if (controller !== undefined) {
     controllers.delete(key);
+    workOver(key);
     controller.abort();
   }
   await sent.get(key);
@@ -356,6 +366,7 @@ export const runKey = (board: string, account: string | null | undefined): strin
 export function resetRunsForTests(): void {
   for (const controller of controllers.values()) controller.abort();
   controllers.clear();
+  for (const key of [...work.keys()]) workOver(key);
   for (const word of words.values()) clearTimeout(word);
   words.clear();
   sent.clear();

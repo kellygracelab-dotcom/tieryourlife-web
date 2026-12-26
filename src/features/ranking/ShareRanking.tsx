@@ -17,7 +17,7 @@ import { copiesPictures, copyPicture, onPhone, sendsPictures } from "./handing";
 import {
   linkMadeFor,
   rankingAddress,
-  saveLink,
+  saveLinkAsFar,
   turnLinkOff,
   type Arranged,
   type NoLink,
@@ -106,7 +106,7 @@ class ToldFirst extends Error {}
 type LinkState =
   | { status: "idle" | "making" }
   /** In the window, to be read, and on the clipboard unless the browser refused it. */
-  | { status: "made"; address: string; copied: boolean }
+  | { status: "made"; address: string; copied: boolean; bare: boolean }
   | { status: "failed"; text: string };
 
 /**
@@ -139,22 +139,22 @@ function useOwnLink({ listId, arranged, owner, onChange }: RankingLink, store: K
     const saving = read().then(async (now) => {
       if (typeof now === "string" || (!told && planNotes(now, owner).length > 0))
         throw new ToldFirst();
-      const code = await saveLink(now, owner, store);
+      const { code, unseen } = await saveLinkAsFar(now, owner, store);
       setMade(code);
       onChange();
       const address = rankingAddress(code);
       void drawLinkPicture(address);
-      return address;
+      return { address, bare: unseen > 0 };
     });
-    const copying = copyText(saving).then(
+    const copying = copyText(saving.then(({ address }) => address)).then(
       () => true,
       () => false,
     );
     saving.then(
-      async (address) => {
+      async ({ address, bare }) => {
         const copied = await copying;
         if (copied) shared("link");
-        setState({ status: "made", address, copied });
+        setState({ status: "made", address, copied, bare });
       },
       (reason: unknown) => {
         if (reason instanceof ToldFirst) return setState({ status: "idle" });
@@ -238,16 +238,20 @@ function noLinkFor(plan: Arranged | NoLink | null, owner: string | null): NoLink
   return owner === null && !rows.some((row) => row.some((at) => at < count)) ? "empty" : null;
 }
 
-/** Who will see one's own cards, or that the link leaves them out; or why there is no link. */
-function planNotes(plan: Arranged | NoLink | null, owner: string | null): string[] {
+/**
+ * Who will see one's own cards, or that the link leaves them out; or why there
+ * is no link. `bare`: it was made without them, the server not taking them.
+ */
+function planNotes(plan: Arranged | NoLink | null, owner: string | null, bare = false): string[] {
   const none = noLinkFor(plan, owner);
   const own = plan === null || typeof plan === "string" ? 0 : plan.own.length;
   const over = plan === null || typeof plan === "string" ? 0 : plan.over;
-  const unseen = owner === null ? own + over : over;
+  const hidden = owner === null || bare;
+  const unseen = hidden ? own + over : over;
   return [
     ...(none === "gone" ? [strings.share.noLinkGone] : []),
     ...(none === "empty" ? [strings.share.noLinkEmpty] : []),
-    ...(owner !== null && own > 0 ? [strings.share.ownSeen] : []),
+    ...(!hidden && own > 0 ? [strings.share.ownSeen] : []),
     ...(unseen > 0 ? [fill(strings.share.ownUnseen, { n: unseen })] : []),
   ];
 }
@@ -279,7 +283,7 @@ export function ShareRanking({
   const own = useOwnLink(link, localStorageStore);
   const { state, plan } = own;
   const blocked = noLinkFor(plan, link.owner) !== null;
-  const notes = planNotes(plan, link.owner);
+  const notes = planNotes(plan, link.owner, state.status === "made" && state.bare);
   const signsIn =
     link.owner === null && plan !== null && typeof plan !== "string" && plan.own.length > 0;
   const [sheet] = useState(() => onPhone() && typeof navigator.share === "function");

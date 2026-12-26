@@ -2073,7 +2073,7 @@ const ptBR: Translation = {
     boardTrashed: '"{name}" foi movido para a lixeira',
     personal: "Esta é uma lista pessoal",
     personalBody:
-      "Neste endereço, só quem a criou pode abri-la. Para mostrar a outras pessoas, é preciso abri-la e tocar em “Compartilhar”. Se ela é sua, entre na conta em que você a criou. Ela também pode ter sido excluída.",
+      "Neste endereço, só quem a criou pode abri-la. Para mostrar a outras pessoas, é preciso abri-la e tocar em “Compartilhar” ou “Publicar”. Se ela é sua, entre na conta em que você a criou. Ela também pode ter sido excluída.",
     inTrash: "“{name}” está na lixeira.",
     inTrashBody: "Restaure para classificar e editar de novo.",
     more: "Mais sobre esta lista",

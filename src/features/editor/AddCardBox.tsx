@@ -25,6 +25,7 @@ import {
   PictureRefused,
   type UploadedPicture,
 } from "../../lib/pictures";
+import { beginWork } from "../../lib/work";
 import { fill, plural, strings } from "../../strings";
 import { fillNodes } from "../../strings/fillNodes";
 import { carryPickedPicture, rememberTile } from "../../lib/pickedPictures";
@@ -226,6 +227,9 @@ export function AddCardBox({
   );
   const [typed, setTyped] = useState("");
   const [uploading, setUploading] = useState(0);
+  // The whole choice, its pictures' shrinking and turns too, is work a reload would lose.
+  const sending = uploading > 0;
+  useEffect(() => (sending ? beginWork() : undefined), [sending]);
   // The last upload's pictures that came without a name, waiting for one.
   const [note, setNote] = useState<string | null>(null);
   const [webTrigger, setWebTrigger] = useState<HTMLButtonElement | null>(null);

@@ -54,7 +54,7 @@ import * as settings from "../api/settings";
 import * as started from "../api/started";
 import type { KeepBoardRequest, KeptBoard, KeptBoardIndex } from "../api/boards";
 import type { AdoptedGuest } from "../api/account";
-import { createApiClient, type AccountAction } from "../api/client";
+import { createApiClient, type AccountAction, type ApiClient } from "../api/client";
 import { ApiFailure, errorOf } from "../api/errors";
 import * as community from "../api/community";
 import type {
@@ -85,6 +85,7 @@ import { getFirebaseAuth, tokenProviders } from "./firebase";
 import * as rules from "../api/rules";
 import { withRules, type RulesDeps } from "./rulesGate";
 import { noteListChanged } from "./listChanges";
+import { whileWorking } from "./work";
 import { preloadedList, preloadedNoRanking, preloadedRanking } from "./preload";
 import { rememberedSearch } from "./searchMemory";
 import { limitedSearch } from "./searchLimit";
@@ -97,7 +98,13 @@ import { usageHeaders } from "./usageSwitch";
  * tokens. Each operation has one name, the same here and in api/; the few
  * that add something of their own say what.
  */
-export const api = createApiClient({ ...tokenProviders, clientHeaders: () => usageHeaders() });
+const client = createApiClient({ ...tokenProviders, clientHeaders: () => usageHeaders() });
+
+export const api: ApiClient = {
+  // A write on its way is waited for by a tab about to load a newer release.
+  request: <T>(...args: Parameters<ApiClient["request"]>): Promise<T> =>
+    args[0] === "GET" ? client.request<T>(...args) : whileWorking(client.request<T>(...args)),
+};
 
 type Rows = readonly (readonly number[])[];
 

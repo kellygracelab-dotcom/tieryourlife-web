@@ -21,6 +21,7 @@ import {
   beyondAccount,
   coverFocusOf,
   favouriteChangedAtOf,
+  isBehind,
   liveItems,
   sameRefusal,
   setAwaiting,
@@ -867,6 +868,19 @@ function agree(deps: SyncDeps, record: SyncedBoard): void {
   else if (deps.repository.get(record.uid) !== null) deps.records.remember(record, true);
 }
 
+/** What a ranking made of the board says: its tiers, and the cards in them. */
+const rankedAs = (board: Board): string =>
+  JSON.stringify([
+    board.tiers.map(({ uid, label, isPool, position }) => [uid, label, isPool, position]),
+    liveItems(board).map(({ uid, tierUid, position, title, imageUrl }) => [
+      uid,
+      tierUid,
+      position,
+      title,
+      imageUrl,
+    ]),
+  ]);
+
 /** The index may publish the server's combined content hash after preserving a game.
  * Only a full board read establishes that this device has seen that game. */
 function serverFingerprint(incoming: KeptBoard): Pick<SyncedBoard, "remoteFingerprint"> {
@@ -964,6 +978,16 @@ async function takeOver(
       ? { rankingChoice: board.rankingChoice ?? latest.rankingChoice }
       : {}),
     rankingOf: latest.rankingOf,
+    // Whether Rankings has it as it stands is known here alone. Without it a copy moved
+    // on another device read as up to date here, and Update was never offered.
+    ...(latest.rankingOf === null
+      ? {}
+      : {
+          publishedEditedAt:
+            !isBehind(latest) && rankedAs(latest) === rankedAs(board)
+              ? board.editedAt
+              : board.editedAt - 1,
+        }),
     // This device's note of its last write of the game: it names that game,
     // so it says nothing of another game the account's copy brings.
     ...(latest.playSavedAt === undefined ? {} : { playSavedAt: latest.playSavedAt }),

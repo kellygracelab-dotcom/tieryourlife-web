@@ -1,4 +1,4 @@
-import { errorOf } from "./errors";
+import { ApiFailure, errorOf } from "./errors";
 import type { AccountAction, ApiClient } from "./client";
 import { itemsOf } from "./lists";
 import type { Topic } from "./sections";
@@ -273,6 +273,16 @@ export function rowsOf(
   );
 }
 
+/** The same cards in the same tiers and order; an empty tier at the end says nothing. */
+function sameRows(one: readonly number[][], other: readonly number[][]): boolean {
+  const said = (rows: readonly number[][]) =>
+    rows
+      .map((row) => row.join())
+      .join("|")
+      .replace(/\|+$/, "");
+  return said(one) === said(other);
+}
+
 /**
  * Puts the caller's placing among the list's rankings, as the app does, or
  * replaces the one there, with the order inside each tier. Not for a guest,
@@ -295,9 +305,14 @@ export async function keepListRanking(
     `/lists/${encodeURIComponent(listId)}/rankings/mine`,
     { body: placing, action },
   );
+  const kept = readerRankingOf(answer);
+  // The backend answers with the ranking it now has. One that is not what was sent is not
+  // "in Rankings" as the person sees it on their board, and is never said to be.
+  if (kept !== null && kept.rows.length > 0 && !sameRows(kept.allRows ?? kept.rows, placing.rows))
+    throw new ApiFailure({ kind: "unknown", status: 200 });
   // An answer that is no ranking still says it went in: what was sent is what is shown.
   return (
-    readerRankingOf(answer) ?? {
+    kept ?? {
       uid: "",
       authorName: "",
       authorPhotoUrl: null,
