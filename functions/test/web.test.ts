@@ -1017,6 +1017,70 @@ describe("/api/rank — the board as the person has it", () => {
     assert.equal(((await put(whole)).body as Data).code, "LIST_GONE");
   });
 
+  it("tells a device that did not press Share which own cards the link has, and changes nothing", async () => {
+    const { deps, table } = setup(PERSON);
+    table("sharedCards").set(CARDS_ID, cards());
+    // Pressed on one device with cards of one's own; the other knows of an older set, or of none.
+    const code = await made(deps, { rows: [[3], [0]], ownCards: own });
+    const put = (body: Data) => {
+      next(table);
+      return call(deps, "PUT", `/api/rank/${code}`, { version: 0, ...body });
+    };
+    const before = table("rankings").get(code);
+    for (const body of [
+      { rows: [[0], []], knownRevision: null },
+      { rows: [[0], []], knownRevision: 2 },
+      { rows: [[3], []], knownRevision: 2, ownCards: { ...own, revision: 2 } },
+    ]) {
+      const answer = await put(body);
+      assert.equal(answer.status, 409);
+      assert.equal((answer.body as Data).code, "OWN_CARDS_GONE");
+      assert.deepEqual((answer.body as Data).ownCards, own);
+      assert.deepEqual(table("rankings").get(code), before);
+      assert.ok(table("sharedCards").has(CARDS_ID));
+    }
+    assert.equal((await put({ rows: [[0], []], knownRevision: "3" })).status, 400);
+
+    // By the set it was told of, the cards stay in the link; with none in common they go.
+    const again = {
+      rows: [[0], [3]],
+      knownRevision: 3,
+      ownCards: { revision: 3, keys: ["mine-a"] },
+    };
+    assert.equal((await put(again)).status, 200);
+    assert.deepEqual((await read(deps, code)).rows, [[0], [3]]);
+    assert.equal((await put({ rows: [[0], []], knownRevision: 3 })).status, 200);
+    assert.equal(table("sharedCards").has(CARDS_ID), false);
+    assert.equal((await put({ rows: [[1], []], knownRevision: null })).status, 200);
+  });
+
+  it("goes on without own cards taken down, and lets a press take the place of any set", async () => {
+    const { deps, table } = setup(PERSON);
+    table("sharedCards").set(CARDS_ID, cards());
+    const code = await made(deps, { rows: [[3], [0]], ownCards: own });
+    const put = (body: Data) => {
+      next(table);
+      return call(deps, "PUT", `/api/rank/${code}`, { version: 0, ...body });
+    };
+    // Kept anew for a press that is under way: either revision is one the client may know.
+    table("sharedCards").set(CARDS_ID, cards({ revision: 4 }));
+    assert.equal((await put({ rows: [[0], []], knownRevision: 2 })).status, 409);
+    const newer = { rows: [[3], []], knownRevision: 4, ownCards: { ...own, revision: 4 } };
+    assert.equal((await put(newer)).status, 200);
+
+    table("sharedCards").delete(CARDS_ID);
+    const gone = await put(newer);
+    assert.equal(gone.status, 409);
+    assert.equal((gone.body as Data).ownCards, undefined);
+    assert.equal((await put({ rows: [[0], []], knownRevision: null })).status, 200);
+
+    table("sharedCards").set(CARDS_ID, cards({ revision: 5 }));
+    const press = { rows: [[3], []], ownCards: { ...own, revision: 5 } };
+    assert.equal((await put(press)).status, 200);
+    assert.equal((await put({ rows: [[0], []] })).status, 200);
+    assert.equal(table("sharedCards").has(CARDS_ID), false);
+  });
+
   it("takes an edit from the link's own page in the numbers that page shows", async () => {
     const { deps, table } = setup(PERSON);
     table("sharedCards").set(CARDS_ID, cards());

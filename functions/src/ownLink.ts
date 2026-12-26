@@ -46,6 +46,35 @@ export const sharedCardsIdOf = (listId: string, uid: string): string => `${listI
 
 export const OWN_CARDS_GONE = refuse(409, "OWN_CARDS_GONE", "Keep your own cards first");
 
+/**
+ * The refusal with what is kept instead, when it is theirs: another device
+ * pressed Share since, and this one may name those cards without keeping
+ * them again.
+ */
+export function ownCardsGone(
+  data: Record<string, unknown> | undefined,
+  uid: string,
+): Refusal & { ownCards?: OwnCards } {
+  if (data === undefined || data.uid !== uid || !Number.isInteger(data.revision))
+    return OWN_CARDS_GONE;
+  const keys = [...cardsNow(data, uid).byKey.keys()];
+  return { ...OWN_CARDS_GONE, ownCards: { revision: data.revision as number, keys } };
+}
+
+/**
+ * `knownRevision`: said by a client that changes its link without a press, the
+ * set of own cards it knows the link to have, null for none. Absent, the
+ * person pressed Share, and what they sent takes the place of any set.
+ */
+export function decideKnown(
+  body: unknown,
+): { ok: true; known: number | null | undefined } | Refusal {
+  const known = (body as { knownRevision?: unknown } | null)?.knownRevision;
+  if (known === undefined || known === null || Number.isInteger(known))
+    return { ok: true, known: known as number | null | undefined };
+  return refuse(400, "INVALID", "Invalid known revision");
+}
+
 function decideOwnCards(value: unknown): OwnCards | null | Refusal {
   if (value === undefined || value === null) return null;
   const { revision, keys } = value as { revision?: unknown; keys?: unknown };
