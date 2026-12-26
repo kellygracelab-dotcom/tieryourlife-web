@@ -55,7 +55,7 @@ import * as started from "../api/started";
 import type { KeepBoardRequest, KeptBoard, KeptBoardIndex } from "../api/boards";
 import type { AdoptedGuest } from "../api/account";
 import { createApiClient, type AccountAction } from "../api/client";
-import { errorOf } from "../api/errors";
+import { ApiFailure, errorOf } from "../api/errors";
 import * as community from "../api/community";
 import type {
   Following,
@@ -85,7 +85,7 @@ import { getFirebaseAuth, tokenProviders } from "./firebase";
 import * as rules from "../api/rules";
 import { withRules, type RulesDeps } from "./rulesGate";
 import { noteListChanged } from "./listChanges";
-import { preloadedList, preloadedRanking } from "./preload";
+import { preloadedList, preloadedNoRanking, preloadedRanking } from "./preload";
 import { rememberedSearch } from "./searchMemory";
 import { limitedSearch } from "./searchLimit";
 import { limitedLink } from "./linkPictures";
@@ -170,8 +170,15 @@ export const embeddedRanking = (code: string): Ranking | null => {
   return preloaded === null ? null : rank.rankingOf(preloaded);
 };
 
-// An account asks the network even when the page carries the public board.
+// An account asks the network even when the page carries the public board, and
+// nobody does when the page says there is no board: that is so for everybody.
 export const loadRanking = (code: string, asAccount = false): Promise<Ranking> => {
+  const none = preloadedNoRanking(code);
+  if (none !== null) {
+    return Promise.reject(
+      new ApiFailure(none.off ? { kind: "linkOff", listId: none.listId } : { kind: "notFound" }),
+    );
+  }
   const preloaded = asAccount ? null : embeddedRanking(code);
   return preloaded === null ? rank.loadRanking(api, code, asAccount) : Promise.resolve(preloaded);
 };

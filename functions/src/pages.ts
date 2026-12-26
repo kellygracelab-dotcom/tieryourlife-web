@@ -61,6 +61,7 @@ import {
   type ShareTier,
 } from "./share";
 import { focusOf } from "./collage";
+import { withPreload } from "./sectionPaint";
 import { sendShareImage, shareImageFor } from "./shareImage";
 import {
   boardOrder,
@@ -973,17 +974,23 @@ export async function rankingPage(
   const language = pageLanguageOf(request);
   const html = withLanguage(await loadShell(host), language.locale);
   let found: { stored: StoredRanking; list: FirebaseFirestore.DocumentSnapshot } | null;
+  let off: { listId: string | null } | null = null;
   try {
     const db = database();
     const doc = isCode(code) ? await db.collection(RANKINGS).doc(code).get() : null;
+    if (doc?.exists && isTurnedOff(doc.data())) {
+      const listId = doc.get("listId") as string;
+      const list = await db.collection(PUBLISHED).doc(listId).get();
+      off = { listId: list.exists && list.get("underReview") !== true ? listId : null };
+    }
     const kept = doc?.exists && !isTurnedOff(doc.data()) ? (doc.data() as StoredRanking) : null;
     const [list, cards] =
       kept === null
         ? [null, null]
         : await Promise.all([db.collection(PUBLISHED).doc(kept.listId).get(), cardsOf(db, kept)]);
     const stored = kept === null ? null : shownRanking(kept, cards);
-    // A ranking of a list moderation took away gets the bare shell, as the
-    // list's own page does: the site then says it is not there.
+    // A ranking of a list moderation took away has a page without its words,
+    // as the list's own page does: the site says it is not there.
     found =
       stored === null || list === null || (await withdrawnByModeration(db, stored.listId, list))
         ? null
@@ -991,7 +998,14 @@ export async function rankingPage(
   } catch (error) {
     return sendBare(request, response, html, error, language);
   }
-  if (found === null) return send(response, html, language);
+  // Said in the page itself: asking the API takes a check that a browser with
+  // an ad blocker fails, and its reader was told of the check, not of the link
+  // (Coordinator, 26.12.2026).
+  if (found === null) {
+    const nothing =
+      off === null ? { kind: "noRanking", code } : { kind: "noRanking", code, off: true, ...off };
+    return send(response, withPreload(html, nothing), language);
+  }
 
   const { stored, list } = found;
   const snapshot = shownSnapshot(stored.snapshot, standingOf(list));

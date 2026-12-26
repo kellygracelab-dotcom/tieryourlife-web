@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CODE, LIST_ID, list, mockBackend } from "./fixtures";
+import { withPreload } from "../functions/src/sectionPaint";
 import { apiPicture, pagePicture } from "../src/test/addresses";
 import { shot, signIn } from "./signedIn";
 
@@ -350,6 +351,34 @@ for (const listId of [LIST_ID, undefined]) {
       await page.locator("main").getByRole("link", { name: "Community" }).click();
       await expect.poll(() => path(page)).toBe("/");
     }
+  });
+}
+
+for (const off of [true, false]) {
+  // An ad blocker stops the check the API asks for; the page has said it already.
+  test(`a browser that fails the check still learns that the link is ${off ? "off" : "not there"}`, async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    let asked = 0;
+    await page.route(`**/api/rank/${CODE}`, (route) => {
+      asked++;
+      return route.fulfill({ status: 401, json: { code: "APP_UNVERIFIED" } });
+    });
+    await page.route(
+      (url) => url.pathname === `/r/${CODE}`,
+      async (route) => {
+        if (route.request().resourceType() !== "document") return route.fallback();
+        const response = await route.fetch();
+        const said = { kind: "noRanking", code: CODE, ...(off ? { off, listId: LIST_ID } : {}) };
+        return route.fulfill({ response, body: withPreload(await response.text(), said) });
+      },
+    );
+    await page.goto(`/r/${CODE}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      off ? "This link is turned off" : "This ranking isn’t available",
+    );
+    expect(asked).toBe(0);
   });
 }
 

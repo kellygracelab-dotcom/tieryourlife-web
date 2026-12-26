@@ -33,6 +33,7 @@ import {
   UNAVAILABLE_HTML,
   unavailableHtml,
 } from "../src/pages";
+import { withPreload } from "../src/sectionPaint";
 import { route, type WebDeps } from "../src/web";
 
 type Data = Record<string, unknown>;
@@ -1590,6 +1591,9 @@ describe("the pages a link opens", () => {
   const SHELL =
     '<html lang="en" dir="ltr"><head><title>TierYourLife</title></head><body></body></html>';
 
+  /** The shell of a link's address with nothing behind it, which says why. */
+  const shellSaying = (why: object): string => withPreload(SHELL, { kind: "noRanking", ...why });
+
   /** Hosting answering with the shell, or not at all; the logs kept quiet. */
   async function withHosting<T>(up: boolean, work: () => Promise<T>): Promise<T> {
     resetShellForTests();
@@ -1655,7 +1659,7 @@ describe("the pages a link opens", () => {
     for (const code of ["abcdefgh", "bcdefghj", "cdefghjk"]) {
       const page = await withHosting(true, () => call(deps, "GET", `/r/${code}`));
       assert.equal(page.status, 200, code);
-      assert.equal(page.body, SHELL, code);
+      assert.equal(page.body, shellSaying({ code }), code);
       const picture = await call(deps, "GET", `/og/r/${code}.png`);
       assert.equal(picture.status, 404, code);
     }
@@ -1834,8 +1838,13 @@ describe("the pages a link opens", () => {
     assert.notEqual(metaOf(await page(), "og:image"), before);
 
     table("rankings").set("abcdefgh", { listId: LIST_ID, turnedOffAt: { toMillis: () => 1 } });
-    assert.equal(await page(), SHELL);
+    assert.equal(await page(), shellSaying({ code: "abcdefgh", off: true, listId: LIST_ID }));
     assert.equal((await call(deps, "GET", "/og/r/abcdefgh.png")).status, 404);
+    // The way to the list goes when not everybody may open it.
+    table("publishedLists").set(LIST_ID, { ...LIST, underReview: true });
+    assert.equal(await page(), shellSaying({ code: "abcdefgh", off: true, listId: null }));
+    table("publishedLists").delete(LIST_ID);
+    assert.equal(await page(), shellSaying({ code: "abcdefgh", off: true, listId: null }));
   });
 
   // Proxy #284: a guest cleared away, or a report upheld, takes the cards and leaves the link.
@@ -1909,7 +1918,10 @@ describe("the pages a link opens", () => {
       assert.equal(answer.status, 200, path);
       assert.equal(
         htmlOf(answer),
-        SHELL.replace('lang="en" dir="ltr"', 'lang="ar" dir="rtl"'),
+        (path === "/r/zzzzzzzz" ? shellSaying({ code: "zzzzzzzz" }) : SHELL).replace(
+          'lang="en" dir="ltr"',
+          'lang="ar" dir="rtl"',
+        ),
         path,
       );
       assert.ok(varies(answer), path);
