@@ -587,8 +587,7 @@ const ptBR: Translation = {
     progressSignIn: "Entrar para compartilhar",
     progressShare: "Mostrar nas classificações",
     updateInRankings: "Atualizar nas classificações",
-    misfiled:
-      "Sua classificação foi enviada com cartões desta lista como se fossem seus. Atualize para corrigir.",
+    misfiled: "Sua classificação conta os cartões desta lista como seus.",
     removeFromRankings: "Remover das classificações",
     progressLater: "Agora não",
     progressOriginal: "Lista original e classificações",

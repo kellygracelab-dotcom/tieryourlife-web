@@ -565,8 +565,7 @@ const tr: Translation = {
     progressSignIn: "Paylaşmak için giriş yap",
     progressShare: "Sıralamalarda göster",
     updateInRankings: "Sıralamalarda güncelle",
-    misfiled:
-      "Sıralamanız, bu listenin kartları sizin kartlarınız sayılarak gönderildi. Düzeltmek için güncelleyin.",
+    misfiled: "Sıralamanız bu listenin kartlarını sizin kartlarınız sayıyor.",
     removeFromRankings: "Sıralamalardan kaldır",
     progressLater: "Şimdi değil",
     progressOriginal: "Asıl liste ve sıralamalar",

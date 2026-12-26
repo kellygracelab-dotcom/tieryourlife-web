@@ -878,7 +878,7 @@ describe("ListPage: showing one's ranking to others", () => {
     mocks.loadListRankings.mockResolvedValue({ rankings: [olena, misfiled], nextCursor: null });
     openAs();
     await arrangeMine();
-    const said = await screen.findByText(/went out with this list’s cards counted as your own/);
+    const said = await screen.findByText(/counts this list’s cards as your own/);
     const again = within(said.closest<HTMLElement>(".snackbar")!);
     await userEvent.click(again.getByRole("button", { name: "Update in Rankings" }));
     await waitFor(() => expect(mocks.keepListRanking).toHaveBeenCalledTimes(1));
@@ -887,7 +887,7 @@ describe("ListPage: showing one's ranking to others", () => {
     expect(rows).toEqual([[], [0, 2]]);
     expect(sent).toEqual({ addedCards: [{ title: "Lady Bird", imageUrl: own.imageUrl }] });
     expect(await screen.findByText("Your ranking is in the list’s rankings")).toBeInTheDocument();
-    expect(screen.queryByText(/counted as your own/)).toBeNull();
+    expect(screen.queryByText(/cards as your own/)).toBeNull();
     localStorage.clear();
   });
 
@@ -903,7 +903,7 @@ describe("ListPage: showing one's ranking to others", () => {
     await waitFor(() => expect(mocks.loadListRankings).toHaveBeenCalled());
     await menu();
     await inMenu().findByRole("button", { name: "Update in Rankings" });
-    expect(screen.queryByText(/counted as your own/)).toBeNull();
+    expect(screen.queryByText(/cards as your own/)).toBeNull();
     localStorage.clear();
   });
 
