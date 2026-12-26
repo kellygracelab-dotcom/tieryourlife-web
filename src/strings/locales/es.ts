@@ -584,7 +584,7 @@ const es: Translation = {
     progressSignIn: "Iniciar sesión para compartir",
     progressShare: "Mostrar en clasificaciones",
     updateInRankings: "Actualizar en clasificaciones",
-    misfiled: "Tu clasificación cuenta las tarjetas de esta lista como tuyas.",
+    misfiled: "Tu clasificación se guardó con un error. Actualízala y mostrará tus niveles.",
     removeFromRankings: "Quitar de clasificaciones",
     progressLater: "Ahora no",
     progressOriginal: "Lista original y clasificaciones",

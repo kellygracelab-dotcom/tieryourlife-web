@@ -594,7 +594,7 @@ const pl: Translation = {
     progressSignIn: "Zaloguj się, aby udostępnić",
     progressShare: "Pokaż w rankingach",
     updateInRankings: "Zaktualizuj w rankingach",
-    misfiled: "Twój ranking liczy karty z tej listy jako Twoje własne.",
+    misfiled: "Twój ranking zapisał się z błędem. Zaktualizuj go, a pokaże Twoje poziomy.",
     removeFromRankings: "Usuń z rankingów",
     progressLater: "Nie teraz",
     progressOriginal: "Oryginalna lista i rankingi",

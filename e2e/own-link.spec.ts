@@ -633,7 +633,7 @@ test("a ranking sent with the list's cards as one's own offers to be put right",
   await page.goto(`/l/${LIST_ID}`);
   await place(page, "The Witch", "1");
   const notice = page.locator(".snackbar");
-  await expect(notice).toContainText("cards as your own");
+  await expect(notice).toContainText("saved with a mistake");
   await shot(page, `misfiled-${test.info().project.name}`);
   await notice.getByRole("button", { name: "Update in Rankings" }).click();
   await expect(notice).toContainText("Your ranking is in the list’s rankings");
