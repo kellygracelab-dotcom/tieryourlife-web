@@ -54,6 +54,7 @@ export const en = {
     takeDown: "Take it down",
     acting: "Saving…",
     openList: "Open list",
+    openLink: "Open the shared link",
     banQuestion: "Take it down. Ban the author?",
     banNone: "No ban",
     banWeek: "A week",
@@ -160,7 +161,7 @@ export const en = {
       "Your lists stay in your account and in this browser, hidden until you sign in again. Signed out, you’ll see only lists made without an account.",
     deleteAction: "Delete account",
     deleteHelper:
-      "Everything goes: your lists, your name and the pictures behind them. Rankings keep their links, without your name.",
+      "Everything goes: your lists, your name and the pictures behind them. Links to your rankings stop opening.",
     deleteTitle: "Delete this account?",
     deleteBody:
       "The account goes, and with it the copy of your lists, everything you published and the pictures behind it. This cannot be undone.",
@@ -768,6 +769,11 @@ export const en = {
     unavailableTitle: "This ranking isn’t available",
     unavailableBody: "There is nothing at this address. The link may have been copied wrong.",
     failedTitle: "Could not open this ranking",
+    offTitle: "This link is turned off",
+    offBody: "The ranking no longer opens here. You can still open the list and rank it yourself.",
+    offOpen: "Open the original list",
+    offBodyGone:
+      "The ranking no longer opens here, and the original list isn’t available anymore. There are other lists in Community.",
   },
   android: {
     title: "TierYourLife for Android",
@@ -2577,13 +2583,13 @@ export const en = {
     pictureCopied: "Picture copied",
     linkNote: "Opens the list without your ranking",
     // The link to one's own arrangement, its main way out (Danylo, 26.12.2026).
-    mineNote: "Opens your ranking",
+    mineNote: "Opens your ranking, with the changes you make later",
     makingLink: "Making the link…",
     mineAddress: "Your ranking’s address",
     listLink: "Link to the list",
     ownUnseen: "Your own cards ({n}) can’t be seen by this link yet. They are in the picture.",
-    offSeen: "Cards you took away ({n}) are still there for now, among the cards left.",
-    noLinkTiers: "A link can’t show tiers you added or removed yet. Share the picture instead.",
+    ownSeen: "Anyone with the link will see your own cards and the photos on them",
+    signInOwn: "Sign in to share a link with your own cards",
     noLinkEmpty: "A link needs at least one of the list’s cards in a tier.",
     noLinkGone:
       "The original list isn’t available anymore, so there is no link. Share the picture instead.",
@@ -2591,6 +2597,8 @@ export const en = {
     turnOffAsk: "The address will stop opening your ranking. A new link will have another address.",
     turnOffFailed: "Could not turn off the link. Try again.",
     turnedOff: "The link is off",
+    turnOffGuest:
+      "Without an account, you can only turn this link off in this browser. Sign in to keep it in your account.",
     linkFailed: "Could not make the link. Try again.",
     linkLimit: "No more links can be made right now. Try again later, or share the picture.",
   },

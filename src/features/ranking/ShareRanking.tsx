@@ -135,7 +135,8 @@ function useOwnLink({ listId, arranged, owner, onChange }: RankingLink, store: K
     setState({ status: "making" });
     const told = plan !== null;
     const saving = read().then(async (now) => {
-      if (typeof now === "string" || (!told && planNotes(now).length > 0)) throw new ToldFirst();
+      if (typeof now === "string" || (!told && planNotes(now, owner).length > 0))
+        throw new ToldFirst();
       const code = await saveLink(now, owner, store);
       setMade(code);
       onChange();
@@ -178,8 +179,17 @@ function useOwnLink({ listId, arranged, owner, onChange }: RankingLink, store: K
   return { made, state, plan, copy, off };
 }
 
-/** Takes the link away, asked once more in the same place: its address never comes back. */
-function TurnOff({ off, onOff }: { off: () => Promise<void>; onOff: () => void }) {
+/** Turns the link off, asked once more in the same place: its address never comes back. */
+function TurnOff({
+  off,
+  onOff,
+  guest,
+}: {
+  off: () => Promise<void>;
+  onOff: () => void;
+  /** Theirs to turn off in this browser alone, which is said beside the button. */
+  guest: boolean;
+}) {
   const [step, setStep] = useState<"closed" | "asking" | "busy" | "failed">("closed");
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -187,9 +197,12 @@ function TurnOff({ off, onOff }: { off: () => Promise<void>; onOff: () => void }
   }, [step]);
   if (step === "closed")
     return (
-      <button type="button" className="share-ranking__off" onClick={() => setStep("asking")}>
-        {strings.share.turnOff}
-      </button>
+      <>
+        <button type="button" className="share-ranking__off" onClick={() => setStep("asking")}>
+          {strings.share.turnOff}
+        </button>
+        {guest && <p className="share-ranking__note">{strings.share.turnOffGuest}</p>}
+      </>
     );
   return (
     <div className="share-ranking__asking">
@@ -216,15 +229,25 @@ function TurnOff({ off, onOff }: { off: () => Promise<void>; onOff: () => void }
   );
 }
 
-/** What the link leaves out for now, or why there is none. */
-function planNotes(plan: Arranged | NoLink | null): string[] {
-  if (plan === null) return [];
-  if (plan === "gone") return [strings.share.noLinkGone];
-  if (plan === "tiers") return [strings.share.noLinkTiers];
-  if (plan === "empty") return [strings.share.noLinkEmpty];
+/** Why there can be no link: a guest's shows the list's cards alone, so one of those has to be placed. */
+function noLinkFor(plan: Arranged | NoLink | null, owner: string | null): NoLink | null {
+  if (plan === null || typeof plan === "string") return plan;
+  const { rows, count } = plan;
+  return owner === null && !rows.some((row) => row.some((at) => at < count)) ? "empty" : null;
+}
+
+/** Who will see one's own cards, or that the link leaves them out; or why there is no link. */
+function planNotes(plan: Arranged | NoLink | null, owner: string | null): string[] {
+  const none = noLinkFor(plan, owner);
+  const own = plan === null || typeof plan === "string" ? 0 : plan.own.length;
+  const over = plan === null || typeof plan === "string" ? 0 : plan.over;
+  const unseen = owner === null ? own + over : over;
   return [
-    ...(plan.own > 0 ? [fill(strings.share.ownUnseen, { n: plan.own })] : []),
-    ...(plan.off > 0 ? [fill(strings.share.offSeen, { n: plan.off })] : []),
+    ...(none === "gone" ? [strings.share.noLinkGone] : []),
+    ...(none === "empty" ? [strings.share.noLinkEmpty] : []),
+    ...(owner !== null && own > 0 ? [strings.share.ownSeen] : []),
+    ...(unseen > 0 ? [fill(strings.share.ownUnseen, { n: unseen })] : []),
+    ...(owner === null && unseen > 0 ? [strings.share.signInOwn] : []),
   ];
 }
 
@@ -254,8 +277,8 @@ export function ShareRanking({
   const [copies] = useState(copiesPictures);
   const own = useOwnLink(link, localStorageStore);
   const { state, plan } = own;
-  const blocked = typeof plan === "string";
-  const notes = planNotes(plan);
+  const blocked = noLinkFor(plan, link.owner) !== null;
+  const notes = planNotes(plan, link.owner);
   const [sheet] = useState(() => onPhone() && typeof navigator.share === "function");
   const { title } = ranking.list;
   useModal(box, onClose, ".share-ranking__main");
@@ -355,7 +378,7 @@ export function ShareRanking({
             <Icon name="close" />
           </button>
         </div>
-        {/* Before the press, not after it: a link that shows less than the board says so first. */}
+        {/* Before the press, not after it: who will see one's own cards, or that nobody will. */}
         {notes.length > 0 && (
           <div className="share-ranking__first" aria-live="polite">
             <Icon name="info" />
@@ -455,9 +478,9 @@ export function ShareRanking({
             </span>
           </div>
         )}
-        {/* Only an account can take its link away for now. */}
-        {own.made !== null && link.owner !== null && (
+        {own.made !== null && (
           <TurnOff
+            guest={link.owner === null}
             off={own.off}
             onOff={() => {
               onClose();

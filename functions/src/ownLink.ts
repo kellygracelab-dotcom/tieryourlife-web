@@ -242,7 +242,12 @@ export function shownRanking<T extends StoredRanking>(stored: T, cards: CardsNow
             ),
           ],
         }),
-    ...(cards === null ? {} : { cardsVersion: cards.version }),
+    ...(cards === null
+      ? {}
+      : {
+          cardsVersion: cards.version,
+          ownCards: numbers.filter((kept) => kept >= items.length).length,
+        }),
   };
 }
 

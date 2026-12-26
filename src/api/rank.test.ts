@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "./client";
 import {
+  changeRanking,
   claimKept,
+  keepOwnCards,
+  keepRanking,
   removeRanking,
   loadMyRankings,
   loadRanking,
@@ -17,20 +20,24 @@ function recordingClient(result: unknown) {
 }
 
 describe("rank", () => {
-  it("cuts a reader's tier word to what the functions keep on a change", async () => {
+  it("sends a link whole, a change so that it outlives the page, and one's own cards apart", async () => {
     const { client, request } = recordingClient({ code: "abcdefgh", claimToken: "t" });
-    // 51 characters: the editors take up to 80, the functions refuse past 40.
-    const long = "Films I would happily watch again every single year";
-    const pair = `${"x".repeat(39)}\u{1F600}`;
-
-    await rearrangeRanking(client, "abcdefgh", [[0], []], [long, " B "]);
-    expect(request).toHaveBeenLastCalledWith("PUT", "/api/rank/abcdefgh", {
-      body: { rows: [[0], []], tierLabels: ["Films I would happily watch again every", "B"] },
+    const body = { version: 5, rows: [[3], [0]], poolOrder: [1], removed: [2] };
+    await keepRanking(client, "list-1", body);
+    expect(request).toHaveBeenLastCalledWith("POST", "/api/rank", {
+      appCheck: "limited",
+      body: { listId: "list-1", ...body },
     });
-
-    await rearrangeRanking(client, "abcdefgh", [[0], []], [pair, null]);
+    await changeRanking(client, "abcdefgh", body);
     expect(request).toHaveBeenLastCalledWith("PUT", "/api/rank/abcdefgh", {
-      body: { rows: [[0], []], tierLabels: ["x".repeat(39), null] },
+      body,
+      keepalive: true,
+    });
+    const action = { uid: "me", isCurrent: () => true, idToken: async () => "t" };
+    await keepOwnCards(client, "list-1", [{ key: "u1", title: "Fox" }], action);
+    expect(request).toHaveBeenLastCalledWith("PUT", "/lists/list-1/shared-cards/mine", {
+      body: { addedCards: [{ key: "u1", title: "Fox" }] },
+      action,
     });
   });
 
@@ -79,16 +86,16 @@ describe("rank", () => {
     expect(request).toHaveBeenCalledWith("PUT", "/api/rank/abcdefgh", {
       body: { rows: [[1], [0, 2]] },
     });
-    await rearrangeRanking(client, "abcdefgh", rows, [null, "Meh"]);
-    expect(request).toHaveBeenLastCalledWith("PUT", "/api/rank/abcdefgh", {
-      body: { rows: [[1], [0, 2]], tierLabels: [null, "Meh"] },
-    });
   });
 
-  it("takes a ranking away by its code, as the account", async () => {
+  it("turns a link off by its code, with a guest's token when there is one", async () => {
     const { client, request } = recordingClient(undefined);
     await expect(removeRanking(client, "abcdefgh")).resolves.toBeUndefined();
-    expect(request).toHaveBeenCalledWith("DELETE", "/api/rank/abcdefgh");
+    expect(request).toHaveBeenLastCalledWith("DELETE", "/api/rank/abcdefgh", {});
+    await removeRanking(client, "abcdefgh", "t");
+    expect(request).toHaveBeenLastCalledWith("DELETE", "/api/rank/abcdefgh", {
+      body: { claimToken: "t" },
+    });
   });
 
   it("claims a ranking by code with the token Finish handed out", async () => {

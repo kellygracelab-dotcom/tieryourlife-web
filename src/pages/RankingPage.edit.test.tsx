@@ -76,7 +76,7 @@ describe("editing a ranking", () => {
     await userEvent.click(screen.getByRole("button", { name: "Put them back" }));
     expect(rearrange).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(rearrange).toHaveBeenCalledWith(ranking.code, [[], []], undefined, [2, 1, 0]);
+    expect(rearrange).toHaveBeenCalledWith(ranking.code, [[], []], [2, 1, 0]);
     expect(await screen.findByRole("heading", { name: "3 cards left" })).toBeInTheDocument();
   });
 

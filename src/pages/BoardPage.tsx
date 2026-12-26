@@ -55,6 +55,7 @@ import {
 import { addEditorCard } from "../features/boards/addEditorCard";
 import { PublishButton, publishKindOf } from "../features/boards/PublishButton";
 import { CopyShare } from "../features/boards/CopyShare";
+import { useLinkUpkeep } from "../features/boards/useLinkUpkeep";
 import { linkMadeFor } from "../features/ranking/link";
 import { ShareButton } from "../features/boards/ShareButton";
 import {
@@ -586,6 +587,15 @@ function OpenBoard({
   const [sharingRanking, setSharingRanking] = useState<HTMLElement | null>(null);
   const [, setLinkRound] = useState(0);
   const linkChanged = useCallback(() => setLinkRound((round) => round + 1), []);
+  // Its link says what is changed here afterwards, without a press.
+  useLinkUpkeep(
+    own?.takenFrom ?? null,
+    house === null && own !== null && own.deletedAt === null && own.publishedId === null
+      ? own
+      : null,
+    account === null ? undefined : me,
+    linkChanged,
+  );
   // A new list does not open with its name being edited, at any width: the
   // name is changed with a press on it. On a computer the cursor goes to the
   // field that adds cards (Danylo, 25.11); on a phone a name being edited

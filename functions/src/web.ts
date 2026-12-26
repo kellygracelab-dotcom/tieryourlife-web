@@ -96,6 +96,8 @@ interface RankingDocument {
   /** Numbers of the snapshot's cards the person took away, and the cards of their own (ownLink.ts). */
   removed?: number[];
   sharedCards?: SharedRef;
+  /** How many of their own a reader is shown; counted at the reading, never stored. */
+  ownCards?: number;
   ownerUid: string | null;
   ownerAnonymous: boolean;
   claimHash: string;
@@ -499,6 +501,8 @@ async function readRanking(
     snapshot: shownSnapshot(shown.snapshot, standing),
     rows: fromStoredRows(shown.rows),
     ...(shown.poolOrder === undefined ? {} : { poolOrder: shown.poolOrder }),
+    // So that the page can offer to report them.
+    ...(shown.ownCards ? { ownCards: shown.ownCards } : {}),
     createdAt: ranking.createdAt?.toMillis() ?? 0,
     yours: isKeptBy(ranking, viewer?.uid ?? null),
   });

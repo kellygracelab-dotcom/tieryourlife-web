@@ -1002,6 +1002,7 @@ export async function rankingPage(
     snapshot,
     rows: fromStoredRows(stored.rows),
     ...(stored.poolOrder === undefined ? {} : { poolOrder: stored.poolOrder }),
+    ...(stored.ownCards ? { ownCards: stored.ownCards } : {}),
     createdAt: stored.createdAt?.toMillis() ?? 0,
   };
   const { locale, named } = language;

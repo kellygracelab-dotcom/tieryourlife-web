@@ -467,8 +467,9 @@ export interface StoredRanking {
   /** The list's cards the person took away, and the cards of their own (ownLink.ts). */
   removed?: number[];
   sharedCards?: { id: string; revision: number; keys: string[] };
-  /** On a ranking as shown: which set of one's own cards it shows. */
+  /** On a ranking as shown: which set of one's own cards it shows, and how many of the last cards they are. */
   cardsVersion?: string;
+  ownCards?: number;
 }
 
 export const placedCount = (rows: number[][]): number =>

@@ -1,3 +1,4 @@
+import type { OwnLinkCard } from "../../api/rank";
 import type { KeyValueStore } from "../../lib/storage";
 
 export interface KeptRanking {
@@ -11,17 +12,24 @@ export interface KeptRanking {
   rows?: number[][];
   /** The list's updatedAt when it was finished: the rows' numbers mean that version's cards. */
   version?: number;
-  /** The order of the cards in no tier, and the tiers' words, as the link says them. */
-  pool?: number[];
-  labels?: string[];
+  /** What the link says, whole: asked to say the same again, it needs no request. */
+  said?: string;
+  /** The cards of one's own as they went with it, and which keeping of them the link shows. */
+  own?: { revision: number; cards: OwnLinkCard[] };
+  /** Changed here since, and that has not reached the link yet. */
+  unsent?: true;
   /** A link made by Share: the list may be half ranked, unlike one Finish made before 14.11.2026. */
   link?: true;
 }
 
-const listOf = <T>(value: unknown, is: (one: unknown) => one is T): value is T[] =>
-  Array.isArray(value) && value.every(is);
-const isIndex = (value: unknown): value is number => Number.isInteger(value);
-const isWord = (value: unknown): value is string => typeof value === "string";
+const isOwn = (value: unknown): value is NonNullable<KeptRanking["own"]> => {
+  const { revision, cards } = (value ?? {}) as { revision?: unknown; cards?: unknown };
+  return (
+    typeof revision === "number" &&
+    Array.isArray(cards) &&
+    cards.every((card: { key?: unknown } | null) => typeof card?.key === "string")
+  );
+};
 
 const isRows = (value: unknown): value is number[][] =>
   Array.isArray(value) &&
@@ -38,7 +46,7 @@ export function readKept(store: KeyValueStore, listId: string): KeptRanking | nu
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed === null || typeof parsed !== "object") return null;
-    const { code, claimToken, claimedBy, refusedTo, rows, version, pool, labels, link } =
+    const { code, claimToken, claimedBy, refusedTo, rows, version, said, own, unsent, link } =
       parsed as Partial<KeptRanking>;
     if (typeof code !== "string" || typeof claimToken !== "string") return null;
     return {
@@ -48,8 +56,9 @@ export function readKept(store: KeyValueStore, listId: string): KeptRanking | nu
       ...(typeof refusedTo === "string" ? { refusedTo } : {}),
       ...(isRows(rows) ? { rows } : {}),
       ...(typeof version === "number" ? { version } : {}),
-      ...(listOf(pool, isIndex) ? { pool } : {}),
-      ...(listOf(labels, isWord) ? { labels } : {}),
+      ...(typeof said === "string" ? { said } : {}),
+      ...(isOwn(own) ? { own } : {}),
+      ...(unsent === true ? { unsent } : {}),
       ...(link === true ? { link } : {}),
     };
   } catch {

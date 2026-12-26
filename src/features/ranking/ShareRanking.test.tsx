@@ -31,14 +31,14 @@ const changed = vi.fn();
 const arranged: Arranged = {
   listId: "abc",
   version: 5,
-  cards: [],
-  tiers: ["S", "A"],
-  labels: ["S", "A"],
+  count: 2,
   rows: [[1], [0]],
   pool: [],
-  own: 0,
-  off: 0,
+  removed: [],
+  own: [],
+  over: 0,
 };
+const own = ["a", "b", "c", "d"].map((key) => ({ key, title: key }));
 const plan = vi.fn<() => Promise<Arranged | NoLink>>();
 const link = { listId: "abc", arranged: plan, owner: null as string | null, onChange: changed };
 const copyLink = vi.fn();
@@ -248,8 +248,7 @@ describe("ShareRanking", () => {
     expect(screen.getByRole("textbox", { name: "Your ranking’s address" })).toHaveValue(address);
     expect(write).toHaveBeenCalledWith(address);
     expect(changed).toHaveBeenCalledTimes(1);
-    // A guest cannot turn it off yet, and is not offered to.
-    expect(screen.queryByRole("button", { name: "Turn off the link" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Turn off the link" })).toBeVisible();
   });
 
   it("leaves the address to be copied by hand when the browser refuses", async () => {
@@ -259,11 +258,30 @@ describe("ShareRanking", () => {
     expect(screen.getByRole("textbox")).toHaveValue(`${window.location.origin}/r/abcdefgh`);
   });
 
-  it("says what the link leaves out", async () => {
-    plan.mockResolvedValue({ ...arranged, own: 4, off: 2 });
+  it("tells a guest the link leaves their own cards out, and how it would show them", async () => {
+    plan.mockResolvedValue({ ...arranged, own });
     const box = await openWindow();
     await waitFor(() => expect(box).toHaveTextContent("Your own cards (4) can’t be seen by"));
-    expect(box).toHaveTextContent("Cards you took away (2) are still there for now");
+    expect(box).toHaveTextContent("Sign in to share a link with your own cards");
+    expect(box).toHaveTextContent("with the changes you make later");
+  });
+
+  it("tells an account who will see their own cards, and of the ones past the fiftieth", async () => {
+    link.owner = "me";
+    plan.mockResolvedValue({ ...arranged, own, over: 3 });
+    const box = await openWindow();
+    await waitFor(() =>
+      expect(box).toHaveTextContent("Anyone with the link will see your own cards and the photos"),
+    );
+    expect(box).toHaveTextContent("Your own cards (3) can’t be seen by");
+    expect(box).not.toHaveTextContent("Sign in");
+  });
+
+  it("has no link for a guest who placed only cards of their own", async () => {
+    plan.mockResolvedValue({ ...arranged, rows: [[2], []], own });
+    const box = await openWindow();
+    await waitFor(() => expect(box).toHaveTextContent("at least one of the list’s cards"));
+    expect(copyMine()).toHaveAttribute("aria-disabled", "true");
   });
 
   it("says what the link leaves out before a press that came too early copies anything", async () => {
@@ -272,7 +290,7 @@ describe("ShareRanking", () => {
     const box = await openWindow();
     await userEvent.click(copyMine());
     expect(screen.getByRole("button", { name: /Making/ })).toHaveAttribute("aria-disabled", "true");
-    await act(async () => answer({ ...arranged, own: 4 }));
+    await act(async () => answer({ ...arranged, own }));
     expect(box).toHaveTextContent("Your own cards (4) can’t be seen by");
     expect(mocks.save).not.toHaveBeenCalled();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -293,7 +311,6 @@ describe("ShareRanking", () => {
 
   it.each([
     ["gone", "The original list isn’t available anymore"],
-    ["tiers", "A link can’t show tiers you added or removed yet"],
     ["empty", "A link needs at least one of the list’s cards in a tier"],
   ] as const)("offers the picture alone when there can be no link: %s", async (why, words) => {
     plan.mockResolvedValue(why);
@@ -317,10 +334,14 @@ describe("ShareRanking", () => {
     expect(await screen.findByRole("textbox")).toBeVisible();
   });
 
-  it("turns an account's link off once it is asked again", async () => {
-    link.owner = "me";
+  it.each([null, "me"])("turns the link off once it is asked again: %s", async (owner) => {
+    link.owner = owner;
     mocks.made.mockReturnValue("abcdefgh");
-    await openWindow();
+    const box = await openWindow();
+    // A guest's is theirs in this browser alone.
+    expect(box.textContent.includes("only turn this link off in this browser")).toBe(
+      owner === null,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Turn off the link" }));
     expect(mocks.off).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toHaveTextContent("The address will stop opening");

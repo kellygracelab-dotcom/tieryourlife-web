@@ -68,6 +68,7 @@ const fr: Translation = {
     takeDown: "Retirer",
     acting: "Enregistrement…",
     openList: "Ouvrir la liste",
+    openLink: "Ouvrir le lien partagé",
     banQuestion: "La retirer. Bloquer l’auteur ?",
     banNone: "Aucun blocage",
     banWeek: "Une semaine",
@@ -174,7 +175,7 @@ const fr: Translation = {
       "Vos listes restent dans votre compte et dans ce navigateur, masquées jusqu’à votre prochaine connexion. Déconnecté, vous ne voyez que les listes créées sans compte.",
     deleteAction: "Supprimer le compte",
     deleteHelper:
-      "Tout disparaît : vos listes, votre nom et les images derrière. Les classements gardent leurs liens, sans votre nom.",
+      "Tout disparaît : vos listes, votre nom et les images derrière. Les liens vers vos classements ne s’ouvriront plus.",
     deleteTitle: "Supprimer ce compte ?",
     deleteBody:
       "Le compte disparaît, et avec lui la copie de vos listes, tout ce que vous avez publié et les images associées. C’est irréversible.",
@@ -768,6 +769,12 @@ const fr: Translation = {
     unavailableTitle: "Ce classement n’est pas disponible",
     unavailableBody: "Il n’y a rien à cette adresse. Le lien a peut-être été mal copié.",
     failedTitle: "Impossible d’ouvrir ce classement",
+    offTitle: "Ce lien est désactivé",
+    offBody:
+      "Le classement ne s’ouvre plus ici, mais vous pouvez ouvrir la liste et la classer vous-même.",
+    offOpen: "Ouvrir la liste d’origine",
+    offBodyGone:
+      "Le classement ne s’ouvre plus ici et la liste d’origine n’est plus disponible non plus. D’autres listes vous attendent dans la communauté.",
   },
   boot: {
     title: "Le site n’a pas pu démarrer",
@@ -2669,15 +2676,14 @@ const fr: Translation = {
     copyPicture: "Copier l’image",
     pictureCopied: "Image copiée",
     linkNote: "Ouvre la liste sans votre classement",
-    mineNote: "Ouvre votre classement",
+    mineNote: "Ouvre votre classement, avec les changements que vous ferez ensuite",
     makingLink: "Création du lien…",
     mineAddress: "Adresse de votre classement",
     listLink: "Lien vers la liste",
     ownUnseen:
       "Vos propres cartes ({n}) ne sont pas encore visibles avec ce lien. Elles sont sur l’image.",
-    offSeen: "Les cartes que vous avez retirées ({n}) y restent non classées pour l’instant.",
-    noLinkTiers:
-      "Un lien ne peut pas encore montrer les niveaux ajoutés ou retirés. Partagez plutôt l’image.",
+    ownSeen: "Toute personne ayant le lien verra vos propres cartes et leurs photos",
+    signInOwn: "Connectez-vous pour partager un lien avec vos propres cartes",
     noLinkEmpty: "Il faut au moins une carte de la liste dans un niveau pour créer un lien.",
     noLinkGone:
       "La liste d’origine n’est plus disponible, il n’y a donc pas de lien. Partagez plutôt l’image.",
@@ -2686,6 +2692,8 @@ const fr: Translation = {
       "Cette adresse n’ouvrira plus votre classement. Un nouveau lien aura une autre adresse.",
     turnOffFailed: "Impossible de désactiver le lien. Réessayez.",
     turnedOff: "Le lien est désactivé",
+    turnOffGuest:
+      "Sans compte, vous ne pouvez désactiver ce lien que dans ce navigateur. Connectez-vous pour le garder dans votre compte.",
     linkFailed: "Impossible de créer le lien. Réessayez.",
     linkLimit:
       "Impossible de créer d’autres liens pour le moment. Réessayez plus tard ou partagez l’image.",
