@@ -99,7 +99,7 @@ export function PublishButton({
   return (
     <button
       type="button"
-      className={`btn publish-button ${look}`}
+      className={`btn publish-button ${look}${kind === "share" && !busy ? " publish-button--share" : ""}`}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}
       title={

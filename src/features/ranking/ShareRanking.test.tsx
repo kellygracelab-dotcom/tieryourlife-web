@@ -17,7 +17,7 @@ vi.mock("./share", () => ({ drawRanking: mocks.draw, handRanking: mocks.hand }))
 vi.mock("../../lib/linkPicture", () => ({ drawLinkPicture: vi.fn() }));
 vi.mock("./link", async (original) => ({
   ...(await original<typeof import("./link")>()),
-  saveLink: mocks.save,
+  saveLinkAsFar: mocks.save,
   turnLinkOff: mocks.off,
   linkMadeFor: mocks.made,
 }));
@@ -104,7 +104,7 @@ function clipboard(write: (items: unknown[]) => Promise<void>) {
 }
 
 beforeEach(() => {
-  mocks.save.mockReset().mockResolvedValue("abcdefgh");
+  mocks.save.mockReset().mockResolvedValue({ code: "abcdefgh", unseen: 0 });
   mocks.off.mockReset().mockResolvedValue(undefined);
   mocks.made.mockReset().mockReturnValue(null);
   link.owner = null;
@@ -335,6 +335,18 @@ describe("ShareRanking", () => {
     expect(screen.queryByRole("button", { name: /Link to the list/ }) === null).toBe(
       why === "gone",
     );
+  });
+
+  it("says the link has none of one's own cards when they were not taken", async () => {
+    link.owner = "me";
+    plan.mockResolvedValue({ ...arranged, own: own.slice(0, 2), over: 1 });
+    mocks.save.mockResolvedValue({ code: "abcdefgh", unseen: 2 });
+    const box = await openWindow();
+    expect(await screen.findByText(/will see your own cards/)).toBeVisible();
+    await userEvent.click(copyMine());
+    expect((await screen.findByRole<HTMLInputElement>("textbox")).value).toMatch(/abcdefgh$/);
+    expect(box).toHaveTextContent("Your own cards (3) can’t be seen by this link yet");
+    expect(box).not.toHaveTextContent("will see your own cards");
   });
 
   it("says a link that could not be made, and makes it at the next press", async () => {

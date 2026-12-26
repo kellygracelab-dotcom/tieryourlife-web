@@ -242,6 +242,39 @@ export function saveLink(
   });
 }
 
+/** Refusals of one's own cards that the same press again would only meet again. */
+const REFUSED: readonly ApiError["kind"][] = [
+  "invalid",
+  "pictureRefused",
+  "tooLarge",
+  "ownCardsGone",
+];
+
+/**
+ * The link as `saveLink` makes it; and when the server does not take the
+ * cards of one's own, a link to the list's cards as they are arranged, with
+ * how many it leaves out (`unseen`): the person is told, and is not left
+ * without a link (26.12.2026). A failure that may pass, a limit and a ban
+ * are thrown as they were.
+ */
+export async function saveLinkAsFar(
+  arranged: Arranged,
+  owner: string | null,
+  store: KeyValueStore,
+  api: LinkApi = site,
+): Promise<{ code: string; unseen: number }> {
+  try {
+    return { code: await saveLink(arranged, owner, store, api), unseen: 0 };
+  } catch (reason) {
+    const { rows, poolOrder: pool = [] } = bodyWith(arranged, []);
+    const without = rows.some((row) => row.length > 0);
+    if (owner === null || arranged.own.length === 0 || !without) throw reason;
+    if (!REFUSED.includes(errorOf(reason).kind)) throw reason;
+    const code = await saveLink({ ...arranged, rows, pool, own: [] }, owner, store, api);
+    return { code, unseen: arranged.own.length };
+  }
+}
+
 /**
  * A link already made says what the person changed since, without a press.
  * No link is ever made here, and no card of one's own goes that did not go

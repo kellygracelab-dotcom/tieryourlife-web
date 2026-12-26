@@ -641,3 +641,90 @@ test("a ranking sent with the list's cards as one's own offers to be put right",
   expect(sent[0]!.rows).toEqual([[0, 1], []]);
   expect(sent[0]!.addedCards ?? []).toEqual([]);
 });
+
+test("a ranking sent so is offered to be put right on its board, which did not change since", async ({
+  page,
+}) => {
+  const account = await signIn(page);
+  account.boards.set("copy1", {
+    uid: "copy1",
+    revision: 1,
+    title: copy.title,
+    deleted: false,
+    body: {
+      ...copy,
+      items: list.items.map((item, at) => ({
+        uid: `c${at}`,
+        title: item.title,
+        imageUrl: pagePicture(LIST_ID, `w-${at}`),
+        deletedAt: null,
+        sourceIndex: at,
+        tierUid: "t0",
+        position: at,
+      })),
+      origin: { listId: LIST_ID, version: list.updatedAt },
+      rankingChoice: "ranking",
+    },
+  });
+  await page.route(/img\/|firebasestorage/, (route) => route.abort());
+  const pictured = {
+    ...list,
+    items: list.items.map((item, at) => ({ ...item, imageUrl: apiPicture(LIST_ID, `w-${at}`) })),
+  };
+  await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: pictured }));
+  const mine = {
+    uid: "me",
+    authorName: "Danylo",
+    authorPhotoUrl: null,
+    arrangement: [0, null, 0],
+    rows: [[0, 2], []],
+    allRows: [[0, 3, 2], []],
+    addedCards: [
+      {
+        title: "Відьма",
+        imageUrl: apiPicture(`ranking-${LIST_ID}_me`, `${LIST_ID}-w-1`),
+        tierIndex: 0,
+        credit: null,
+      },
+    ],
+    tierLabels: ["S", "A"],
+    updatedAtMs: 1,
+    mine: true,
+  };
+  await page.route(`**/lists/${LIST_ID}/rankings*`, (route) =>
+    route.fulfill({ json: { rankings: [mine], nextCursor: null } }),
+  );
+  const sent: { rows: number[][]; addedCards?: unknown[] }[] = [];
+  await page.route(`**/lists/${LIST_ID}/rankings/mine`, (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...mine, addedCards: [], rows: [[0, 1, 2], []] } });
+  });
+  await page.goto("/b/copy1");
+  const notice = page.locator(".snackbar");
+  // Sent from another device: the account knows that it was, and this one says it too.
+  await expect(notice).toContainText("saved with a mistake", { timeout: 20_000 });
+  // Where it was sent from, and nothing changed since: the head has nothing to send.
+  const kept = await page.evaluate((listId) => {
+    const keys = Object.keys(localStorage).filter((key) => {
+      const text = localStorage.getItem(key)!;
+      return text.startsWith("{") && (JSON.parse(text) as { uid?: string }).uid === "copy1";
+    });
+    for (const key of keys) {
+      const board = JSON.parse(localStorage.getItem(key)!) as { editedAt: number };
+      const sent = { rankingOf: listId, publishedEditedAt: board.editedAt };
+      localStorage.setItem(key, JSON.stringify({ ...board, ...sent }));
+    }
+    return keys.length;
+  }, LIST_ID);
+  expect(kept).toBe(1);
+  await page.reload();
+  await expect(notice).toContainText("saved with a mistake", { timeout: 20_000 });
+  await expect(page.locator(".list-head .publish-button")).toHaveCount(0);
+  expect(sent).toEqual([]);
+  await shot(page, `misfiled-board-${test.info().project.name}`);
+  await notice.getByRole("button", { name: "Update in Rankings" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]!.rows).toEqual([[0, 1, 2], []]);
+  expect(sent[0]!.addedCards ?? []).toEqual([]);
+  await expect(notice).not.toContainText("saved with a mistake");
+});

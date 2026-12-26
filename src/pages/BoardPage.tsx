@@ -67,6 +67,7 @@ import { PublishWindow } from "../features/boards/PublishWindow";
 import { ViewButton, ViewItems } from "../features/boards/ViewButton";
 import { PHONE, useMedia } from "../features/play/media";
 import { CopyRankingOffer } from "../features/boards/CopyRankingOffer";
+import { MisfiledRanking, mayBeMisfiled } from "../features/boards/MisfiledRanking";
 import { AS_COMMUNITY } from "../features/boards/ownList";
 import { publishProblemsOf } from "../features/boards/publish";
 import {
@@ -1084,6 +1085,8 @@ function OpenBoard({
     );
   } // Publish, Update or Show in Rankings beside Play.
   const publishKind = publishKindOf(board, house !== null);
+  // Somebody else's list as this person has it, not sent out as a list of their own.
+  const isCopy = house === null && board.takenFrom !== null && board.publishedId === null;
   const publishBusy = publication.busy === "publishing" || publication.busy === "updating";
   // Out for everyone to see: not while a moderator holds it, whose link answers nobody yet.
   const outPublicly =
@@ -1186,6 +1189,26 @@ function OpenBoard({
     }
     void publish.send("updated").then((out) => {
       if (!out) refused(false);
+    });
+  };
+  // A ranking of this board's that went out with the list's cards as one's
+  // own: the press sends it anew, whatever the header has a button for.
+  const sentToRankings = ownPublishing === null || me === null ? null : mayBeMisfiled(board);
+  const sayMisfiled = (listId: string) => {
+    const send = () => {
+      if (runOf(publication.key).busy !== "idle") return;
+      void publish.rankCopy(listId).then((out) => {
+        if (out || shownUid.current !== sentFrom || runOf(publication.key).failure === null) return;
+        setNotice({
+          text: strings.boards.updateFailed,
+          action: { text: strings.boards.tryAgain, onClick: send },
+        });
+      });
+    };
+    setNotice({
+      text: strings.rankings.misfiled,
+      action: { text: strings.rankings.updateInRankings, onClick: send },
+      long: true,
     });
   };
   // What a refused send says, from the header or the window (Designer,
@@ -1569,7 +1592,7 @@ function OpenBoard({
         onShareImage={() => void shareBoard()}
         onSettings={() => openPublish()}
       />
-    ) : house === null && board.takenFrom !== null && board.publishedId === null ? (
+    ) : isCopy ? (
       // A copy of somebody else's list: one's ranking of it, by its own link (Danylo, 26.12.2026).
       <button
         type="button"
@@ -1620,7 +1643,9 @@ function OpenBoard({
         .filter(Boolean)
         .join(" ")}
     >
-      <header className={tightHead ? "list-head list-head--tight" : "list-head"}>
+      <header
+        className={`list-head${tightHead ? " list-head--tight" : ""}${isCopy ? " list-head--copy" : ""}`}
+      >
         {/* The way back is an arrow at the head's start, not a row of its own: narrow since
             audit C2, at every width since the walkthrough of 25.11 (Designer: the row took
             the 40 px that left Add tier under the tray at 900 px). */}
@@ -1722,6 +1747,22 @@ function OpenBoard({
           <PlayButton {...play.button} />
           <Menu label={strings.boards.more} button={<Icon name="more_vert" />}>
             <>
+              {/* A copy's head on a phone is Share, Play and ⋮ (Designer, 26.12): its Rankings are here. */}
+              {publishKind === "share" && (
+                <>
+                  <li className="view-menu__phone">
+                    <button
+                      type="button"
+                      className="menu__action view-menu__item"
+                      onClick={publishFromHeader}
+                    >
+                      <Icon name="leaderboard" className="view-menu__icon" />
+                      {strings.rankings.progressShare}
+                    </button>
+                  </li>
+                  <li className="menu__divider view-menu__phone" role="separator" />
+                </>
+              )}
               {/* On a phone the header has no room for the view's button: its choices are here (artboard 18). */}
               <ViewItems
                 mode={board.displayMode}
@@ -1778,7 +1819,7 @@ function OpenBoard({
         </span>
         <span className="list-head__bar" ref={setHeadSlot} />
       </header>
-      {house === null && board.takenFrom !== null && board.publishedId === null && (
+      {isCopy && board.takenFrom !== null && (
         <CopyRankingOffer
           key={JSON.stringify([board.uid, me])}
           board={board}
@@ -1787,6 +1828,13 @@ function OpenBoard({
           notify={setNotice}
           afterGame={afterGame}
           onLink={linkChanged}
+        />
+      )}
+      {sentToRankings !== null && (
+        <MisfiledRanking
+          key={JSON.stringify([board.uid, me, sentToRankings])}
+          listId={sentToRankings}
+          onFound={() => sayMisfiled(sentToRankings)}
         />
       )}
       {sharingRanking !== null && board.takenFrom !== null && (

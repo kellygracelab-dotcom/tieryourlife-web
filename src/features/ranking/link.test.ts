@@ -9,6 +9,7 @@ import {
   noteUnsent,
   refreshLink,
   saveLink,
+  saveLinkAsFar,
   turnLinkOff,
   type Arranged,
 } from "./link";
@@ -110,6 +111,48 @@ describe("the link to one's own ranking", () => {
       expect.objectContaining({ ownCards: { revision: 9, keys: ["u-fox", "u-elk"] } }),
     );
     expect(readKept(store, "animals")?.own?.revision).toBe(9);
+  });
+
+  it.each(["invalid", "pictureRefused", "tooLarge", "ownCardsGone"] as const)(
+    "is made without one's own cards when the server does not take them: %s",
+    async (kind) => {
+      const no = refuse({ kind } as ApiError);
+      api.cards.mockRejectedValue(no);
+      expect(await saveLinkAsFar(withOwn, "me", store, api)).toEqual({
+        code: "made1234",
+        unseen: 2,
+      });
+      expect(api.keep.mock.calls).toEqual([
+        ["animals", { version: 5, rows: [[1], [0]], poolOrder: [2] }],
+      ]);
+      // The next press tries the cards again, and the link has them then.
+      api.cards.mockResolvedValue({ revision: 1 });
+      expect(await saveLinkAsFar(withOwn, "me", store, api)).toEqual({
+        code: "made1234",
+        unseen: 0,
+      });
+      expect(api.change).toHaveBeenLastCalledWith(
+        "made1234",
+        expect.objectContaining({ ownCards: { revision: 1, keys: ["u-fox", "u-elk"] } }),
+      );
+    },
+  );
+
+  it("is not made without them after a failure that may pass, a limit or a ban, nor empty", async () => {
+    for (const error of [
+      { kind: "offline" },
+      { kind: "unavailable" },
+      { kind: "tooManyRequests" },
+      { kind: "banned", until: null },
+      { kind: "unknown", status: 500 },
+    ] as ApiError[]) {
+      api.cards.mockRejectedValueOnce(refuse(error));
+      await expect(saveLinkAsFar(withOwn, "me", store, api)).rejects.toMatchObject({ error });
+    }
+    api.cards.mockRejectedValueOnce(refuse({ kind: "pictureRefused", because: null }));
+    const ownAlone = { ...withOwn, rows: [[4], []], pool: [0, 1, 2, 3] };
+    await expect(saveLinkAsFar(ownAlone, "me", store, api)).rejects.toThrow();
+    expect(api.keep).not.toHaveBeenCalled();
   });
 
   it("leaves a guest's own cards out of it, and out of the rows", async () => {
