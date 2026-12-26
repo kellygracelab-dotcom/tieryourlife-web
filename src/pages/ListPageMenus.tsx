@@ -130,6 +130,18 @@ export function ShareButton({
   );
 }
 
+/** The cards taken off one's own version, all of them back at once. */
+export interface RestoreRemoved {
+  count: number;
+  run: () => void;
+}
+
+interface VersionWays {
+  startFromScratch: (() => void) | null;
+  backToAuthors: BackToAuthors | null;
+  restoreRemoved: RestoreRemoved | null;
+}
+
 /**
  * Two ways over one's own version, each at once and taken back by the
  * snackbar's Undo: every card back in the deck, or the author's arrangement
@@ -141,15 +153,16 @@ export interface BackToAuthors {
   run: () => void;
 }
 
-function VersionItems({
-  startFromScratch,
-  backToAuthors,
-}: {
-  startFromScratch: (() => void) | null;
-  backToAuthors: BackToAuthors | null;
-}) {
+function VersionItems({ startFromScratch, backToAuthors, restoreRemoved }: VersionWays) {
   return (
     <>
+      {restoreRemoved !== null && (
+        <li>
+          <button type="button" className="menu__action" onClick={restoreRemoved.run}>
+            {fill(strings.list.restoreRemoved, { n: formatCount(restoreRemoved.count) })}
+          </button>
+        </li>
+      )}
       {startFromScratch !== null && (
         <li>
           <button type="button" className="menu__action" onClick={startFromScratch}>
@@ -333,15 +346,14 @@ function VisitorMenu({
   showMine,
   startFromScratch,
   backToAuthors,
-}: {
+  restoreRemoved,
+}: VersionWays & {
   list: PublishedList;
   report: Report;
   notify: Notify;
   saving: SaveButton;
   rankings: RankingsEntry | null;
   showMine: ShowMineEntry | null;
-  startFromScratch: (() => void) | null;
-  backToAuthors: BackToAuthors | null;
 }) {
   const { hideList } = useHidden();
   const leave = useLeave();
@@ -361,7 +373,11 @@ function VisitorMenu({
         <>
           <RankingsItem rankings={rankings} />
           <ShowMineItem showMine={showMine} />
-          <VersionItems startFromScratch={startFromScratch} backToAuthors={backToAuthors} />
+          <VersionItems
+            startFromScratch={startFromScratch}
+            backToAuthors={backToAuthors}
+            restoreRemoved={restoreRemoved}
+          />
           <CardNamesItem plain />
           {author !== null && (
             <li>
@@ -472,6 +488,7 @@ export function VisitorTools({
   showMine = null,
   startFromScratch = null,
   backToAuthors = null,
+  restoreRemoved = null,
   ranking = null,
 }: {
   list: PublishedList;
@@ -483,6 +500,7 @@ export function VisitorTools({
   showMine?: ShowMineEntry | null;
   startFromScratch?: (() => void) | null;
   backToAuthors?: BackToAuthors | null;
+  restoreRemoved?: RestoreRemoved | null;
   /** One's own arrangement, while it is what the board shows: Share hands it on. */
   ranking?: OwnRanking | null;
 }) {
@@ -499,6 +517,7 @@ export function VisitorTools({
         showMine={showMine}
         startFromScratch={startFromScratch}
         backToAuthors={backToAuthors}
+        restoreRemoved={restoreRemoved}
       />
     </>
   );

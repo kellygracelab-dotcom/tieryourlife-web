@@ -552,6 +552,7 @@ const ja: Translation = {
     backToYours: "自分のバージョンに戻る",
     startFromScratch: "最初からやり直す",
     scratchDone: "すべてのカードを山札に戻しました",
+    restoreRemoved: "削除したカードを戻す ({n})",
     backToAuthors: "{name}のランキングに戻る",
     backToAuthorsUnnamed: "作者のランキングに戻る",
     rankingsLink: "{rankings} — ほかの人の並べ方を見る",

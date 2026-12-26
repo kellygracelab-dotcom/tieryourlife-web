@@ -1,11 +1,11 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublishedList } from "../api/types";
 import { routes } from "../app/routes";
 import { SessionContext, type Session } from "../app/session";
-import { itemsIn, rankedTiers, trashBoard } from "../features/boards/model";
+import { itemsIn, liveItems, rankedTiers, trashBoard } from "../features/boards/model";
 import { boards, owners } from "../features/boards/owners";
 import { startedLists } from "../features/started/started";
 import { loadPlayScreens } from "../features/play/usePlay";
@@ -315,6 +315,86 @@ describe("one's own version of somebody else's list, left unsaved", () => {
     await place("Owl", "S");
     await again();
     expect(row("S")).toEqual(["Cat", "Fox", "Owl"]);
+  });
+});
+
+describe("a card taken off one's own version", () => {
+  const left = () =>
+    [...document.querySelectorAll(".pool .tile[data-item] .tile__name")].map((n) => n.textContent);
+  const drop = async (card: string) => {
+    fireEvent.contextMenu(screen.getByRole("button", { name: card }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Remove from list" }));
+  };
+  const more = async () => userEvent.click(screen.getByLabelText("More about this list"));
+  const back = () => screen.queryByRole("button", { name: /^Restore removed/ });
+
+  it("goes by its menu and by Delete, and Undo brings it back where it was", async () => {
+    openAs(guest);
+    await ready();
+    await place("Cat", "S");
+    await drop("Cat");
+    expect(row("S")).toEqual([]);
+    expect(left()).toEqual(["Fox", "Owl"]);
+    const said = screen.getByText("Removed Cat").closest<HTMLElement>(".snackbar")!;
+    await userEvent.click(within(said).getByRole("button", { name: "Undo" }));
+    expect(row("S")).toEqual(["Cat"]);
+    await userEvent.click(screen.getByRole("button", { name: "Fox" }));
+    await userEvent.keyboard("{Delete}");
+    expect(left()).toEqual(["Owl"]);
+    // Nothing is picked after it: a second press takes no other card.
+    await userEvent.keyboard("{Delete}");
+    expect(left()).toEqual(["Owl"]);
+    await userEvent.click(undo());
+    expect(left()).toEqual(["Fox", "Owl"]);
+  });
+
+  it("stays off on the way back and through Start from scratch, and the menu returns them all", async () => {
+    openAs(guest);
+    await ready();
+    await place("Cat", "S");
+    await drop("Fox");
+    await drop("Dog");
+    await again();
+    expect(row("A")).toEqual([]);
+    expect(left()).toEqual(["Owl"]);
+    await more();
+    await userEvent.click(screen.getByRole("button", { name: "Start from scratch" }));
+    expect(left()).toEqual(["Owl", "Cat"]);
+    await more();
+    expect(back()).toHaveTextContent("Restore removed cards (2)");
+    await userEvent.click(back()!);
+    expect(left()).toEqual(["Owl", "Cat", "Dog", "Fox"]);
+    await more();
+    expect(back()).toBeNull();
+  });
+
+  it("does not come back with the author's next version, nor is a new card taken for one removed", async () => {
+    openAs(guest);
+    await ready();
+    await drop("Fox");
+    const items = ["Eel", "Fox", "Owl", "Cat", "Dog"].map((title) => ({
+      title,
+      imageUrl: null,
+      tierIndex: null,
+    }));
+    mocks.loadList.mockResolvedValue({ ...list, updatedAt: 2, items });
+    await again();
+    expect(left()).toEqual(["Cat", "Owl", "Eel"]);
+    await more();
+    expect(back()).toHaveTextContent("(1)");
+  });
+
+  it("is not in the copy saved, whose page still offers it back", async () => {
+    openAs(guest);
+    await ready();
+    await place("Cat", "S");
+    await drop("Fox");
+    await save("Save my version");
+    expect(liveItems(boards.all()[0]!).map((card) => card.title)).toEqual(["Cat", "Dog", "Owl"]);
+    await again();
+    expect(left()).toEqual(["Owl"]);
+    await more();
+    expect(back()).toHaveTextContent("(1)");
   });
 });
 

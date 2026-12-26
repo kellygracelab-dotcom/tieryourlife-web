@@ -565,6 +565,7 @@ const de: Translation = {
     backToYours: "Zurück zu deiner Version",
     startFromScratch: "Von vorn beginnen",
     scratchDone: "Alle Karten sind wieder auf dem Stapel",
+    restoreRemoved: "Entfernte Karten zurückholen ({n})",
     backToAuthors: "Zurück zur Rangliste von {name}",
     backToAuthorsUnnamed: "Zurück zur Rangliste des Autors",
     rankingsLink: "{rankings} — sieh, wie andere sie platziert haben",

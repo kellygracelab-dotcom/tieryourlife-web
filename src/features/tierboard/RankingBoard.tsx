@@ -179,6 +179,8 @@ interface VisitingArrangement {
   rows: Rows;
   pool: readonly number[];
   move: (rows: Rows, pool: readonly number[]) => void;
+  /** Takes a card off, for this version alone. */
+  remove?: (item: number) => void;
   /**
    * The rows were kept from an earlier visit and not changed since: the pool
    * says so, with the way back to the list as it opens without them.
@@ -765,12 +767,20 @@ export function RankingBoard({
   const dropTarget = drag.state.phase === "dragging" ? drag.state.target : null;
   // The owner's way to take a card off, one function for every tile: the
   // page hands a new one with each render, and every tile would draw again.
-  const removeNow = useRef(edit?.owner?.remove);
+  const removal = edit?.owner?.remove ?? arrangement?.remove;
+  const removeNow = useRef(removal);
   useEffect(() => {
-    removeNow.current = edit?.owner?.remove;
+    removeNow.current = removal;
   });
-  const removeCard = useCallback((item: number) => removeNow.current?.(item), []);
-  const onRemove = edit?.owner?.remove === undefined ? undefined : removeCard;
+  const removeCard = useCallback(
+    (item: number) => {
+      // The cards after it take its number and the ones after: a pick left would be another card's.
+      dispatch({ type: "select", item: null });
+      removeNow.current?.(item);
+    },
+    [dispatch],
+  );
+  const onRemove = removal === undefined ? undefined : removeCard;
   // And for Rename, the same way.
   const renameNow = useRef(edit?.owner?.rename);
   useEffect(() => {
@@ -1337,6 +1347,10 @@ export function RankingBoard({
         return;
       }
       if (event.key === "Escape") return dispatch({ type: "select", item: null });
+      if (event.key === "Delete" && selected !== null && onRemove !== undefined) {
+        event.preventDefault();
+        return onRemove(selected);
+      }
       if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && selected !== null) {
         const tier = tierOf(state, selected);
         // A card in the pool steps among the pool's cards in sight.
@@ -1383,6 +1397,7 @@ export function RankingBoard({
     placeOne,
     skipOne,
     unplaceOne,
+    onRemove,
   ]);
 
   const pointerDownFor = drag.onPointerDown;

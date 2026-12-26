@@ -587,6 +587,7 @@ const uk: Translation = {
     backToYours: "Повернутися до своєї версії",
     startFromScratch: "Почати з нуля",
     scratchDone: "Усі картки знову в колоді",
+    restoreRemoved: "Повернути прибрані ({n})",
     backToAuthors: "Повернутися до рейтингу: {name}",
     backToAuthorsUnnamed: "Повернутися до рейтингу автора",
     rankingsLink: "{rankings} — подивіться, як розклали інші",

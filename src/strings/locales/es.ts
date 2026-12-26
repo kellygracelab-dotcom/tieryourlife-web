@@ -569,6 +569,7 @@ const es: Translation = {
     backToYours: "Volver a la tuya",
     startFromScratch: "Empezar de cero",
     scratchDone: "Todas las tarjetas vuelven al mazo",
+    restoreRemoved: "Recuperar las tarjetas quitadas ({n})",
     backToAuthors: "Volver a la clasificación de {name}",
     backToAuthorsUnnamed: "Volver a la clasificación del autor",
     rankingsLink: "{rankings} — mira cómo las colocaron otros",

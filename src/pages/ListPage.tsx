@@ -35,6 +35,7 @@ import {
   isBehind,
   MAX_RANKED_TIERS,
   rankedTiers,
+  removeItem,
   sentAsItIs,
 } from "../features/boards/model";
 import { sameAsPublished } from "../features/boards/publishedChanges";
@@ -43,10 +44,17 @@ import { AuthorLine } from "../features/community/AuthorLine";
 import { isAuthorHidden, isOutOfSight } from "../features/community/hidden";
 import { keepingReader, placedBy, readerKeptIn, readerName } from "../features/community/rankings";
 import { captureAccountAction } from "../lib/accountAction";
+import { cardLabel } from "../lib/cardText";
 import { listGameBoardKey, startedOwner } from "../lib/startedKeys";
 import { unsavedGameKey } from "../lib/unsavedKeys";
 import { findVersion, keepVersion, listOpen } from "../features/boards/openVersion";
-import { sameStamp, stampOf, withoutCopy } from "../features/boards/unsavedVersion";
+import {
+  putAllBack,
+  sameStamp,
+  stampOf,
+  takenOff,
+  withoutCopy,
+} from "../features/boards/unsavedVersion";
 import { useCommunityTrial } from "../features/boards/useCommunityTrial";
 import { boardFromList } from "../features/boards/publish";
 import { boardView } from "../features/boards/view";
@@ -636,6 +644,17 @@ function OpenList({
       listFinished(drawing.uids.length, pool.length);
     }
   };
+  // Off one's own version alone: the author's list, and everybody's rankings of it, stay as they are.
+  const remove = (item: number) => {
+    const uid = drawing.uids[item];
+    const card = uid === undefined ? undefined : liveItems(trial.read()).find((c) => c.uid === uid);
+    if (card === undefined) return;
+    if (!change((current) => removeItem(current, card.uid, Date.now()))) return;
+    setNotice({
+      text: fill(strings.boards.cardTrashed, { name: cardLabel(card.title) }),
+      action: { text: strings.list.undo, onClick: undo },
+    });
+  };
   const store = useMemo(() => {
     const memory = memoryStore();
     const key = playKey(listGameBoardKey(list.id, startedOwner()));
@@ -906,6 +925,14 @@ function OpenList({
             });
           },
         };
+  const off = own || outOfSight || peeking || shown !== "mine" ? 0 : takenOff(board, list).length;
+  const restoreRemoved =
+    off === 0
+      ? null
+      : {
+          count: off,
+          run: () => void change((current) => putAllBack(current, list, Date.now(), nextUid)),
+        };
   const rankingsEntry = outOfSight
     ? null
     : {
@@ -941,7 +968,8 @@ function OpenList({
         return false;
       }
       let sent = result;
-      if (!savedCopy && !result.addedCards.length) {
+      // One's own cards of a ranking sent from elsewhere stay in it, unless they were taken off here.
+      if (!savedCopy && !result.addedCards.length && !trial.ownOff) {
         const known =
           rankings.state.rankings.find((one) => one.mine && !one.isAuthor) ??
           (await findMyRanking((after) => loadListRankings(list.id, after)));
@@ -1191,6 +1219,7 @@ function OpenList({
                 showMine={showMine}
                 startFromScratch={startFromScratch}
                 backToAuthors={backToAuthors}
+                restoreRemoved={restoreRemoved}
                 ranking={sharedRanking}
               />
             </>
@@ -1246,6 +1275,7 @@ function OpenList({
                 rows: drawing.rows,
                 pool: drawing.pool,
                 move,
+                remove,
                 startOver: trial.pickedUp ? startOver : undefined,
               }}
               communityTools={poolTools}

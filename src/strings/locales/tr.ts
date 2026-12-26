@@ -550,6 +550,7 @@ const tr: Translation = {
     backToYours: "Sürümünüze dönün",
     startFromScratch: "Sıfırdan başla",
     scratchDone: "Tüm kartlar desteye geri döndü",
+    restoreRemoved: "Silinen kartları geri getir ({n})",
     backToAuthors: "{name} sıralamasına dön",
     backToAuthorsUnnamed: "Yazarın sıralamasına dön",
     rankingsLink: "{rankings} — başkalarının nasıl yerleştirdiğini gör",

@@ -586,6 +586,7 @@ export const en = {
     // The menu's two ways over one's own version, each with an Undo.
     startFromScratch: "Start from scratch",
     scratchDone: "All cards are back in Cards left",
+    restoreRemoved: "Restore removed cards ({n})",
     backToAuthors: "Back to {name}’s ranking",
     backToAuthorsUnnamed: "Back to the author’s ranking",
     replacedYours: "Replaced your version with {name}’s ranking",

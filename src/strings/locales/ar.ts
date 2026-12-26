@@ -627,6 +627,7 @@ const ar: Translation = {
     backToYours: "العودة إلى نسختك",
     startFromScratch: "البدء من الصفر",
     scratchDone: "عادت جميع البطاقات إلى الرزمة",
+    restoreRemoved: "إعادة البطاقات المُزالة ({n})",
     backToAuthors: "العودة إلى ترتيب {name}",
     backToAuthorsUnnamed: "العودة إلى ترتيب صاحب القائمة",
     rankingsLink: "{rankings} — شاهد كيف رتّبها الآخرون",
