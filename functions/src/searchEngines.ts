@@ -257,15 +257,16 @@ export interface SitemapEntry {
   changedAt?: number;
 }
 
-/** Every address a search engine may show, one a language, as a sitemap. */
+/**
+ * Every address a search engine may show, one a language, as a sitemap; to the
+ * second, which scripts/index-now.mjs tells a change by.
+ */
 export function sitemapXml(entries: readonly SitemapEntry[]): string {
   const urls = entries.flatMap(({ path, locales, changedAt }) =>
     locales.map(
       (locale) =>
         `<url><loc>${escapeHtml(addressIn(path, locale))}</loc>${
-          changedAt === undefined
-            ? ""
-            : `<lastmod>${new Date(changedAt).toISOString().slice(0, 10)}</lastmod>`
+          changedAt === undefined ? "" : `<lastmod>${new Date(changedAt).toISOString()}</lastmod>`
         }</url>`,
     ),
   );
