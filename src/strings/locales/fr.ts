@@ -2676,7 +2676,7 @@ const fr: Translation = {
     copyPicture: "Copier l’image",
     pictureCopied: "Image copiée",
     linkNote: "Ouvre la liste sans votre classement",
-    mineNote: "Ouvre votre classement, avec les changements que vous ferez ensuite",
+    mineNote: "Ouvre votre classement, avec vos changements futurs. Désactivable ici",
     makingLink: "Création du lien…",
     mineAddress: "Adresse de votre classement",
     listLink: "Lien vers la liste",
@@ -2684,6 +2684,8 @@ const fr: Translation = {
       "Vos propres cartes ({n}) ne sont pas encore visibles avec ce lien. Elles sont sur l’image.",
     ownSeen: "Toute personne ayant le lien verra vos propres cartes et leurs photos",
     signInOwn: "Connectez-vous pour partager un lien avec vos propres cartes",
+    ownLater:
+      "Une carte à vous ajoutée plus tard y apparaîtra quand vous appuierez de nouveau sur « Copier le lien ».",
     noLinkEmpty: "Il faut au moins une carte de la liste dans un niveau pour créer un lien.",
     noLinkGone:
       "La liste d’origine n’est plus disponible, il n’y a donc pas de lien. Partagez plutôt l’image.",

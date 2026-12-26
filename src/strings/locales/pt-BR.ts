@@ -2645,7 +2645,7 @@ const ptBR: Translation = {
     copyPicture: "Copiar imagem",
     pictureCopied: "Imagem copiada",
     linkNote: "Abre a lista sem a sua classificação",
-    mineNote: "Abre a sua classificação, também com as mudanças feitas depois",
+    mineNote: "Abre a sua classificação com as mudanças futuras. Dá para desativar aqui",
     makingLink: "Criando o link…",
     mineAddress: "Endereço da sua classificação",
     listLink: "Link da lista",
@@ -2653,6 +2653,8 @@ const ptBR: Translation = {
       "Os seus próprios cartões ({n}) ainda não aparecem neste link. Na imagem eles aparecem.",
     ownSeen: "Qualquer pessoa com o link verá os seus próprios cartões e as fotos deles",
     signInOwn: "Entre para compartilhar um link com os seus próprios cartões",
+    ownLater:
+      "Um cartão seu adicionado depois aparece lá quando você tocar de novo em “Copiar link”.",
     noLinkEmpty: "O link precisa de pelo menos um cartão da lista em um nível.",
     noLinkGone:
       "A lista original não está mais disponível, por isso não há link. Compartilhe a imagem.",

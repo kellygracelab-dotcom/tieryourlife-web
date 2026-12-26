@@ -40,7 +40,14 @@ const arranged: Arranged = {
 };
 const own = ["a", "b", "c", "d"].map((key) => ({ key, title: key }));
 const plan = vi.fn<() => Promise<Arranged | NoLink>>();
-const link = { listId: "abc", arranged: plan, owner: null as string | null, onChange: changed };
+const signIn = vi.fn();
+const link = {
+  listId: "abc",
+  arranged: plan,
+  owner: null as string | null,
+  onChange: changed,
+  onSignIn: signIn,
+};
 const copyLink = vi.fn();
 
 /** The page's part: a Share button the window stands under. */
@@ -103,6 +110,7 @@ beforeEach(() => {
   link.owner = null;
   plan.mockReset().mockResolvedValue(arranged);
   changed.mockReset();
+  signIn.mockReset();
   mocks.draw.mockReset().mockResolvedValue(blob);
   mocks.hand.mockReset().mockResolvedValue("saved");
   said.mockReset();
@@ -263,7 +271,10 @@ describe("ShareRanking", () => {
     const box = await openWindow();
     await waitFor(() => expect(box).toHaveTextContent("Your own cards (4) can’t be seen by"));
     expect(box).toHaveTextContent("Sign in to share a link with your own cards");
-    expect(box).toHaveTextContent("with the changes you make later");
+    expect(box).toHaveTextContent("with later changes. You can turn it off here");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(signIn).toHaveBeenCalledTimes(1);
+    gone();
   });
 
   it("tells an account who will see their own cards, and of the ones past the fiftieth", async () => {
@@ -275,6 +286,7 @@ describe("ShareRanking", () => {
     );
     expect(box).toHaveTextContent("Your own cards (3) can’t be seen by");
     expect(box).not.toHaveTextContent("Sign in");
+    expect(box).not.toHaveTextContent("you add later");
   });
 
   it("has no link for a guest who placed only cards of their own", async () => {
@@ -342,6 +354,8 @@ describe("ShareRanking", () => {
     expect(box.textContent.includes("only turn this link off in this browser")).toBe(
       owner === null,
     );
+    // An account's goes on showing the cards it was told of, and says how a new one gets there.
+    expect(box.textContent.includes("A card of your own you add later")).toBe(owner !== null);
     await userEvent.click(screen.getByRole("button", { name: "Turn off the link" }));
     expect(mocks.off).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toHaveTextContent("The address will stop opening");

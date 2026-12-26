@@ -1798,6 +1798,7 @@ function OpenBoard({
           anchor={sharingRanking}
           notify={setNotice}
           onChange={linkChanged}
+          onSignIn={() => void signIn()}
           onClose={() => setSharingRanking(null)}
         />
       )}

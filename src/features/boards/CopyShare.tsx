@@ -24,6 +24,7 @@ export function CopyShare({
   anchor,
   notify,
   onChange,
+  onSignIn,
   onClose,
 }: {
   board: Board;
@@ -33,6 +34,7 @@ export function CopyShare({
   anchor: HTMLElement;
   notify: (notice: SnackbarNotice) => void;
   onChange: () => void;
+  onSignIn: () => void;
   onClose: () => void;
 }) {
   // As it stood at the press: the window's picture and link do not change under it.
@@ -46,6 +48,7 @@ export function CopyShare({
         arranged: () => loadListAsWritten(sourceId).then((list) => arrangedOf(at.board, list)),
         owner,
         onChange,
+        onSignIn,
       }}
       address={address}
       anchor={anchor}

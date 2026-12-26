@@ -2461,13 +2461,15 @@ const tr: Translation = {
     copyPicture: "Görseli kopyala",
     pictureCopied: "Görsel kopyalandı",
     linkNote: "Listeyi sıralamanız olmadan açar",
-    mineNote: "Sıralamanızı açar; sonraki değişiklikler de görünür",
+    mineNote: "Sıralamanızı sonraki değişikliklerle açar. Buradan kapatabilirsiniz",
     makingLink: "Bağlantı oluşturuluyor…",
     mineAddress: "Sıralamanızın adresi",
     listLink: "Listenin bağlantısı",
     ownUnseen: "Kendi kartlarınız ({n}) bu bağlantıda henüz görünmüyor. Resimde görünürler.",
     ownSeen: "Bağlantıya sahip olan herkes kendi kartlarınızı ve üzerlerindeki fotoğrafları görür",
     signInOwn: "Kendi kartlarınızı içeren bir bağlantı paylaşmak için oturum açın",
+    ownLater:
+      "Sonradan eklediğiniz kendi kartınız, “Bağlantıyı kopyala”ya yeniden bastığınızda orada görünür.",
     noLinkEmpty: "Bağlantı için listenin en az bir kartı bir seviyede olmalı.",
     noLinkGone:
       "Asıl liste artık kullanılamıyor, bu yüzden bağlantı yok. Bunun yerine resmi paylaşın.",

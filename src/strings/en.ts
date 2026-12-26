@@ -2583,13 +2583,14 @@ export const en = {
     pictureCopied: "Picture copied",
     linkNote: "Opens the list without your ranking",
     // The link to one's own arrangement, its main way out (Danylo, 26.12.2026).
-    mineNote: "Opens your ranking, with the changes you make later",
+    mineNote: "Opens your ranking, with later changes. You can turn it off here",
     makingLink: "Making the link…",
     mineAddress: "Your ranking’s address",
     listLink: "Link to the list",
     ownUnseen: "Your own cards ({n}) can’t be seen by this link yet. They are in the picture.",
     ownSeen: "Anyone with the link will see your own cards and the photos on them",
     signInOwn: "Sign in to share a link with your own cards",
+    ownLater: "A card of your own you add later shows there once you press Copy link again.",
     noLinkEmpty: "A link needs at least one of the list’s cards in a tier.",
     noLinkGone:
       "The original list isn’t available anymore, so there is no link. Share the picture instead.",
