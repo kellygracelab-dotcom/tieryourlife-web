@@ -266,6 +266,31 @@ describe("ShareRanking", () => {
     expect(box).toHaveTextContent("Cards you took away (2) are still there for now");
   });
 
+  it("says what the link leaves out before a press that came too early copies anything", async () => {
+    let answer!: (now: Arranged) => void;
+    plan.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const box = await openWindow();
+    await userEvent.click(copyMine());
+    expect(screen.getByRole("button", { name: /Making/ })).toHaveAttribute("aria-disabled", "true");
+    await act(async () => answer({ ...arranged, own: 4 }));
+    expect(box).toHaveTextContent("Your own cards (4) can’t be seen by");
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.click(copyMine());
+    expect(await screen.findByRole("textbox")).toBeVisible();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes the link at an early press when there is nothing to say first", async () => {
+    let answer!: (now: Arranged) => void;
+    plan.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await openWindow();
+    await userEvent.click(copyMine());
+    await act(async () => answer(arranged));
+    expect(await screen.findByRole("textbox")).toBeVisible();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ["gone", "The original list isn’t available anymore"],
     ["tiers", "A link can’t show tiers you added or removed yet"],

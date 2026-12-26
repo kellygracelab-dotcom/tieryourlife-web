@@ -98,6 +98,9 @@ function useDrawn({ list, rows }: OwnRanking, address: string) {
   return { url, failed, picture };
 }
 
+/** The press came before the window could say what the link leaves out: it says so now, and waits for another. */
+class ToldFirst extends Error {}
+
 type LinkState =
   | { status: "idle" | "making" }
   /** In the window, to be read, and on the clipboard unless the browser refused it. */
@@ -130,8 +133,9 @@ function useOwnLink({ listId, arranged, owner, onChange }: RankingLink, store: K
   const copy = () => {
     if (state.status === "making") return;
     setState({ status: "making" });
+    const told = plan !== null;
     const saving = read().then(async (now) => {
-      if (typeof now === "string") throw new Error(now);
+      if (typeof now === "string" || (!told && planNotes(now).length > 0)) throw new ToldFirst();
       const code = await saveLink(now, owner, store);
       setMade(code);
       onChange();
@@ -150,6 +154,7 @@ function useOwnLink({ listId, arranged, owner, onChange }: RankingLink, store: K
         setState({ status: "made", address, copied });
       },
       (reason: unknown) => {
+        if (reason instanceof ToldFirst) return setState({ status: "idle" });
         const error = errorOf(reason);
         setState({
           status: "failed",
@@ -352,7 +357,7 @@ export function ShareRanking({
         </div>
         {/* Before the press, not after it: a link that shows less than the board says so first. */}
         {notes.length > 0 && (
-          <div className="share-ranking__first">
+          <div className="share-ranking__first" aria-live="polite">
             <Icon name="info" />
             <div>
               {notes.map((note) => (
