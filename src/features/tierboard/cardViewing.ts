@@ -36,6 +36,9 @@ export function viewedCards(
   return cards;
 }
 
+/** Asks for a card's large picture before its view is opened (pictureAhead.ts), by the card's number. */
+export const CardViewAhead = createContext<((item: number) => void) | null>(null);
+
 /**
  * The board's way to show a card's picture large, by the card's number; `over`
  * says the view lies over the card's own window, which it goes back to. Null

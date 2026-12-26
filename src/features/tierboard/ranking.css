@@ -837,10 +837,11 @@ body:has(> .tip) .pool__hint {
  * A phone held upright. The pool under five tiers started two screens down:
  * a visitor saw empty rows and nothing to rank, and every card cost a scroll
  * down and a scroll back. Here it is a tray docked to the bottom, so a card
- * and every tier share the screen. A narrow desktop window keeps the pool
- * under the board, and a very short screen has no room for a docked tray.
+ * and every tier share the screen. A narrow window with a mouse is the same
+ * (Danylo, 26.12.2026): its cards stood under the window. A very short screen
+ * has no room for a docked tray.
  */
-@media (max-width: 839px) and (min-height: 421px) and (pointer: coarse) {
+@media (max-width: 839px) and (min-height: 421px) {
   /*
    * One line in any language. "Разложено 0 из 15 · Отменить · Завершить" is half
    * again as long as its English and wrapped the bar onto two lines, which took
@@ -925,17 +926,38 @@ body:has(> .tip) .pool__hint {
     white-space: nowrap;
   }
 
-  .pool__hint--keys {
-    display: none;
-  }
-
+  .pool__hint--keys,
   .pool__hint--touch {
-    display: block;
     flex: 1 0 auto;
     font: 400 11px/15px var(--font);
     color: var(--ink-faint);
     text-align: end;
     white-space: nowrap;
+  }
+
+  /* The keys' line is a line of its own, one high whichever card is picked: the cards stay put. */
+  .pool__hint--keys {
+    flex: 1 1 100%;
+    order: 10;
+    min-width: 0;
+    text-align: start;
+  }
+
+  .pool__hint--room::before,
+  .pool__hint--room::after {
+    min-width: 0;
+    overflow: hidden;
+    content: "\00a0";
+  }
+
+  .pool__hint-words {
+    text-overflow: ellipsis;
+  }
+
+  @media (pointer: coarse) {
+    .pool__hint--keys {
+      display: none;
+    }
   }
 
   /* With + Add in the row the hint has no room there: it is the line under it, after the switch. */
@@ -1076,7 +1098,7 @@ body:has(> .tip) .pool__hint {
  * its cards the rows' own size (board.css), and the bar reaches the page's
  * wider gutters.
  */
-@media (min-width: 600px) and (max-width: 839px) and (pointer: coarse) {
+@media (min-width: 600px) and (max-width: 839px) and (min-height: 421px) {
   .ranking__bar {
     margin: 0 calc(-1 * var(--space-8));
     padding: 4px var(--space-8);
@@ -2672,7 +2694,7 @@ body:has(> .tip) .pool__hint {
 }
 
 /* A phone's tray: the card smaller, so the tiers keep most of the screen. */
-@media (max-width: 839px) and (min-height: 421px) and (pointer: coarse) {
+@media (max-width: 839px) and (min-height: 421px) {
   .one {
     gap: 12px;
     padding: 8px 14px 2px;
@@ -2831,14 +2853,14 @@ body:has(> .tip) .pool__hint {
   }
 }
 
-@media (max-width: 389px) and (min-height: 421px) and (pointer: coarse) {
+@media (max-width: 389px) and (min-height: 421px) {
   .pool__lead:has(> .pool__add) {
     gap: 8px;
   }
 }
 
 /* German's "Hinzufügen" keeps its place at 320 too. */
-@media (max-width: 339px) and (min-height: 421px) and (pointer: coarse) {
+@media (max-width: 339px) and (min-height: 421px) {
   .pool__lead:has(> .pool__add) {
     gap: 6px;
   }

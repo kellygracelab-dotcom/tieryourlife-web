@@ -198,7 +198,7 @@ function AppCard({ share }: { share: ShareSite }) {
   const feedback = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(strings.settings.feedbackSubject)}`;
   return (
     <section className="settings__card" aria-labelledby="app-title">
-      <h2 id="app-title" className="section-label">
+      <h2 id="app-title" className="section-label" translate="no">
         {strings.brand}
       </h2>
       <button

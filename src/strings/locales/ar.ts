@@ -719,7 +719,6 @@ const ar: Translation = {
     placedShort: "{n}/{total}",
     yours: "تصنيفك",
     placed: "وُضع {n} من {total}",
-    toPool: "اختر بطاقة",
     left: {
       zero: "لم تبقَ بطاقات",
       one: "بقيت بطاقة واحدة",

@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import {
   Fragment,
   useId,
@@ -482,6 +483,7 @@ function TierLabel({ tier }: { tier: ComparedTier }) {
           "--band-dark": tier.colorDark,
         } as CSSProperties
       }
+      {...letterKept(tier.label)}
     >
       {tier.label}
     </span>

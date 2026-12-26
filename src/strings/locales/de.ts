@@ -653,7 +653,6 @@ const de: Translation = {
     placedShort: "{n}/{total}",
     yours: "Deine Rangliste",
     placed: "{n} von {total} platziert",
-    toPool: "Karte auswählen",
     left: { one: "Noch {n} Karte", other: "Noch {n} Karten" },
     hintPick: "Wähl eine Karte, dann tipp auf eine Stufe oder drück {keys}",
     hintPlace: "Klick auf eine Stufe, um {name} zu platzieren, oder drück ihre Nummer.",

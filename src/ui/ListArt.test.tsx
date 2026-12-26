@@ -9,6 +9,7 @@ import {
   resetGluedForTests,
   type GluedDrawing,
   type GluedShelf,
+  type Shape,
 } from "../lib/gluedCollage";
 
 afterEach(() => {
@@ -49,12 +50,12 @@ const canvas = (): GluedDrawing & { written: number } => {
 };
 
 const boardPictures = ["https://img/a.jpg", "https://img/b.jpg", "https://img/c.jpg"];
-const boardKey = () =>
+const boardKey = (shape: Shape = { width: 240, height: 132 }) =>
   gluedKey(
     "me",
     "board-1",
     boardPictures.map((url) => ({ url, focus: null })),
-    { width: 240, height: 132 },
+    shape,
   );
 
 describe("ListArt", () => {
@@ -712,6 +713,77 @@ describe("ListArt", () => {
       expect(shelf.kept.has(boardKey())).toBe(true);
       // The tile stays as it is; the picture is for the next time.
       expect(container.querySelectorAll(".art--mosaic img")).toHaveLength(3);
+    });
+
+    /** A collage kept for a tile 240 wide at 1x is on the screen; `change` makes the tile another. */
+    const redrawnAfter = async (
+      change: (tile: { width: number; height: number }, tell: () => void) => void,
+      expected: { width: number; height: number; scale?: number },
+    ) => {
+      objectUrls();
+      const tile = { width: 240, height: 132 };
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+        () => ({ ...tile }) as DOMRect,
+      );
+      const watching: (() => void)[] = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(told: () => void) {
+            watching.push(told);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const shelf = keptOn({ [boardKey()]: new Blob(["webp"]) });
+      const drawing = canvas();
+      resetGluedForTests({ shelf, drawing });
+      const { container } = render(
+        <ListArt
+          cover={null}
+          previews={boardPictures}
+          tierColors={[]}
+          glue={{ owner: "me", board: "board-1" }}
+        />,
+      );
+      await waitFor(() => expect(container.querySelectorAll("img")).toHaveLength(1));
+      const small = container.querySelector("img")!;
+      fireEvent.load(small);
+      act(() => change(tile, () => watching.forEach((told) => told())));
+      // The one there was stands in while the board's pictures come anew, sharp enough for the tile.
+      await waitFor(() => expect(container.querySelectorAll(".art__cell img")).toHaveLength(3));
+      expect(container.querySelector(".art__before img")).toHaveAttribute(
+        "src",
+        small.getAttribute("src"),
+      );
+      expect(drawing.written).toBe(0);
+      for (const cell of container.querySelectorAll(".art__cell img")) fireEvent.load(cell);
+      await act(gluedSettled);
+      expect(drawing.written).toBe(1);
+      expect(shelf.kept.has(boardKey(expected))).toBe(true);
+      await waitFor(() => expect(container.querySelector(".art__before")).toBeNull());
+    };
+
+    it("draws its collage anew when its window grows, not the narrow one stretched", async () => {
+      await redrawnAfter(
+        (tile, tell) => {
+          tile.width = 400;
+          tile.height = 220;
+          tell();
+        },
+        { width: 400, height: 220 },
+      );
+    });
+
+    it("draws its collage anew when the page is zoomed from 1x to 2x", async () => {
+      await redrawnAfter(
+        () => {
+          vi.stubGlobal("devicePixelRatio", 2);
+          window.dispatchEvent(new Event("resize"));
+        },
+        { width: 240, height: 132, scale: 2 },
+      );
     });
 
     it("goes back to the mosaic when the kept picture will not show", async () => {

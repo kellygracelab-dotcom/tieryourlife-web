@@ -1,10 +1,14 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Size } from "../../lib/framing";
 import { largeCopy } from "../../lib/pictureSize";
 import { pictureCame, sizeCame } from "../../lib/picturesCome";
 import { MediaImage } from "../../ui/MediaImage";
+import { aheadFor } from "./pictureAhead";
 import { likelyLarge, pixelsWide, wholeSize, type SmallPicture } from "./pictureFit";
 import "./picture.css";
+
+/** A little longer than the large copy's fade over the small one (picture.css, 160 ms). */
+const FADED_MS = 200;
 
 interface WholePictureProps {
   /** The card's picture, by the address the card keeps. */
@@ -54,7 +58,8 @@ export function WholePicture({ url, alt, small, frame, onCame, onGone }: WholePi
   }, []);
 
   const density = window.devicePixelRatio || 1;
-  const wanted = box === null ? null : largeCopy(url, pixelsWide(box, came ?? small, density));
+  const pixels = box === null ? null : pixelsWide(box, came ?? small, density);
+  const wanted = pixels === null ? null : (aheadFor(url, pixels) ?? largeCopy(url, pixels));
   const src = [wanted, url].find((one) => one !== null && !failed.includes(one)) ?? null;
   // Seen on this visit already, it is drawn at its own size from the first frame.
   const known = src === null ? null : sizeCame(src);
@@ -62,8 +67,20 @@ export function WholePicture({ url, alt, small, frame, onCame, onGone }: WholePi
   const shape = own ?? came ?? (small === null ? null : likelyLarge(small));
   const size = box === null || shape === null ? null : wholeSize(box, shape, density);
   const drawn = size !== null && size.width > 0 ? size : null;
-  const under = came !== null && came.src !== src ? came.src : (small?.src ?? null);
-  const here = own !== null && src !== null;
+  const drawnLarge = src !== null && came?.src === src;
+  // The one under it stays until the large one has faded in over it, whole.
+  const [covered, setCovered] = useState<string | null>(null);
+  useEffect(() => {
+    if (!drawnLarge) return;
+    const timer = setTimeout(() => setCovered(src), FADED_MS);
+    return () => clearTimeout(timer);
+  }, [drawnLarge, src]);
+  const under =
+    src !== null && covered === src
+      ? null
+      : came !== null && came.src !== src
+        ? came.src
+        : (small?.src ?? null);
 
   return (
     <span className="whole" ref={room}>
@@ -72,18 +89,18 @@ export function WholePicture({ url, alt, small, frame, onCame, onGone }: WholePi
         ref={frame}
         style={drawn === null ? undefined : { width: drawn.width, height: drawn.height }}
       >
-        {!here && under !== null && (
+        {under !== null && (
           // The very address the tile shows, so it is there at once.
           <img className="whole__picture" src={under} alt="" draggable={false} />
         )}
         {src !== null && box !== null && (
           <MediaImage
             key={src}
-            className="whole__picture"
+            className="whole__picture whole__large"
             src={src}
             alt={alt}
             draggable={false}
-            style={here ? undefined : { opacity: 0 }}
+            style={drawnLarge ? undefined : { opacity: 0 }}
             onLoad={(event) => {
               const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
               if (width > 0 && height > 0) {

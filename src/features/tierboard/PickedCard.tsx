@@ -5,11 +5,12 @@ import { fill, strings } from "../../strings";
 import { FocusedPicture } from "../../ui/FocusedPicture";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { ExpandMark } from "./ExpandMark";
+import { beforeView } from "./pictureAhead";
 
 /** View picture, on a phone's tray and in a computer's dock. */
-function ViewPictureButton({ onView }: { onView: () => void }) {
+function ViewPictureButton({ onView, onAhead }: { onView: () => void; onAhead: () => void }) {
   return (
-    <button type="button" className="view-picture" onClick={onView}>
+    <button type="button" className="view-picture" onClick={onView} {...beforeView(onAhead)}>
       <ExpandMark className="view-picture__mark" />
       <span>{strings.look.view}</span>
     </button>
@@ -22,7 +23,15 @@ function ViewPictureButton({ onView }: { onView: () => void }) {
  * on that line and takes its room, so the tray's height stays and the line
  * is there again the moment nothing is picked.
  */
-export function PickedCard({ card, onView }: { card: PublishedItem; onView: () => void }) {
+export function PickedCard({
+  card,
+  onView,
+  onAhead,
+}: {
+  card: PublishedItem;
+  onView: () => void;
+  onAhead: () => void;
+}) {
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const url = broken ? null : card.imageUrl;
   return (
@@ -40,7 +49,7 @@ export function PickedCard({ card, onView }: { card: PublishedItem; onView: () =
         <bdi className="picked-card__name">{cardLabel(card.title)}</bdi>
         <span className="picked-card__hint">{strings.rank.hintPlaceTouch}</span>
       </p>
-      {url !== null && <ViewPictureButton onView={onView} />}
+      {url !== null && <ViewPictureButton onView={onView} onAhead={onAhead} />}
     </div>
   );
 }
@@ -50,14 +59,22 @@ export function PickedCard({ card, onView }: { card: PublishedItem; onView: () =
  * short lines, in place of the hint while a card with a picture is picked.
  * Unseen and out of reach otherwise, but always laid out, so its room is there.
  */
-export function PickedWays({ keys, onView }: { keys: string; onView: (() => void) | null }) {
+export function PickedWays({
+  keys,
+  onView,
+  onAhead,
+}: {
+  keys: string;
+  onView: (() => void) | null;
+  onAhead: () => void;
+}) {
   return (
     <div
       className="picked-ways"
       style={onView === null ? { visibility: "hidden" } : undefined}
       aria-hidden={onView === null ? true : undefined}
     >
-      <ViewPictureButton onView={() => onView?.()} />
+      <ViewPictureButton onView={() => onView?.()} onAhead={onAhead} />
       <p className="picked-ways__keys">
         <span>{strings.look.keysRow}</span>
         <span>{fill(strings.look.keysTier, { keys })}</span>

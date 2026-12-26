@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import {
   useEffect,
   useId,
@@ -402,7 +403,7 @@ function TierName({ label }: { label: string }) {
     return () => observer.disconnect();
   }, [label]);
   return (
-    <span ref={text} className="sort__label" dir="auto">
+    <span ref={text} className="sort__label" dir="auto" {...letterKept(label)}>
       {label}
     </span>
   );

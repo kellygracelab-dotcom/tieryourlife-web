@@ -672,7 +672,6 @@ const fr: Translation = {
     placedShort: "{n}/{total}",
     yours: "Votre classement",
     placed: "{n} sur {total} placées",
-    toPool: "Choisir une carte",
     left: {
       one: "{n} carte restante",
       many: "{n} cartes restantes",

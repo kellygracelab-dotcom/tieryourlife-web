@@ -93,7 +93,7 @@ describe("gluedKey", () => {
 
   it("stays the same for the same pictures, shape and owner", () => {
     expect(gluedKey("me", "board-1", [...pictures], { ...shape })).toBe(key);
-    expect(key.startsWith("me/board-1/240x132/")).toBe(true);
+    expect(key.startsWith("me/board-1/240x132@1/")).toBe(true);
   });
 
   it("changes with the pictures, their order and focus, the shape, the board and whose it is", () => {
@@ -107,6 +107,7 @@ describe("gluedKey", () => {
         shape,
       ),
       gluedKey("me", "board-1", pictures, { width: 56, height: 56 }),
+      gluedKey("me", "board-1", pictures, { ...shape, scale: 2 }),
       gluedKey("me", "board-2", pictures, shape),
       gluedKey(null, "board-1", pictures, shape),
     ];
