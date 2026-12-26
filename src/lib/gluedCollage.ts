@@ -16,7 +16,7 @@ import { privatePicturePath } from "./privatePictureRef";
 import { pictureCame } from "./picturesCome";
 
 /** How a glued collage is drawn: a change to the drawing makes every kept one new. */
-export const GLUED_LOOK = 1;
+export const GLUED_LOOK = 2;
 /** The mosaic's 2px between pictures (ListArt.css, .art--mosaic). */
 const GAP = 2;
 /** The fewest pictures that make a collage, and the most the mosaic shows. */
@@ -42,11 +42,16 @@ export interface GluingPicture extends GluedPicture {
   image?: HTMLImageElement | null;
 }
 
-/** The tile's size in CSS pixels, whole. */
+/** The tile's size in CSS pixels, whole, and how many pixels are drawn to each: 1 left out. */
 export interface Shape {
   width: number;
   height: number;
+  scale?: number;
 }
+
+/** The pixels a glued picture has to a CSS pixel on a screen of this density: two at most. */
+export const gluedScale = (density: number): number =>
+  Math.round(Math.min(Math.max(density || 1, 1), 2) * 100) / 100;
 
 /** A rectangle in the picture, in its pixels. */
 export interface Cell {
@@ -118,7 +123,8 @@ export function gluedKey(
   return [
     encodeURIComponent(whoOf(owner)),
     encodeURIComponent(board),
-    `${shape.width}x${shape.height}`,
+    // The density too: one drawn at 1x was shown stretched, and blurred, at 2x (Danylo, 26.12).
+    `${shape.width}x${shape.height}@${shape.scale ?? 1}`,
     hashOf(JSON.stringify([GLUED_LOOK, drawn])),
   ].join("/");
 }
@@ -340,7 +346,7 @@ async function writeCollage(
   focus: readonly (CoverFocus | null)[],
   shape: Shape,
 ): Promise<Blob | null> {
-  const scale = Math.min(Math.max(globalThis.devicePixelRatio || 1, 1), 2);
+  const scale = shape.scale ?? 1;
   const width = Math.round(shape.width * scale);
   const height = Math.round(shape.height * scale);
   const canvas = document.createElement("canvas");

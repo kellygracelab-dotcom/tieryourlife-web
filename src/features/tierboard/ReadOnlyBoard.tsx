@@ -5,6 +5,8 @@ import { useCallback, useMemo, useRef, useState, type CSSProperties } from "reac
 import type { PublishedItem, PublishedTier } from "../../api/types";
 import { plural, strings } from "../../strings";
 import { viewedCards } from "./cardViewing";
+import { askLarge } from "./pictureAhead";
+import { pictureOnTile } from "./pictureFit";
 import { PictureView } from "./PictureView";
 import { AboutPicture, hasAbout, openPage, pageOf, PictureMenu, type Anchor } from "./AboutPicture";
 import { CardName, TileCaption } from "./CardName";
@@ -80,9 +82,12 @@ function Tile({
           // Shift with the right click leaves the browser's own menu.
           if (event.shiftKey) return;
           event.preventDefault();
-          if (knows || page !== null) setMenuAt({ x: event.clientX, y: event.clientY });
-          else show();
+          if (knows || page !== null) {
+            if (pictured) askLarge(item.imageUrl, pictureOnTile(tile.current));
+            setMenuAt({ x: event.clientX, y: event.clientY });
+          } else show();
         }}
+        onPointerDown={() => pictured && askLarge(item.imageUrl, pictureOnTile(tile.current))}
         onClick={show}
       >
         {art}

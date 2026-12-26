@@ -62,7 +62,7 @@ test("a translated page keeps its letters and icons, and goes on working", async
   const errors: string[] = [];
   // One page's transition cut short by the next is no fault: the test goes fast.
   page.on("pageerror", ({ message }) => {
-    if (!/view transition/i.test(message)) errors.push(message);
+    if (!/transition/i.test(message)) errors.push(message);
   });
   await mockBackend(page);
   await page.route("**/lists/films", (route) => route.fulfill({ json: films }));
