@@ -415,6 +415,44 @@ describe("nobody opening a section waits for the list of what may be shown", () 
     assert.equal(preloadOf(body).kind, "section");
   });
 
+  it("reads again before a search engine is told that a page is not for it", async () => {
+    const before = tables();
+    before.topics = before.topics!.filter(([id]) => id !== "classic");
+    await shownPages(fakeDb(before), NOW);
+    const minutes = (count: number, over: { agent?: string }) =>
+      section("games", "classic", { warm: false, now: NOW + count * 60_000, ...over });
+    // Read a moment ago: it is believed, or any address made up would have it all read.
+    assert.ok((await minutes(1, { agent: GOOGLE })).body.includes(NOINDEX));
+    // Older: a person gets the app at once, and nobody after them the same page from the edge.
+    const person = await minutes(10, {});
+    assert.ok(person.body.includes(NOINDEX));
+    assert.equal(person.headers["Cache-Control"], "no-store");
+    const engine = await minutes(10, { agent: GOOGLE });
+    assert.equal(engine.status, 200);
+    assert.ok(!engine.body.includes(NOINDEX));
+    assert.equal(preloadOf(engine.body).topic, "classic");
+  });
+
+  it("has a search engine come again when that second read fails", async () => {
+    const before = tables();
+    before.topics = [];
+    await shownPages(fakeDb(before), NOW);
+    const now = NOW + 10 * 60_000;
+    // The lists of the page itself are read; what may be shown is not.
+    const whole = fakeDb(tables());
+    const down = refusing();
+    const { status } = await section("games", "classic", {
+      db: {
+        ...whole,
+        collection: (name: string) => (name === "topics" ? down : whole).collection(name),
+      } as unknown as Firestore,
+      agent: GOOGLE,
+      warm: false,
+      now,
+    });
+    assert.equal(status, 503);
+  });
+
   it("asks a search engine to come again when nothing can be read; a person gets the site", async () => {
     const down = refusing();
     const engine = await section("games", null, { db: down, agent: GOOGLE, warm: false });

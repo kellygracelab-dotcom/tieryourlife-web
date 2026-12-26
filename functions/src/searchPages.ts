@@ -149,15 +149,19 @@ export async function readShown(db: Firestore): Promise<Shown> {
 
 /** What was read is read again after this long, beside the answers: some four hundred documents, which change seldom. */
 const FRESH_MS = 30 * 60 * 1000;
+/** What was read says that a page is NOT to be shown only this long: a topic may have got its lists since. */
+const MISSING_MS = 5 * 60 * 1000;
 /** A read asked for longer ago than this may not be coming: another one is started. */
 const READ_LOST_MS = 2 * 60 * 1000;
 
 let kept: { at: number; shown: Shown } | null = null;
 let reading: { at: number; shown: Promise<Shown> } | null = null;
 
+const readWithin = (ms: number, nowMs: number): boolean => kept !== null && nowMs - kept.at < ms;
+
 /** Reads what may be shown unless it is known and fresh, or being read already. */
-function readBeside(db: Firestore, nowMs: number): Promise<Shown> | null {
-  if (kept !== null && nowMs - kept.at < FRESH_MS) return null;
+function readBeside(db: Firestore, nowMs: number, freshMs = FRESH_MS): Promise<Shown> | null {
+  if (readWithin(freshMs, nowMs)) return null;
   if (reading !== null && nowMs - reading.at <= READ_LOST_MS) return reading.shown;
   const mine = { at: nowMs, shown: readShown(db) };
   reading = mine;
@@ -200,12 +204,29 @@ export async function shownPages(db: Firestore, nowMs: number): Promise<Shown> {
   return kept.shown;
 }
 
+/** What was read minutes ago at most: before a search engine is told that a page is not for it. */
+async function shownAnew(db: Firestore, nowMs: number): Promise<Shown> {
+  if (inDemoEmulator()) return readShown(db);
+  return (await readBeside(db, nowMs, MISSING_MS)) ?? kept!.shown;
+}
+
 export function forgetShownForTests(): void {
   kept = null;
   reading = null;
 }
 
 const isShown = (topic: { shown: boolean }): boolean => topic.shown;
+
+/** The section, and the topic in it when one is asked for, or null when search engines may not be shown them. */
+function findPage(shown: Shown, sectionId: string, topicId: string | null) {
+  const section = shown.sections.find((one) => one.id === sectionId);
+  if (section === undefined) return null;
+  if (topicId === null) return { section, topic: null };
+  const topic = shown.topics.find(
+    (one) => one.shown && one.id === topicId && (one.data.section ?? "other") === sectionId,
+  );
+  return topic === undefined ? null : { section, topic };
+}
 /** As many as the site asks the proxy for on a section's page (src/pages/SectionPageState.tsx). */
 const TOPICS_SHOWN = 50;
 
@@ -304,29 +325,36 @@ export async function sectionPage(
   const waits = isSearchEngine(request.header("user-agent"));
   let shown: Shown | null;
   let lists: Awaited<ReturnType<typeof readPopular>>;
+  let page: ReturnType<typeof findPage>;
   try {
     const popular = () =>
       readPopular(db(), nowMs, topicId === null ? { category: sectionId } : { topicId });
     if (waits) {
       [shown, lists] = await Promise.all([shownPages(db(), nowMs), popular()]);
+      page = findPage(shown, sectionId, topicId);
+      // An instance nobody asked for hours knows what was there hours ago,
+      // while the sitemap another one made names the page already.
+      if (page === null) {
+        shown = await shownAnew(db(), nowMs);
+        page = findPage(shown, sectionId, topicId);
+      }
     } else {
       shown = await shownNow(db(), nowMs);
       // Kept nowhere: the next one is the whole page.
       if (shown === null) return sendUnkept(response, html, language);
+      page = findPage(shown, sectionId, topicId);
+      // Said by an old read: the edge would hand it to a search engine too.
+      if (page === null && !readWithin(MISSING_MS, nowMs)) {
+        return sendUnkept(response, html, language);
+      }
       lists = await popular();
     }
   } catch (error) {
     return sendBare(request, response, html, error, language);
   }
-  const section = shown.sections.find((one) => one.id === sectionId);
-  const topic =
-    topicId === null
-      ? null
-      : shown.topics.find(
-          (one) => one.shown && one.id === topicId && (one.data.section ?? "other") === sectionId,
-        );
   // Hidden, waiting, moved, without house lists, or none at all: the app says which.
-  if (section === undefined || topic === undefined) return send(response, html, language);
+  if (page === null) return send(response, html, language);
+  const { section, topic } = page;
 
   const sectionName = nameIn(section.id, section.data, locale);
   const topics = shown.topics.filter((one) => (one.data.section ?? "other") === section.id);
