@@ -2632,6 +2632,7 @@ const ptBR: Translation = {
     settings: "Configurações de publicação",
     rankingTitle: "Compartilhe sua classificação",
     savePicture: "Salvar imagem",
+    holdToSave: "Toque e segure a imagem para salvar. Se nada acontecer, faça uma captura de tela.",
     copyPicture: "Copiar imagem",
     pictureCopied: "Imagem copiada",
     pictureNote: "Seus níveis, prontos para postar.",

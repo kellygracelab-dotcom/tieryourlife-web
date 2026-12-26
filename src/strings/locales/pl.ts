@@ -2812,6 +2812,7 @@ const pl: Translation = {
     settings: "Ustawienia publikacji",
     rankingTitle: "Udostępnij swój ranking",
     savePicture: "Zapisz obraz",
+    holdToSave: "Przytrzymaj obraz, aby go zapisać. Jeśli nic się nie stanie, zrób zrzut ekranu.",
     copyPicture: "Kopiuj obraz",
     pictureCopied: "Obraz skopiowany",
     pictureNote: "Twoje poziomy, gotowe do wrzucenia.",

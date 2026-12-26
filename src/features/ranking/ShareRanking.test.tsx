@@ -160,6 +160,16 @@ describe("ShareRanking", () => {
     expect(said).toHaveBeenCalledWith("Picture saved to your downloads");
   });
 
+  it("stays, and says nothing of a file, when the picture is shown to be saved by hand", async () => {
+    mocks.hand.mockResolvedValue("held");
+    await openWindow();
+    await userEvent.click(main());
+    await waitFor(() => expect(mocks.hand).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(main()).toHaveAttribute("aria-disabled", "false"));
+    expect(screen.getByRole("dialog", { name: "Share your ranking" })).toBeVisible();
+    expect(said).not.toHaveBeenCalled();
+  });
+
   it("saves nothing once it is closed while the picture is drawn", async () => {
     let drawn: (value: Blob) => void = () => undefined;
     mocks.draw.mockReturnValue(new Promise<Blob>((resolve) => (drawn = resolve)));

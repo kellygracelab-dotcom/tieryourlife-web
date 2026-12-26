@@ -3094,6 +3094,7 @@ const ar: Translation = {
     settings: "إعدادات النشر",
     rankingTitle: "شارك ترتيبك",
     savePicture: "حفظ الصورة",
+    holdToSave: "اضغط مطولًا على الصورة لحفظها. إذا لم يحدث شيء، فالتقط لقطة شاشة.",
     copyPicture: "نسخ الصورة",
     pictureCopied: "تم نسخ الصورة",
     pictureNote: "مستوياتك جاهزة للنشر.",

@@ -2437,6 +2437,8 @@ const ja: Translation = {
     settings: "公開設定",
     rankingTitle: "自分のランキングを共有",
     savePicture: "画像を保存",
+    holdToSave:
+      "画像を長押しして保存してください。何も起きない場合は、スクリーンショットを撮ってください。",
     copyPicture: "画像をコピー",
     pictureCopied: "画像をコピーしました",
     pictureNote: "あなたのティアをそのまま投稿できます。",

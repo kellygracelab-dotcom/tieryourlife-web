@@ -132,6 +132,8 @@ export function ShareRanking({
 
   const hand = () => {
     if (busy) return;
+    // Safari focuses no button it presses, and the picture shown over the window hands the focus back.
+    box.current?.querySelector<HTMLElement>(".share-ranking__main")?.focus();
     setBusy(true);
     picture()
       .then((blob) => (open.current ? handRanking(blob, title, address) : "closed"))
@@ -139,8 +141,9 @@ export function ShareRanking({
         (how) => {
           if (!open.current) return;
           setBusy(false);
-          // The share sheet closed again: the window is still there to choose something else.
-          if (how === "closed") return;
+          // The share sheet closed again, or the picture over it all to be saved by
+          // hand: the window is still there to choose something else.
+          if (how === "closed" || how === "held") return;
           onClose();
           if (how === "saved") onSaid(strings.boards.imageSaved);
         },
