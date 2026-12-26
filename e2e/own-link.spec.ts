@@ -672,10 +672,31 @@ test("a ranking sent with the list's cards as one's own offers to be put right",
   expect(sent[0]!.addedCards ?? []).toEqual([]);
 });
 
+/*
+ * As it was with one of the two: 31 cards went as the person's own, 27 of them
+ * the list's, and the board did not change since, so its head has no button.
+ */
 test("a ranking sent so is offered to be put right on its board, which did not change since", async ({
   page,
 }) => {
+  const listed = Array.from({ length: 27 }, (_, at) => ({
+    title: `Film ${at + 1}`,
+    tierIndex: null,
+    imageUrl: apiPicture(LIST_ID, `w-${at}`),
+  }));
+  const own = ["a", "b", "c", "d"].map((name) => ({
+    title: `My own ${name}`,
+    imageUrl: `https://pics.test/${name}.webp`,
+  }));
   const account = await signIn(page);
+  const card = (uid: string, title: string, imageUrl: string, position: number) => ({
+    uid,
+    title,
+    imageUrl,
+    deletedAt: null,
+    tierUid: position % 2 === 0 ? "t0" : "t1",
+    position,
+  });
   account.boards.set("copy1", {
     uid: "copy1",
     revision: 1,
@@ -683,70 +704,92 @@ test("a ranking sent so is offered to be put right on its board, which did not c
     deleted: false,
     body: {
       ...copy,
-      items: list.items.map((item, at) => ({
-        uid: `c${at}`,
-        title: item.title,
-        imageUrl: pagePicture(LIST_ID, `w-${at}`),
-        deletedAt: null,
-        sourceIndex: at,
-        tierUid: "t0",
-        position: at,
-      })),
+      // Begun from the page's own data: its pictures are under their other address.
+      items: [
+        ...listed.map(({ title }, at) => ({
+          ...card(`c${at}`, title, pagePicture(LIST_ID, `w-${at}`), at),
+          sourceIndex: at,
+        })),
+        ...own.map(({ title, imageUrl }, at) => card(`tmdb:${at}`, title, imageUrl, 27 + at)),
+      ],
       origin: { listId: LIST_ID, version: list.updatedAt },
       rankingChoice: "ranking",
     },
   });
-  await page.route(/img\/|firebasestorage/, (route) => route.abort());
-  const pictured = {
-    ...list,
-    items: list.items.map((item, at) => ({ ...item, imageUrl: apiPicture(LIST_ID, `w-${at}`) })),
-  };
-  await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: pictured }));
-  const mine = {
+  await page.route(/img\/|firebasestorage|pics\.test/, (route) => route.abort());
+  await page.route(`**/lists/${LIST_ID}`, (route) =>
+    route.fulfill({ json: { ...list, items: listed } }),
+  );
+  const every = Array.from({ length: 31 }, (_, at) => at);
+  const rowsOf = (first: number) =>
+    [0, 1].map((odd) => every.filter((at) => at % 2 === odd).map((at) => first + at));
+  const theirs = {
     uid: "me",
     authorName: "Danylo",
     authorPhotoUrl: null,
-    arrangement: [0, null, 0],
-    rows: [[0, 2], []],
-    allRows: [[0, 3, 2], []],
-    addedCards: [
-      {
-        title: "Відьма",
-        imageUrl: apiPicture(`ranking-${LIST_ID}_me`, `${LIST_ID}-w-1`),
-        tierIndex: 0,
-        credit: null,
-      },
-    ],
+    arrangement: listed.map(() => null),
     tierLabels: ["S", "A"],
     updatedAtMs: 1,
     mine: true,
   };
+  const kept = (name: string) => apiPicture(`ranking-${LIST_ID}_me`, name);
+  let mine: object = {
+    ...theirs,
+    rows: [[], []],
+    allRows: rowsOf(27),
+    addedCards: [
+      ...listed.map((_, at) => ({
+        title: `Фільм ${at + 1}`,
+        imageUrl: kept(`${LIST_ID}-w-${at}`),
+        tierIndex: at % 2,
+        credit: null,
+      })),
+      ...own.map(({ title }, at) => ({
+        title,
+        imageUrl: kept(`w-own-${at}`),
+        tierIndex: (27 + at) % 2,
+        credit: null,
+      })),
+    ],
+  };
   await page.route(`**/lists/${LIST_ID}/rankings*`, (route) =>
     route.fulfill({ json: { rankings: [mine], nextCursor: null } }),
   );
-  const sent: { rows: number[][]; addedCards?: unknown[] }[] = [];
+  const sent: { rows: number[][]; addedCards?: { title: string; imageUrl?: string }[] }[] = [];
   await page.route(`**/lists/${LIST_ID}/rankings/mine`, (route) => {
-    sent.push(route.request().postDataJSON());
-    return route.fulfill({ json: { ...mine, addedCards: [], rows: [[0, 1, 2], []] } });
+    const body = route.request().postDataJSON() as (typeof sent)[number];
+    sent.push(body);
+    mine = {
+      ...theirs,
+      rows: body.rows.map((row) => row.filter((at) => at < 27)),
+      allRows: body.rows,
+      addedCards: (body.addedCards ?? []).map(({ title }, at) => ({
+        title,
+        imageUrl: kept(`w-own-${at}`),
+        tierIndex: (27 + at) % 2,
+        credit: null,
+      })),
+    };
+    return route.fulfill({ json: mine });
   });
   await page.goto("/b/copy1");
   const notice = page.locator(".snackbar");
   // Sent from another device: the account knows that it was, and this one says it too.
   await expect(notice).toContainText("saved with a mistake", { timeout: 20_000 });
   // Where it was sent from, and nothing changed since: the head has nothing to send.
-  const kept = await page.evaluate((listId) => {
+  const marked = await page.evaluate((listId) => {
     const keys = Object.keys(localStorage).filter((key) => {
       const text = localStorage.getItem(key)!;
       return text.startsWith("{") && (JSON.parse(text) as { uid?: string }).uid === "copy1";
     });
     for (const key of keys) {
       const board = JSON.parse(localStorage.getItem(key)!) as { editedAt: number };
-      const sent = { rankingOf: listId, publishedEditedAt: board.editedAt };
-      localStorage.setItem(key, JSON.stringify({ ...board, ...sent }));
+      const receipt = { rankingOf: listId, publishedEditedAt: board.editedAt };
+      localStorage.setItem(key, JSON.stringify({ ...board, ...receipt }));
     }
     return keys.length;
   }, LIST_ID);
-  expect(kept).toBe(1);
+  expect(marked).toBe(1);
   await page.reload();
   await expect(notice).toContainText("saved with a mistake", { timeout: 20_000 });
   await expect(page.locator(".list-head .publish-button")).toHaveCount(0);
@@ -754,7 +797,25 @@ test("a ranking sent so is offered to be put right on its board, which did not c
   await shot(page, `misfiled-board-${test.info().project.name}`);
   await notice.getByRole("button", { name: "Update in Rankings" }).click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]!.rows).toEqual([[0, 1, 2], []]);
-  expect(sent[0]!.addedCards ?? []).toEqual([]);
-  await expect(notice).not.toContainText("saved with a mistake");
+  // The list's cards are at their own numbers, and the person's four alone are their own.
+  const { rows, addedCards = [] } = sent[0]!;
+  expect(addedCards).toHaveLength(4);
+  expect(addedCards).toEqual(
+    expect.arrayContaining(own.map((one) => expect.objectContaining(one))),
+  );
+  const names = [...listed, ...own].map(({ title }) => title);
+  const called = [...listed, ...addedCards].map(({ title }) => title);
+  expect(rows.map((row) => row.map((at) => called[at]))).toEqual(
+    rowsOf(0).map((row) => row.map((at) => names[at])),
+  );
+  await expect(notice.getByText("saved with a mistake")).toHaveCount(0);
+
+  // Put right, it is not said again.
+  const asked = page.waitForResponse((answer) => /\/rankings\?/.test(answer.url()));
+  await page.reload();
+  await asked;
+  await expect(page.locator(".list-head__title")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByText("saved with a mistake")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
 });
