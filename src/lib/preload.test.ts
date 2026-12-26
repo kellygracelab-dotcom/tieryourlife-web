@@ -3,6 +3,7 @@ import {
   parsePreload,
   PRELOAD_ID,
   preloadedList,
+  preloadedNoRanking,
   preloadedRanking,
   preloadedSection,
   readPreload,
@@ -54,6 +55,21 @@ describe("preload", () => {
     });
     expect(preloadedSection("anime")).toBeNull();
     expect(preloadedList("games")).toBeNull();
+  });
+
+  it("says why a link has nothing to show, to its own page alone", () => {
+    plant(JSON.stringify({ kind: "noRanking", code: "abcdefgh", off: true, listId: "l1" }));
+    expect(preloadedNoRanking("abcdefgh")).toMatchObject({ off: true, listId: "l1" });
+    expect(preloadedNoRanking("zzzzzzzz")).toBeNull();
+    expect(preloadedRanking("abcdefgh")).toBeNull();
+    // The tab has been elsewhere: the link may have been made anew.
+    spendPreload();
+    expect(preloadedNoRanking("abcdefgh")).toBeNull();
+  });
+
+  it("says a link that never was is not off", () => {
+    plant(JSON.stringify({ kind: "noRanking", code: "abcdefgh" }));
+    expect(preloadedNoRanking("abcdefgh")).toMatchObject({ off: false, listId: null });
   });
 
   it("hands a ranking to its page", () => {

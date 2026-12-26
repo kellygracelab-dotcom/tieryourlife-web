@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CODE, LIST_ID, list, mockBackend } from "./fixtures";
+import { withPreload } from "../functions/src/sectionPaint";
 import { apiPicture, pagePicture } from "../src/test/addresses";
 import { shot, signIn } from "./signedIn";
 
@@ -181,7 +182,8 @@ const copy = {
   ],
   items: [
     { uid: "c1", title: list.items[1]!.title, tierUid: "t0", position: 0 },
-    { uid: "c2", title: "My own film", tierUid: "t0", position: 1 },
+    // Found by search: such a key has a colon in it.
+    { uid: "wikidata:123", title: "My own film", tierUid: "t0", position: 1 },
     { uid: "c3", title: list.items[2]!.title, tierUid: "pool", position: 0 },
   ].map((item) => ({ imageUrl: null, deletedAt: null, ...item })),
 };
@@ -276,7 +278,7 @@ test("an account's link has its own cards, and says what is moved afterwards", a
     rows: [[1, 3], []],
     poolOrder: [2],
     removed: [0],
-    ownCards: { revision: 3, keys: ["c2"] },
+    ownCards: { revision: 3, keys: ["wikidata:123"] },
   });
   await page.keyboard.press("Escape");
   await expect(window_(page)).toHaveCount(0);
@@ -350,6 +352,34 @@ for (const listId of [LIST_ID, undefined]) {
       await page.locator("main").getByRole("link", { name: "Community" }).click();
       await expect.poll(() => path(page)).toBe("/");
     }
+  });
+}
+
+for (const off of [true, false]) {
+  // An ad blocker stops the check the API asks for; the page has said it already.
+  test(`a browser that fails the check still learns that the link is ${off ? "off" : "not there"}`, async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    let asked = 0;
+    await page.route(`**/api/rank/${CODE}`, (route) => {
+      asked++;
+      return route.fulfill({ status: 401, json: { code: "APP_UNVERIFIED" } });
+    });
+    await page.route(
+      (url) => url.pathname === `/r/${CODE}`,
+      async (route) => {
+        if (route.request().resourceType() !== "document") return route.fallback();
+        const response = await route.fetch();
+        const said = { kind: "noRanking", code: CODE, ...(off ? { off, listId: LIST_ID } : {}) };
+        return route.fulfill({ response, body: withPreload(await response.text(), said) });
+      },
+    );
+    await page.goto(`/r/${CODE}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      off ? "This link is turned off" : "This ranking isn’t available",
+    );
+    expect(asked).toBe(0);
   });
 }
 
