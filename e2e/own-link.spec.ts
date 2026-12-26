@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CODE, LIST_ID, list, mockBackend } from "./fixtures";
+import { apiPicture, pagePicture } from "../src/test/addresses";
 import { shot, signIn } from "./signedIn";
 
 /*
@@ -522,3 +523,62 @@ test("inside another app that refuses the clipboard, the address is there to be 
     }),
   ).toBe(link);
 });
+
+/*
+ * As production gives one list (the Coordinator, live, 26.12.2026): the page's
+ * own data names the pictures at Storage, the backend's answer at the site. A
+ * board begun from the first had no card of the second, and so no link.
+ */
+for (const who of ["guest", "account"] as const) {
+  test(`a list opened by its address has a link to one's ranking: ${who}`, async ({ page }) => {
+    if (who === "account") await signIn(page);
+    else await mockBackend(page);
+    const sent = await rankings(page, who === "account");
+    const ownCards: unknown[] = [];
+    await page.route(`**/lists/${LIST_ID}/shared-cards/mine`, (route) => {
+      ownCards.push(route.request().postDataJSON());
+      return route.fulfill({ json: { id: "set1", revision: 1, addedCards: 3 } });
+    });
+    await page.route(/img\/|firebasestorage/, (route) => route.abort());
+    const translations = { uk: { "The Witch": "Відьма" } };
+    const listWith = (picture: (name: string) => string) => ({
+      ...list,
+      translations,
+      items: list.items.map((item, at) => ({ ...item, imageUrl: picture(`w-${at}`) })),
+    });
+    let answered = 0;
+    await page.route(`**/lists/${LIST_ID}`, (route) => {
+      answered++;
+      return route.fulfill({ json: listWith((name) => apiPicture(LIST_ID, name)) });
+    });
+    await page.route(
+      (url) => url.pathname === `/l/${LIST_ID}`,
+      async (route) => {
+        if (route.request().resourceType() !== "document") return route.fallback();
+        const response = await route.fetch();
+        const own = { kind: "list", list: listWith((name) => pagePicture(LIST_ID, name)) };
+        const data = JSON.stringify(own).replace(/</g, "\\u003c");
+        const html = (await response.text()).replace(
+          "</head>",
+          `<script id="tyl-preload" type="application/json">${data}</script></head>`,
+        );
+        return route.fulfill({ response, body: html });
+      },
+    );
+    await page.goto(`/l/${LIST_ID}?hl=uk`);
+    await place(page, "Відьма", "1");
+    await place(page, "Climax", "2");
+    await shareButton(page).click();
+    await expect(copyLink(page)).not.toHaveAttribute("aria-disabled", "true");
+    await copyLink(page).click();
+    await expect(address(page)).toHaveValue(new RegExp(`/r/${CODE}$`));
+    // The board was begun from the page's data, and the link from the backend's answer.
+    expect(answered).toBeGreaterThan(0);
+    expect(sent).toHaveLength(1);
+    // Ex Machina is where the author has it.
+    expect(sent[0]!.body).toMatchObject({ rows: [[0, 1], [2]], poolOrder: [] });
+    expect(sent[0]!.body).not.toHaveProperty("ownCards");
+    expect(sent[0]!.body).not.toHaveProperty("removed");
+    expect(ownCards).toEqual([]);
+  });
+}

@@ -1,7 +1,9 @@
 import type { AddedCard, RankingsPage, ReaderRanking } from "../../api/community";
-import type { PublishedList } from "../../api/types";
+import type { PublishedItem, PublishedList } from "../../api/types";
+import { listIn } from "../../lib/translated";
 import { copyRankingOf } from "./copyRanking";
 import type { Board } from "./model";
+import { sameCardNow } from "./publishedChanges";
 
 /**
  * One's own cards in a ranking of a list (K3): the cards, and the rows with
@@ -11,6 +13,11 @@ export interface OwnCards {
   rows: readonly (readonly number[])[];
   addedCards: readonly AddedCard[];
 }
+
+/** A card without a picture was never taken for one's own by mistake. */
+const isOneOf = (items: readonly PublishedItem[], card: PublishedItem): boolean =>
+  card.imageUrl !== null &&
+  items.some((item) => sameCardNow({ ...card, pictureId: null }, item) === true);
 
 /** The cards of one's own on the board saved from the list, where they stand on it; null when it has none. */
 export function ownCardsOfBoard(board: Board, list: PublishedList): OwnCards | null {
@@ -23,12 +30,24 @@ export function ownCardsOfBoard(board: Board, list: PublishedList): OwnCards | n
 /**
  * The cards of one's own a ranking already went out with, as the backend
  * keeps them: sent back as they are, the backend keeps its copies of them.
+ * Until 26.12.2026 a board begun from the page's own data sent the list's
+ * cards as one's own, its pictures being under another address (samePicture):
+ * those are the list's, and are not sent again.
  */
-export function ownCardsOfRanking(ranking: ReaderRanking): OwnCards | null {
-  const cards = ranking.addedCards ?? [];
-  if (cards.length === 0) return null;
+export function ownCardsOfRanking(ranking: ReaderRanking, list: PublishedList): OwnCards | null {
+  const all = ranking.addedCards ?? [];
+  const theirs = ["", ...Object.keys(list.translations ?? {})].flatMap(
+    (locale) => listIn(list, locale).items,
+  );
+  const kept = all.flatMap((card, k) => (isOneOf(theirs, card) ? [] : [k]));
+  if (kept.length === 0) return null;
+  const count = list.items.length;
+  const cards = kept.map((k) => all[k]!);
+  const now = new Map(kept.map((k, at) => [count + k, count + at]));
   return {
-    rows: ranking.allRows ?? [],
+    rows: (ranking.allRows ?? []).map((row) =>
+      row.flatMap((at) => (at < count ? at : (now.get(at) ?? []))),
+    ),
     addedCards: cards.map((card) => ({
       title: card.title,
       ...(card.imageUrl === null ? {} : { imageUrl: card.imageUrl }),
