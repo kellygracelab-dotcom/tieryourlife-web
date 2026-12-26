@@ -1058,6 +1058,40 @@ body:has(.fab) .boards__local-only {
   }
 }
 
+/*
+ * A copy's head has the most in it, and between 840 and 1365 its last buttons
+ * went under Back, at the other end of the head (27.12.2026). Share is its
+ * circle there, the name gives way sooner, and a row that does break ends
+ * where the first one does.
+ */
+@media (min-width: 840px) and (max-width: 1365px) {
+  .board-page .list-head--copy {
+    justify-content: flex-end;
+  }
+
+  .board-page .list-head--copy > .list-head__text {
+    flex-basis: 200px;
+  }
+
+  .board-page .list-head--copy .btn.share-button {
+    justify-content: center;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  /* Its word stays for a screen reader. */
+  .board-page .list-head--copy .share-button__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* About the cover picture on a house board: the editor's own credit for it. */
 .board-settings__credit {
   display: flex;

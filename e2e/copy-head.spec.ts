@@ -178,7 +178,45 @@ for (const locale of ["en", "uk", "fr", "de", "ar"] as const) {
         }
         await page.evaluate(() => window.scrollTo(0, 0));
       }
+      // Wide, its buttons end where the head does, however many rows they take.
+      for (const width of [840, 1000, 1100, 1200, 1280, 1366]) {
+        await page.setViewportSize({ width, height: 700 });
+        await expect(tools.locator("> .menu").first()).toBeVisible();
+        const { rows, end, over } = await tools.evaluate((tools) => {
+          const rtl = getComputedStyle(tools).direction === "rtl";
+          const head = tools.closest<HTMLElement>(".list-head")!;
+          const inside = head.getBoundingClientRect();
+          const style = getComputedStyle(head);
+          const ends = new Map<number, number>();
+          for (const one of head.querySelectorAll<HTMLElement>(
+            ".list-head__text, .list-head__tools > *, .ranking__bar--head > *",
+          )) {
+            const { left, right, top, height, width } = one.getBoundingClientRect();
+            if (width < 2) continue;
+            const row = Math.round((top + height / 2) / 30);
+            const gap = rtl
+              ? left - inside.left - parseFloat(style.paddingLeft)
+              : inside.right - parseFloat(style.paddingRight) - right;
+            ends.set(row, Math.min(ends.get(row) ?? Infinity, gap));
+          }
+          return {
+            rows: ends.size,
+            end: Math.max(...ends.values()),
+            over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        });
+        const at = `${state} at ${width}`;
+        expect(end, at).toBeLessThanOrEqual(1);
+        expect(rows, at).toBeLessThanOrEqual(width >= 1280 ? 1 : 2);
+        expect(over, at).toBe(0);
+        if (shots)
+          await page.screenshot({
+            path: `${shots}/copy-wide-${info.project.name}-${locale}-${state}-${width}.png`,
+            clip: { x: 0, y: 0, width, height: 220 },
+          });
+      }
       if (state !== "rank") continue;
+      await page.setViewportSize({ width: 599, height: 340 });
       // ⋮'s first item does what the button does from 600 px on.
       await tools.locator("> .menu:last-child > summary").click();
       const first = tools.locator("> .menu:last-child li").first();
