@@ -2648,6 +2648,8 @@ const es: Translation = {
     settings: "Ajustes de publicación",
     rankingTitle: "Comparte tu clasificación",
     savePicture: "Guardar imagen",
+    holdToSave:
+      "Mantén pulsada la imagen para guardarla. Si no pasa nada, haz una captura de pantalla.",
     copyPicture: "Copiar imagen",
     pictureCopied: "Imagen copiada",
     pictureNote: "Tus niveles, listos para publicar.",

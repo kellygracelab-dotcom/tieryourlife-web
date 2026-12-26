@@ -2569,6 +2569,8 @@ export const en = {
     // The window under Share once one's own ranking is on somebody else's list (UX review of 23.12, item 2; Marketing).
     rankingTitle: "Share your ranking",
     savePicture: "Save picture",
+    // A browser inside another app (Threads, Instagram) saves no file: the picture is on the screen.
+    holdToSave: "Press and hold the picture to save it. If nothing happens, take a screenshot.",
     copyPicture: "Copy picture",
     pictureCopied: "Picture copied",
     pictureNote: "Your rows, ready to post.",

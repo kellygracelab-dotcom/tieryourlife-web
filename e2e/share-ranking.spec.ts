@@ -262,6 +262,60 @@ test("a phone hands the picture to its share sheet, with the list's link beside 
   ]);
 });
 
+test("inside another app, which saves no files, the picture is shown to be held", async ({
+  page,
+  baseURL,
+}) => {
+  await page.addInitScript(() => {
+    const own = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", { get: () => `${own} Barcelona 361.0.0.46` });
+  });
+  await openList(page, baseURL);
+  await placeTall(page);
+  await share(page).click();
+  const sheet = sheetOf(page);
+  await expect(picture(page)).toBeVisible();
+  let downloads = 0;
+  page.on("download", () => (downloads += 1));
+  const main = sheet.getByRole("button", { name: "Save picture" });
+  await main.click();
+
+  const view = page.getByRole("dialog", { name: "Save picture" });
+  const large = view.getByRole("img");
+  await expect(large).toBeVisible();
+  await expect(view).toContainText("Press and hold the picture to save it.");
+  await expect(view.getByRole("button", { name: "Close" })).toBeFocused();
+  // Whole on the screen, its own shape kept, nothing over it: this is what a finger holds.
+  const seen = await large.evaluate((element) => {
+    const image = element as HTMLImageElement;
+    const box = image.getBoundingClientRect();
+    const middle = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return {
+      whole: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth,
+      bent: Math.abs(box.width / box.height - image.naturalWidth / image.naturalHeight),
+      held: middle === image,
+      hint: document.querySelector(".held-picture__hint")!.getBoundingClientRect().bottom,
+      screen: innerHeight,
+    };
+  });
+  expect(seen).toMatchObject({ whole: true, held: true });
+  expect(seen.bent).toBeLessThan(0.02);
+  expect(seen.hint).toBeLessThanOrEqual(seen.screen);
+
+  // Back closes the picture alone, and the window is there to choose something else.
+  await page.evaluate(() => history.back());
+  await expect(view).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await expect(page.locator(".snackbar")).toHaveCount(0);
+  await expect(main).toBeFocused();
+  await main.click();
+  await expect(view).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(view).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  expect(downloads).toBe(0);
+});
+
 test("a picture that could not be made says so, and the next press makes it", async ({
   page,
   baseURL,

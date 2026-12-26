@@ -2555,6 +2555,8 @@ const de: Translation = {
     settings: "Veröffentlichung",
     rankingTitle: "Deine Rangliste teilen",
     savePicture: "Bild speichern",
+    holdToSave:
+      "Halte das Bild gedrückt, um es zu speichern. Passiert nichts, mach einen Screenshot.",
     copyPicture: "Bild kopieren",
     pictureCopied: "Bild kopiert",
     pictureNote: "Deine Stufen, bereit zum Posten.",

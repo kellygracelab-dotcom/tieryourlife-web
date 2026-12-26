@@ -20,6 +20,7 @@ import { shownScheme } from "../../lib/theme";
 import { shownLight } from "../../lib/tierColour";
 import { shared } from "../../lib/usageEvents";
 import { PICTURE_WAIT_MS } from "../../lib/pictureWait";
+import { isInAppBrowser } from "../../lib/inAppBrowser";
 import { onPhone } from "./handing";
 
 /**
@@ -878,6 +879,24 @@ export function saveBlob(blob: Blob, fileName: string, doc: Document = document)
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Keeps a picture, saying "held" when it is on the screen instead, for the person to save. */
+export type Keep = (
+  blob: Blob,
+  fileName: string,
+  title: string,
+) => void | "held" | Promise<void | "held">;
+
+/**
+ * Saved as a file, or shown to be held and saved by hand in a browser inside
+ * another app: there a download comes to nothing, and nothing tells the page.
+ */
+export const keepPicture: Keep = async (blob, fileName, title) => {
+  if (!isInAppBrowser(navigator.userAgent)) return saveBlob(blob, fileName);
+  const { showHeldPicture } = await import("./HeldPicture");
+  await showHeldPicture(blob, title);
+  return "held";
+};
+
 /** "saved" when the picture went to a file, which the page says, since a download shows little. */
 export type Share = (
   list: PublishedList,
@@ -919,15 +938,16 @@ export const drawBoardPicture = (
 /**
  * A drawn picture handed on: to the share sheet with the link beside it, or
  * saved as a file where there is no sheet. A sheet closed without sharing is
- * no failure. Says "saved" when it went to a file, so the page can say where.
+ * no failure. Says "saved" when it went to a file, so the page can say where,
+ * and "held" when it is on the screen to be saved by hand.
  */
 export async function handPicture(
   blob: Blob,
   title: string,
   address: string,
-  save: typeof saveBlob = saveBlob,
+  save: Keep = keepPicture,
   sheet: ShareSheet | null = onPhone() ? navigator : null,
-): Promise<"saved" | "sent" | "closed"> {
+): Promise<"saved" | "held" | "sent" | "closed"> {
   const name = fileNameFor(title);
   const files = [new File([blob], name, { type: "image/png" })];
   if (sheet?.share !== undefined && sheet.canShare?.({ files }) === true) {
@@ -940,10 +960,10 @@ export async function handPicture(
       // The sheet refused (the press too long ago, say): the file is saved instead.
     }
   }
-  save(blob, name);
+  const kept = await save(blob, name, title);
   // Saved as a file, to be sent on from there: an image shared all the same.
   shared("image");
-  return "saved";
+  return kept ?? "saved";
 }
 
 /** The two at one press: "saved" when it went to a file. */
@@ -953,7 +973,7 @@ export async function shareBoardPicture(
   address: string,
   mine = true,
   render: typeof renderShare = renderShare,
-  save: typeof saveBlob = saveBlob,
+  save: Keep = keepPicture,
   sheet: ShareSheet | null = onPhone() ? navigator : null,
 ): Promise<"saved" | void> {
   const blob = await drawBoardPicture(list, rows, address, mine, render);
@@ -966,7 +986,7 @@ export async function downloadShare(
   address: string,
   mine = false,
   render: typeof renderShare = renderShare,
-  save: typeof saveBlob = saveBlob,
+  save: Keep = keepPicture,
 ): Promise<void> {
   const blob = await render({
     title: list.title,
@@ -980,6 +1000,6 @@ export async function downloadShare(
     names: cardNamesOn(),
     dark: shownScheme() === "dark",
   });
-  save(blob, fileNameFor(list.title));
+  await save(blob, fileNameFor(list.title), list.title);
   shared("image");
 }
