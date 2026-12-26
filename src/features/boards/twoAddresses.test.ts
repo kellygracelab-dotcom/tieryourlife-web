@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ReaderRanking } from "../../api/community";
 import type { PublishedList } from "../../api/types";
 import { pairCards } from "../../lib/sameCards";
+import { listIn } from "../../lib/translated";
 import { apiPicture, pagePicture } from "../../test/addresses";
 import { copyRankingOf } from "./copyRanking";
 import { holdsArrangement, mineOfCopy, rearrangeCopy } from "./listCopies";
@@ -81,7 +82,7 @@ describe.each([
     const old = {
       ...board,
       origin: undefined,
-      items: board.items.map(({ sourceIndex: _, ...card }) => card),
+      items: board.items.map((card) => ({ ...card, sourceIndex: undefined })),
     };
     expect(copyRankingOf(old, source)).toMatchObject({ rows: [[3, 1], [2]], addedCards: [] });
   });
@@ -127,6 +128,40 @@ describe.each([
   it("pairs by the picture alone when every name is another", () => {
     const other = source.items.map((item, at) => ({ ...item, title: `N${at}` }));
     expect(pairCards(from.items, other)).toEqual([0, 1, 2, 3]);
+  });
+});
+
+/** The site's address until 20.11.2026, as the backend's answers named pictures from 09.11 on. */
+const oldApiPicture = (listId: string, name: string) =>
+  apiPicture(listId, name).replace("tieryourlife.com", "tieryourlife.web.app");
+
+// Both rankings found with the list's cards as one's own had them under translated names too.
+describe("a board begun in the reader's language", () => {
+  const uk = { Oxxxymiron: "Оксимирон", Face: "Фейс", Allj: "Элджей", Mot: "Мот" };
+  const inUk = (picture: typeof pagePicture) => ({ ...listWith(picture), translations: { uk } });
+
+  it.each([
+    ["the page's data and the backend's answer", pagePicture, apiPicture],
+    ["the backend's answer and the page's data", apiPicture, pagePicture],
+    ["the page's data and the backend's answer of November", pagePicture, oldApiPicture],
+    ["a board of November and the backend's answer now", oldApiPicture, apiPicture],
+  ])("has every card of the list in its place: %s", (_name, from, to) => {
+    const begun = boardFromList(listIn(inUk(from), "uk"), null, 100, uid);
+    const board = arrangeItems(
+      begun,
+      [uidsOf(begun, "Мот", "Фейс"), uidsOf(begun, "Элджей", "Оксимирон")],
+      200,
+    );
+    const source = inUk(to);
+    expect(copyRankingOf(board, source)).toMatchObject({
+      rows: [
+        [3, 1],
+        [2, 0],
+      ],
+      pool: [],
+      addedCards: [],
+    });
+    expect(arrangedOf(board, source)).toMatchObject({ removed: [], own: [] });
   });
 });
 
