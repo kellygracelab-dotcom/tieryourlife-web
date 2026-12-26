@@ -15,7 +15,12 @@ export interface KeptRanking {
   /** What the link says, whole: asked to say the same again, it needs no request. */
   said?: string;
   /** The cards of one's own as they went with it, and which keeping of them the link shows. */
-  own?: { revision: number; cards: OwnLinkCard[] };
+  own?: {
+    revision: number;
+    cards: OwnLinkCard[];
+    /** The set was kept by a press on another device: these are in it, with words not known here. */
+    keys?: string[];
+  };
   /** Changed here since, and that has not reached the link yet. */
   unsent?: true;
   /** A link made by Share: the list may be half ranked, unlike one Finish made before 14.11.2026. */
@@ -23,9 +28,10 @@ export interface KeptRanking {
 }
 
 const isOwn = (value: unknown): value is NonNullable<KeptRanking["own"]> => {
-  const { revision, cards } = (value ?? {}) as { revision?: unknown; cards?: unknown };
+  const { revision, cards, keys } = (value ?? {}) as Record<string, unknown>;
   return (
     typeof revision === "number" &&
+    (keys === undefined || (Array.isArray(keys) && keys.every((key) => typeof key === "string"))) &&
     Array.isArray(cards) &&
     cards.every((card: { key?: unknown } | null) => typeof card?.key === "string")
   );

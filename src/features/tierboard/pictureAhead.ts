@@ -44,16 +44,21 @@ export function askLarge(url: string | null | undefined, small: SmallPicture | n
   asked.delete(url);
   asked.set(url, { src, pixels });
   if (asked.size > ASKED_MAX) asked.delete(asked.keys().next().value!);
+  bring(src, "high", () => {
+    if (asked.get(url)?.src === src) asked.delete(url);
+  });
+}
+
+/** Loads a copy before it is shown, from the address it will be shown from; come, it shows at once. */
+export function bring(src: string, priority: "high" | "auto" = "auto", onFail?: () => void): void {
   if (hasCome(src)) return;
   const image = new Image();
-  image.fetchPriority = "high";
+  image.fetchPriority = priority;
   image.onload = () => {
     const { naturalWidth: width, naturalHeight: height } = image;
     if (width > 0 && height > 0) pictureCame(src, { width, height });
   };
-  image.onerror = () => {
-    if (asked.get(url)?.src === src) asked.delete(url);
-  };
+  if (onFail !== undefined) image.onerror = onFail;
   image.src = mediaSrc(src);
 }
 

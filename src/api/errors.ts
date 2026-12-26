@@ -54,8 +54,8 @@ export type ApiError =
   | { kind: "cursorGone" }
   /** 410 LINK_OFF: a link to somebody's ranking its owner turned off; `listId` while the list is open to all. */
   | { kind: "linkOff"; listId: string | null }
-  /** 409 OWN_CARDS_GONE: a link's own cards are not kept as it says; they are sent again. */
-  | { kind: "ownCardsGone" }
+  /** 409 OWN_CARDS_GONE: a link's own cards are not kept as it says; `ownCards` are the ones kept now. */
+  | { kind: "ownCardsGone"; ownCards?: { revision: number; keys: string[] } }
   /** 409 FEED_TOP_FULL: the feed's top holds three at most (CONTRACT, Feed top). */
   | { kind: "feedTopFull" }
   /** 409 NOT_SHOWN: that list is not an approved public list, so it cannot be pinned; `id` is the list's. */
@@ -189,6 +189,7 @@ interface ErrorBody {
   itemIndex?: unknown;
   addedIndex?: unknown;
   listId?: unknown;
+  ownCards?: unknown;
   reason?: unknown;
   cover?: unknown;
   quota?: unknown;
@@ -344,7 +345,15 @@ export function parseApiError(
       if (code === "TOO_MANY_FOLLOWING") return { kind: "tooManyFollowing" };
       if (code === "TOO_MANY_BOARDS") return { kind: "tooManyBoards" };
       if (code === "CURSOR_GONE") return { kind: "cursorGone" };
-      if (code === "OWN_CARDS_GONE") return { kind: "ownCardsGone" };
+      if (code === "OWN_CARDS_GONE") {
+        const { revision, keys } = (body.ownCards ?? {}) as { revision?: unknown; keys?: unknown };
+        return typeof revision === "number" && Array.isArray(keys)
+          ? {
+              kind: "ownCardsGone",
+              ownCards: { revision, keys: keys.filter((key) => typeof key === "string") },
+            }
+          : { kind: "ownCardsGone" };
+      }
       if (code === "FEED_TOP_FULL") return { kind: "feedTopFull" };
       if (code === "NOT_SHOWN") return { kind: "notShown", id: stringOrNull(body.detail) };
       if (code === "OFF_HOME") return { kind: "offHome" };

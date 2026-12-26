@@ -155,7 +155,9 @@ async function say(
   const { listId, version, rows } = arranged;
   const body = bodyWith(arranged, own);
   const said = JSON.stringify([body, own]);
-  if (kept?.said === said) {
+  // Kept elsewhere, the cards may say something else there: a press sends them.
+  const elsewhere = kept?.own?.keys !== undefined;
+  if (kept?.said === said && !(press && elsewhere)) {
     if (kept.unsent === true) writeKept(store, listId, { ...kept, unsent: undefined });
     return kept.code;
   }
@@ -165,14 +167,21 @@ async function say(
       : { revision: (await api.cards(listId, own, owner)).revision, cards: [...own] };
   // Without a press the set kept with the last one stays as it is, and the link names fewer of it.
   let cards: KeptRanking["own"];
-  if (!press) cards = own.length === 0 ? undefined : kept?.own;
-  else cards = same(kept?.own?.cards ?? [], own) ? kept?.own : await keepCards();
+  if (!press)
+    cards =
+      own.length === 0 || kept?.own === undefined
+        ? undefined
+        : { ...kept.own, ...(elsewhere && { cards: [...own] }) };
+  else cards = !elsewhere && same(kept?.own?.cards ?? [], own) ? kept?.own : await keepCards();
   /** Sent with one's own cards as they are kept; kept again once when the server has others. */
   const send = async <T>(write: (whole: LinkBody) => Promise<T>): Promise<T> => {
-    const whole = (): LinkBody =>
-      cards === undefined
-        ? body
-        : { ...body, ownCards: { revision: cards.revision, keys: own.map(({ key }) => key) } };
+    const whole = (): LinkBody => ({
+      ...body,
+      ...(cards !== undefined && {
+        ownCards: { revision: cards.revision, keys: own.map(({ key }) => key) },
+      }),
+      ...(!press && { knownRevision: kept?.own?.revision ?? null }),
+    });
     try {
       return await write(whole());
     } catch (reason) {
@@ -194,18 +203,21 @@ async function say(
     });
     return code;
   };
-  try {
-    const there = await linkToChange(listId, owner, kept, api);
-    if (there !== null) {
-      await send((whole) => api.change(there.code, whole));
-      return keep(there);
-    }
-  } catch (reason) {
-    const error = errorOf(reason);
-    if (!isNoMore(error) && error.kind !== "conflict") throw reason;
-    if (!press) {
-      if (kept !== null && isNoMore(error)) forgetKept(store, listId, kept.code);
-      return null;
+  // The one this browser knows, and then, if it is no more, the account's own made elsewhere since.
+  for (const known of kept !== null && owner !== null && press ? [kept, null] : [kept]) {
+    try {
+      const there = await linkToChange(listId, owner, known, api);
+      if (there !== null) {
+        await send((whole) => api.change(there.code, whole));
+        return keep(there);
+      }
+    } catch (reason) {
+      const error = errorOf(reason);
+      if (!isNoMore(error) && error.kind !== "conflict") throw reason;
+      if (!press) {
+        if (kept !== null && isNoMore(error)) forgetKept(store, listId, kept.code);
+        return null;
+      }
     }
   }
   return press ? keep(await send((whole) => api.keep(listId, whole))) : null;
@@ -246,7 +258,11 @@ export function refreshLink(
     if (kept === null) return;
     const here = new Set(arranged.own.map(({ key }) => key));
     const sayWith = async (now: KeptRanking) => {
-      const own = (now.own?.cards ?? []).filter(({ key }) => here.has(key));
+      const keys = now.own?.keys;
+      const own =
+        keys === undefined
+          ? (now.own?.cards ?? []).filter(({ key }) => here.has(key))
+          : arranged.own.filter(({ key }) => keys.includes(key));
       // What is placed may be new cards alone: the link keeps what it showed last.
       if (bodyWith(arranged, own).rows.every((row) => row.length === 0)) return;
       await say(arranged, own, owner, store, api, now, false);
@@ -254,11 +270,18 @@ export function refreshLink(
     try {
       await sayWith(kept);
     } catch (reason) {
-      if (errorOf(reason).kind !== "ownCardsGone") throw reason;
-      // Taken down, or replaced from another device: a photo never goes again without a press.
-      const without = { ...kept, own: undefined };
-      writeKept(store, arranged.listId, without);
-      await sayWith(without);
+      const error = errorOf(reason);
+      if (error.kind !== "ownCardsGone") throw reason;
+      // Pressed on another device since: its cards stay, by the keys the boards share. Taken
+      // down: the link goes on without them. No photo goes again without a press.
+      const now: KeptRanking = {
+        ...kept,
+        said: undefined,
+        unsent: true,
+        own: error.ownCards && { ...error.ownCards, cards: [] },
+      };
+      writeKept(store, arranged.listId, now);
+      await sayWith(now);
     }
   });
 }

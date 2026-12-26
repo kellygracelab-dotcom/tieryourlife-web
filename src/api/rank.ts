@@ -88,6 +88,8 @@ export interface LinkBody {
   tiers?: Pick<PublishedTier, "label" | "caption" | "colorLight" | "colorDark">[];
   tierLabels?: TierWords;
   ownCards?: { revision: number; keys: string[] };
+  /** Without a press alone: the set of own cards this browser knows the link to have, null for none. */
+  knownRevision?: number | null;
 }
 
 export function keepRanking(

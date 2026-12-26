@@ -27,9 +27,11 @@ import {
   cardsNow,
   cardsOf,
   decideArrangement,
+  decideKnown,
   decideOwnTiers,
   isTurnedOff,
   OWN_CARDS_GONE,
+  ownCardsGone,
   SHARED_CARDS,
   sharedCardsIdOf,
   shownNumbers,
@@ -722,8 +724,10 @@ const LINK_OFF = refuse(410, "LINK_OFF", "This link is turned off");
 const LIST_GONE = refuse(409, "LIST_GONE", "The list is not here any more");
 const OWN_NEEDS_ACCOUNT = refuse(403, "NOT_SIGNED_IN", "Sign in to share your own cards");
 
-const refused = (response: Response, { status, error, code }: Refusal): void =>
-  void response.status(status).json({ error, code });
+type Refused = Refusal & { ownCards?: OwnCards };
+
+const refused = (response: Response, { status, error, code, ownCards }: Refused): void =>
+  void response.status(status).json({ error, code, ...(ownCards ? { ownCards } : {}) });
 
 /** Said on the link's page with the way to the list, while everybody may open it. */
 function linkOff(response: Response, listId?: string): void {
@@ -804,7 +808,7 @@ async function editRanking(
     ranking: RankingDocument,
     transaction: FirebaseFirestore.Transaction,
     mark: FirebaseFirestore.DocumentSnapshot,
-  ): Promise<{ ok: true } | Refusal> => {
+  ): Promise<{ ok: true } | Refused> => {
     const list = await transaction.get(db.collection(PUBLISHED).doc(ranking.listId));
     if (!list.exists || list.get("underReview") === true) return LIST_GONE;
     const stale = decideVersion(
@@ -815,12 +819,20 @@ async function editRanking(
     const whole = decideWhole(body, list);
     if (!whole.ok) return whole;
     if (whole.own !== undefined && identity.isAnonymous) return OWN_NEEDS_ACCOUNT;
+    const said = decideKnown(body);
+    if (!said.ok) return said;
     let shared: SharedRef | undefined;
-    if (whole.own !== undefined) {
+    const has = ranking.sharedCards;
+    // Changed without a press by a device that does not know what the link has now.
+    const unknown = said.known !== undefined && has !== undefined && has.revision !== said.known;
+    if (whole.own !== undefined || unknown) {
       const cards = db.collection(SHARED_CARDS).doc(sharedCardsIdOf(ranking.listId, identity.uid));
-      if (!cardsAreKept((await transaction.get(cards)).data(), identity.uid, whole.own))
-        return OWN_CARDS_GONE;
-      shared = { id: cards.id, ...whole.own };
+      const kept = (await transaction.get(cards)).data();
+      if (whole.own !== undefined && !cardsAreKept(kept, identity.uid, whole.own))
+        return ownCardsGone(kept, identity.uid);
+      if (unknown && kept?.uid === identity.uid && kept.revision !== said.known)
+        return ownCardsGone(kept, identity.uid);
+      if (whole.own !== undefined) shared = { id: cards.id, ...whole.own };
     }
     if (tooSoon((mark.get("lastWriteAt") as number | undefined) ?? null, now)) return BUSY;
     const forgotten =
@@ -853,7 +865,7 @@ async function editRanking(
     return { ok: true };
   };
   const decision = await db.runTransaction(
-    async (transaction): Promise<{ ok: true } | Refusal | null> => {
+    async (transaction): Promise<{ ok: true } | Refused | null> => {
       const [doc, mark] = await Promise.all([transaction.get(ref), transaction.get(quota)]);
       if (!doc.exists) return null;
       if (isTurnedOff(doc.data())) return LINK_OFF;
@@ -905,11 +917,7 @@ async function editRanking(
   );
   if (decision === null) return notFound(response, "No such ranking");
   if (decision === BUSY) response.setHeader("Retry-After", "2");
-  if (!decision.ok) {
-    return void response
-      .status(decision.status)
-      .json({ error: decision.error, code: decision.code });
-  }
+  if (!decision.ok) return refused(response, decision);
   response.setHeader("Cache-Control", "no-store");
   response.status(200).json({ code });
 }
