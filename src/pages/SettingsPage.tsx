@@ -21,6 +21,7 @@ import { DataCard } from "../features/boards/DataCard";
 import { owners } from "../features/boards/owners";
 import { PHONE, useMedia } from "../features/play/media";
 import { forgetKeptOf } from "../features/ranking/kept";
+import { copyText } from "../lib/copyText";
 import { forgetRulesOf } from "../lib/rulesGate";
 import { useHidden } from "../features/community/useHidden";
 import { useSession, useShowFace } from "../app/session";
@@ -42,6 +43,7 @@ import { captureAccountAction } from "../lib/accountAction";
 import { localStorageStore } from "../lib/storage";
 import { setUsageOn, useUsageOn } from "../lib/usageSwitch";
 import { fill, strings } from "../strings";
+import { copyByHand } from "../ui/copyByHand";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Icon } from "../ui/Icon";
@@ -150,8 +152,7 @@ const shareSite: ShareSite = async (url) => {
     await navigator.share({ title: strings.brand, text }).catch(() => undefined);
     return "shared";
   }
-  if (navigator.clipboard === undefined) throw new Error("no clipboard");
-  await navigator.clipboard.writeText(url);
+  await copyText(url);
   return "copied";
 };
 
@@ -179,15 +180,13 @@ function AppCard({ share }: { share: ShareSite }) {
       (way) => {
         if (way === "copied") sayOnTheSite({ text: strings.list.linkCopied });
       },
-      () => sayOnTheSite({ text: fill(strings.list.copyFailed, { link: url }) }),
+      () => sayOnTheSite(copyByHand(url)),
     );
   };
   const copyAddress = () => {
-    const copied = navigator.clipboard?.writeText(FEEDBACK_EMAIL);
-    if (copied === undefined) return;
-    copied.then(
+    copyText(FEEDBACK_EMAIL).then(
       () => sayOnTheSite({ text: strings.settings.addressCopied }),
-      () => undefined,
+      () => sayOnTheSite(copyByHand(FEEDBACK_EMAIL)),
     );
   };
   const onFeedback = () =>

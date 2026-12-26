@@ -27,6 +27,22 @@ describe("Snackbar", () => {
     expect(region).toHaveTextContent("Saved");
   });
 
+  it("has an address to copy by hand in a field that selects itself, and waits for the cross", () => {
+    vi.useFakeTimers();
+    const onDone = vi.fn();
+    const address = "https://tieryourlife.com/l/abc";
+    render(<Snackbar notice={{ text: "Copy it:", address, long: true }} onDone={onDone} onBoard />);
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Copy it:" });
+    expect(field).toHaveValue(address);
+    act(() => field.focus());
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, address.length]);
+    act(() => field.blur());
+    act(() => vi.advanceTimersByTime(SNACKBAR_LONG_MS * 3));
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button"));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it("waits while its action has the focus or the pointer, and goes six seconds after", () => {
     vi.useFakeTimers();
     const onDone = vi.fn();

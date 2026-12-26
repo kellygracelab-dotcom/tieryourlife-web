@@ -11,11 +11,14 @@ import {
 } from "react";
 import { strings } from "../strings";
 import { Icon } from "./Icon";
+import { wholeText } from "./wholeText";
 import "./Snackbar.css";
 
 export interface SnackbarNotice {
   text: string;
   action?: { text: string; onClick: () => void };
+  /** An address to be copied by hand, in a field that a press selects; the notice waits for its cross. */
+  address?: string;
   /**
    * Stays as long as the app's long snackbar: an Undo that is the only way
    * back to something. A board's next action leaves it there.
@@ -180,7 +183,7 @@ function useSwipe(onDone: () => void) {
     shift,
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
-      if (event.target instanceof Element && event.target.closest("button") !== null) return;
+      if (event.target instanceof Element && event.target.closest("button, input") !== null) return;
       swipe.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, on: false };
     },
     onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -241,7 +244,7 @@ function Notice({
   const swipe = useSwipe(onDone);
 
   useEffect(() => {
-    if (held) return;
+    if (held || notice.address !== undefined) return;
     const time =
       notice.ms ??
       (notice.long === true ? SNACKBAR_LONG_MS : onBoard ? SNACKBAR_BOARD_MS : SNACKBAR_MS);
@@ -281,7 +284,14 @@ function Notice({
       }}
       onBlur={() => setFocused(false)}
     >
-      <span className="snackbar__text">{notice.text}</span>
+      {notice.address === undefined ? (
+        <span className="snackbar__text">{notice.text}</span>
+      ) : (
+        <label className="snackbar__text">
+          {notice.text}
+          <input className="snackbar__address" {...wholeText} value={notice.address} />
+        </label>
+      )}
       {notice.action !== undefined && (
         <button
           ref={action}

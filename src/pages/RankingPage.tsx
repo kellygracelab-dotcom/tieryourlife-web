@@ -12,6 +12,7 @@ import { ReadOnlyBoard } from "../features/tierboard/ReadOnlyBoard";
 import { bylineName } from "../features/community/rankings";
 import { keptBy, readKept } from "../features/ranking/kept";
 import { downloadShare, type Share } from "../features/ranking/share";
+import { copyText } from "../lib/copyText";
 import { embeddedRanking, loadRanking, rearrangeRanking } from "../lib/api";
 import { type KeyValueStore, localStorageStore, memoryStore } from "../lib/storage";
 import { listIn } from "../lib/translated";
@@ -52,8 +53,6 @@ interface RankingPageProps {
   share?: Share;
   copy?: (text: string) => Promise<void>;
 }
-
-const clipboardCopy = (text: string): Promise<void> => navigator.clipboard.writeText(text);
 
 /** How long "Link copied" stays on the button. */
 const COPIED_MS = 2000;
@@ -412,7 +411,7 @@ function OpenRanking({
   store = localStorageStore,
   rearrange = rearrangeRanking,
   share = downloadShare,
-  copy = clipboardCopy,
+  copy = copyText,
 }: RankingPageProps & { code: string }) {
   const [params, setParams] = useSearchParams();
   const { account } = useSession();
