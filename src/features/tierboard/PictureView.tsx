@@ -18,6 +18,7 @@ import { Icon } from "../../ui/Icon";
 import { useModal } from "../../ui/useModal";
 import { AboutPicture, hasAbout } from "./AboutPicture";
 import type { ViewedCard } from "./cardViewing";
+import { bring } from "./pictureAhead";
 import { pictureOnTile, pixelsWide } from "./pictureFit";
 import { followHands } from "./pictureGestures";
 import { WholePicture } from "./WholePicture";
@@ -124,7 +125,7 @@ export function PictureView({ cards, start, tileOf, over = false, onClose }: Pic
       if (beside === undefined || privatePicturePath(beside.url) !== null) continue;
       const small = pictureOnTile(tileOf(beside.item));
       const pixels = pixelsWide(size, small, window.devicePixelRatio || 1);
-      new Image().src = largeCopy(beside.url, pixels);
+      bring(largeCopy(beside.url, pixels));
     }
   }, [at, cards, tileOf]);
 

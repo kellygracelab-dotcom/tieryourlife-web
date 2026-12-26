@@ -417,10 +417,29 @@ test("the large picture is asked for before its view opens, and never for a card
   if (hasTouch) await button.dispatchEvent("pointerdown");
   else await button.hover();
   await expect.poll(() => asked.length).toBe(1);
-  await page.waitForTimeout(500);
+  // Come whole, however slow the machine is; the same address again is the one already here.
+  await page.evaluate((src) => {
+    const image = new Image();
+    image.src = src;
+    return image.decode();
+  }, asked[0]!);
+  // How it looks in every frame from the first it is in.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const large = document.querySelector(".whole__large");
+      if (large !== null) seen.push(getComputedStyle(large).opacity);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await button.click();
-  // It is the very copy asked for, there from the first moment.
-  await expect(page.locator(".whole__large")).toHaveCSS("opacity", "1", { timeout: 400 });
+  // It is the very copy asked for, there from the first moment and not faded in.
+  await expect(page.locator(".whole__large")).toBeVisible();
+  await page.waitForTimeout(300);
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect([...new Set(seen)]).toEqual(["1"]);
   const shown = await page.locator(".whole__large").getAttribute("src");
   expect(shown).toBe(asked[0]);
   expect(asked.filter((url) => url === shown)).toHaveLength(1);

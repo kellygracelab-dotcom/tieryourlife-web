@@ -121,6 +121,25 @@ describe("the link to one's own ranking", () => {
     });
   });
 
+  it("looks for the account's other link before it makes one for a link turned off elsewhere", async () => {
+    await saveLink(arranged, "me", store, api);
+    api.change.mockRejectedValueOnce(refuse({ kind: "linkOff", listId: null }));
+    api.mine.mockResolvedValue({
+      rankings: [{ code: "there123", listId: "animals" }],
+      more: false,
+    });
+    const moved = { ...arranged, rows: [[0], [1]] };
+    expect(await saveLink(moved, "me", store, api)).toBe("there123");
+    expect(api.change).toHaveBeenLastCalledWith("there123", expect.anything());
+    expect(api.keep).toHaveBeenCalledTimes(1);
+
+    // That one is no more either, or there is none: a new one.
+    api.change.mockRejectedValue(refuse({ kind: "linkOff", listId: null }));
+    api.keep.mockResolvedValue({ code: "new12345", claimToken: "t" });
+    expect(await saveLink(arranged, "me", store, api)).toBe("new12345");
+    expect(api.keep).toHaveBeenCalledTimes(2);
+  });
+
   it("takes a guest's link into the account first, and finds one made on another device", async () => {
     await saveLink(arranged, null, store, api);
     await saveLink({ ...arranged, rows: [[0], [1]] }, "me", store, api);

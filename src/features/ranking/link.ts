@@ -194,18 +194,21 @@ async function say(
     });
     return code;
   };
-  try {
-    const there = await linkToChange(listId, owner, kept, api);
-    if (there !== null) {
-      await send((whole) => api.change(there.code, whole));
-      return keep(there);
-    }
-  } catch (reason) {
-    const error = errorOf(reason);
-    if (!isNoMore(error) && error.kind !== "conflict") throw reason;
-    if (!press) {
-      if (kept !== null && isNoMore(error)) forgetKept(store, listId, kept.code);
-      return null;
+  // The one this browser knows, and then, if it is no more, the account's own made elsewhere since.
+  for (const known of kept !== null && owner !== null && press ? [kept, null] : [kept]) {
+    try {
+      const there = await linkToChange(listId, owner, known, api);
+      if (there !== null) {
+        await send((whole) => api.change(there.code, whole));
+        return keep(there);
+      }
+    } catch (reason) {
+      const error = errorOf(reason);
+      if (!isNoMore(error) && error.kind !== "conflict") throw reason;
+      if (!press) {
+        if (kept !== null && isNoMore(error)) forgetKept(store, listId, kept.code);
+        return null;
+      }
     }
   }
   return press ? keep(await send((whole) => api.keep(listId, whole))) : null;
