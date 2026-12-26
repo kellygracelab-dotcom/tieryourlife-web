@@ -1,4 +1,5 @@
 import type { PublishedList } from "../../api/types";
+import { pictureKey } from "../../lib/samePicture";
 import type { KeyValueStore } from "../../lib/storage";
 import { listIn, titleIn } from "../../lib/translated";
 import { liveItems, rankedTiers, type Board } from "./model";
@@ -54,9 +55,10 @@ export function copyWordsOf(board: Board, list: PublishedList, locale: string): 
   const byPicture = new Map<string | null, number[]>();
   if (!sameVersion)
     list.items.forEach((item, at) => {
-      const others = byPicture.get(item.imageUrl);
+      const picture = pictureKey(item.imageUrl);
+      const others = byPicture.get(picture);
       if (others) others.push(at);
-      else byPicture.set(item.imageUrl, [at]);
+      else byPicture.set(picture, [at]);
     });
   // A copy that keeps places has them on the list's cards alone: the others are one's own.
   const placed = board.items.some((item) => item.sourceIndex !== undefined);
@@ -65,7 +67,8 @@ export function copyWordsOf(board: Board, list: PublishedList, locale: string): 
     const places =
       sameVersion && card.sourceIndex !== undefined
         ? [card.sourceIndex]
-        : (byPicture.get(card.imageUrl) ?? (sameVersion ? list.items.map((_, at) => at) : []));
+        : (byPicture.get(pictureKey(card.imageUrl)) ??
+          (sameVersion ? list.items.map((_, at) => at) : []));
     const at = places.find((place) => {
       const item = list.items[place];
       return item !== undefined && saysOneOf(list, item.title, card.title);

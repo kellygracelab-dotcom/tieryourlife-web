@@ -14,6 +14,7 @@ import {
 import { liveItems, rankedTiers, renameItem, type Board } from "./model";
 import { boardFromList } from "./publish";
 import { boardsRepository } from "./repository";
+import { apiPicture, pagePicture } from "../../test/addresses";
 
 const tier = (label: string, caption: string | null = null) => ({
   label,
@@ -88,6 +89,17 @@ describe("a copy in the reader's language", () => {
     expect(names(read(savedIn("en"), "uk", later))).toEqual(["Хаскі", "Мопс", "Boxer"]);
     const without = { ...later, items: later.items.slice(0, 2) };
     expect(names(read(savedIn("en"), "uk", without))).toEqual(["Husky", "Мопс", "Boxer"]);
+  });
+
+  it("finds it so under either address one picture of ours comes by", () => {
+    const under = (picture: typeof pagePicture, updatedAt: number, items = list.items) => ({
+      ...list,
+      updatedAt,
+      items: items.map((item) => ({ ...item, imageUrl: picture("dogs", `w-${item.title}`) })),
+    });
+    const saved = boardFromList(under(pagePicture, 10), null, 1, uid);
+    const later = under(apiPicture, 20, [...list.items].reverse());
+    expect(names(read(saved, "uk", later))).toEqual(["Хаскі", "Мопс", "Boxer"]);
   });
 
   it("is nobody else's list, nor one that is out as a list of its own", () => {
