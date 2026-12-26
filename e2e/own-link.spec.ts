@@ -182,7 +182,8 @@ const copy = {
   ],
   items: [
     { uid: "c1", title: list.items[1]!.title, tierUid: "t0", position: 0 },
-    { uid: "c2", title: "My own film", tierUid: "t0", position: 1 },
+    // Found by search: such a key has a colon in it.
+    { uid: "wikidata:123", title: "My own film", tierUid: "t0", position: 1 },
     { uid: "c3", title: list.items[2]!.title, tierUid: "pool", position: 0 },
   ].map((item) => ({ imageUrl: null, deletedAt: null, ...item })),
 };
@@ -277,7 +278,7 @@ test("an account's link has its own cards, and says what is moved afterwards", a
     rows: [[1, 3], []],
     poolOrder: [2],
     removed: [0],
-    ownCards: { revision: 3, keys: ["c2"] },
+    ownCards: { revision: 3, keys: ["wikidata:123"] },
   });
   await page.keyboard.press("Escape");
   await expect(window_(page)).toHaveCount(0);

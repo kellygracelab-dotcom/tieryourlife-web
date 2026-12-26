@@ -850,7 +850,7 @@ describe("PUT and DELETE /api/rank/{code} — the owner's own", () => {
 });
 
 describe("/api/rank — the board as the person has it", () => {
-  const own = { revision: 3, keys: ["mine-a", "mine-b"] };
+  const own = { revision: 3, keys: ["tmdb:603", "wikidata:Q42"] };
   const cards = (extra: Data = {}): Data => ({
     uid: "person",
     listId: LIST_ID,
@@ -858,8 +858,8 @@ describe("/api/rank — the board as the person has it", () => {
     revision: 3,
     updatedAt: { toMillis: () => 70 },
     addedCards: [
-      { key: "mine-a", title: "Aftersun", imageUrl: "https://pics.test/a.webp" },
-      { key: "mine-b", title: "Past Lives", imageUrl: null },
+      { key: "tmdb:603", title: "Aftersun", imageUrl: "https://pics.test/a.webp" },
+      { key: "wikidata:Q42", title: "Past Lives", imageUrl: null },
     ],
     ...extra,
   });
@@ -908,11 +908,54 @@ describe("/api/rank — the board as the person has it", () => {
     assert.equal(mine.rankings[0]?.itemCount, 4);
   });
 
+  it("takes the keys cards really have, from a new link to the answer that names them", async () => {
+    const { deps, table } = setup(PERSON);
+    const keys = [
+      "tmdb:603",
+      "web:1f2e",
+      "igdb:119133",
+      "wikidata:Q42",
+      "steam:620",
+      "anilist:21",
+      "anilist:c40",
+      "openlibrary:OL45883W",
+      "inaturalist:41944",
+      "0b6f2f0c-5a53-4d0e-9d1c-0c9a8a2f7f11",
+      "card17",
+      "x".repeat(100),
+    ];
+    table("sharedCards").set(
+      CARDS_ID,
+      cards({ addedCards: keys.map((key) => ({ key, title: `Card ${key}`, imageUrl: null })) }),
+    );
+    const mine = { revision: 3, keys };
+    const placed = keys.map((_, k) => 3 + k);
+    const titles = keys.map((key) => `Card ${key}`);
+    const code = await made(deps, { rows: [placed, []], ownCards: mine });
+    const shown = await read(deps, code);
+    assert.deepEqual(
+      shown.snapshot.items.slice(3).map((item) => item.title),
+      titles,
+    );
+    const put = (body: Data) => {
+      next(table);
+      return call(deps, "PUT", `/api/rank/${code}`, { version: 0, ...body });
+    };
+    assert.equal((await put({ rows: [[], placed], ownCards: mine })).status, 200);
+    assert.deepEqual((await read(deps, code)).rows, [[], placed]);
+    const other = await put({ rows: [[0], []], knownRevision: null });
+    assert.equal(other.status, 409);
+    assert.deepEqual((other.body as Data).ownCards, mine);
+  });
+
   it("leaves out at once a card that went, and all of them when the set is not the owner's", async () => {
     const { deps, table } = setup(PERSON);
     table("sharedCards").set(CARDS_ID, cards());
     const code = await made(deps, { rows: [[3, 0], [4]], poolOrder: [1, 2], ownCards: own });
-    table("sharedCards").set(CARDS_ID, cards({ addedCards: [{ key: "mine-b", title: "B" }] }));
+    table("sharedCards").set(
+      CARDS_ID,
+      cards({ addedCards: [{ key: "wikidata:Q42", title: "B" }] }),
+    );
     assert.deepEqual((await read(deps, code)).rows, [[0], [3]]);
     for (const instead of [cards({ uid: "someone" }), undefined]) {
       if (instead === undefined) table("sharedCards").delete(CARDS_ID);
@@ -961,7 +1004,12 @@ describe("/api/rank — the board as the person has it", () => {
       ["one's own card taken away", { rows: [[0], []], removed: [3], ownCards: own }],
       ["a pool that misses a card", { rows: [[0], []], poolOrder: [1], removed: [] }],
       ["a key twice", { rows: [[0], []], ownCards: { revision: 3, keys: ["a", "a"] } }],
-      ["a key that is a path", { rows: [[0], []], ownCards: { revision: 3, keys: ["a/b"] } }],
+      ...["", " a", "a ", "x".repeat(101), "a\nb", "a\u0000b", "a\u2028b", "a\ud800b", 7].map(
+        (key): [string, Data] => [
+          `the key ${JSON.stringify(key)}`,
+          { rows: [[0], []], ownCards: { revision: 3, keys: [key] } },
+        ],
+      ),
       ["no tiers", { rows: [], tiers: [] }],
       ["a tier without a word", { rows: [[0]], tiers: [{ ...tier, label: " " }] }],
       ["too long a word", { rows: [[0]], tiers: [{ ...tier, label: "x".repeat(81) }] }],
@@ -1046,7 +1094,7 @@ describe("/api/rank — the board as the person has it", () => {
     const again = {
       rows: [[0], [3]],
       knownRevision: 3,
-      ownCards: { revision: 3, keys: ["mine-a"] },
+      ownCards: { revision: 3, keys: ["tmdb:603"] },
     };
     assert.equal((await put(again)).status, 200);
     assert.deepEqual((await read(deps, code)).rows, [[0], [3]]);
