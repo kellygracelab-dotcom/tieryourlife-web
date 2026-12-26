@@ -605,6 +605,8 @@ export const en = {
     progressSignIn: "Sign in to share",
     progressShare: "Show in Rankings",
     updateInRankings: "Update in Rankings",
+    misfiled:
+      "Your ranking went out with this list’s cards counted as your own. Update it to put that right.",
     removeFromRankings: "Remove from Rankings",
     progressLater: "Not now",
     progressOriginal: "Original list and rankings",

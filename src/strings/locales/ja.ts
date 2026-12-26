@@ -567,6 +567,8 @@ const ja: Translation = {
     progressSignIn: "ログインして共有",
     progressShare: "ランキングに表示",
     updateInRankings: "ランキングを更新",
+    misfiled:
+      "このリストのカードが自分で追加したカードとしてランキングに入っています。更新すると直ります。",
     removeFromRankings: "ランキングから外す",
     progressLater: "今はしない",
     progressOriginal: "元のリストとランキング",

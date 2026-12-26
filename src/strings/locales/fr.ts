@@ -594,6 +594,8 @@ const fr: Translation = {
     progressSignIn: "Se connecter pour partager",
     progressShare: "Afficher dans les classements",
     updateInRankings: "Mettre à jour dans les classements",
+    misfiled:
+      "Votre classement a été envoyé avec des cartes de cette liste comptées comme les vôtres. Mettez-le à jour pour corriger.",
     removeFromRankings: "Retirer des classements",
     progressLater: "Pas maintenant",
     progressOriginal: "Liste d’origine et classements",

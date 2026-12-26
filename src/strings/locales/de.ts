@@ -580,6 +580,8 @@ const de: Translation = {
     progressSignIn: "Zum Teilen anmelden",
     progressShare: "In den Ranglisten zeigen",
     updateInRankings: "In den Ranglisten aktualisieren",
+    misfiled:
+      "In deiner Rangliste stehen Karten dieser Liste als deine eigenen. Aktualisiere sie, um das zu beheben.",
     removeFromRankings: "Aus den Ranglisten entfernen",
     progressLater: "Nicht jetzt",
     progressOriginal: "Originalliste und Ranglisten",

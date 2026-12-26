@@ -61,7 +61,12 @@ import { boardView } from "../features/boards/view";
 import { noteRankingEdit } from "../features/boards/sourceRanking";
 import { copyRankingOf, rankingFailureText } from "../features/boards/copyRanking";
 import { nextUid, useBoards } from "../features/boards/useBoards";
-import { findMyRanking, ownCardsOfRanking, withOwnCards } from "../features/boards/ownCards";
+import {
+  findMyRanking,
+  isMisfiled,
+  ownCardsOfRanking,
+  withOwnCards,
+} from "../features/boards/ownCards";
 import { copyOfList, rearrangeCopy } from "../features/boards/listCopies";
 import { RankingsSheet } from "../features/community/RankingsSheet";
 import { shareBoard } from "../features/ranking/share";
@@ -1051,6 +1056,28 @@ function OpenList({
   useEffect(() => {
     if (asksRankings) openRankings();
   }, [asksRankings, openRankings]);
+  // Sent before 26.12.2026 with the list's cards as one's own: nothing here says so, and nobody
+  // else can put it right. Said once a visit, beside the version the press sends.
+  const misfiled =
+    asksRankings &&
+    rankings.state.rankings.some((one) => one.mine && !one.isAuthor && isMisfiled(one, list));
+  const toldMisfiled = useRef(false);
+  const sendAgain = useRef(showToOthers);
+  useEffect(() => {
+    sendAgain.current = showToOthers;
+  });
+  useEffect(() => {
+    if (!misfiled || toldMisfiled.current) return;
+    toldMisfiled.current = true;
+    setNotice({
+      text: strings.rankings.misfiled,
+      action: {
+        text: strings.rankings.updateInRankings,
+        onClick: () => void sendAgain.current(),
+      },
+      long: true,
+    });
+  }, [misfiled, setNotice]);
   const showMine =
     own || outOfSight || !arranged || shown !== "mine"
       ? null
