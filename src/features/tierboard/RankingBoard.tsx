@@ -53,6 +53,8 @@ import { flyIn } from "./flight";
 import { carried, DOUBLE_TAP_MS, type DragState } from "./drag";
 import { draftKey, loadDraft, loadPoolOrder, saveDraft, scopeOf } from "./draft";
 import { subscribeStarted } from "../../lib/startedChanges";
+import { letterKept } from "../../lib/translator";
+import { useMedia } from "../../lib/useMedia";
 import {
   canUndo,
   init,
@@ -751,6 +753,8 @@ export function RankingBoard({
   );
   const boardSize = useBoardSize();
   const coarse = fingerFirst();
+  // No room for a docked tray (ranking.css).
+  const low = useMedia("(max-height: 420px)");
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const locked = save.status === "saving";
   const drag = useTileDrag(dispatch, hitTest);
@@ -1497,7 +1501,7 @@ export function RankingBoard({
       </strong>
     </div>
   );
-  // The pool under the window's foot: the count offers the way down to it.
+  // The pool under the window's foot: the count says how many wait in it, and leads down to it.
   const toPool = usePoolBelow(poolBox, !seeded && !noTray && !allPlaced, shown[0]);
   const current = single && selected !== null ? list.items[selected] : undefined;
   const panel =
@@ -1525,9 +1529,9 @@ export function RankingBoard({
   const untouched = entryHint !== undefined;
   const undoOffered = !locked && (canUndo(state) || undoPast !== null);
   // One Undo on the screen: the line's while the tray is folded, the bar's otherwise. A
-  // narrow window with a mouse has the tray in the page, under the board, where Undo
-  // would be out of sight: there it stays in the bar, which sticks to the window's top.
-  const undoInLine = folded && !noneToPlace && undoOffered && coarse;
+  // window too short for a docked tray, used with a mouse, has it in the page, under the
+  // board, where Undo would be out of sight: there it stays in the bar, which sticks to the top.
+  const undoInLine = folded && !noneToPlace && undoOffered && (coarse || !low);
   const trayHeight = useRef(0);
   // The place to drop a carried card stands still from the first: nothing moves for it.
   useTrayMotion(poolBox, folded || (returningToEmpty && !wide), trayHeight);
@@ -1677,10 +1681,12 @@ export function RankingBoard({
     >
       {inHead && edit?.owner?.status}
       <p className="ranking__progress">
-        {/* The tier read under the bar, its letter as the band's small words take it (tierColour). */}
-        {readTier !== undefined && (
+        {/* The tier read under the bar, its letter as the band's small words take it (tierColour).
+            Not beside the way down to the pool: together they read as "a card for S" (Danylo, 26.12). */}
+        {readTier !== undefined && !toPool.below && (
           <span
             className="ranking__tier band"
+            {...letterKept(readTier.label)}
             aria-hidden="true"
             title={readTier.label}
             style={
@@ -1694,7 +1700,7 @@ export function RankingBoard({
             {readTier.label}
           </span>
         )}
-        {/* The count stays for a screen reader while Pick a card stands in its place. */}
+        {/* The count stays for a screen reader while the way to the pool stands in its place. */}
         <span aria-live="polite" className={toPool.below ? "visually-hidden" : "ranking__count"}>
           {placedText}
         </span>
@@ -1706,7 +1712,7 @@ export function RankingBoard({
         )}
         {toPool.below && (
           <button type="button" className="ranking__to-pool" onClick={toPool.goToPool}>
-            <span>{strings.rank.toPool}</span>
+            <span>{plural(strings.rank.left, left.length)}</span>
             <Icon name="arrow_downward" />
           </button>
         )}

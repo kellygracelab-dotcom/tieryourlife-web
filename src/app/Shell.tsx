@@ -606,7 +606,9 @@ export function Shell() {
       >
         <Link className="brand" to="/">
           <img className="brand__mark" src="/mark.png" alt="" width="26" height="26" />
-          <span className="brand__name">{strings.brand}</span>
+          <span className="brand__name" translate="no">
+            {strings.brand}
+          </span>
         </Link>
         {/* The page's own heading is still there for a screen reader; this is for the eye. */}
         {titled && (

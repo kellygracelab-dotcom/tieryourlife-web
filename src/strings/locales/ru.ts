@@ -683,7 +683,6 @@ const ru: Translation = {
     placedShort: "{n}/{total}",
     yours: "Ваш рейтинг",
     placed: "Разложено {n} из {total}",
-    toPool: "Выбрать карточку",
     left: {
       one: "Осталась {n} карточка",
       few: "Осталось {n} карточки",

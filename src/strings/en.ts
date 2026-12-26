@@ -679,7 +679,6 @@ export const en = {
     placedShort: "{n}/{total}",
     yours: "Your ranking",
     placed: "{n} of {total} placed",
-    toPool: "Pick a card",
     left: { one: "{n} card left", other: "{n} cards left" },
     hintPick: "Pick a card, then tap a tier or press {keys}",
     hintPlace: "Click a tier to place {name}, or press its number.",

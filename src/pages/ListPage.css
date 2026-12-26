@@ -263,14 +263,14 @@
 /*
  * "Author’s ranking · Move a card to start your version." before the first
  * move, grey, in the row the version tabs take after it and exactly as tall
- * (48 and the tabs' 1 px line): the head does not grow at the first move, so
+ * (48): the head does not grow at the first move, so
  * the board stays under the finger (as the app, where the line and the tabs
  * share the slot).
  */
 .version-tabs--start {
   display: flex;
   align-items: center;
-  min-height: 49px;
+  min-height: 48px;
 }
 
 .list-head__start {
@@ -333,7 +333,6 @@
 .version-tabs__list {
   display: flex;
   max-width: 560px;
-  border-block-end: 1px solid var(--line);
 }
 
 .version-tabs__tab {
@@ -536,6 +535,28 @@
     border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--paper) 97%, transparent);
     backdrop-filter: blur(12px);
+  }
+
+  /*
+   * The version tabs stand on the header's own line, the open one's over it: a line
+   * of theirs just above it read as two (Danylo, 26.12.2026). The words before the
+   * first move are in the same row, so the header keeps its height.
+   */
+  .list-page--under .list-head:has(> .version-tabs),
+  .list-page--beside .list-head:has(> .version-tabs) {
+    padding-block-end: 0;
+  }
+
+  .list-head > .version-tabs {
+    margin-block-end: -1px;
+  }
+
+  /* The author's under its tab, a bare board: the same header with the same line, so a tab moves nothing. */
+  .list-page:has(> .board) .list-head:has(> .version-tabs) {
+    margin-inline: calc(-1 * var(--space-8));
+    padding-block: 8px 0;
+    padding-inline: max(var(--space-8), calc((100vw - var(--board-cap)) / 2));
+    border-bottom: 1px solid var(--line);
   }
 
   /* Under, the header's content keeps to the board's own width. */

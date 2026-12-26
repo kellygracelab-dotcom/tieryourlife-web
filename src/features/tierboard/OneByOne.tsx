@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import type { CSSProperties, MouseEvent } from "react";
 import type { PublishedItem, PublishedTier } from "../../api/types";
 import { forWhiteLetter } from "../../lib/whiteLetter";
@@ -155,7 +156,9 @@ export function OneByOne({
                 disabled={locked}
                 onClick={pressed(() => onPlace(index))}
               >
-                <bdi className="one__tier-label">{tier.label}</bdi>
+                <bdi className="one__tier-label" {...letterKept(tier.label)}>
+                  {tier.label}
+                </bdi>
               </button>
             );
           })}

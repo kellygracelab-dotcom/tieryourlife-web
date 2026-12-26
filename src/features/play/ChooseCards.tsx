@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import { useId, useState, type CSSProperties } from "react";
 import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
@@ -303,6 +304,7 @@ function RowItem({ id, title, sub, band, checked, onToggle }: RowItemProps) {
             className="play-row__swatch band"
             style={bandOf(band)}
             aria-hidden={!captioned(band) || undefined}
+            {...letterKept(band.label)}
           >
             {band.label}
           </span>

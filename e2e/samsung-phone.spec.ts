@@ -75,7 +75,7 @@ test("a Samsung phone gets the phone's board: the cards in a tray at the window'
   expect(box.y + box.height).toBeCloseTo(700, 0);
   // Every card's name is within reach at once, no way down to the pool is offered.
   await expect(page.getByRole("button", { name: "Movie 1", exact: true })).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Pick a card" })).toHaveCount(0);
+  await expect(page.locator(".ranking__to-pool")).toHaveCount(0);
   // It is told to tap, not to press number keys.
   await expect(page.getByText("Tap a card, then a tier")).toBeVisible();
   await expect(page.locator(".pool__hint--keys")).toBeHidden();

@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import {
   useEffect,
   useId,
@@ -422,7 +423,9 @@ export function CardMenu({
                 aria-hidden="true"
               />
               <span className="card-menu__text">
-                <span className="card-menu__label">{tier.label}</span>
+                <span className="card-menu__label" {...letterKept(tier.label)}>
+                  {tier.label}
+                </span>
                 {tier.caption !== null && tier.caption !== "" && (
                   <span className="card-menu__caption">{tier.caption}</span>
                 )}

@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import { useEffect, useId, useRef, type CSSProperties } from "react";
 import { fill, plural, strings } from "../../strings";
 import { shownLight, smallWordsOn } from "../../lib/tierColour";
@@ -92,7 +93,9 @@ export function PlaceIntoRow({
                 title={caption === "" ? tier.label : `${tier.label} · ${caption}`}
                 onClick={() => onPress(at)}
               >
-                <span dir="auto">{tier.label}</span>
+                <span dir="auto" {...letterKept(tier.label)}>
+                  {tier.label}
+                </span>
               </button>
             </span>
           );

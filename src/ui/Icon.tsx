@@ -23,17 +23,18 @@ const MIRRORED = new Set<IconName>([
   "dock_to_right",
 ]);
 
+/** The name is the drawing: a translator would make a word of it, so it is told to leave it. */
 export function Icon({ name, label, className }: IconProps) {
   const classes = ["ms", MIRRORED.has(name) && "ms--mirrored", className].filter(Boolean).join(" ");
   if (label === undefined) {
     return (
-      <span className={classes} aria-hidden="true">
+      <span className={classes} aria-hidden="true" translate="no">
         {name}
       </span>
     );
   }
   return (
-    <span className={classes} role="img" aria-label={label}>
+    <span className={classes} role="img" aria-label={label} translate="no">
       {name}
     </span>
   );

@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import { estimateMeasure, type Measure } from "../../lib/textFit";
 import { BAND_TYPE, fitLabel, LABEL_LINE } from "./bandFit";
 import { canvasMeasure, type BoardSize } from "./nameFit";
@@ -37,6 +38,7 @@ export function TierLabel({
     <span
       className={className}
       dir="auto"
+      {...letterKept(label)}
       style={
         size === type.start && !broken
           ? undefined

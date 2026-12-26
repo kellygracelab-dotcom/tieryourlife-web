@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MediaImage } from "../../ui/MediaImage";
 import { cardLabel } from "../../lib/cardText";
@@ -168,6 +169,7 @@ export function TierPreview({
                   } as CSSProperties
                 }
                 title={tier.caption ?? undefined}
+                {...letterKept(tier.label)}
               >
                 {tier.label}
               </span>

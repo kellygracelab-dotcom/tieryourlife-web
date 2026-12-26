@@ -678,7 +678,6 @@ const uk: Translation = {
     placedShort: "{n}/{total}",
     yours: "Ваш рейтинг",
     placed: "Розкладено {n} із {total}",
-    toPool: "Вибрати картку",
     left: {
       one: "Залишилася {n} картка",
       few: "Залишилося {n} картки",

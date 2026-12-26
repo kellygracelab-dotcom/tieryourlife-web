@@ -637,7 +637,6 @@ const tr: Translation = {
     placedShort: "{n}/{total}",
     yours: "Sıralamanız",
     placed: "{n} / {total} yerleştirildi",
-    toPool: "Bir kart seçin",
     left: { other: "{n} kart kaldı" },
     hintPick: "Bir kart seçin, sonra bir seviyeye dokunun ya da {keys} tuşuna basın",
     hintPlace: "{name} kartını yerleştirmek için bir seviyeye tıklayın ya da numarasına basın.",

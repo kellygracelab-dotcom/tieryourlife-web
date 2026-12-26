@@ -1,3 +1,4 @@
+import { letterKept } from "../../lib/translator";
 import { MediaImage } from "../../ui/MediaImage";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -166,6 +167,7 @@ export function RankedList({ board, onMove, onRemove, onRename, onCredit }: Rank
                       ...smallWordsOn(tier.colorLight, tier.colorDark),
                     } as CSSProperties
                   }
+                  {...letterKept(tier.label)}
                 >
                   {tier.label}
                 </span>

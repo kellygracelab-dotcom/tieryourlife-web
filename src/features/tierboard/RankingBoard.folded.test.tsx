@@ -98,8 +98,19 @@ describe("a phone's tray with every card placed", () => {
     expect(slot).not.toHaveClass("tray-line__share--on");
   });
 
-  it("leaves Undo in the bar of a narrow window with a mouse, whose tray is down the page", async () => {
+  it("has Undo in the line for a mouse too: the tray is docked in any narrow window", async () => {
     pointer(false);
+    open();
+    await placeAll();
+    expect(within(line()!).getByRole("button", { name: "Undo" })).toBeEnabled();
+  });
+
+  it("leaves Undo in the bar of a low window with a mouse, whose tray is down the page", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-height: 420px)",
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
     open();
     await placeAll();
     expect(within(line()!).queryByRole("button", { name: "Undo" })).toBeNull();
