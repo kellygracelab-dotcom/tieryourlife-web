@@ -1440,6 +1440,12 @@ body:has(.fab) .boards__local-only {
     grid-column: 2;
   }
 
+  /* The letter of the tier read under the head comes and goes as the page moves: no higher than the count's row, or the head grew by 5 px and its buttons jumped with it. */
+  .board-page .list-head--tight .ranking__tier {
+    min-width: 24px;
+    height: 24px;
+  }
+
   .board-page .list-head__tools > .btn.publish-button,
   .board-page .list-head__tools > .btn.play-button {
     min-height: 48px;
