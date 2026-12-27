@@ -394,9 +394,7 @@ describe("BoardsPage", () => {
     expect(
       [...tiles[0]!.querySelectorAll(".art--mosaic img")].map((img) => img.getAttribute("src")),
     ).toEqual(["https://img/a.jpg", "https://img/b.jpg", "https://img/c.jpg"]);
-    expect(
-      within(tiles[0]!).getByText(caption("4 cards")),
-    ).toBeInTheDocument();
+    expect(within(tiles[0]!).getByText(caption("4 cards"))).toBeInTheDocument();
     expect(within(tiles[0]!).queryByText("Public")).toBeNull();
     // No pictures: the tier colours, as stripes.
     expect(tiles[1]!.querySelectorAll(".art--stripes span")).toHaveLength(5);

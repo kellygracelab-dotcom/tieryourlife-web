@@ -420,6 +420,7 @@ test("moves a card along its row: the others make room at once, and nothing is p
 test("the key that places the last card is not typed into the box that brings cards in", async ({
   page,
   hasTouch,
+  browserName,
 }) => {
   test.skip(hasTouch, "a keyboard's digit");
   await mockBackend(page);
@@ -434,9 +435,13 @@ test("the key that places the last card is not typed into the box that brings ca
   await expect(
     page.getByRole("list", { name: "A", exact: true }).getByRole("button", { name: "Ex Machina" }),
   ).toBeVisible();
-  // The empty pool hands the cursor to the box, after the key, not into it.
-  await expect(add).toBeFocused();
+  // The list has its card: the box takes neither the digit nor the cursor (27.12.2026).
+  await page.waitForTimeout(200);
+  await expect(add).not.toBeFocused();
   await expect(add).toHaveValue("");
+  // The keyboard stays on the card that was placed; Safari gave a pressed button no focus to keep.
+  if (browserName !== "webkit")
+    await expect(page.getByRole("button", { name: "Ex Machina", exact: true })).toBeFocused();
 });
 
 test("saves somebody's list to my boards with one button, and only once", async ({ page }) => {

@@ -89,15 +89,17 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
         const main = await box(page, ".share-ranking__main");
         const frame = await box(page, ".share-ranking__frame");
         const image = await box(page, ".share-ranking__image");
-        const copy = await box(page, ".share-ranking__copy");
+        // A browser that copies no pictures has the one button.
+        const copies = (await page.locator(".share-ranking__copy").count()) > 0;
+        const last = copies ? await box(page, ".share-ranking__copy") : image;
         await shot(page, `D18-${locale}-${at}`);
         expect(main.height, at).toBeLessThanOrEqual(50);
-        expect(copy.y, at).toBeGreaterThanOrEqual(image.y + image.height);
+        if (copies) expect(last.y, at).toBeGreaterThanOrEqual(image.y + image.height);
         if (width < 600) {
           expect(main.width, at).toBeGreaterThan(width - 60);
           expect([frame.width, frame.height]).toEqual([120, 150]);
           expect(frame.y, at).toBeGreaterThanOrEqual(main.y + main.height);
-          const buttons = (image.y + copy.y + copy.height) / 2;
+          const buttons = (image.y + last.y + last.height) / 2;
           expect(Math.abs(buttons - middle(frame)), at).toBeLessThan(3);
           expect(image.height, at).toBeGreaterThanOrEqual(48);
         } else {
@@ -175,7 +177,7 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
       for (const [address, ways] of [
         ["/l/gone", 2],
         ["/b/nobody", 1],
-        ["/new?edit=gone", 1],
+        ["/new?list=gone", 1],
       ] as const) {
         await page.goto(address);
         await expect(page.locator(".not-found__title")).toBeVisible();
