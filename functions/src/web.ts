@@ -4,7 +4,7 @@ import type { Request } from "firebase-functions/https";
 import { onRequest } from "firebase-functions/v2/https";
 import { publishedKept, purgeNow, type PurgeAnswer } from "./cdnPurge";
 import type { Response } from "express";
-import { requireAppCheck, requireFreshAppCheck } from "./appCheck";
+import { requireAppCheck } from "./appCheck";
 import { payloadOf, reportLimiter, violationsOf, type Violation } from "./cspReport";
 import { bannedAnswer, isBanned, readBan, type Ban } from "./bans";
 import { compressReplies } from "./compress";
@@ -130,7 +130,6 @@ export interface WebDeps {
   db: () => Firestore;
   appCheck: (request: Request, response: Response) => Promise<boolean>;
   /** The same, for a request that costs something: the token is spent as it is checked (QA S25). */
-  freshAppCheck: (request: Request, response: Response) => Promise<boolean>;
   /** Where a browser's report of a script the page's policy would block goes (QA S27). */
   reportViolation?: (violation: Violation) => void;
   now?: () => number;
@@ -198,7 +197,6 @@ const collagePictures: CollageDeps = {
 const production: WebDeps = {
   db: () => getFirestore(),
   appCheck: requireAppCheck,
-  freshAppCheck: requireFreshAppCheck,
   user: requireUser,
   account: requireAccount,
   viewer: optionalAccount,
@@ -396,7 +394,10 @@ export async function route(
       return await readRanking(deps.db(), response, code, await deps.viewer(request));
     }
     if (request.method === "POST" && code === undefined) {
-      if (!(await deps.freshAppCheck(request, response))) return;
+      // The token the page has already, as publishing takes it: a one-use one
+      // asked Google for a new score at each link, and a guest it then doubted
+      // could not share at all (27.12.2026). Guests' links are counted by it.
+      if (!(await deps.appCheck(request, response))) return;
       const identity = await deps.user(request, response);
       if (!identity) return;
       const appCheckToken = request.header("X-Firebase-AppCheck") ?? null;
@@ -630,8 +631,8 @@ async function saveRanking(
     return void response.status(503).json({ error: "Daily limit reached", code: "DAILY_CEILING" });
   }
   if (verdict === "token") {
-    // The browser's next token comes within the hour.
-    response.setHeader("Retry-After", "3600");
+    // The browser's next token may be days away: tomorrow is soon enough to ask.
+    response.setHeader("Retry-After", "86400");
     return void response.status(429).json({ error: "Too many rankings", code: "TOO_MANY" });
   }
 

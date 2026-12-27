@@ -54,15 +54,15 @@ export const GUEST_DAILY_CEILING = 4000;
 
 /**
  * Guest rankings one App Check token may keep. The pause above holds one uid
- * only, and a script makes a new guest per Finish while it replays the one
- * token a browser was given; a token lasts about an hour, and nobody honest
- * finishes thirty rankings in one. Each further batch then costs the script
- * a fresh attestation in a real browser.
+ * only, and a script makes a new guest per link while it replays the one
+ * token a browser was given, for as long as that token lives: seven days.
+ * Nobody honest makes thirty links as a guest in that time. Each further
+ * batch then costs the script a fresh attestation in a real browser.
  */
 export const GUEST_RANKINGS_PER_APP_CHECK_TOKEN = 30;
 
-/** Longer than an App Check token lives, so its count is never forgotten while it works. */
-export const APP_CHECK_TOKEN_KEPT_MS = 2 * 60 * 60 * 1000;
+/** Longer than an App Check token lives (7 days), so its count is never forgotten while it works. */
+export const APP_CHECK_TOKEN_KEPT_MS = 8 * 24 * 60 * 60 * 1000;
 
 /** The part of the day's ceiling a caller may reach. */
 export const ceilingFor = (isAnonymous: boolean): number =>

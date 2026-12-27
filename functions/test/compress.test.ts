@@ -160,7 +160,6 @@ const refuse = async () => {
 const deps: WebDeps = {
   db: () => ({}) as Firestore,
   appCheck: refuse,
-  freshAppCheck: refuse,
   user: refuse,
   account: refuse,
   viewer: refuse,
