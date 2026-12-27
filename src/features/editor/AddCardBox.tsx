@@ -34,6 +34,7 @@ import { Chip } from "../../ui/Chip";
 import { ClearButton } from "../../ui/ClearButton";
 import { Icon } from "../../ui/Icon";
 import { tipSeen } from "../../ui/tipMemory";
+import { pressToType } from "../../ui/fieldPress";
 import { DraftCard, type Draft, type DraftPicture, type DraftSource } from "./DraftCard";
 import {
   forgetDraftForSignIn,
@@ -882,6 +883,11 @@ export function AddCardBox({
           <form
             onSubmit={onSubmit}
             className="editor__field"
+            onMouseDown={pressToType}
+            // As a press on the words themselves does.
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setOpen(true);
+            }}
             // Its strip would lie over what Enter does, and in the phone's
             // sheet over the answers: it is for the field nobody is typing in.
             data-tip={items.length === 0 && !inSheet && !showing ? "add" : undefined}

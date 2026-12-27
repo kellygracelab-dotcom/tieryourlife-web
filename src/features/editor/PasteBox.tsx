@@ -23,6 +23,7 @@ import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
 import { rememberPickedPicture } from "../../lib/pickedPictures";
 import { MediaImage } from "../../ui/MediaImage";
+import { pressToType } from "../../ui/fieldPress";
 import { busyText, missText, waitingText } from "./linkText";
 import { WayButton, type WayLook } from "./WayButton";
 import type { EditorAction } from "./model";
@@ -137,7 +138,7 @@ function RowSearch({
   const label = fill(strings.pasteList.searchFor, { name });
   return (
     <div className="paste-row__search">
-      <div className="editor__field">
+      <div className="editor__field" onMouseDown={pressToType}>
         <input
           type="text"
           value={words}
