@@ -784,6 +784,15 @@
   margin-inline-start: auto;
 }
 
+/* Its room is kept while the page learns whose ranking this is, so nothing under it moves. */
+.list-page__edit--soon {
+  visibility: hidden;
+}
+
+.list-page__edit-under {
+  display: none;
+}
+
 .list-page__views {
   display: flex;
   flex: none;
@@ -858,6 +867,36 @@
  * On a phone the menu stays beside the title; the buttons and the board's
  * bar take rows of their own under them.
  */
+/* On a phone Edit has a row of its own under the two views: three did not fit beside each other. */
+@media (max-width: 599px) {
+  .ranking--read .list-page__views {
+    flex-wrap: wrap;
+  }
+
+  .ranking--read .list-page__views .chip {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .ranking--read .list-page__edit {
+    flex-basis: 100%;
+    justify-content: center;
+    min-height: 48px;
+    margin: 0;
+  }
+
+  .ranking--read .list-page__edit--late {
+    display: none;
+  }
+
+  .ranking--read .list-page__edit-under {
+    display: inline-flex;
+    order: 6;
+    justify-content: center;
+    min-height: 48px;
+  }
+}
+
 @media (max-width: 599px) {
   .list-head__text {
     flex: 1 1 0;

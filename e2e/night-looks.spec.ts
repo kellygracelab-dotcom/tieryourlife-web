@@ -219,6 +219,127 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
       await shot(page, `D27-${locale}`);
     });
 
+    test("the deck under one's own board keeps its head to a row, or to two", async ({ page }) => {
+      await mocked(page);
+      await page.goto("/b/new");
+      const field = page.locator("#card-input");
+      for (const name of ["Uno", "Due", "Tre"]) {
+        await field.fill(name);
+        await field.press("Enter");
+        await expect(page.locator(".pool [data-item]", { hasText: name })).toBeVisible();
+      }
+      const head = page.locator(".pool__head");
+      for (const width of [840, 1024, 1099, 1100, 1199, 1200, 1280, 1366, 1439]) {
+        await page.setViewportSize({ width, height: 768 });
+        await expect(page.locator(".ranking--under"), `${width}`).toHaveCount(1);
+        const two = width < 1100;
+        const tall = (await head.boundingBox())!.height;
+        expect(tall, `${width}`).toBeLessThanOrEqual(two ? 82 : 46);
+        const line = middle(await box(page, ".pool__title"));
+        for (const one of [".pool__tools .editor__field", ".cards__upload .btn", ".pool .dock"])
+          expect(Math.abs(middle(await box(page, one)) - line), `${width} ${one}`).toBeLessThan(6);
+        const says = await box(page, ".pool__say");
+        if (two) expect(says.y, `${width}`).toBeGreaterThan(line + 12);
+        else expect(Math.abs(middle(says) - line), `${width}`).toBeLessThan(6);
+        // The hint is whole: not cut by its place.
+        const cut = await page
+          .locator(".pool__say .pool__hint-words")
+          .first()
+          .evaluate((words) => words.scrollHeight - words.clientHeight);
+        expect(cut, `${width}`).toBeLessThanOrEqual(1);
+        await expectNoOverflow(page, `${width}`);
+        if (width === 840 || width === 1100 || width === 1366)
+          await shot(page, `D26-${locale}-${width}`);
+      }
+    });
+
+    test("how far a copy is stays in one piece on its tile", async ({ page }) => {
+      await mocked(page);
+      const items = Array.from({ length: 29 }, (_, at) => ({
+        ...{ title: `Card ${at + 1}`, imageUrl: null, tierIndex: 0 },
+      }));
+      await page.route(`**/lists/${LIST_ID}`, (route) =>
+        route.fulfill({ json: { ...list, itemCount: 29, items } }),
+      );
+      await page.goto(`/l/${LIST_ID}`);
+      await page.locator(".list-head__save").first().click();
+      await page.goto("/b");
+      const meta = page.locator(".board-tile__meta").first();
+      // WebKit on Linux writes Arabic in its own digits.
+      await expect(meta).toContainText(/29|٢٩/);
+      for (const width of [320, 390, 768, 1024, 1100, 1366]) {
+        await page.setViewportSize({ width, height: 768 });
+        const lines = await meta.evaluate((words) => {
+          const range = document.createRange();
+          range.selectNodeContents(words);
+          const tops = [...range.getClientRects()].map((one) => one.top).sort((a, b) => a - b);
+          // Letters and digits of two fonts stand a pixel or two apart in one line.
+          return tops.filter((top, at) => at === 0 || top - tops[at - 1]! > 8).length;
+        });
+        expect(lines, `${width}`).toBe(1);
+      }
+    });
+
+    test("a guest changes their own link from its page, while its version is here", async ({
+      page,
+    }) => {
+      await mocked(page);
+      await page.route("**/api/me/rankings", (route) =>
+        route.fulfill({ json: { rankings: [], more: false } }),
+      );
+      await page.route(`**/api/rank/${CODE}`, (route) =>
+        route.fulfill({
+          json: {
+            ...{ code: CODE, listId: LIST_ID, listAvailable: true, createdAt: 0 },
+            ...{ rows: [[1], []], snapshot: list, yours: false },
+          },
+        }),
+      );
+      await page.goto(`/l/${LIST_ID}`);
+      await page.getByRole("button", { name: "The Witch", exact: true }).first().click();
+      await page.keyboard.press("1");
+      await expect(page.locator(".board [data-item]", { hasText: "The Witch" })).toBeVisible();
+      await page.locator("[data-share]:visible").first().click();
+      await page.locator(".share-ranking__main").click();
+      await expect(page.locator(".share-ranking__address input")).toHaveValue(
+        new RegExp(`/r/${CODE}$`),
+      );
+      const draft = await page.evaluate(() => JSON.stringify(localStorage));
+
+      const edit = page.locator(".list-page__edit");
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        // Another page first: at its own address the draft itself is opened again after a reload.
+        await page.goto("/about");
+        await page.goto(`/r/${CODE}`);
+        await expect(edit, `${width}`).toBeVisible();
+        await expectNoOverflow(page, `${width}`);
+        const button = await box(page, ".list-page__edit");
+        const views = await box(page, ".list-page__views");
+        const chip = await box(page, ".list-page__views .chip");
+        if (width < 600) {
+          expect(button.y, `${width}`).toBeGreaterThanOrEqual(chip.y + chip.height);
+          expect(button.width, `${width}`).toBeCloseTo(views.width, 0);
+          expect(button.height, `${width}`).toBeGreaterThanOrEqual(48);
+        }
+        if (width !== 768) await shot(page, `Q11-${locale}-${width}`);
+      }
+      await edit.click();
+      await expect(page.locator(".board [data-item]", { hasText: "The Witch" })).toBeVisible();
+      await expect(page.locator("[data-share]:visible").first()).toBeVisible();
+
+      // The draft is no more: no button, and no other arrangement passed off as it.
+      await page.goto("/about");
+      await page.evaluate((kept) => {
+        for (const key of Object.keys(JSON.parse(kept) as Record<string, string>))
+          if (/unsaved/i.test(key)) localStorage.removeItem(key);
+      }, draft);
+      await page.goto(`/r/${CODE}`);
+      await expect(page.locator(".list-page__views .chip").first()).toBeVisible();
+      await expect(page.locator(".list-page__views .skeleton")).toHaveCount(0);
+      await expect(edit).toHaveCount(0);
+    });
+
     test("a page with nothing to show stands in the middle with its ways", async ({ page }) => {
       await mocked(page);
       await page.route("**/lists/gone", (route) =>

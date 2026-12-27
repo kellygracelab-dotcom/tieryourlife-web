@@ -4,6 +4,9 @@ import { createMemoryRouter, RouterProvider, type RouteObject } from "react-rout
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiFailure, type ApiError } from "../api/errors";
 import type { Ranking } from "../api/rank";
+import type { PublishedList } from "../api/types";
+import { boardFromList } from "../features/boards/publish";
+import { boardsRepository } from "../features/boards/repository";
 import type { ReportSubject } from "../features/community/useReporting";
 import { writeKept } from "../features/ranking/kept";
 import type { Share } from "../features/ranking/shareImage";
@@ -41,12 +44,15 @@ const report = vi.fn<ReportSubject>();
 const share = vi.fn<Share>();
 const copy = vi.fn<(text: string) => Promise<void>>();
 
-const open = (code = "abcdefgh") => {
+const open = (code = "abcdefgh", boards = boardsRepository(localStorageStore)) => {
   const routes: RouteObject[] = [
     {
       path: "/r/:code",
-      element: <RankingPage load={load} share={share} copy={copy} reportSubject={report} />,
+      element: (
+        <RankingPage load={load} boards={boards} share={share} copy={copy} reportSubject={report} />
+      ),
     },
+    { path: "/b/copy1", element: <p>board copy1</p> },
   ];
   render(
     <RouterProvider router={createMemoryRouter(routes, { initialEntries: [`/r/${code}`] })} />,
@@ -245,6 +251,27 @@ describe("RankingPage", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "danylo’s ranking" }));
     expect(screen.getByRole("region", { name: "danylo’s ranking" })).toHaveTextContent("Climax");
+  });
+
+  it("offers a guest Edit only while the version their link was made from is here", async () => {
+    const kept = { code: "abcdefgh", claimToken: "t", link: true as const, from: "copy1" };
+    const edit = () => screen.queryByRole("button", { name: "Edit" });
+    writeKept(localStorageStore, ranking.listId, kept);
+    load.mockResolvedValue(ranking);
+    // The copy was deleted: nothing newer is opened in its place.
+    open();
+    await screen.findByText(/ranked by you/);
+    expect(edit()).toBeNull();
+    expect(screen.queryByText(/the link stays the same when you edit/)).toBeNull();
+    cleanup();
+
+    const list = { ...ranking.snapshot, id: ranking.listId, updatedAt: 1 } as PublishedList;
+    const board = { ...boardFromList(list, [[0]], 1, () => crypto.randomUUID()), uid: "copy1" };
+    const boards = boardsRepository(localStorageStore);
+    boards.save(board);
+    open("abcdefgh", boards);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(await screen.findByText("board copy1")).toBeInTheDocument();
   });
 
   it("does not call an account's ranking yours once that account signed out of this browser", async () => {

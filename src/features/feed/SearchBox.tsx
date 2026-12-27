@@ -3,6 +3,7 @@ import { fill, strings } from "../../strings";
 import { ClearButton } from "../../ui/ClearButton";
 import { Icon } from "../../ui/Icon";
 import { ScopeChip } from "../../ui/ScopeChip";
+import { pressToType } from "../../ui/fieldPress";
 import { useFittedPlaceholder } from "./fittedPlaceholder";
 import "./search.css";
 
@@ -53,7 +54,7 @@ export function SearchBox({
     onEverywhere?.();
   };
   return (
-    <form className="search-box" role="search" onSubmit={submit}>
+    <form className="search-box" role="search" onSubmit={submit} onMouseDown={pressToType}>
       {/* The magnifier one sees is pressed too, and goes where Enter goes (audit WU03, 03.12). */}
       <button type="submit" className="search-box__go" aria-label={label} title={label}>
         <Icon name="search" />

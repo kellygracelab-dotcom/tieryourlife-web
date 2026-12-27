@@ -164,6 +164,8 @@ function ReportCards({ code, reportSubject }: { code: string; reportSubject: Rep
 interface BodyProps {
   ranking: Ranking;
   viewer: Viewer;
+  /** One's own ranking, with a version to change it in; "soon" keeps the button's room while that is being learned. */
+  canEdit: boolean | "soon";
   editing: boolean;
   onEdit: () => void;
   edit: EditMode;
@@ -269,6 +271,7 @@ function Handout({ ranking, share, mine }: { ranking: Ranking; share: Share; min
 function Body({
   ranking,
   viewer,
+  canEdit,
   editing,
   onEdit,
   edit,
@@ -290,6 +293,13 @@ function Body({
   const { snapshot } = ranking;
   const author = arrange(snapshot);
   const pending = viewer === "pending";
+  // Drawn with no room kept for Edit: on a phone it then comes under the board, and nothing moves.
+  const [late] = useState(pending && canEdit === false);
+  const editButton = (className: string) => (
+    <Button variant="tonal" icon="edit" onClick={onEdit} className={className}>
+      {strings.ranking.edit}
+    </Button>
+  );
   const mine = viewer === "owner" || viewer === "local";
   const editorial = snapshot.editorial === true;
   const visitorLabel = pending
@@ -336,7 +346,7 @@ function Body({
             ) : (
               byline
             )}
-            {viewer === "owner" && (
+            {canEdit === true && (
               <>
                 {" · "}
                 {strings.ranking.editNote}
@@ -425,6 +435,7 @@ function Body({
           </div>
           <div className="ranking__side">
             <Handout ranking={ranking} share={share} mine={mine} />
+            {canEdit === true && late && editButton("list-page__edit-under")}
             <div className="list-page__views" role="group" aria-label={strings.list.views}>
               {pending ? (
                 <Skeleton width="6rem" height="32px" />
@@ -434,15 +445,22 @@ function Body({
                 </Chip>
               )}
               {author.known && (
-                <Chip selected={view === "author"} onClick={() => setView("author")}>
+                <Chip
+                  selected={view === "author"}
+                  onClick={() => setView("author")}
+                  title={authorChip}
+                >
                   {authorChip}
                 </Chip>
               )}
-              {viewer === "owner" && (
-                <Button variant="tonal" icon="edit" onClick={onEdit} className="list-page__edit">
-                  {strings.ranking.edit}
-                </Button>
-              )}
+              {canEdit !== false &&
+                editButton(
+                  canEdit === "soon"
+                    ? "list-page__edit list-page__edit--soon"
+                    : late
+                      ? "list-page__edit list-page__edit--late"
+                      : "list-page__edit",
+                )}
             </div>
             {/* The invitation is for a visitor: whoever made the ranking has ranked it. */}
             {(!ranking.listAvailable || viewer === "visitor") && (
@@ -572,7 +590,8 @@ function OpenRanking({
     rows === null ? ranking : { ...ranking, rows, poolOrder: poolOrder ?? ranking.poolOrder },
   );
   // Finished on this browser, by the person here: not by an account that signed out of it.
-  const mine = keptBy(readKept(store, ranking.listId), reader)?.code === ranking.code;
+  const here = readKept(store, ranking.listId);
+  const mine = keptBy(here, reader)?.code === ranking.code;
   const viewer: Viewer =
     account === null || state.status !== "ready"
       ? "pending"
@@ -581,6 +600,18 @@ function OpenRanking({
         : mine
           ? "local"
           : "visitor";
+  // Made in this browser with no account: Edit leads to the version it was made from, and is
+  // there only while that version is (QA Q11, 27.12.2026).
+  const madeFrom =
+    viewer === "local"
+      ? editAddress({ code, listId: ranking.listId }, reader, store, boards)
+      : null;
+  const canEdit =
+    viewer === "owner" || madeFrom !== null
+      ? true
+      : viewer === "pending" && here?.code === ranking.code
+        ? "soon"
+        : false;
   return (
     <article
       className={
@@ -592,8 +623,9 @@ function OpenRanking({
       <Body
         ranking={shown}
         viewer={viewer}
+        canEdit={canEdit}
         editing={editing}
-        onEdit={() => setChosen(true)}
+        onEdit={() => (madeFrom === null ? setChosen(true) : void navigate(madeFrom))}
         edit={{
           rows: shown.rows,
           poolOrder: shown.poolOrder,

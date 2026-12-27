@@ -39,6 +39,7 @@ import { ScopeChip } from "../ui/ScopeChip";
 import { sayOnTheSite, siteNotice, subscribeToSiteNotice } from "../ui/siteNotice";
 import { RulesHost } from "../features/rules/RulesDialog";
 import { SiteSnackbar } from "../ui/Snackbar";
+import { pressToType } from "../ui/fieldPress";
 import { documentTitleOf, PageTitleContext, TITLE_AFTER_PX, type PageName } from "./pageTitle";
 import { useScrollCatchUp } from "./scrollCatchUp";
 import {
@@ -308,7 +309,7 @@ function BarSearch({ asked, scope }: { asked: string; scope: SearchScope | null 
     void navigate(rest === "" ? "/search" : `/search?${rest}`, { replace: true });
   };
   return (
-    <form className="top__search" role="search" onSubmit={onSearch}>
+    <form className="top__search" role="search" onSubmit={onSearch} onMouseDown={pressToType}>
       <Icon name="search" />
       {place !== null && <ScopeChip name={place.name} onClear={everywhere} />}
       <input

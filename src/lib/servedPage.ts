@@ -1,5 +1,6 @@
 import { errorOf } from "../api/errors";
 import { homeFirst } from "./homeFirst";
+import { reloadPage } from "./linkLanguage";
 import { working } from "./work";
 
 /*
@@ -34,7 +35,7 @@ export interface ServedDeps {
 
 const site: ServedDeps = {
   path: () => window.location.pathname,
-  reload: () => window.location.reload(),
+  reload: reloadPage,
 };
 
 /** Whether this address, loaded whole, would bring what the page was just refused. */

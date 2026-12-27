@@ -1,6 +1,7 @@
 import type { DataRouter } from "react-router";
 import { somethingOpen } from "./backSteps";
 import { CHUNK_RELEASE_KEY, entryOf, inTheMiddle, liveEntry } from "./freshChunk";
+import { inTabLanguage, reloadPage } from "./linkLanguage";
 import { sessionStorageStore, storageRefused, type KeyValueStore } from "./storage";
 import { working } from "./work";
 
@@ -39,8 +40,8 @@ export interface FreshTabDeps {
 }
 
 const loadTab = (to: string | null) => {
-  if (to === null) window.location.reload();
-  else window.location.assign(to);
+  if (to === null) reloadPage();
+  else window.location.assign(inTabLanguage(to));
 };
 
 async function servedCommit(): Promise<string | null> {
