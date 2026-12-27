@@ -86,17 +86,29 @@ const tops = (page: Page) => page.evaluate(() => (window as unknown as { tops: n
 test.describe("at a set size", () => {
   test.skip(({ isMobile }) => isMobile, "Each size is set here, once.");
 
+  // The page's own HTML has the sections by name where it is in the reader's
+  // language; elsewhere the app draws their places, empty (src/lib/homePaint.ts).
   for (const width of [390, 768, 1024, 1280]) {
-    test(`Popular stays where it stood while the sections come, ${width}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await watchTop(page, "#popular");
-      await mocked(page, { sections: 700 });
-      await page.goto("/");
-      await expect(page.locator(".section-tile--blank")).toHaveCount(11);
-      await expect(page.locator(".home a.section-tile")).toHaveCount(11);
-      await page.waitForTimeout(300);
-      expect(await tops(page)).toHaveLength(1);
-    });
+    for (const [path, waiting] of [
+      ["/", 0],
+      ["/uk", 0],
+      ["/?hl=uk", 11],
+    ] as const) {
+      test(`Popular stays where it stood while the sections come, ${path} ${width}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await watchTop(page, "#popular");
+        await mocked(page, { sections: 700 });
+        await page.goto(path);
+        await expect(page.locator("[data-first-paint]")).toHaveCount(0);
+        await expect(page.locator(".section-tile--blank")).toHaveCount(waiting);
+        // The live ones have their icons; the page's own keep only the room.
+        await expect(page.locator(".home a .section-tile__icon:not(:empty)")).toHaveCount(11);
+        await page.waitForTimeout(300);
+        expect(await tops(page)).toHaveLength(1);
+      });
+    }
   }
 
   for (const width of [390, 768, 1280]) {

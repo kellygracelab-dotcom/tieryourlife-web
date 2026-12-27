@@ -78,7 +78,7 @@ function homePaint(locale: string): string {
       held("div", "search-box", `<input type="search" disabled />`) +
       `</section>` +
       sectionTiles(locale) +
-      `<section class="home__popular"><div class="home__heading"><h2>${escapeHtml(words.popular)}</h2>` +
+      `<section class="home__popular" aria-labelledby="popular"><div class="home__heading"><h2 id="popular">${escapeHtml(words.popular)}</h2>` +
       `<p>${escapeHtml(words.popularNote)}</p></div><ul class="feed">${listCards(locale)}</ul></section>` +
       `<p class="home__about">${escapeHtml(HOME_WORDS[locale]!.intro)}</p></div>`,
     linkTo("/", locale),

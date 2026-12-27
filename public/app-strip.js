@@ -17,7 +17,7 @@
  * /about offers the app on Google Play to everybody but an iPhone or an iPad.
  */
 (function () {
-  var HOME = /^\/(?:uk|ru|es|pt-BR|de|fr|pl|tr|ja|ar)?$/;
+  var HOME = /^\/(?:(?:uk|ru|es|pt-BR|de|fr|pl|tr|ja|ar)\/?)?$/;
   (function () {
     try {
       if (!/Android/.test(navigator.userAgent)) return;

@@ -10,7 +10,11 @@ import { DEFAULT_LOCALE, localeInAddress, LOCALES, type Locale } from "./locale"
 
 /** The language whose home page stands at [pathname]; null for any other page, the plain home page too. */
 export const localeOfHome = (pathname: string): Locale | null =>
-  LOCALES.find((locale) => locale !== DEFAULT_LOCALE && pathname === `/${locale}`) ?? null;
+  LOCALES.find(
+    (locale) =>
+      // Hosting gives the same file with a slash at the end.
+      locale !== DEFAULT_LOCALE && (pathname === `/${locale}` || pathname === `/${locale}/`),
+  ) ?? null;
 
 /** Which of the site's pages [pathname] is: the home page by any of its addresses is "/". */
 export const sitePath = (pathname: string): string =>
