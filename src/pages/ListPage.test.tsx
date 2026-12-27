@@ -814,6 +814,18 @@ describe("ListPage", () => {
     expect(screen.getByRole("region", { name: "Your ranking" })).toBeInTheDocument();
   });
 
+  it("takes the Undo of starting from scratch away at the next move, which it would take back instead (QA, 27.12)", async () => {
+    mocks.loadList.mockResolvedValue(list);
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    await fromScratch();
+    expect(screen.getByText("All cards are back in Cards left")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ex Machina" }));
+    await userEvent.click(screen.getAllByRole("button", { name: /^Place Ex Machina in/ })[0]!);
+    expect(visibleRows(list).flat()).toHaveLength(1);
+    expect(screen.queryByText("All cards are back in Cards left")).toBeNull();
+  });
+
   it("looks at the author's ranking read-only from its tab, and goes back to one's own from Yours", async () => {
     saveDraft(localStorageStore, scopeOf(list), [[1]]);
     mocks.loadList.mockResolvedValue(list);

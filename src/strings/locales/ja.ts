@@ -566,7 +566,6 @@ const ja: Translation = {
     notYours:
       "これは他の人のリストなので、あなたのリストとして公開することはできません。公開できるのはあなたのランキングだけで、このリストのランキングに表示されます。",
     progressTitle: "あなたの並べ方を他の人に見せますか？",
-    progressSignIn: "ログインして共有",
     progressShare: "ランキングに表示",
     updateInRankings: "ランキングを更新",
     misfiled:

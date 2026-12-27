@@ -240,9 +240,80 @@ test("a swipe turns to the next picture and a swipe down closes", async ({
   await expect(view(page)).toHaveCount(0);
 });
 
-for (const locale of ["de", "ru", "uk", "es", "fr", "pt-BR", "pl", "tr", "ja", "ar"]) {
+test("one tap leads to the card's window too, and to Remove from list, with Undo", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "a phone's");
+  await open(page, 360, 640);
+  for (const n of [1, BARE]) {
+    await tile(page, n).tap();
+    const more = page.locator(".picked-card__more");
+    await expect(more).toHaveAccessibleName(`More for Animal ${n}`);
+    await more.tap();
+    const sheet = page.getByRole("dialog", { name: `Animal ${n}` });
+    await expect(sheet.getByRole("button", { name: "Remove from list" })).toBeInViewport();
+    // Closed, the card has the focus, nothing is picked, and the tray has its own line.
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(tile(page, n)).toBeFocused();
+    await expect(page.locator(".picked-card")).toHaveCount(0);
+  }
+  // One in a tier as well, and it goes. Two taps on one card within 300 ms are a double tap.
+  await page.waitForTimeout(400);
+  await tile(page, 1).tap();
+  await page.locator(".tier").nth(1).locator(".tier__place").tap();
+  await page.waitForTimeout(400);
+  await tile(page, 1).tap();
+  await page.locator(".picked-card__more").tap();
+  // The window lets a double tap's second click pass.
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Remove from list" }).tap();
+  await expect(page.locator(".tier").nth(1).locator(".tile")).toHaveCount(0);
+  const said = page.locator(".snackbar", { hasText: "Removed Animal 1" });
+  await said.getByRole("button", { name: "Undo" }).tap();
+  await expect(page.locator(".tier").nth(1).locator(".tile")).toHaveCount(1);
+});
+
+for (const locale of ["en", "de", "ru", "uk", "es", "fr", "pt-BR", "pl", "tr", "ja", "ar"]) {
   test.describe(locale, () => {
     test.use({ locale });
+    test("the panel's row holds what it has at every phone's width", async ({ page, hasTouch }) => {
+      test.skip(!hasTouch, "a phone's");
+      await open(page, 320, 640);
+      for (const width of [320, 359, 360, 390, 411, 412, 430, 440]) {
+        await page.setViewportSize({ width, height: 700 });
+        // By the keyboard: taps this close together would be a double tap.
+        await tile(page, 1).press("Enter");
+        const row = page.locator(".picked-card");
+        await expect(row).toBeVisible();
+        const at = await row.evaluate(async (one) => {
+          await document.fonts.ready;
+          for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+          const boxes = [...one.children]
+            .map((part) => part.getBoundingClientRect())
+            .filter((box) => box.width > 0)
+            .sort((a, b) => a.left - b.left);
+          const cut = (part: string) => {
+            const it = one.querySelector(part)!;
+            return it.scrollWidth > it.clientWidth;
+          };
+          return {
+            over: boxes.some((box, n) => n > 0 && box.left < boxes[n - 1]!.right - 4.5),
+            hintCut: cut(".picked-card__hint"),
+            buttonCut: cut(".view-picture"),
+            sideways: document.documentElement.scrollWidth - innerWidth,
+          };
+        });
+        expect(at, `${width}`).toEqual({
+          ...{ over: false, hintCut: false, buttonCut: false, sideways: 0 },
+        });
+        if (width !== 359 && width !== 411) await shot(page, `more-${locale}-${width}`);
+        await page.keyboard.press("Escape");
+        await expect(row).toHaveCount(0);
+      }
+    });
+
     test("the panel's row and the view keep to a window 320 wide", async ({ page, hasTouch }) => {
       test.skip(!hasTouch, "a phone's");
       await open(page, 320, 640);

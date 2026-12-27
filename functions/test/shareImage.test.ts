@@ -10,7 +10,7 @@ import {
   type ShareRanking,
 } from "../src/share";
 import { smallestRead } from "../src/pictures";
-import { cutFor, lookAt } from "../src/linkPicture";
+import { cutFor, DARK_PLATE, logoPlate, lookAt } from "../src/linkPicture";
 import { resetAssetsForTests } from "../src/shareFonts";
 import {
   discardOlderCopies,
@@ -809,6 +809,70 @@ describe("a card drawn from the kept copies of its pictures (27.12)", () => {
     const pictures = await fetchPictures(listOf(["a"]), none, publicDns, read, () => void late++);
     assert.equal(pictures.size, 0);
     assert.ok(late > 0);
+  });
+});
+
+describe("a logo in a ranking's picture (27.12)", () => {
+  const logo = (colour: string, second = colour) =>
+    sharp(
+      Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect x="60" y="100" width="500" height="200" fill="${colour}"/><rect x="640" y="100" width="500" height="200" fill="${second}"/></svg>`,
+      ),
+    )
+      .png()
+      .toBuffer();
+
+  it("stands on a light plate, or on a dark one where the light would hide a part of it", async () => {
+    for (const colour of ["#000000", "#d6336c", "#1c7ed6", "#f08c00"])
+      assert.equal(await logoPlate(await logo(colour)), "#eef0f5", colour);
+    for (const [one, other] of [["#ffffff"], ["#fafafa", "#e03131"], ["#ffffff", "#f1f3f5"]])
+      assert.equal(await logoPlate(await logo(one ?? "", other)), DARK_PLATE, `${one} ${other}`);
+    // On either plate half of it is hard to see: the usual one.
+    assert.equal(await logoPlate(await logo("#ffffff", "#20242e")), "#eef0f5");
+    // The same in a list's picture.
+    assert.equal((await lookAt(await logo("#ffffff"))).plate, DARK_PLATE);
+  });
+
+  it("is whole in its tile, large and small, while a photograph fills it as before", async () => {
+    const files = new Map([
+      ["logo", await logo("#d6336c")],
+      ["photo", await halves(1200, 400)],
+      ["ghost", await plain(600, 600, 0.5).png().toBuffer()],
+    ]);
+    const at = (id: string) => `https://image.tmdb.org/t/p/w500/${id}.png`;
+    const ids = [...files.keys()];
+    const card: ShareRanking = {
+      kind: "ranking",
+      title: "Logos",
+      authorName: "",
+      category: "games",
+      tiers: ["S", "A", "B", "C"].map((label) => ({ label, caption: null, colorLight: "#b03a32" })),
+      items: ids.map((id) => ({ title: id, imageUrl: at(id) })),
+      rows: [[0, 1, 2], [0, 1], [0], [2]],
+    };
+    const pictures = await fetchPictures(card, async (url) => {
+      const bytes = files.get(/([a-z]+)\.png$/.exec(url)?.[1] ?? "") ?? Buffer.alloc(0);
+      return new Response(new Uint8Array(bytes), { headers: { "content-type": "image/png" } });
+    });
+    const plates = ids.map((id) => {
+      const one = pictures.get(at(id));
+      return typeof one === "object" ? one.plate : "none";
+    });
+    // A picture half see-through all over is no logo: it fills its tile.
+    assert.deepEqual(plates, ["#eef0f5", undefined, undefined]);
+    const svg = await renderShareSvg(card, pictures);
+    const drawn = [...svg.matchAll(/<image [^>]*?width="([\d.]+)" height="([\d.]+)"[^>]*>/g)].map(
+      ([, width, height]) => [Number(width), Number(height)] as const,
+    );
+    // Inside its tile of 168 or 68; the photograph, as long, goes over the tile's sides and is cut.
+    const long = drawn.filter(([width, height]) => Math.abs(width / height - 3) < 0.1);
+    assert.deepEqual(long, [
+      [141, 47],
+      [504, 168],
+      [57, 19],
+      [204, 68],
+      [57, 19],
+    ]);
   });
 });
 

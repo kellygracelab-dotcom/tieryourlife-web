@@ -282,6 +282,10 @@ interface TileProps {
   dragNow: () => DragState;
   /** Where the card is, for its menu: a tier, or null in the pool. */
   current: number | null;
+  /** Its window is asked for from outside the tile, by the picked card's line in the tray. */
+  asked: boolean;
+  /** The window or the menu is closed, whoever asked for it. */
+  onShut: () => void;
   /** The owner may take a card off the list, from its menu. */
   onRemove?: (item: number) => void;
   /** And give it another name, from its menu. */
@@ -298,6 +302,7 @@ const fingerFirst = () =>
 
 /** A card's menu, open: the phone's sheet, or a menu at a point on the screen. */
 type CardMenuAt = { sheet: true } | { sheet: false; at: ScreenPoint };
+const SHEET: CardMenuAt = { sheet: true };
 
 /**
  * A card on a board one can change. A tap picks it, for a tier's tap or a
@@ -321,17 +326,23 @@ const Tile = memo(function Tile({
   pointerDownFor,
   dragNow,
   current,
+  asked,
+  onShut,
   onRemove,
   onRename,
   tip,
 }: TileProps) {
-  const [moving, setMoving] = useState<CardMenuAt | null>(null);
+  const [opened, setMoving] = useState<CardMenuAt | null>(null);
+  const moving = opened ?? (asked ? SHEET : null);
   // Rename, open over the board from the card's menu.
   const [renaming, setRenaming] = useState(false);
   // About the picture, open beside the card or the point it was asked from.
   const [about, setAbout] = useState<Anchor | null>(null);
   const showCredits = about !== null;
-  const closeMove = useCallback(() => setMoving(null), []);
+  const closeMove = useCallback(() => {
+    setMoving(null);
+    onShut();
+  }, [onShut]);
   // What made the last press, so a double tap of a finger gets the sheet and a mouse's the menu.
   const pressedBy = useRef("mouse");
   // When the last click came; two within DOUBLE_TAP_MS are a double click.
@@ -384,7 +395,7 @@ const Tile = memo(function Tile({
     return { sheet: false, at: { x: rtl ? box.right : box.left, y: box.bottom } };
   };
   const close = (then: () => void) => () => {
-    setMoving(null);
+    closeMove();
     then();
   };
   const rename = onRename === undefined ? undefined : close(() => setRenaming(true));
@@ -484,7 +495,7 @@ const Tile = memo(function Tile({
                 }
           }
           onClose={() => {
-            setMoving(null);
+            closeMove();
             setAbout(null);
             opener.current?.focus({ preventScroll: true });
           }}
@@ -1414,6 +1425,19 @@ export function RankingBoard({
     onRemove,
   ]);
 
+  // The window of the card picked, asked for from the tray: as by a double tap,
+  // nothing is picked under it, and closing it leaves the focus on the card.
+  const [asked, setAsked] = useState<number | null>(null);
+  const shutWindow = useCallback(() => setAsked(null), []);
+  const openWindow = (item: number) => {
+    section.current
+      ?.querySelector<HTMLElement>(`[data-item="${item}"]`)
+      ?.focus({ preventScroll: true });
+    viewAhead(item);
+    dispatch({ type: "select", item: null });
+    setAsked(item);
+  };
+
   const pointerDownFor = drag.onPointerDown;
   const dragNow = drag.current;
   const poolDropAt = dropTarget?.kind === "pool" ? dropTarget.index : null;
@@ -1451,6 +1475,8 @@ export function RankingBoard({
           pointerDownFor={pointerDownFor}
           dragNow={dragNow}
           current={null}
+          asked={asked === item}
+          onShut={shutWindow}
           onRemove={onRemove}
           onRename={onRename}
         />
@@ -1470,6 +1496,8 @@ export function RankingBoard({
       dispatch,
       pointerDownFor,
       dragNow,
+      asked,
+      shutWindow,
       onRemove,
       onRename,
     ],
@@ -1523,6 +1551,7 @@ export function RankingBoard({
       card={pickedCard}
       onView={() => viewCard(selected)}
       onAhead={() => viewAhead(selected)}
+      onMore={() => openWindow(selected)}
     />
   );
   const returningToEmpty = allPlaced && lifted !== null && (under || !wide);
@@ -1873,6 +1902,8 @@ export function RankingBoard({
                   : undefined
               }
               dragNow={drag.current}
+              asked={asked !== null && state.rows[index]?.includes(asked) ? asked : null}
+              onShut={shutWindow}
               onRemove={onRemove}
               onRename={onRename}
               band={
@@ -2208,6 +2239,9 @@ interface TierRowProps {
   onPlace: (tier: number) => void;
   onEditTier?: (index: number) => void;
   dragNow: () => DragState;
+  /** The card of this row whose window is asked for from the tray. */
+  asked: number | null;
+  onShut: () => void;
   /** The owner's: a card off the list, from the card's menu. */
   onRemove?: (item: number) => void;
   /** The owner's: another name for a card, from its menu. */
@@ -2244,6 +2278,8 @@ const TierRow = memo(function TierRow({
   onPlace,
   onEditTier,
   dragNow,
+  asked,
+  onShut,
   onRemove,
   onRename,
   band,
@@ -2354,6 +2390,8 @@ const TierRow = memo(function TierRow({
             pointerDownFor={pointerDownFor}
             dragNow={dragNow}
             current={tier}
+            asked={asked === item}
+            onShut={onShut}
             onRemove={onRemove}
             onRename={onRename}
           />

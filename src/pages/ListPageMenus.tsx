@@ -313,7 +313,7 @@ function ShowMineItem({ showMine }: { showMine: ShowMineEntry | null }) {
           onClick={showMine.show}
         >
           {!showMine.signedIn
-            ? strings.rankings.progressSignIn
+            ? strings.play.signInToShow
             : remove === null
               ? strings.rankings.progressShare
               : strings.rankings.updateInRankings}

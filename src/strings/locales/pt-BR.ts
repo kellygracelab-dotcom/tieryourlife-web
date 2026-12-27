@@ -586,7 +586,6 @@ const ptBR: Translation = {
     notYours:
       "Esta lista é de outra pessoa, então não pode ser publicada como sua. Só a sua classificação pode, nas classificações dela.",
     progressTitle: "Mostrar aos outros como você a classificou?",
-    progressSignIn: "Entrar para compartilhar",
     progressShare: "Mostrar nas classificações",
     updateInRankings: "Atualizar nas classificações",
     misfiled: "Sua classificação foi salva com um erro. Atualize e ela mostrará os seus níveis.",

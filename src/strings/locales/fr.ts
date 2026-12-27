@@ -593,7 +593,6 @@ const fr: Translation = {
     notYours:
       "Cette liste est celle de quelqu’un d’autre : elle ne peut pas être publiée comme la vôtre. Seul votre classement le peut, dans ses classements.",
     progressTitle: "Montrer aux autres comment tu l’as classée ?",
-    progressSignIn: "Se connecter pour partager",
     progressShare: "Afficher dans les classements",
     updateInRankings: "Mettre à jour dans les classements",
     misfiled:

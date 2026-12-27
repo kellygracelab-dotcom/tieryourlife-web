@@ -81,6 +81,8 @@ export type ShareCard = ShareList | ShareRanking;
 export interface ShapedPicture {
   src: string;
   shape: number;
+  /** The colour it stands on whole, a logo; left out, it fills its place. */
+  plate?: string;
 }
 
 /** What the renderer resolves before drawing: an address to a data URI, or nothing. */
@@ -847,6 +849,36 @@ export function nameFit(title: string, room: number, most: number, least: number
   return { size, text: words.map((word) => wordIn(word, room / size)).join(" ") };
 }
 
+/** A logo's room in a tile, of each side: a small tile's margins are as small. */
+const LOGO_ROOM = 0.84;
+
+/** A picture in its tile: cut to fill it, or a logo whole in the middle of its plate. */
+function pictureIn(
+  { width, height }: { width: number; height: number },
+  src: string,
+  shaped: string | ShapedPicture | undefined,
+): Node {
+  if (typeof shaped !== "object" || shaped.plate === undefined)
+    return el("img", { width, height, objectFit: "cover" }, undefined, { src });
+  const wide = Math.max(1, Math.round(LOGO_ROOM * Math.min(width, height * shaped.shape)));
+  return el(
+    "div",
+    {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      width,
+      height,
+      background: shaped.plate,
+    },
+    [
+      el("img", { width: wide, height: Math.max(1, Math.round(wide / shaped.shape)) }, undefined, {
+        src,
+      }),
+    ],
+  );
+}
+
 const pictureTile = (
   item: ShareItem,
   pictures: Pictures,
@@ -878,7 +910,7 @@ const pictureTile = (
     },
     [
       ...(src !== undefined
-        ? [el("img", { width, height, objectFit: "cover" }, undefined, { src })]
+        ? [pictureIn({ width, height }, src, pictures.get(item.imageUrl ?? ""))]
         : more > 0
           ? []
           : [
@@ -1453,7 +1485,7 @@ export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
  * its own name, a house list's card in its reader's language, and a tier's
  * whole name on its band, smaller and between words, not its first three
  * letters. 7: a person's list as their own top row on the app's dark page.
- * The next look of every card is 15 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
+ * The next look of every card is 16 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
  */
 export const SHARE_LOOK = 7;
 
@@ -1480,8 +1512,9 @@ export const LINK_LOOK = 10;
  * the others in pairs (27.12.2026). 11, the same morning: every card in it had
  * its picture. 13: a tier named in words has a wider square, and a card's name
  * is not broken in the middle of a word. 14: "№1" whole in a tier's square.
+ * 15: a logo whole on a plate, not cut like a photograph.
  */
-export const RANKING_LOOK = 14;
+export const RANKING_LOOK = 15;
 
 /** A combining mark, but for the variation selectors an emoji carries: those drew as before. */
 const MARK = /(?![︀-️])\p{M}/u;

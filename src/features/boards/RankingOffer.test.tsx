@@ -24,7 +24,7 @@ it("a guest signs in first and sharing requires a second deliberate click", asyn
   // A guest is asked the same question, and offered to sign in for it.
   expect(offer()).toHaveTextContent(TITLE);
   expect(screen.queryByRole("button", { name: "Show in Rankings" })).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: "Sign in to share" }));
+  await userEvent.click(screen.getByRole("button", { name: "Sign in to show it in Rankings" }));
   expect(signIn).toHaveBeenCalledTimes(1);
   actionAuth.currentUser = actionUser("reader");
   rerender(view({ kind: "signedIn", uid: "reader", displayName: null, photoUrl: null }));

@@ -956,7 +956,7 @@ describe("ListPage: showing one's ranking to others", () => {
     localStorage.clear();
   });
 
-  it("offers a guest Sign in to share", async () => {
+  it("offers a guest Sign in to show it in Rankings", async () => {
     localStorage.clear();
     openAs({ kind: "guest", uid: "g1" });
     await placeAll();
@@ -964,7 +964,7 @@ describe("ListPage: showing one's ranking to others", () => {
       screen.queryByRole("complementary", { name: "Show others how you ranked it?" }),
     ).toBeNull();
     await menu();
-    await userEvent.click(inMenu().getByRole("button", { name: "Sign in to share" }));
+    await userEvent.click(inMenu().getByRole("button", { name: "Sign in to show it in Rankings" }));
     expect(mocks.signIn).toHaveBeenCalled();
     expect(mocks.keepListRanking).not.toHaveBeenCalled();
     localStorage.clear();
@@ -975,7 +975,7 @@ describe("ListPage: showing one's ranking to others", () => {
     openAs();
     await menu();
     expect(inMenu().queryByRole("button", { name: "Show in Rankings" })).toBeNull();
-    expect(inMenu().queryByRole("button", { name: "Sign in to share" })).toBeNull();
+    expect(inMenu().queryByRole("button", { name: "Sign in to show it in Rankings" })).toBeNull();
   });
 
   it("puts Mine among the list's rankings from the menu, as the app's Show my ranking does", async () => {
@@ -1083,7 +1083,7 @@ describe("ListPage: showing one's ranking to others", () => {
     openAs({ kind: "guest", uid: "g1" });
     await arrangeMine();
     await menu();
-    await userEvent.click(inMenu().getByRole("button", { name: "Sign in to share" }));
+    await userEvent.click(inMenu().getByRole("button", { name: "Sign in to show it in Rankings" }));
     expect(mocks.signIn).toHaveBeenCalledOnce();
     expect(mocks.keepListRanking).not.toHaveBeenCalled();
     localStorage.clear();

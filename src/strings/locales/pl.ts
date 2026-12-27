@@ -593,7 +593,6 @@ const pl: Translation = {
     notYours:
       "To lista kogoś innego, więc nie można jej opublikować jako Twojej. Może to zrobić tylko Twój ranking, w jej rankingach.",
     progressTitle: "Pokazać innym Twój ranking tej listy?",
-    progressSignIn: "Zaloguj się, aby udostępnić",
     progressShare: "Pokaż w rankingach",
     updateInRankings: "Zaktualizuj w rankingach",
     misfiled: "Twój ranking zapisał się z błędem. Zaktualizuj go, a pokaże Twoje poziomy.",
