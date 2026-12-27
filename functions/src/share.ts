@@ -815,12 +815,23 @@ function wordWidth(word: string): number {
   return ems;
 }
 
-/** The word, or as much of its start as stands in this room with "…" after it. */
+/** A word in the parts a line may end between: after a hyphen with a letter behind it, "Ragdoll-" and "Katze". */
+const partsOf = (word: string): string[] =>
+  NO_SPACES.test(word) ? [] : word.split(/(?<=[\p{L}\p{N}][-‐–])(?=\p{L})/u);
+
+/** The word, or as many of its letters as stand in this room with "…" after them, and nothing after that. */
 function wordIn(word: string, room: number): string {
-  if (NO_SPACES.test(word) || wordWidth(word) <= room) return word;
-  const letters = [...word];
-  while (letters.length > 1 && wordWidth(`${letters.join("")}…`) > room) letters.pop();
-  return `${letters.join("")}…`;
+  if (NO_SPACES.test(word)) return word;
+  let text = "";
+  for (const part of partsOf(word)) {
+    if (wordWidth(part) > room) {
+      const letters = [...part];
+      while (letters.length > 1 && wordWidth(`${letters.join("")}…`) > room) letters.pop();
+      return `${text}${letters.join("")}…`;
+    }
+    text += part;
+  }
+  return text;
 }
 
 /**
@@ -830,7 +841,7 @@ function wordIn(word: string, room: number): string {
  */
 export function nameFit(title: string, room: number, most: number, least: number) {
   const words = wordsOf(title.slice(0, 80));
-  const widest = Math.max(1, ...words.filter((word) => !NO_SPACES.test(word)).map(wordWidth));
+  const widest = Math.max(1, ...words.flatMap(partsOf).map(wordWidth));
   const size = Math.max(least, Math.min(most, Math.floor(room / widest)));
   return { size, text: words.map((word) => wordIn(word, room / size)).join(" ") };
 }

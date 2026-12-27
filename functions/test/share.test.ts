@@ -444,6 +444,13 @@ describe("a ranking's strips", () => {
     for (const wide of ["Mammutbaum", "Маршмеллоу"])
       assert.match(nameFit(wide, 62, 12, 10).text, /^\p{L}{6,8}…$/u);
     assert.match(nameFit("Норвезька короткошерста", 62, 12, 10).text, /^Норвезька короткош?е?…$/);
+    // A line may end after a hyphen, so the parts are counted apart (QA, Q20).
+    assert.deepEqual(nameFit("Ragdoll-Katze", 62, 12, 10), { size: 12, text: "Ragdoll-Katze" });
+    assert.deepEqual(nameFit("Gato-de-bengala", 62, 12, 10), { size: 12, text: "Gato-de-bengala" });
+    // Nothing comes after a part cut short, and no line ends before a figure.
+    assert.match(nameFit("Rindfleischetikett-Katze", 62, 12, 10).text, /^Rindfleisch?…$/);
+    assert.match(nameFit("Ragdoll-Rindfleischetikett", 62, 12, 10).text, /^Ragdoll-Rindfleisch?…$/);
+    assert.match(nameFit("Weltmeister-2026", 62, 12, 10).text, /^Weltmeist?e?r?…$/);
     // On a large tile no smaller than 14: "Donaudampfschifffahrt" would stand whole only at 13.
     const long = nameFit("Donaudampfschifffahrt", 140, 18, 14);
     assert.equal(long.size, 14);
