@@ -1763,7 +1763,7 @@ function OpenBoard({
                   <li className="menu__divider menu__copy-rank" role="separator" />
                 </>
               )}
-              {/* On a phone the header has no room for the view's button: its choices are here (artboard 18). */}
+              {/* On a phone, and from 840 to 1199, the header has no room for the view's button: its choices are here (artboard 18). */}
               <ViewItems
                 mode={board.displayMode}
                 onMode={(mode) => keep(setDisplayMode(latest(), mode, now()))}

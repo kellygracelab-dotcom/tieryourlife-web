@@ -160,7 +160,7 @@
 }
 
 /* Buttons that a row has no room for go under the ones before them, not to the other end (27.12.2026). */
-@media (min-width: 600px) {
+@media (min-width: 840px) {
   .list-head {
     justify-content: flex-end;
   }
