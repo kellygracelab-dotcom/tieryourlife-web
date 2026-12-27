@@ -375,18 +375,75 @@
   white-space: nowrap;
 }
 
+/* The card's window, as a double tap opens it (Designer, 27.12): 40 to see, 48 to press. */
+.picked-card__more {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-inline: -4px -8px;
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  background: none;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.picked-card__more .ms {
+  font-size: 22px;
+}
+
+.picked-card__more::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.picked-card__more:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The words alone: the longest leave the card's name no room beside the mark. */
+@media (max-width: 439px) {
+  .picked-card .view-picture__mark {
+    display: none;
+  }
+}
+
+/* The name before its small picture: the card itself is ringed on the board. */
+@media (min-width: 360px) and (max-width: 411px) {
+  .picked-card__picture {
+    display: none;
+  }
+}
+
+/* No room for the words: the mark alone, its name still read out. */
 @media (max-width: 359px) {
   .picked-card {
     gap: 8px;
   }
 
   .picked-card .view-picture {
-    padding-inline: 12px;
+    justify-content: center;
+    gap: 0;
+    width: 40px;
+    padding: 0;
   }
 
-  /* The words alone: the longest leave the card's name no room beside the mark. */
-  .picked-card .view-picture__mark {
-    display: none;
+  .picked-card .view-picture > span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .picked-card .view-picture .view-picture__mark {
+    display: block;
+    width: 20px;
+    height: 20px;
   }
 }
 

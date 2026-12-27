@@ -606,7 +606,6 @@ export const en = {
     notYours:
       "This is someone else’s list, so it can’t go out as a list of yours. Only your ranking can, in its Rankings.",
     progressTitle: "Show others how you ranked it?",
-    progressSignIn: "Sign in to share",
     progressShare: "Show in Rankings",
     updateInRankings: "Update in Rankings",
     misfiled: "Your ranking was saved with a mistake. Update it, and it will show your tiers.",

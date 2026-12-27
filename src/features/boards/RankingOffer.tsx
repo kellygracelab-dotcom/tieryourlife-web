@@ -33,7 +33,8 @@ interface OfferProps {
 /**
  * "Show others how you ranked it?" (Danylo, 14.11.2026): asked once about
  * somebody else's list, after a game and when every card is placed, with
- * Show in Rankings and Not now. A guest is offered Sign in to share.
+ * Show in Rankings and Not now. A guest is offered
+ * Sign in to show it in Rankings: Share works without an account (QA, 27.12.2026).
  */
 export function RankingOffer(props: OfferProps) {
   const { account } = useSession();
@@ -131,7 +132,7 @@ function Offer({
           disabled={busy}
           onClick={() => void show()}
         >
-          {signedIn ? strings.rankings.progressShare : strings.rankings.progressSignIn}
+          {signedIn ? strings.rankings.progressShare : strings.play.signInToShow}
         </button>
         <button
           type="button"

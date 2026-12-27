@@ -486,9 +486,11 @@ function OpenList({
   const [changedShown, setChangedShown] = useState(
     () =>
       outdated !== null &&
-      (wantsContinue(location.state) ||
-        wantsResume(location.state) ||
-        wantsSave(location.state) ||
+      // One's own version not saved is what one came for, not that draft.
+      (((found?.trial.board ?? null) === null &&
+        (wantsContinue(location.state) ||
+          wantsResume(location.state) ||
+          wantsSave(location.state))) ||
         !changedNoted(localStorageStore, list.id, {
           updatedAt: outdated.updatedAt,
           itemCount: outdated.total,
@@ -515,7 +517,7 @@ function OpenList({
   );
   const rankings = useRankings(list.id);
   // Brief, and gone at the board's next action; the long Undo of a replaced Mine stays.
-  const { notice, setNotice, done: clearNotice, acted } = useBoardNotice();
+  const { notice, setNotice, done: clearNotice, acted, changed: boardChanged } = useBoardNotice();
   // Somebody's ranking reported from the sheet (audit WB11): the page stays, the sheet too.
   const rankingReports = useReporting({ report, reportSubject, notify: setNotice });
   // The shape the board took on a wide screen, so the header lays itself out
@@ -575,7 +577,7 @@ function OpenList({
       begunOver.current = stampOf(savedCopy);
     }
     const changed = trial.change(edit);
-    if (changed) acted();
+    if (changed) boardChanged();
     return changed;
   };
   const board = trial.board;
@@ -590,7 +592,7 @@ function OpenList({
   );
   const arranged = drawing.rows.some((row) => row.length);
   const undo = () => {
-    acted();
+    boardChanged();
     const restored = trial.undo();
     if (!restored) return;
     const oldPool = new Set(drawing.pool.map((index) => drawing.uids[index]));
@@ -604,7 +606,7 @@ function OpenList({
   };
   // Back to the list as it opens without this version: nothing is asked, Undo brings it back.
   const startOver = () => {
-    acted();
+    boardChanged();
     trial.startOver();
   };
   const shown: View =
@@ -946,6 +948,7 @@ function OpenList({
             text: strings.list.scratchDone,
             action: { text: strings.list.undo, onClick: undo },
             long: true,
+            undoesLast: true,
           });
         };
   const backToAuthors =
@@ -963,6 +966,7 @@ function OpenList({
                 : strings.list.replacedYoursUnnamed,
               action: { text: strings.list.undo, onClick: undo },
               long: true,
+              undoesLast: true,
             });
           },
         };

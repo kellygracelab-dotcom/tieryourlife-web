@@ -28,6 +28,6 @@ test("in an app's browser the site says to open the page in a real one", async (
   await page.getByLabel("More about this list").click();
   const menu = page.locator("details[open]").last();
   await expect(menu.getByRole("note")).toContainText("Open this page in Chrome or Safari");
-  await expect(menu.getByRole("button", { name: "Sign in to share" })).toBeDisabled();
+  await expect(menu.getByRole("button", { name: "Sign in to show it in Rankings" })).toBeDisabled();
   await expect(page).toHaveURL(/\/l\/abc/);
 });

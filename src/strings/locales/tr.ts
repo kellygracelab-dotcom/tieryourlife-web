@@ -564,7 +564,6 @@ const tr: Translation = {
     notYours:
       "Bu başka birinin listesi, bu yüzden senin listen olarak yayımlanamaz. Yalnızca sıralaman, onun sıralamalarında yayımlanabilir.",
     progressTitle: "Nasıl sıraladığını başkalarına göstermek ister misin?",
-    progressSignIn: "Paylaşmak için giriş yap",
     progressShare: "Sıralamalarda göster",
     updateInRankings: "Sıralamalarda güncelle",
     misfiled: "Sıralamanız hatalı kaydedildi. Güncelleyin, seviyelerinizi göstersin.",

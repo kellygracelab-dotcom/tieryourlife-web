@@ -640,7 +640,6 @@ const ar: Translation = {
     publicationPreview: "مراجعة النشر",
     notYours: "هذه قائمة شخص آخر، لذا لا يمكن نشرها كقائمة لك. يمكن نشر ترتيبك فقط، في ترتيباتها.",
     progressTitle: "هل تريد أن تُري الآخرين كيف رتّبتها؟",
-    progressSignIn: "تسجيل الدخول للمشاركة",
     progressShare: "عرض في الترتيبات",
     updateInRankings: "تحديث في الترتيبات",
     misfiled: "حُفظ ترتيبك بخطأ. حدّثه وسيعرض مستوياتك.",

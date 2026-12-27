@@ -16,19 +16,50 @@ export interface Tile {
 
 /** A picture of more pixels than this is not decoded. */
 export const PICTURE_PIXEL_LIMIT = 50_000_000;
-/** Under a picture with nothing at its edge. */
+/** Under a picture with nothing at its edge, and under a light one, which is lost on the first. */
 const PLATE = "#eef0f5";
+export const DARK_PLATE = "#2a2f3b";
 const PROBE = 48;
 /** Space round a picture shown whole. */
 const PLATE_MARGIN = { across: 28, down: 24 } as const;
 const JPEG = { quality: 92, chromaSubsampling: "4:4:4" } as const;
 
+const brightness = ([red = 0, green = 0, blue = 0]: readonly number[]): number => {
+  const linear = (value: number) =>
+    value <= 10 ? value / 3295 : ((value / 255 + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+};
+const coloursOf = (hex: string): number[] =>
+  [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+/** How much of what is seen of a picture is all but [plate]'s own brightness, 0 to 1. */
+function lostOn(plate: string, rgba: Uint8Array): number {
+  const under = brightness(coloursOf(plate)) + 0.05;
+  let seen = 0;
+  let lost = 0;
+  for (let at = 0; at < rgba.length; at += 4) {
+    const alpha = rgba[at + 3] ?? 0;
+    if (alpha < 60) continue;
+    seen += alpha;
+    const over = brightness(rgba.subarray(at, at + 3) as unknown as number[]) + 0.05;
+    if (Math.max(over, under) / Math.min(over, under) < 1.6) lost += alpha;
+  }
+  return seen === 0 ? 0 : lost / seen;
+}
+
 /**
- * The colour a picture stands on when it is to be shown whole: light when
- * over a tenth of its edge is see-through, its edge's own when that is one
- * colour all round, else null. [rgba] are the pixels row by row.
+ * The plate a picture with nothing at its edge stands on, a logo as a rule:
+ * light, or dark where a fifth of it would be lost on the light one (a white
+ * name) and less on the dark. Null when under a tenth of the edge is see-through.
  */
-export function plateOf(rgba: Uint8Array, width: number, height: number): string | null {
+export function plateUnder(rgba: Uint8Array, width: number, height: number): string | null {
+  const edge = edgeOf(rgba, width, height);
+  if (edge.filter((pixel) => (pixel[3] ?? 0) < 40).length <= edge.length * 0.1) return null;
+  const lost = lostOn(PLATE, rgba);
+  return lost > 0.2 && lost > lostOn(DARK_PLATE, rgba) ? DARK_PLATE : PLATE;
+}
+
+function edgeOf(rgba: Uint8Array, width: number, height: number): number[][] {
   const edge: number[][] = [];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -37,7 +68,18 @@ export function plateOf(rgba: Uint8Array, width: number, height: number): string
       edge.push([...rgba.subarray(at, at + 4)]);
     }
   }
-  if (edge.filter((pixel) => (pixel[3] ?? 0) < 40).length > edge.length * 0.1) return PLATE;
+  return edge;
+}
+
+/**
+ * The colour a picture stands on when it is to be shown whole: plateUnder's
+ * when its edge is see-through, its edge's own when that is one colour all
+ * round, else null. [rgba] are the pixels row by row.
+ */
+export function plateOf(rgba: Uint8Array, width: number, height: number): string | null {
+  const under = plateUnder(rgba, width, height);
+  if (under !== null) return under;
+  const edge = edgeOf(rgba, width, height);
   const usual = [0, 1, 2].map(
     (channel) =>
       edge.map((pixel) => pixel[channel] ?? 0).sort((a, b) => a - b)[edge.length >> 1] ?? 0,
@@ -75,14 +117,23 @@ export async function sizeOf(bytes: Buffer): Promise<Tile | null> {
   }
 }
 
-export async function lookAt(bytes: Buffer): Promise<Looked> {
-  const picture = await open(bytes);
-  const { autoOrient } = await picture.metadata();
-  const { data, info } = await picture
+const probe = (picture: Sharp) =>
+  picture
     .resize(PROBE, PROBE, { fit: "inside" })
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
+
+/** The plate a logo stands on whole; null for a picture that fills its edge. */
+export async function logoPlate(bytes: Buffer): Promise<string | null> {
+  const { data, info } = await probe(await open(bytes));
+  return plateUnder(data, info.width, info.height);
+}
+
+export async function lookAt(bytes: Buffer): Promise<Looked> {
+  const picture = await open(bytes);
+  const { autoOrient } = await picture.metadata();
+  const { data, info } = await probe(picture);
   return { ...autoOrient, plate: plateOf(data, info.width, info.height) };
 }
 

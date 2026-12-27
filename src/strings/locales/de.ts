@@ -579,7 +579,6 @@ const de: Translation = {
     notYours:
       "Das ist die Liste von jemand anderem, deshalb kann sie nicht als deine Liste veröffentlicht werden. Nur deine Rangliste kann das, in ihren Ranglisten.",
     progressTitle: "Anderen zeigen, wie du sie eingestuft hast?",
-    progressSignIn: "Zum Teilen anmelden",
     progressShare: "In den Ranglisten zeigen",
     updateInRankings: "In den Ranglisten aktualisieren",
     misfiled:

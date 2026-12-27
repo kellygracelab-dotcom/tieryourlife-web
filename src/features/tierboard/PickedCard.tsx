@@ -3,6 +3,7 @@ import { cardLabel } from "../../lib/cardText";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
 import { fill, strings } from "../../strings";
 import { FocusedPicture } from "../../ui/FocusedPicture";
+import { Icon } from "../../ui/Icon";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { ExpandMark } from "./ExpandMark";
 import { beforeView } from "./pictureAhead";
@@ -19,18 +20,22 @@ function ViewPictureButton({ onView, onAhead }: { onView: () => void; onAhead: (
 
 /**
  * The card picked, over the tray's own first line on a phone (Designer,
- * 25.12): its picture, its name, what to do next, and View picture. It lies
- * on that line and takes its room, so the tray's height stays and the line
- * is there again the moment nothing is picked.
+ * 25.12): its picture, its name, what to do next, View picture, and last the
+ * way to the card's window, where Remove from list is (QA and Designer,
+ * 27.12: only a double tap led there). It lies on that line and takes its
+ * room, so the tray's height stays and the line is there again the moment
+ * nothing is picked.
  */
 export function PickedCard({
   card,
   onView,
   onAhead,
+  onMore,
 }: {
   card: PublishedItem;
   onView: () => void;
   onAhead: () => void;
+  onMore: () => void;
 }) {
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const url = broken ? null : card.imageUrl;
@@ -50,6 +55,15 @@ export function PickedCard({
         <span className="picked-card__hint">{strings.rank.hintPlaceTouch}</span>
       </p>
       {url !== null && <ViewPictureButton onView={onView} onAhead={onAhead} />}
+      <button
+        type="button"
+        className="picked-card__more"
+        aria-haspopup="dialog"
+        aria-label={fill(strings.listMenu.label, { name: cardLabel(card.title) })}
+        onClick={onMore}
+      >
+        <Icon name="more_vert" />
+      </button>
     </div>
   );
 }

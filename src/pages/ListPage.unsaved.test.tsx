@@ -151,7 +151,10 @@ describe("one's own version of somebody else's list, left unsaved", () => {
     expect(screen.getByText(LINE)).toBeInTheDocument();
     expect(undo()).toBeDisabled();
     expect(boards.all()).toEqual([]);
-    expect(startedLists(localStorageStore, new Set())).toEqual([]);
+    // In progress in Your lists leads back to it (27.12).
+    expect(startedLists(localStorageStore, new Set())).toMatchObject([
+      { listId: "abc", unsaved: true, game: false },
+    ]);
   });
 
   it("drops the line at the first change, and Undo brings the version kept back", async () => {

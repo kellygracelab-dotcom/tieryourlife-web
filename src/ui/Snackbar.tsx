@@ -24,6 +24,11 @@ export interface SnackbarNotice {
    * back to something. A board's next action leaves it there.
    */
   long?: boolean;
+  /**
+   * Its Undo takes back the last change made to the board: the next change
+   * ends it, long or not, or it would take back that one instead (QA, 27.12.2026).
+   */
+  undoesLast?: boolean;
   /** Its own time in ms, where a design names one: the admin's Undo stays 5 s (BRIEF of 17.12.2026). */
   ms?: number;
 }
@@ -84,7 +89,8 @@ const ACTS =
  * (never after it), and gone at the next action on the board: a card taken
  * up or pressed, a control of the board used, or a change to it (`acted`,
  * called where the page keeps one). A long notice, the only way back to
- * something, stays its time. `withdraw` takes down the one it is given and no
+ * something, stays its time, unless its Undo is of the last change alone and
+ * there is a newer one (`changed`). `withdraw` takes down the one it is given and no
  * other.
  */
 export function useBoardNotice() {
@@ -92,6 +98,10 @@ export function useBoardNotice() {
   const done = useCallback(() => setNotice(null), []);
   const acted = useCallback(
     () => setNotice((shown) => (shown === null || shown.long === true ? shown : null)),
+    [],
+  );
+  const changed = useCallback(
+    () => setNotice((shown) => (shown?.long === true && shown.undoesLast !== true ? shown : null)),
     [],
   );
   const withdraw = useCallback(
@@ -108,7 +118,7 @@ export function useBoardNotice() {
     document.addEventListener("pointerdown", onPress, { capture: true });
     return () => document.removeEventListener("pointerdown", onPress, { capture: true });
   }, [brief, acted]);
-  return { notice, setNotice, done, acted, withdraw };
+  return { notice, setNotice, done, acted, changed, withdraw };
 }
 
 /** The room between two notices. */

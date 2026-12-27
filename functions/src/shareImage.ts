@@ -43,7 +43,15 @@ import {
   type ShareList,
   type ShareRanking,
 } from "./share";
-import { cutFor, lookAt, PICTURE_PIXEL_LIMIT, sizeOf, type Looked, type Tile } from "./linkPicture";
+import {
+  cutFor,
+  logoPlate,
+  lookAt,
+  PICTURE_PIXEL_LIMIT,
+  sizeOf,
+  type Looked,
+  type Tile,
+} from "./linkPicture";
 import { readCapped } from "./capped";
 import { turnMarkHeights } from "./fontMarks";
 import { BUNDLED_FONTS, missingAssets } from "./shareFonts";
@@ -343,6 +351,8 @@ export interface FetchedPicture {
   bytes: Buffer;
   /** Its width / height as it is looked at, once it has been opened. */
   shape?: number;
+  /** What a logo stands on, shown whole. */
+  plate?: string;
 }
 
 /**
@@ -421,30 +431,39 @@ const shrinking = limiter(2);
  * decodes each whole in memory it never gives back, 24 pictures of 1200×800
  * took 100 MB and 24 of 3000×2000 over 600 MB, where the function has 512
  * (it ran out on 17.12), and satori keeps the last 500 pictures it was given.
- * An SVG goes as it is: satori draws it.
+ * An SVG goes as it is: satori draws it. [logos] are made to stand whole in
+ * the tile, on a plate.
  */
 export async function pictureForTile(
   picture: FetchedPicture,
   tile: Tile,
+  logos = false,
 ): Promise<FetchedPicture | null> {
   if (rasterType(picture.bytes) === null) return picture;
   return shrinking(async () => {
     // Loaded here, not with the module: the other pages never wait for it.
     const { default: sharp } = await import("sharp");
     try {
-      const small = sharp(picture.bytes, {
+      const whole = sharp(picture.bytes, {
         autoOrient: true,
         limitInputPixels: PICTURE_PIXEL_LIMIT,
-      }).resize({
+      });
+      const { hasAlpha, autoOrient } = await whole.metadata();
+      const plate = logos && hasAlpha ? await logoPlate(picture.bytes) : null;
+      const small = whole.resize({
         width: tile.width,
         height: tile.height,
-        fit: "outside",
+        fit: plate === null ? "outside" : "inside",
         withoutEnlargement: true,
       });
-      const { hasAlpha, autoOrient } = await small.metadata();
       const shape = autoOrient.width / autoOrient.height;
       return hasAlpha
-        ? { type: "image/png", shape, bytes: await small.png().toBuffer() }
+        ? {
+            type: "image/png",
+            shape,
+            ...(plate === null ? {} : { plate }),
+            bytes: await small.png().toBuffer(),
+          }
         : {
             type: "image/jpeg",
             shape,
@@ -495,6 +514,7 @@ async function pictureFor(
   readPublic?: CardRead,
   sized?: (url: string) => string,
   late?: () => void,
+  logos = false,
 ): Promise<FetchedPicture | null> {
   const bring = (width: number) =>
     fetchPictureBytes(url, fetchImpl, resolve, atLeast(readPublic, width), sized, late);
@@ -505,7 +525,7 @@ async function pictureFor(
     size !== null && isSmallCopy(url, size, tile)
       ? await bring(widthToFill(tile, size.width / size.height))
       : null;
-  return pictureForTile(larger ?? found, tile);
+  return pictureForTile(larger ?? found, tile, logos);
 }
 
 /**
@@ -614,10 +634,12 @@ async function fetchRankingPictures(
             readPublic,
             sized(tile),
             late,
+            true,
           );
           if (small === null) return;
           const src = dataUri(small);
-          pictures.set(url, small.shape === undefined ? src : { src, shape: small.shape });
+          const { shape, plate } = small;
+          pictures.set(url, shape === undefined ? src : { src, shape, plate });
         }),
       ),
     );

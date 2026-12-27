@@ -1147,6 +1147,13 @@
   gap: 4px;
 }
 
+/* A guest's words are long in Spanish and French: in two lines, not over the card's edge at 320. */
+.ranking-offer__actions .btn {
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+}
+
 /* "3 rankings — see how others placed them": a link into the Rankings window (artboard 36). */
 .list-head__rankings {
   padding: 0;

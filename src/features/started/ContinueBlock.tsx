@@ -4,6 +4,7 @@ import { fill, formatCount, strings } from "../../strings";
 import { fillNodes } from "../../strings/fillNodes";
 import { localStorageStore, type KeyValueStore } from "../../lib/storage";
 import { sizedFor } from "../../lib/pictureSize";
+import { useMedia } from "../../lib/useMedia";
 import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
 import type { SnackbarNotice } from "../../ui/Snackbar";
@@ -21,6 +22,7 @@ import {
   startedChanged,
   startedVersion,
   subscribeStarted,
+  allPlaced,
   CONTINUE_MINE,
   RESUME_GAME,
   SAVE_MINE,
@@ -29,8 +31,12 @@ import {
 } from "./started";
 import "./started.css";
 
-/** How far one begun list is: "Anime · 4 of 25 placed", the section left out when unknown. */
+/** A window one begun list is a row of its own on (started.css): no room there for its section. */
+const ROW = "(min-width: 720px)";
+
+/** How far one begun list is: "Anime · 4 of 25 placed", the section left out when unknown; or not saved. */
 function progressText(one: Started, section: string | null): string {
+  if (allPlaced(one)) return strings.list.yoursTabUnsaved;
   const counts = { n: one.placed, total: one.total };
   return section === null
     ? fill(strings.started.placed, counts)
@@ -42,7 +48,8 @@ function progressText(one: Started, section: string | null): string {
  * else's lists begun on this device and not saved to one's own, a card each
  * with its first pictures, its section and how far it is placed, a bar of
  * that, Continue and, when a game is saved, Resume game. The work was safe,
- * and nothing on the site led back to it. Nothing begun, nothing shown.
+ * and nothing on the site led back to it. A version with every card placed
+ * and not saved says so, with Open (27.12.2026). Nothing begun, nothing shown.
  */
 export function ContinueBlock({
   store = localStorageStore,
@@ -78,6 +85,7 @@ export function ContinueBlock({
   // A begun list's menu (artboard 39): as a list's in Your lists, shorter.
   const [menu, setMenu] = useState<{ listId: string; at: ScreenPoint } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  const oneRow = useMedia(ROW) && started.length === 1;
   const triggers = useMenuTriggers((target, at) => {
     const listId = target.closest<HTMLElement>("[data-started]")?.dataset.started;
     if (listId === undefined) return false;
@@ -125,7 +133,7 @@ export function ContinueBlock({
           <StartedCard
             key={one.listId}
             one={one}
-            section={one.category === null ? null : sectionOf(one.category)}
+            section={one.category === null || oneRow ? null : sectionOf(one.category)}
             onDiscard={() => discard(one)}
           />
         ))}
@@ -134,7 +142,7 @@ export function ContinueBlock({
         <ListMenu
           label={fill(strings.listMenu.label, { name: chosen.title })}
           title={chosen.title}
-          meta={fill(strings.started.placed, { n: chosen.placed, total: chosen.total })}
+          meta={progressText(chosen, null)}
           entries={[
             {
               key: "open",
@@ -196,6 +204,7 @@ function StartedCard({
 }) {
   const { offset, phase, handlers } = useSwipeAway(onDiscard);
   const path = `/l/${encodeURIComponent(one.listId)}`;
+  const done = allPlaced(one);
   const share = one.total === 0 ? 0 : Math.round((one.placed / one.total) * 100);
   return (
     <li className={`started__card started__card--${phase}`} data-started={one.listId} {...handlers}>
@@ -234,7 +243,7 @@ function StartedCard({
               {one.title}
             </bdi>
             <span className="started__meta" title={progressText(one, section)}>
-              {section === null
+              {section === null || done
                 ? progressText(one, section)
                 : // Short of room the section gives way, never how far the list is.
                   fillNodes(strings.started.placedIn, {
@@ -246,9 +255,11 @@ function StartedCard({
           </span>
           <MoreButton name={one.title} className="started__more" />
         </div>
-        <span className="started__bar" aria-hidden="true">
-          <span className="started__fill" style={{ inlineSize: `${share}%` }} />
-        </span>
+        {!done && (
+          <span className="started__bar" aria-hidden="true">
+            <span className="started__fill" style={{ inlineSize: `${share}%` }} />
+          </span>
+        )}
         <span className="started__actions">
           {/* Its list changed since it was placed: Continue would promise what cannot be (Codex review 22.12, 1). */}
           <Link
@@ -259,11 +270,21 @@ function StartedCard({
             }
             to={path}
             state={CONTINUE_MINE}
-            aria-label={fill(one.changed ? strings.started.reviewOf : strings.started.continueOf, {
-              title: one.title,
-            })}
+            aria-label={
+              done
+                ? `${strings.listMenu.open}: ${one.title}`
+                : fill(one.changed ? strings.started.reviewOf : strings.started.continueOf, {
+                    title: one.title,
+                  })
+            }
           >
-            <span>{one.changed ? strings.started.review : strings.started.continue}</span>
+            <span>
+              {done
+                ? strings.listMenu.open
+                : one.changed
+                  ? strings.started.review
+                  : strings.started.continue}
+            </span>
           </Link>
           {one.game && !one.changed && (
             <Link className="btn btn--outlined started__go" to={path} state={RESUME_GAME}>
