@@ -88,6 +88,7 @@ import { RankedList } from "../features/boards/RankedList";
 import { filedUnder } from "../features/boards/sectionChoices";
 import { shareBoard as shareBoardPicture, type Share } from "../features/ranking/share";
 import type { EditorDeps } from "../features/sections/editorDeps";
+import { OTHER, sectionName } from "../features/sections/model";
 import { myWaiting, PENDING_MAX } from "../features/sections/proposal";
 import { SectionEditor } from "../features/sections/SectionEditor";
 import { TooManyDialog } from "../features/sections/TooManyDialog";
@@ -511,7 +512,7 @@ function OpenBoard({
   const stored = house === null ? own && inWords(own, wordsOf(own.uid)) : forHouse;
   const { account, signIn } = useSession();
   const sync = useBoardSync();
-  const { sections, homes } = useSections(store);
+  const { sections, homes, loaded: sectionsLoaded } = useSections(store);
   const me = account?.kind === "signedIn" ? account.uid : null;
   // A new board is made here and kept only once it is touched: a name, a
   // card, a star. Left as it came, it was never kept, which is what the
@@ -1064,6 +1065,12 @@ function OpenBoard({
   // Out for everyone to see: not while a moderator holds it, whose link answers nobody yet.
   const outPublicly =
     (publishKind === "published" || publishKind === "update") && board.heldForReview !== true;
+  // Until the sections are in, one not known is left out; not among them, it is Other, as in the app.
+  const filedIn =
+    board.category === null
+      ? null
+      : (filedUnder(board.category, sections, me, homes) ??
+        (sectionsLoaded ? sectionName(OTHER, sections) : null));
   const dayOf = (at: number) =>
     new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short" }).format(at);
 
@@ -1645,13 +1652,13 @@ function OpenBoard({
             </Link>
           )}
           {/* Its section; how far it is placed is the one count, the bar's (audit C2). */}
-          {board.category !== null && (
+          {board.category !== null && (filedIn !== null || outPublicly) && (
             <p className="list-head__meta">
-              {filedUnder(board.category, sections, me, homes)}
+              {filedIn}
               {/* Out, the status the Published chip said, quietly (the Designer, 23.11). */}
               {outPublicly && (
                 <>
-                  {" · "}
+                  {filedIn !== null && " · "}
                   <span className="list-head__public">
                     <Icon name="public" />
                     {strings.listMenu.publicLabel}

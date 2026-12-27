@@ -1,6 +1,6 @@
 import { isCategory } from "../../api/types";
 import { fill, strings } from "../../strings";
-import { approvedOnly, sectionName, type Section } from "../sections/model";
+import { approvedOnly, knownSectionName, type Section } from "../sections/model";
 import { myWaiting } from "../sections/proposal";
 
 /** A section the picker offers a list. */
@@ -31,16 +31,17 @@ export const sectionChoices = (
  * person's own still waiting, where the list goes once a moderator approves it.
  * A proposal of theirs no longer waiting (withdrawn, declined, merged) names
  * the section its lists stay in, from `homes`: Other would not be where the list is.
+ * Null for a section not known here yet.
  */
 export function filedUnder(
   category: string,
   sections: readonly Section[],
   uid: string | null,
   homes: Readonly<Record<string, string>> = {},
-): string {
+): string | null {
   const waiting = myWaiting(sections, uid).find((section) => section.id === category);
   if (waiting !== undefined) return fill(strings.sections.movesTo, { name: waiting.name });
   const known = isCategory(category) || sections.some((section) => section.id === category);
   const home = known ? undefined : homes[category];
-  return sectionName(home ?? category, sections);
+  return knownSectionName(home ?? category, sections);
 }

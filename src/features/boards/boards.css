@@ -1440,6 +1440,12 @@ body:has(.fab) .boards__local-only {
     grid-column: 2;
   }
 
+  /* The letter of the tier read under the head comes and goes as the page moves: no higher than the count's row, or the head grew by 5 px and its buttons jumped with it. */
+  .board-page .list-head--tight .ranking__tier {
+    min-width: 24px;
+    height: 24px;
+  }
+
   .board-page .list-head__tools > .btn.publish-button,
   .board-page .list-head__tools > .btn.play-button {
     min-height: 48px;
@@ -1564,6 +1570,13 @@ body:has(.fab) .boards__local-only {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  /* Beside Update the letter of the tier has no room: it stood under the button (CI, 27.12.2026). */
+  @media (max-width: 535px) {
+    .board-page .list-head--copy.list-head--tight:has(.publish-button--update) .ranking__tier {
+      display: none;
+    }
   }
 
   /* Under 360 the row beside Update has no room for the count. */

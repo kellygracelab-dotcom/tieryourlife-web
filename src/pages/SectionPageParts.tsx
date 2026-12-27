@@ -1,7 +1,7 @@
 import { FocusedPicture } from "../ui/FocusedPicture";
 import { MediaImage } from "../ui/MediaImage";
 import { SectionBackdrop } from "../features/sections/SectionBackdrop";
-import { Fragment, useCallback, useMemo, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { Navigate } from "react-router";
 import type { ApiError } from "../api/errors";
 import type { SectionStats } from "../api/sections";
@@ -21,6 +21,7 @@ import {
   topicPicture,
   type Section,
 } from "../features/sections/model";
+import { useColumns } from "../features/sections/TopicTiles";
 import { heldSection, useSections, type SectionsStore } from "../features/sections/useSections";
 import { sizedFor } from "../lib/pictureSize";
 import { preloadedSection } from "../lib/preload";
@@ -129,8 +130,6 @@ export function SortRow({
   );
 }
 
-const TOPIC_PLACEHOLDERS = [0, 1, 2, 3, 4];
-
 /*
  * A section's page while its topics and first lists are on their way (section
  * loading, 16.11): the same blocks it will have, grey and breathing together,
@@ -138,19 +137,29 @@ const TOPIC_PLACEHOLDERS = [0, 1, 2, 3, 4];
  * BU10): lists that have come are drawn while the topics are still asked for.
  */
 
-/** One row of grey topic tiles under the Topics title, where Suggest a topic will be. */
-export function TopicsPlaceholder() {
+/**
+ * Two full rows of grey topic tiles under the Topics title, as many across as
+ * the topics will be, and the row of «Show all N topics» under them: with one
+ * row the lists jumped down when the topics came (27.12.2026). A section read
+ * here before has the places of as many as it had.
+ */
+export function TopicsPlaceholder({ count }: { count: number | null }) {
+  const grid = useRef<HTMLDivElement>(null);
+  const fold = useColumns(grid) * 2;
   return (
     <div className="section-topics">
       <div className="section-topics__head">
         <BlockTitle title={strings.sections.topics} />
         <Skeleton width="132px" height="28px" className="section-placeholder__pill" />
       </div>
-      <div className="topic-tiles section-placeholder__tiles" aria-hidden="true">
-        {TOPIC_PLACEHOLDERS.map((n) => (
-          <Skeleton key={n} height="64px" className="section-placeholder__tile" />
-        ))}
-      </div>
+      {count !== 0 && (
+        <div ref={grid} className="topic-tiles" aria-hidden="true">
+          {Array.from({ length: Math.min(count ?? fold, fold) }, (_, n) => (
+            <Skeleton key={n} height="64px" className="section-placeholder__tile" />
+          ))}
+        </div>
+      )}
+      {(count === null || count > fold) && <div className="section-placeholder__more" />}
     </div>
   );
 }

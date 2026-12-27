@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type RefObject,
 } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -114,8 +113,7 @@ import { spendPreload } from "../lib/preload";
 import { type KeyValueStore, localStorageStore, memoryStore } from "../lib/storage";
 import { useResource } from "../lib/useResource";
 import { currentLocale, fill, plural, strings } from "../strings";
-import { sectionName } from "../features/sections/model";
-import { sectionsStore } from "../features/sections/useSections";
+import { useSectionNames } from "../features/sections/useSections";
 import { fillNodes } from "../strings/fillNodes";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -430,12 +428,8 @@ function OpenList({
   }, [behindUid, behindAt, list, boards]);
   const behindBoard =
     ownBoard !== null && isBehind(ownBoard) && settledAt !== ownBoard.editedAt ? ownBoard : null;
-  // The sections' names as last known here; the nine stand in until the backend answered.
-  const knownSections = useSyncExternalStore(
-    sectionsStore.subscribe,
-    sectionsStore.get,
-    sectionsStore.get,
-  ).sections;
+  // Not known yet, the section is left out: only how many cards there are is said.
+  const section = useSectionNames([list.category])(list.category);
   const outOfSight = !own && isOutOfSight(hidden, list);
   const author = useMemo(() => arrange(list), [list]);
   // Somebody else's list or the house's, once it is known whose it is.
@@ -1216,7 +1210,7 @@ function OpenList({
             }
           >
             {[
-              sectionName(list.category, knownSections),
+              ...(section === null ? [] : [section]),
               plural(strings.card.items, list.itemCount),
             ].join(" · ")}
             {rankingsEntry !== null && rankingsEntry.count > 0 && (

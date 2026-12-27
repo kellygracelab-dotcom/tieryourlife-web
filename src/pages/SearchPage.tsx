@@ -1,7 +1,7 @@
 import {
   approvedOnly,
   OTHER,
-  sectionName,
+  knownSectionName,
   sectionPath,
   sectionsNamed,
   topicNameOf,
@@ -79,7 +79,7 @@ const write = (filters: Filters): Record<string, string> => ({
 const SUGGESTIONS = 3;
 
 /** Something to open when the words led nowhere: what people rank most, in the category if one is set. */
-function Suggestions({ category, name }: { category: string | undefined; name: string }) {
+function Suggestions({ category, name }: { category: string | undefined; name: string | null }) {
   const popular = useFeed({ category, sort: "popular" });
   const yours = useYours();
   const { hidden } = useHidden();
@@ -90,9 +90,7 @@ function Suggestions({ category, name }: { category: string | undefined; name: s
       : [];
   if (shown.length === 0) return null;
   const heading =
-    category === undefined
-      ? strings.home.popular
-      : fill(strings.search.popularIn, { category: name });
+    name === null ? strings.home.popular : fill(strings.search.popularIn, { category: name });
   return (
     <section className="search__suggestions" aria-labelledby="search-popular">
       <h2 id="search-popular" className="search__subtitle">
@@ -157,6 +155,28 @@ function useTopicSearched(id: string | undefined, one: (id: string) => Promise<T
   return state.status === "ready" ? state.value : null;
 }
 
+/** How long the lists wait for the topics, or the topics for the lists. */
+export const TOGETHER_MS = 1000;
+
+/**
+ * Whether what was found may be drawn. The sections, the topics and the lists
+ * come up together: topics that came after the lists pushed them down from
+ * under a finger by up to 700 px (27.12.2026). Neither waits for the other
+ * longer than TOGETHER_MS; topics later than that go under the lists.
+ */
+function useTogether(key: string, lists: boolean, topics: boolean): "wait" | "over" | "under" {
+  const [open, setOpen] = useState<{ key: string; topics: "over" | "under" } | null>(null);
+  const opened = open?.key === key;
+  if (!opened && lists && topics) setOpen({ key, topics: "over" });
+  const waiting = !opened && lists !== topics;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setOpen({ key, topics: lists ? "under" : "over" }), TOGETHER_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, key, lists]);
+  return opened ? open.topics : lists && topics ? "over" : "wait";
+}
+
 export function SearchPage({
   store = sectionsStore,
   find = findTopics,
@@ -173,7 +193,7 @@ export function SearchPage({
   const [params, setParams] = useSearchParams();
   const filters = read(params);
   const { sections, known } = useSections(store);
-  const name = filters.category === undefined ? "" : sectionName(filters.category, sections);
+  const name = filters.category === undefined ? null : knownSectionName(filters.category, sections);
   const topic = useTopicSearched(filters.topic, findTopic);
   const topicHome = topic?.section ?? filters.category ?? OTHER;
   // Where the search looks, said by the field's chip; its cross widens it.
@@ -182,7 +202,7 @@ export function SearchPage({
       ? topic === null
         ? null
         : { category: topicHome, topic: topic.id, name: topicNameOf(topic) }
-      : filters.category !== undefined
+      : filters.category !== undefined && name !== null
         ? { category: filters.category, name }
         : null;
   useSearchScope(scope);
@@ -237,28 +257,35 @@ export function SearchPage({
     filters.category,
     find,
   );
-  const topics = found.status === "ready" ? found.topics : [];
-  const topicsFailed = found.status === "failed";
   // Sections by any of their names, in any language: "аниме" finds Anime on
   // an English page. Not inside one section, where the words look for its lists.
   const namesAsked = searching && filters.category === undefined && filters.topic === undefined;
-  const named = namesAsked && known ? sectionsNamed(sections, filters.q) : [];
-  // Lists that have come are drawn at once, whatever else is on its way
-  // (audit BU10). No lists is not yet an answer while the topics, or the
-  // sections whose names the words may be, have still to say theirs; topics
-  // found, or not read, are something to show already.
+  const topicsIn = found.status !== "loading" && (!namesAsked || known);
+  const together = useTogether(
+    `${filters.q}|${filters.category ?? ""}|${filters.topic ?? ""}`,
+    feed.state.status !== "loading",
+    topicsIn,
+  );
+  const named =
+    namesAsked && known && together !== "wait" ? sectionsNamed(sections, filters.q) : [];
+  const topics = found.status === "ready" && together !== "wait" ? found.topics : [];
+  const topicsFailed = found.status === "failed" && together !== "wait";
+  // No lists is not yet an answer while the topics, or the sections whose
+  // names the words may be, have still to say theirs; topics found, or not
+  // read, are something to show already.
   const answerOpen =
     found.status === "loading" ||
     (namesAsked && !known && found.status === "ready" && found.topics.length === 0);
   const results =
-    feed.state.status === "ready" && feed.state.lists.length === 0 && answerOpen
+    together === "wait" ||
+    (feed.state.status === "ready" && feed.state.lists.length === 0 && answerOpen)
       ? WAITING
       : feed.state;
 
   const where =
     topic !== null && filters.topic !== undefined ? (
       <Link to={topicPath(topicHome, topic.id)}>{topicNameOf(topic)}</Link>
-    ) : filters.category === undefined ? (
+    ) : filters.category === undefined || name === null ? (
       <Link to="/">{strings.search.browseHome}</Link>
     ) : (
       <Link to={sectionPath(filters.category)}>{name}</Link>
@@ -270,6 +297,8 @@ export function SearchPage({
   // Nothing only when every part has answered that it has nothing: topics
   // that could not be read are not none, and no "empty search" is told (audit WU14).
   const nothing = noMatch && found.status === "ready";
+  // Lists already on screen stay where they are.
+  const under = together === "under" && !noLists;
   // Something besides the lists answered, or failed to: no "0 lists" line under it.
   const besides = named.length > 0 || topics.length > 0 || topicsFailed;
 
@@ -295,6 +324,35 @@ export function SearchPage({
     noted.current = filters.q;
     noteMiss(filters.q).catch(() => undefined);
   }, [nothing, filters.q, filters.topic, noteMiss]);
+
+  const foundBesides = (
+    <>
+      {named.length > 0 && (
+        <section className="search__topics" aria-labelledby="search-sections">
+          <h2 id="search-sections" className="search__subtitle">
+            {strings.sections.sections}
+          </h2>
+          <nav className="sections-grid" aria-label={strings.sections.sections}>
+            {named.map((section) => (
+              <SectionTile key={section.id} section={section} />
+            ))}
+          </nav>
+        </section>
+      )}
+      {(topics.length > 0 || topicsFailed) && (
+        <section className="search__topics" aria-labelledby="search-topics">
+          <h2 id="search-topics" className="search__subtitle">
+            {strings.sections.topics}
+          </h2>
+          {found.status === "failed" ? (
+            <TopicsTrouble retry={found.retry} />
+          ) : (
+            <FoundTopicTiles key={filters.q} topics={topics} sections={sections} />
+          )}
+        </section>
+      )}
+    </>
+  );
 
   return (
     <section className="search">
@@ -353,7 +411,7 @@ export function SearchPage({
       </div>
       {noMatch ? (
         <>
-          {found.status === "failed" && (
+          {topicsFailed && (
             <section className="search__topics" aria-labelledby="search-topics">
               <h2 id="search-topics" className="search__subtitle">
                 {strings.sections.topics}
@@ -384,32 +442,9 @@ export function SearchPage({
         </>
       ) : (
         <>
-          {named.length > 0 && (
-            <section className="search__topics" aria-labelledby="search-sections">
-              <h2 id="search-sections" className="search__subtitle">
-                {strings.sections.sections}
-              </h2>
-              <nav className="sections-grid" aria-label={strings.sections.sections}>
-                {named.map((section) => (
-                  <SectionTile key={section.id} section={section} />
-                ))}
-              </nav>
-            </section>
-          )}
-          {(topics.length > 0 || found.status === "failed") && (
-            <section className="search__topics" aria-labelledby="search-topics">
-              <h2 id="search-topics" className="search__subtitle">
-                {strings.sections.topics}
-              </h2>
-              {found.status === "failed" ? (
-                <TopicsTrouble retry={found.retry} />
-              ) : (
-                <FoundTopicTiles key={filters.q} topics={topics} sections={sections} />
-              )}
-            </section>
-          )}
+          {!under && foundBesides}
           {/* Sections or topics alone are an answer: no line saying nothing was published. */}
-          {besides && !noLists && results.status === "ready" && (
+          {besides && !under && !noLists && results.status === "ready" && (
             <h2 className="search__subtitle">{strings.profile.lists}</h2>
           )}
           {!(noLists && besides) && (
@@ -421,6 +456,7 @@ export function SearchPage({
               hiddenNote
             />
           )}
+          {under && foundBesides}
         </>
       )}
     </section>

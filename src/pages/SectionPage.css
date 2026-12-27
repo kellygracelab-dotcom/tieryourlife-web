@@ -325,6 +325,13 @@
   background: var(--hover);
 }
 
+/* As tall as the row, for a finger: nothing of it is drawn (QA, 27.12.2026). */
+@media (max-width: 599px), (pointer: coarse) {
+  .section-sort__order select {
+    min-height: 44px;
+  }
+}
+
 .section-sort__order .ms {
   position: absolute;
   inset-inline-end: 6px;
@@ -342,16 +349,9 @@
   --tint: var(--tint-dark);
 }
 
-/*
- * The page while its topics and lists come (section loading, 16.11): one row
- * of topic tiles, however many columns fit, so the ones that would wrap are
- * cut off rather than drawn a row lower.
- */
-.topic-tiles.section-placeholder__tiles {
-  grid-template-rows: 64px;
-  grid-auto-rows: 0;
-  row-gap: 0;
-  overflow: hidden;
+/* The page while its topics and lists come (section loading, 16.11): the row of «Show all N topics». */
+.section-placeholder__more {
+  height: 44px;
 }
 
 .skeleton.section-placeholder__tile {

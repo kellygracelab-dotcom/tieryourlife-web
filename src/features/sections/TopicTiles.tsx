@@ -92,7 +92,7 @@ function useFold(total: number, columns: number) {
 }
 
 /** How many columns the grid draws at its width now: two before it is laid out. */
-function useColumns(grid: RefObject<HTMLElement | null>): number {
+export function useColumns(grid: RefObject<HTMLElement | null>): number {
   const [columns, setColumns] = useState(2);
   useLayoutEffect(() => {
     const element = grid.current;

@@ -399,8 +399,16 @@
 
 /* The backup switch: the words, and the switch at the row's end. */
 .settings__switch {
+  position: relative;
   gap: 12px;
   cursor: pointer;
+}
+
+/* The whole row turns it: the switch alone is 40 by 22 (QA, 27.12.2026). */
+.settings__switch > .settings__switch-text::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .settings__switch-text {
@@ -410,6 +418,8 @@
 }
 
 .settings__switch input {
+  position: relative;
+  z-index: 1;
   flex: none;
   width: 40px;
   height: 22px;

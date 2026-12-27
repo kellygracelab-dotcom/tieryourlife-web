@@ -429,7 +429,7 @@ describe("SectionPage", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Topics" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Lists · 812" })).toBeInTheDocument();
-    expect(document.querySelectorAll(".section-placeholder__tile")).toHaveLength(5);
+    expect(document.querySelectorAll(".section-placeholder__tile")).toHaveLength(4);
     const cards = screen.getByLabelText("Games", { selector: ".feed--loading" });
     expect(cards).toHaveAttribute("aria-busy", "true");
     expect(cards.querySelectorAll(".list-card--placeholder")).toHaveLength(8);
@@ -446,7 +446,7 @@ describe("SectionPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Topics" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Topics" })).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Lists · 812" })).toBeInTheDocument();
-    // Only the tiles' grey row went; nothing else is left waiting.
+    // Only the tiles' grey rows went; nothing else is left waiting.
     expect(document.querySelector(".skeleton")).toBeNull();
   });
 
@@ -505,7 +505,7 @@ describe("SectionPage", () => {
     expect(screen.getByRole("combobox", { name: "Order" })).toBeInTheDocument();
     expect(document.querySelector(".feed--loading")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Topics" })).toBeNull();
-    expect(document.querySelectorAll(".section-placeholder__tile")).toHaveLength(5);
+    expect(document.querySelectorAll(".section-placeholder__tile")).toHaveLength(4);
     // No topics are not said while they are still asked for.
     expect(screen.getByRole("heading", { level: 2, name: "Topics" })).toBeInTheDocument();
 
