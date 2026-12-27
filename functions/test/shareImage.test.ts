@@ -2,13 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Response as ExpressResponse } from "express";
 import sharp from "sharp";
-import {
-  largestTile,
-  SHARE_HEIGHT,
-  SHARE_WIDTH,
-  type ShareList,
-  type ShareRanking,
-} from "../src/share";
+import { SHARE_HEIGHT, SHARE_WIDTH, type ShareList, type ShareRanking } from "../src/share";
 import { cutFor, lookAt } from "../src/linkPicture";
 import { resetAssetsForTests } from "../src/shareFonts";
 import {
@@ -345,14 +339,6 @@ const plain = (width: number, height: number, alpha = 1) =>
   sharp({
     create: { width, height, channels: 4, background: { r: 200, g: 40, b: 40, alpha } },
   });
-
-describe("largestTile", () => {
-  it("is the tile each kind of card draws its pictures in", () => {
-    // A ranking's are in strips of their own: share.test.ts.
-    const items = list.items.map((item) => ({ ...item, tierIndex: 0 }));
-    assert.deepEqual(largestTile({ ...list, items }), { width: 134, height: 188 });
-  });
-});
 
 describe("pictureForTile", () => {
   const box = { width: 96, height: 140 };

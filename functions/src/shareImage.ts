@@ -22,13 +22,14 @@ import {
   PICTURES_AT_ONCE,
   picturesWanted,
   rankingPictures,
+  rankingTiles,
   shareCardOf,
   shareImageFolder,
   shareImagePath,
   SHARE_HEIGHT,
   SHARE_LOOK,
   SHARE_WIDTH,
-  largestTile,
+  TOP_TILE,
   tileSizeOf,
   type Pictures,
   type ShapedPicture,
@@ -530,15 +531,23 @@ async function fetchRankingPictures(
   resolve: Resolver,
   readPublic?: PictureDeps["read"],
 ): Promise<Pictures> {
-  const tile = largestTile(card);
+  const tiles = new Map<string, Tile>();
+  for (const [tier, tile] of rankingTiles(card)) {
+    for (const position of card.rows[tier] ?? []) {
+      const url = card.items[position]?.imageUrl ?? "";
+      // One picture on several cards is made for the largest of them.
+      if (tile.height > (tiles.get(url)?.height ?? 0)) tiles.set(url, tile);
+    }
+  }
   // The catalogue's smaller size is 185 px wide: one or two tiers' tiles are larger.
-  const sized = tile.width > 185 ? (url: string) => url : tileSizeOf;
+  const sized = (tile: Tile) => (tile.width > 185 ? (url: string) => url : tileSizeOf);
   const pictures = new Map<string, string | ShapedPicture>();
   const bring = (urls: readonly string[]) =>
     Promise.all(
       urls.map((url) =>
         fetching(async () => {
-          const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, sized);
+          const tile = tiles.get(url) ?? TOP_TILE;
+          const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, sized(tile));
           const small = found === null ? null : await pictureForTile(found, tile);
           if (small === null) return;
           const src = dataUri(small);
@@ -565,9 +574,10 @@ export async function fetchPictures(
   if (card.kind === "ranking") return fetchRankingPictures(card, fetchImpl, resolve, readPublic);
   if (isLinkCard(card)) return fetchLinkPictures(card, fetchImpl, resolve, readPublic);
   const wanted = picturesWanted(card);
-  const tile = largestTile(card);
   const found = await Promise.all(
-    wanted.map((url) => fetching(() => fetchPicture(url, fetchImpl, resolve, readPublic, tile))),
+    wanted.map((url) =>
+      fetching(() => fetchPicture(url, fetchImpl, resolve, readPublic, TOP_TILE)),
+    ),
   );
   const pictures = new Map<string, string>();
   wanted.forEach((url, index) => {

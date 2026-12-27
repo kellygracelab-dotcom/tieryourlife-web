@@ -8,7 +8,7 @@ import {
   askText,
   authorTop,
   cellLabel,
-  largestTile,
+  rankingTiles,
   NARROWEST,
   LINK_LOOK,
   RANKING_LOOK,
@@ -309,8 +309,9 @@ describe("a ranking's strips", () => {
           }
           const high = plan.reduce((sum, row) => sum + row[0]!.height, 10 * (plan.length - 1));
           assert.ok(high <= (title === LONG ? 332 : 385), `${at}: ${high}`);
-          const box = largestTile(card);
-          for (const { tile } of plan.flat()) {
+          const boxes = rankingTiles(card);
+          for (const { tile, tier } of plan.flat()) {
+            const box = boxes.get(tier)!;
             assert.ok(tile.width <= box.width && tile.height <= box.height, at);
           }
         }

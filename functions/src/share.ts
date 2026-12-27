@@ -138,22 +138,12 @@ export const isLinkCard = (card: ShareCard): card is ShareList =>
   card.kind === "list" && authorTop(card) === null;
 
 /**
- * The biggest tile the card draws its pictures in, in pixels: a picture is
+ * The tile an author's own list draws its pictures in, in pixels: a picture is
  * made this small before it is drawn (shareImage.ts), so no card holds a
- * poster's millions of pixels for a stamp of it. A link's card has no one
- * tile: each picture is cut for its place (linkPlan).
+ * poster's millions of pixels for a stamp of it. A ranking's go by their
+ * strips (rankingTiles), and a link's are each cut for its place (linkPlan).
  */
-export function largestTile(card: ShareCard): { width: number; height: number } {
-  if (card.kind === "list") return { width: TOP.width, height: TOP.height };
-  // Before the pictures come their shape is not known: big enough at either end of it.
-  const tiles = [NARROWEST, 1].flatMap((shape) =>
-    rankingPlan(card, shape).flatMap((row) => row.map((strip) => strip.tile)),
-  );
-  return {
-    width: Math.max(1, ...tiles.map((tile) => tile.width)),
-    height: Math.max(1, ...tiles.map((tile) => tile.height)),
-  };
-}
+export const TOP_TILE = { width: 134, height: 188 } as const;
 
 /** The catalogue's smaller size is plenty for a tile; a full poster is slow to fetch. */
 export const tileSizeOf = (url: string): string => url.replace("/t/p/w500/", "/t/p/w185/");
@@ -338,7 +328,7 @@ const NIGHT_INK = "#f4f5f8";
 const NIGHT_DIM = "#a3a8b5";
 const PILL = "#a8c7fa";
 const PILL_INK = "#0b1d3a";
-const TOP = { width: 134, height: 188, gap: 8, pad: 12, label: 92 } as const;
+const TOP = { ...TOP_TILE, gap: 8, pad: 12, label: 92 } as const;
 const STRIP = { height: 56, label: 92 } as const;
 
 /** One of the author's tiers with the positions of its cards, in the list's order. */
@@ -1160,6 +1150,21 @@ export function rankingShape(card: ShareRanking, pictures: Pictures): number {
     })
     .sort((one, other) => one - other);
   return Math.min(1, Math.max(NARROWEST, shapes[shapes.length >> 1] ?? NARROWEST));
+}
+
+/**
+ * The square each tier's pictures are made to fill, by tier: before they come
+ * their shape is not known, and a strip's height is the most at one end of it
+ * or the other. Made as big as the first tier's, the low strips' pictures
+ * took a fifth more time.
+ */
+export function rankingTiles(card: ShareRanking): Map<number, { width: number; height: number }> {
+  const tiles = new Map<number, { width: number; height: number }>();
+  for (const { tier, tile } of [NARROWEST, 1].flatMap((shape) => rankingPlan(card, shape).flat())) {
+    const side = Math.max(tile.height, tiles.get(tier)?.height ?? 0);
+    tiles.set(tier, { width: side, height: side });
+  }
+  return tiles;
 }
 
 /**
