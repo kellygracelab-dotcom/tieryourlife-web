@@ -21,7 +21,12 @@ export interface KeptRanking {
     /** The set was kept by a press on another device: these are in it, with words not known here. */
     keys?: string[];
   };
-  /** Changed here since, and that has not reached the link yet. */
+  /**
+   * The version of the person's the link was last made from (./version.ts): it
+   * alone goes on changing the link. Absent on a link from before 27.12.2026.
+   */
+  from?: string;
+  /** Changed in that version since, and that has not reached the link yet. */
   unsent?: true;
   /** A link made by Share: the list may be half ranked, unlike one Finish made before 14.11.2026. */
   link?: true;
@@ -52,7 +57,7 @@ export function readKept(store: KeyValueStore, listId: string): KeptRanking | nu
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed === null || typeof parsed !== "object") return null;
-    const { code, claimToken, claimedBy, refusedTo, rows, version, said, own, unsent, link } =
+    const { code, claimToken, claimedBy, refusedTo, rows, version, said, own, from, unsent, link } =
       parsed as Partial<KeptRanking>;
     if (typeof code !== "string" || typeof claimToken !== "string") return null;
     return {
@@ -64,6 +69,7 @@ export function readKept(store: KeyValueStore, listId: string): KeptRanking | nu
       ...(typeof version === "number" ? { version } : {}),
       ...(typeof said === "string" ? { said } : {}),
       ...(isOwn(own) ? { own } : {}),
+      ...(typeof from === "string" ? { from } : {}),
       ...(unsent === true ? { unsent } : {}),
       ...(link === true ? { link } : {}),
     };

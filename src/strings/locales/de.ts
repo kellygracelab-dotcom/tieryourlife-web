@@ -2572,6 +2572,8 @@ const de: Translation = {
     pictureCopied: "Bild kopiert",
     linkNote: "Öffnet die Liste ohne deine Einordnung",
     mineNote: "Öffnet deine Rangliste, auch mit späteren Änderungen. Hier abschaltbar",
+    otherVersion:
+      "Dein Link zeigt gerade eine andere Version deiner Rangliste. Kopierst du ihn hier, zeigt er diese.",
     makingLink: "Link wird erstellt…",
     mineAddress: "Adresse deiner Rangliste",
     listLink: "Link zur Liste",

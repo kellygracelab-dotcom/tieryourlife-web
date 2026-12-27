@@ -2585,6 +2585,9 @@ export const en = {
     linkNote: "Opens the list without your ranking",
     // The link to one's own arrangement, its main way out (Danylo, 26.12.2026).
     mineNote: "Opens your ranking, with later changes. You can turn it off here",
+    // The link follows the version it was made from, the copy or the draft (27.12.2026).
+    otherVersion:
+      "Your link shows another version of your ranking now. Copy it here, and it will show this one.",
     makingLink: "Making the link…",
     mineAddress: "Your ranking’s address",
     listLink: "Link to the list",

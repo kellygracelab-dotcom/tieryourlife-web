@@ -13,6 +13,7 @@ import {
 import { siteOrigin } from "../../lib/links";
 import type { KeyValueStore } from "../../lib/storage";
 import { forgetKept, keptBy, readKept, writeKept, type KeptRanking } from "./kept";
+import { fromHere, type VersionHere } from "./version";
 
 /** One's own arrangement of a list, as a link keeps it: `count + k` in the rows and the pool is `own[k]`. */
 export interface Arranged extends Pick<LinkBody, "tiers" | "tierLabels"> {
@@ -28,6 +29,8 @@ export interface Arranged extends Pick<LinkBody, "tiers" | "tierLabels"> {
   own: OwnLinkCard[];
   /** Cards of one's own past what a link takes. */
   over: number;
+  /** Which version of the person's this is (./version.ts): the link follows it from then on. */
+  from?: string;
 }
 
 /** Why an arrangement can have no link: its list is gone, or no card is placed. */
@@ -78,14 +81,104 @@ export const linkMadeFor = (
   who: string | null | undefined,
 ): string | null => linkOf(store, listId, who)?.code ?? null;
 
-/** Changed here and not said by the link yet; a link not made has nothing to say. */
-export function noteUnsent(store: KeyValueStore, listId: string, who: string | null): void {
+/** The link's code where the version on the page is the one it was made from, else null. */
+export function linkFrom(
+  store: KeyValueStore,
+  listId: string,
+  who: string | null | undefined,
+  at: VersionHere,
+): string | null {
   const kept = linkOf(store, listId, who);
-  if (kept !== null && kept.unsent !== true) writeKept(store, listId, { ...kept, unsent: true });
+  return kept !== null && fromHere(kept, at) ? kept.code : null;
 }
 
-export const hasUnsent = (store: KeyValueStore, listId: string, who: string | null): boolean =>
-  linkOf(store, listId, who)?.unsent === true;
+/** The link's version changed here, and the link does not say it yet. */
+export function noteUnsent(
+  store: KeyValueStore,
+  listId: string,
+  who: string | null,
+  at: VersionHere,
+): void {
+  const kept = linkOf(store, listId, who);
+  if (kept === null || !fromHere(kept, at)) return;
+  if (kept.unsent !== true || kept.from !== at.version)
+    writeKept(store, listId, { ...kept, from: at.version, unsent: true });
+}
+
+export const hasUnsent = (
+  store: KeyValueStore,
+  listId: string,
+  who: string | null,
+  at: VersionHere,
+): boolean =>
+  linkFrom(store, listId, who, at) !== null && linkOf(store, listId, who)!.unsent === true;
+
+/**
+ * The version on the page became `to`, as a draft saved to one's lists: a
+ * link made from it goes with it. True when it did.
+ */
+export function linkMoves(
+  store: KeyValueStore,
+  listId: string,
+  who: string | null,
+  at: VersionHere,
+  to: string,
+): boolean {
+  const kept = linkOf(store, listId, who);
+  if (kept === null || !fromHere(kept, at)) return false;
+  writeKept(store, listId, { ...kept, from: to });
+  return true;
+}
+
+/**
+ * The version on the page was saved as the copy `uid`: a link to it is now to
+ * the copy, and one to the copy has the change to say. Gives the way back.
+ */
+export function linkSaved(
+  store: KeyValueStore,
+  listId: string,
+  who: string | null,
+  at: VersionHere,
+  uid: string,
+): () => void {
+  const saved = { version: uid, copy: uid };
+  const moved = linkMoves(store, listId, who, at, uid);
+  if (!moved) noteUnsent(store, listId, who, saved);
+  return () => {
+    if (moved) linkMoves(store, listId, who, saved, at.version);
+    else noteUnsent(store, listId, who, saved);
+  };
+}
+
+/**
+ * Whether the person has a link to the list that shows another version than
+ * the one on the page, one made on another device too: it is never changed
+ * without their being told.
+ */
+export async function showsAnother(
+  store: KeyValueStore,
+  listId: string,
+  who: string | null,
+  at: VersionHere,
+  api: LinkApi = site,
+): Promise<boolean> {
+  const kept = linkOf(store, listId, who);
+  if (kept !== null) return !fromHere(kept, at);
+  if (who === null || at.version === at.copy) return false;
+  return (await api.mine()).rankings.some((ranking) => ranking.listId === listId);
+}
+
+/** A ranking shown to all says the same by its link, but for a link that shows another version. */
+export async function saveLinkAlong(
+  arranged: Arranged,
+  at: VersionHere,
+  owner: string,
+  store: KeyValueStore,
+  api: LinkApi = site,
+): Promise<void> {
+  if (await showsAnother(store, arranged.listId, owner, at, api)) return;
+  await saveLink({ ...arranged, from: at.version }, owner, store, api);
+}
 
 /** The arrangement with these of its own cards, and none of the others. */
 function bodyWith(arranged: Arranged, own: readonly OwnLinkCard[]): LinkBody {
@@ -157,8 +250,10 @@ async function say(
   const said = JSON.stringify([body, own]);
   // Kept elsewhere, the cards may say something else there: a press sends them.
   const elsewhere = kept?.own?.keys !== undefined;
+  const from = press ? arranged.from : (kept?.from ?? arranged.from);
   if (kept?.said === said && !(press && elsewhere)) {
-    if (kept.unsent === true) writeKept(store, listId, { ...kept, unsent: undefined });
+    if (kept.unsent === true || kept.from !== from)
+      writeKept(store, listId, { ...kept, from, unsent: undefined });
     return kept.code;
   }
   const keepCards = async (): Promise<KeptRanking["own"]> =>
@@ -199,6 +294,7 @@ async function say(
       version,
       said,
       ...(cards !== undefined && { own: cards }),
+      ...(from !== undefined && { from }),
       link: true,
     });
     return code;
@@ -289,6 +385,9 @@ export function refreshLink(
   return inTurn(async () => {
     const kept = linkOf(store, arranged.listId, owner);
     if (kept === null) return;
+    // Copied from another version while this one waited to be sent.
+    if (kept.from !== undefined && arranged.from !== undefined && kept.from !== arranged.from)
+      return;
     const here = new Set(arranged.own.map(({ key }) => key));
     const sayWith = async (now: KeptRanking) => {
       const keys = now.own?.keys;

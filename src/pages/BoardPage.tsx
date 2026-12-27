@@ -55,8 +55,10 @@ import {
 import { addEditorCard } from "../features/boards/addEditorCard";
 import { PublishButton, publishKindOf } from "../features/boards/PublishButton";
 import { CopyShare } from "../features/boards/CopyShare";
+import { useBoardOnItsWay } from "../features/boards/boardOnItsWay";
+import { copyOfList } from "../features/boards/listCopies";
 import { useLinkUpkeep } from "../features/boards/useLinkUpkeep";
-import { linkMadeFor } from "../features/ranking/link";
+import { linkFrom } from "../features/ranking/link";
 import { ShareButton } from "../features/boards/ShareButton";
 import {
   BoardSettings,
@@ -396,44 +398,6 @@ const sitePublishing: PublishingDeps = {
 };
 
 /**
- * How long a board not here is waited for at most. Every request of the run
- * gives up on its own after 20 s, but a run also waits for its turn behind
- * another tab's (oneTab.ts); a board that comes later still opens.
- */
-export const BOARD_WAIT_MS = 60_000;
-
-const onConnection = (changed: () => void) => {
-  window.addEventListener("online", changed);
-  window.addEventListener("offline", changed);
-  return () => {
-    window.removeEventListener("online", changed);
-    window.removeEventListener("offline", changed);
-  };
-};
-const isOnline = () => navigator.onLine;
-
-/**
- * Whether a board this browser does not hold may still come: nobody has said
- * who is here yet, or the account's boards have not been read on this visit.
- * It said "List not found" meanwhile, for seconds on a phone, of a list that
- * was there (CI, 23.12). Not offline, nor for good.
- */
-function useBoardOnItsWay(missing: boolean): boolean {
-  const { account } = useSession();
-  const sync = useBoardSync();
-  const online = useSyncExternalStore(onConnection, isOnline);
-  const waiting =
-    missing && online && (account === null || (sync.signedIn && sync.backUp && !sync.settled));
-  const [givenUp, setGivenUp] = useState(false);
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(() => setGivenUp(true), BOARD_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [waiting]);
-  return waiting && !givenUp;
-}
-
-/**
  * A new board for the house is the staff's: the address alone makes one only
  * for the owner and the moderators, whom the backend lets publish as the
  * house. Anyone else following such a link gets a list of their own, kept
@@ -574,6 +538,14 @@ function OpenBoard({
   useEffect(() => {
     if (toRemember) linkToHouse(uid, houseListId, houseStore);
   }, [toRemember, uid, houseListId, houseStore]);
+  // Its link follows the board it was made from, and of two copies of one list that is one of them.
+  const here = {
+    version: uid,
+    copy:
+      own === null || own.takenFrom === null
+        ? null
+        : (copyOfList(ownBoards.all(), own.takenFrom)?.uid ?? null),
+  };
   // One's own published list shows its public address, copied from there to
   // the Community; only where the list page hands it back to this board on a
   // reload (boardOfList, an account here) and where anybody can open it.
@@ -587,7 +559,7 @@ function OpenBoard({
       : null,
     // A copy of somebody else's list that a link was made to: one's ranking's address.
     house === null && own !== null && own.deletedAt === null && own.takenFrom !== null
-      ? linkMadeFor(localStorageStore, own.takenFrom, account === null ? undefined : me)
+      ? linkFrom(localStorageStore, own.takenFrom, account === null ? undefined : me, here)
       : null,
   );
   const [sharingRanking, setSharingRanking] = useState<HTMLElement | null>(null);
@@ -600,6 +572,7 @@ function OpenBoard({
       ? own
       : null,
     account === null ? undefined : me,
+    here,
     linkChanged,
   );
   // A new list does not open with its name being edited, at any width: the
@@ -1841,6 +1814,7 @@ function OpenBoard({
         <CopyShare
           board={board}
           sourceId={board.takenFrom}
+          copy={here.copy}
           drawing={view}
           owner={me}
           anchor={sharingRanking}

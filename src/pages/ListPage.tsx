@@ -76,7 +76,8 @@ import { arrangedOf } from "../features/boards/rankingLink";
 import { usePublicAddress } from "../features/boards/publicAddress";
 import { finishedHere } from "../features/ranking/kept";
 import { useLinkUpkeep } from "../features/boards/useLinkUpkeep";
-import { linkMadeFor, saveLink } from "../features/ranking/link";
+import { linkFrom, linkSaved, saveLinkAlong } from "../features/ranking/link";
+import { draftVersion } from "../features/ranking/version";
 import { arrange } from "../features/tierboard/arrange";
 import { BoardFrameContext } from "../features/tierboard/boardFrame";
 import type { Dock } from "../features/tierboard/dock";
@@ -801,6 +802,11 @@ function OpenList({
   const hasCopy = savedCopy !== null;
   const unsaved =
     !own && (trial.dirty || (shown === "mine" && savedCopy !== null && board !== savedCopy));
+  // The version on the page, for the link made from one of them (ranking/version.ts).
+  const version = unsaved || savedCopy === null ? draftVersion(trial.begun) : savedCopy.uid;
+  const copy = savedCopy?.uid ?? null;
+  const here = { version, copy };
+  const linkOwner = account?.kind === "signedIn" ? account.uid : null;
   // The app's table (ReaderBar.saveLabel; Android's word to the Coordinator, 22.12): the
   // label, and the other one of its pair, whose room the button keeps.
   const [savedWords, editedWords] = hasCopy
@@ -851,6 +857,13 @@ function OpenList({
         return;
       }
       savedHere.current = next.uid;
+      const linkBack = linkSaved(
+        localStorageStore,
+        list.id,
+        linkOwner,
+        { version, copy },
+        next.uid,
+      );
       localStorageStore.remove(draftKey(list.id, startedOwner(localStorageStore)));
       if (!existing) {
         void noteTake(list.id);
@@ -874,6 +887,7 @@ function OpenList({
                 savedHere.current = null;
                 savedAtStart.current = back;
                 begunOver.current = replaced.over;
+                linkBack();
                 trial.restore(replaced.trial);
               },
             }
@@ -978,7 +992,7 @@ function OpenList({
   usePublicAddress(
     null,
     !own && !outOfSight && shown === "mine" && !peeking
-      ? linkMadeFor(localStorageStore, list.id, ownUid)
+      ? linkFrom(localStorageStore, list.id, ownUid, here)
       : null,
   );
   // Its link says what is changed here afterwards, without a press.
@@ -986,6 +1000,7 @@ function OpenList({
     list.id,
     !own && !outOfSight && shown === "mine" && !peeking ? board : null,
     ownUid,
+    here,
     linkChanged,
   );
   const showToOthers = async () => {
@@ -1040,7 +1055,10 @@ function OpenList({
       // ranking is out whether or not a link comes of it.
       const linked = arrangedOf(snapshot, fresh);
       if (typeof linked !== "string")
-        void saveLink(linked, action.uid, localStorageStore).then(linkChanged, () => undefined);
+        void saveLinkAlong(linked, here, action.uid, localStorageStore).then(
+          linkChanged,
+          () => undefined,
+        );
       return true;
     } catch (reason) {
       if (action.isCurrent()) setNotice({ text: rankingFailureText(errorOf(reason)) });
@@ -1139,6 +1157,7 @@ function OpenList({
           ...drawing,
           link: {
             listId: list.id,
+            at: here,
             arranged: () =>
               loadListAsWritten(list.id).then((written) => arrangedOf(board, written)),
             owner: ownUid ?? null,

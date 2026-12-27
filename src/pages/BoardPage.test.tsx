@@ -59,7 +59,8 @@ import {
 } from "../features/moderation/useModerator";
 import { loadPlayScreens } from "../features/play/usePlay";
 import { usage } from "../lib/usage";
-import { BOARD_WAIT_MS, BoardPage } from "./BoardPage";
+import { BOARD_WAIT_MS } from "../features/boards/boardOnItsWay";
+import { BoardPage } from "./BoardPage";
 
 vi.mock("../lib/api", async () => (await import("../test/apiMock")).apiStubs());
 vi.mock("../lib/pictures", async (original) => ({

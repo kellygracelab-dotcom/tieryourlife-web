@@ -18,11 +18,13 @@ import {
   linkMadeFor,
   rankingAddress,
   saveLinkAsFar,
+  showsAnother,
   turnLinkOff,
   type Arranged,
   type NoLink,
 } from "./link";
 import { drawRanking, handRanking } from "./share";
+import type { VersionHere } from "./version";
 import "./sharing.css";
 
 /** One's own arrangement of a list, as it stands on the board. */
@@ -34,6 +36,8 @@ export interface OwnRanking {
 /** The link to one's own arrangement: what it is made from, and whose. */
 export interface RankingLink {
   listId: string;
+  /** The version of the person's on the page. */
+  at: VersionHere;
   /** The arrangement by the list as it is now, or why it can have no link. */
   arranged: () => Promise<Arranged | NoLink>;
   /** The account's uid, null for a guest. */
@@ -113,34 +117,46 @@ type LinkState =
  * One's own link. What it would say is read as the window opens, so the
  * window can tell what it leaves out; nothing is sent before the press.
  */
-function useOwnLink({ listId, arranged, owner, onChange }: RankingLink, store: KeyValueStore) {
+function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, store: KeyValueStore) {
   const [made, setMade] = useState(() => linkMadeFor(store, listId, owner));
   const [state, setState] = useState<LinkState>({ status: "idle" });
   const [plan, setPlan] = useState<Arranged | NoLink | null>(null);
-  const reading = useRef<Promise<Arranged | NoLink> | null>(null);
-  const [ask] = useState(() => arranged);
+  const reading = useRef<Promise<[Arranged | NoLink, boolean]> | null>(null);
+  // Its link shows another version now, and the press would change that.
+  const [another, setAnother] = useState(false);
+  const [{ ask, here }] = useState(() => ({ ask: arranged, here: at }));
   const read = useCallback(() => {
     if (reading.current !== null) return reading.current;
-    const asked = ask().catch((reason: unknown): NoLink => {
-      if (errorOf(reason).kind === "notFound") return "gone";
-      reading.current = null;
-      throw reason;
-    });
+    const asked = Promise.all([
+      ask().catch((reason: unknown): NoLink => {
+        if (errorOf(reason).kind === "notFound") return "gone";
+        reading.current = null;
+        throw reason;
+      }),
+      showsAnother(store, listId, owner, here).catch(() => false),
+    ]);
     reading.current = asked;
-    asked.then(setPlan, () => undefined);
+    asked.then(
+      ([now, other]) => {
+        setPlan(now);
+        setAnother(other);
+      },
+      () => undefined,
+    );
     return asked;
-  }, [ask]);
+  }, [ask, here, listId, owner, store]);
   useEffect(() => void read().catch(() => undefined), [read]);
 
   const copy = () => {
     if (state.status === "making") return;
     setState({ status: "making" });
     const told = plan !== null;
-    const saving = read().then(async (now) => {
-      if (typeof now === "string" || (!told && planNotes(now, owner).length > 0))
+    const saving = read().then(async ([now, other]) => {
+      if (typeof now === "string" || (!told && (other || planNotes(now, owner).length > 0)))
         throw new ToldFirst();
-      const { code, unseen } = await saveLinkAsFar(now, owner, store);
+      const { code, unseen } = await saveLinkAsFar({ ...now, from: here.version }, owner, store);
       setMade(code);
+      setAnother(false);
       onChange();
       const address = rankingAddress(code);
       void drawLinkPicture(address);
@@ -178,7 +194,7 @@ function useOwnLink({ listId, arranged, owner, onChange }: RankingLink, store: K
     setState({ status: "idle" });
     onChange();
   };
-  return { made, state, plan, copy, off };
+  return { made, state, plan, another, copy, off };
 }
 
 /** Turns the link off, asked once more in the same place: its address never comes back. */
@@ -283,7 +299,10 @@ export function ShareRanking({
   const own = useOwnLink(link, localStorageStore);
   const { state, plan } = own;
   const blocked = noLinkFor(plan, link.owner) !== null;
-  const notes = planNotes(plan, link.owner, state.status === "made" && state.bare);
+  const notes = [
+    ...(own.another && !blocked ? [strings.share.otherVersion] : []),
+    ...planNotes(plan, link.owner, state.status === "made" && state.bare),
+  ];
   const signsIn =
     link.owner === null && plan !== null && typeof plan !== "string" && plan.own.length > 0;
   const [sheet] = useState(() => onPhone() && typeof navigator.share === "function");

@@ -19,11 +19,11 @@ import type { Response } from "express";
 import {
   isLinkCard,
   linkPlan,
+  PICTURES_AT_ONCE,
   picturesWanted,
   shareCardOf,
   shareImageFolder,
   shareImagePath,
-  SHARE_PICTURES,
   SHARE_HEIGHT,
   SHARE_LOOK,
   SHARE_WIDTH,
@@ -450,10 +450,10 @@ const dataUri = ({ type, bytes }: FetchedPicture): string =>
 
 /**
  * Pictures on their way at once in this instance, each up to PICTURE_MAX_BYTES
- * until it is made small: a card's own never wait for one another, several
- * cards' do.
+ * until it is made small: a card with more waits for its first ones, and
+ * several cards for one another.
  */
-const fetching = limiter(SHARE_PICTURES);
+const fetching = limiter(PICTURES_AT_ONCE);
 
 /**
  * A link's card's pictures: the grid goes by the shapes of those that came,
@@ -556,9 +556,10 @@ export async function renderShareSvg(
 }
 
 /**
- * The card's file: a PNG, or a JPEG for a link's card. Its large photographs
- * weighed 870 KB as a PNG, and WhatsApp shows no picture over 600 KB by its
- * own word, over 300 KB by many reports; as a JPEG it is some 210.
+ * The card's file: a PNG, or a JPEG for the two cards full of photographs, a
+ * link's and a visitor's ranking. The first weighed 870 KB as a PNG, and
+ * WhatsApp shows no picture over 600 KB by its own word, over 300 KB by many
+ * reports; as a JPEG it is some 210.
  */
 export async function renderShareImage(
   card: ShareCard,
@@ -573,7 +574,7 @@ export async function renderShareImage(
   try {
     const image = drawing.render();
     try {
-      if (!isLinkCard(card)) return Buffer.from(image.asPng());
+      if (card.kind === "list" && !isLinkCard(card)) return Buffer.from(image.asPng());
       const { default: sharp } = await import("sharp");
       const { width, height } = image;
       return await sharp(image.pixels, { raw: { width, height, channels: 4 } })
