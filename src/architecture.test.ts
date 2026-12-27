@@ -105,7 +105,8 @@ describe("the architecture", () => {
       // Play's result and its picking draw cards and rows the way the board does, at its sizes.
       play: ["tierboard"],
       // "Continue" finds a list begun here by its draft, its saved game and one's own lists, and names its section.
-      started: ["boards", "play", "ranking", "sections", "tierboard"],
+      // A list hidden on this device is not among them.
+      started: ["boards", "community", "play", "ranking", "sections", "tierboard"],
     };
     const wrong: string[] = [];
     for (const file of FILES.filter((f) => f.path.startsWith("features/"))) {

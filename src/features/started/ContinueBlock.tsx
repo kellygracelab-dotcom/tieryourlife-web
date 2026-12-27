@@ -1,5 +1,6 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import type { PublishedList } from "../../api/types";
 import { fill, formatCount, strings } from "../../strings";
 import { fillNodes } from "../../strings/fillNodes";
 import { localStorageStore, type KeyValueStore } from "../../lib/storage";
@@ -14,21 +15,18 @@ import { useMenuTriggers } from "../boards/listMenuTriggers";
 import type { ScreenPoint } from "../tierboard/CardMenu";
 import { boards as site } from "../boards/owners";
 import type { BoardsRepository } from "../boards/repository";
-import { useBoards } from "../boards/useBoards";
 import { sectionsStore, useSectionNames, type SectionsStore } from "../sections/useSections";
 import { useSwipeAway } from "./swipeAway";
 import {
   discardStarted,
   startedChanged,
-  startedVersion,
-  subscribeStarted,
   allPlaced,
   CONTINUE_MINE,
   RESUME_GAME,
   SAVE_MINE,
-  startedLists,
   type Started,
 } from "./started";
+import { useStartedLists } from "./useStartedLists";
 import "./started.css";
 
 /** Narrower than this one begun list has no room for its section: a letter of it was left (Designer, 27.12.2026). */
@@ -56,26 +54,18 @@ export function ContinueBlock({
   repository = site,
   sections = sectionsStore,
   onNotice,
+  load,
 }: {
   store?: KeyValueStore;
   repository?: BoardsRepository;
   sections?: SectionsStore;
   /** Discard my arrangement says so, with Undo, where the page says things. */
   onNotice?: (notice: SnackbarNotice) => void;
+  /** Whether a begun list is still there; a test hands in its own. */
+  load?: (id: string) => Promise<PublishedList>;
 }) {
-  const boards = useBoards(repository);
   const navigate = useNavigate();
-  // Drawn again when a begun list is discarded or put back, here or on another device.
-  useSyncExternalStore(subscribeStarted, startedVersion, startedVersion);
-  // Read afresh on every drawing: a discard or its Undo changes the store and draws again by `changed`.
-  const started = startedLists(
-    store,
-    new Set(
-      boards.flatMap((board) =>
-        board.takenFrom !== null && board.deletedAt === null ? [board.takenFrom] : [],
-      ),
-    ),
-  );
+  const started = useStartedLists(store, repository, load);
 
   const sectionOf = useSectionNames(
     started.map((one) => one.category),

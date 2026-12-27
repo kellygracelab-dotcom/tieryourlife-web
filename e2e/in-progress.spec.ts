@@ -22,6 +22,30 @@ async function place(page: Page, name: string, tier: number) {
   await expect(page.locator(".tier").nth(tier).locator(".tile", { hasText: name })).toHaveCount(1);
 }
 
+test("a list taken down leaves no row, and one's version of it stays on the device", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await page.goto(`/l/${LIST_ID}`);
+  await startFromScratch(page);
+  await place(page, cards[0]!, 0);
+  await page.goto("/b");
+  const block = page.getByRole("region", { name: "In progress" });
+  await expect(block).toContainText("1 of");
+
+  await page.route(`**/lists/${LIST_ID}`, (route) =>
+    route.fulfill({ status: 404, json: { error: "No such list", code: "NOT_FOUND" } }),
+  );
+  await page.reload();
+  await expect(page.getByText("No lists yet")).toBeVisible();
+  await expect(block).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).some((key) => key.startsWith("tyl:unsaved")),
+    ),
+  ).toBe(true);
+});
+
 test("a guest finds an unsaved version in Your lists, half placed and all of it", async ({
   page,
 }, info) => {
