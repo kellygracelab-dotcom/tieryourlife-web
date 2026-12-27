@@ -961,3 +961,25 @@ test("a browser the server could not check is told to reload, and Share opens ag
   await page.waitForTimeout(500);
   await expect(window_(page)).toHaveCount(0);
 });
+
+test("refused again after the reload, Share says what can be done and offers no more reloads", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await rankings(page);
+  await page.route("**/api/rank", (route) =>
+    route.fulfill({ status: 401, json: { code: "APP_UNVERIFIED" } }),
+  );
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  const reload = window_(page).getByRole("button", { name: "Reload", exact: true });
+  await reload.click();
+  await expect(reload).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+  await copyLink(page).click();
+  await expect(window_(page)).toContainText("you can save the picture and send it");
+  await expect(reload).toHaveCount(0);
+  await expect(window_(page).locator(".share-ranking__image")).toBeVisible();
+});

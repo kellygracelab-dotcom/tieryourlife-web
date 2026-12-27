@@ -2686,6 +2686,8 @@ const es: Translation = {
     turnOffGuest:
       "Sin una cuenta, solo puedes desactivar este enlace en este navegador. Inicia sesión para guardarlo en tu cuenta.",
     linkFailed: "No se pudo crear el enlace. Inténtalo de nuevo.",
+    linkUnchecked:
+      "Este navegador no superó la verificación, así que por ahora no se puede crear un enlace. Tu clasificación está guardada en este dispositivo, y puedes guardar la imagen y enviarla.",
     linkLimit:
       "Ahora mismo no se pueden crear más enlaces. Inténtalo más tarde o comparte la imagen.",
   },

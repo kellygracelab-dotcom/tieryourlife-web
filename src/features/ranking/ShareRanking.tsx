@@ -28,7 +28,7 @@ import type { VersionHere } from "./version";
 import "./sharing.css";
 import { ReloadButton } from "../../ui/ReloadButton";
 import { uncheckedText } from "../../ui/unchecked";
-import { reloadToShare } from "../../lib/shareAgain";
+import { reloadedToShare, reloadToShare } from "../../lib/shareAgain";
 
 /** One's own arrangement of a list, as it stands on the board. */
 export interface OwnRanking {
@@ -180,7 +180,12 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
       (reason: unknown) => {
         if (reason instanceof ToldFirst) return setState({ status: "idle" });
         const error = errorOf(reason);
-        if (error.kind === "appUnverified") return setState({ status: "unchecked" });
+        if (error.kind === "appUnverified")
+          return setState(
+            reloadedToShare()
+              ? { status: "failed", text: strings.share.linkUnchecked }
+              : { status: "unchecked" },
+          );
         setState({
           status: "failed",
           text:
@@ -251,7 +256,11 @@ function TurnOff({
             if (step === "busy") return;
             setStep("busy");
             off().then(onOff, (reason: unknown) =>
-              setStep(errorOf(reason).kind === "appUnverified" ? "unchecked" : "failed"),
+              setStep(
+                errorOf(reason).kind === "appUnverified" && !reloadedToShare()
+                  ? "unchecked"
+                  : "failed",
+              ),
             );
           }}
         >

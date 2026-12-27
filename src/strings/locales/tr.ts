@@ -2484,6 +2484,8 @@ const tr: Translation = {
     turnOffGuest:
       "Hesabınız yoksa bu bağlantıyı yalnızca bu tarayıcıda kapatabilirsiniz. Hesabınızda saklamak için oturum açın.",
     linkFailed: "Bağlantı oluşturulamadı. Yeniden deneyin.",
+    linkUnchecked:
+      "Bu tarayıcı doğrulamayı geçemedi, bu yüzden şimdilik bağlantı oluşturulamıyor. Sıralamanız bu cihazda kayıtlı; resmi kaydedip gönderebilirsiniz.",
     linkLimit:
       "Şu anda yeni bağlantı oluşturulamıyor. Daha sonra yeniden deneyin ya da resmi paylaşın.",
   },

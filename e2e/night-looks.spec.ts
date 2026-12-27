@@ -166,6 +166,59 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
       }
     });
 
+    test("a long author's name does not widen a ranking's page", async ({ page }) => {
+      await mocked(page);
+      const name = "Oleksandra Kostiantynivna-Bila";
+      await page.route(`**/api/rank/${CODE}`, (route) =>
+        route.fulfill({
+          json: {
+            ...{ code: CODE, listId: LIST_ID, listAvailable: true, createdAt: 0 },
+            ...{ rows: [[0], [1]], snapshot: { ...list, authorName: name }, yours: false },
+          },
+        }),
+      );
+      await page.goto(`/r/${CODE}`);
+      const chips = page.locator(".list-page__views .chip");
+      await expect(chips).toHaveCount(2);
+      for (const width of [320, 360, 390, 1366]) {
+        await page.setViewportSize({ width, height: 700 });
+        await expect(chips.nth(1), `${width}`).toContainText(name);
+        await expectNoOverflow(page, `${width}`);
+        // The visitor's words are whole; only the name is cut.
+        const cut = await chips
+          .nth(0)
+          .locator("span")
+          .evaluate((words) => words.scrollWidth - words.clientWidth);
+        expect(cut, `${width}`).toBeLessThanOrEqual(0);
+        const { x, width: wide } = (await chips.nth(1).boundingBox())!;
+        expect(x, `${width}`).toBeGreaterThanOrEqual(0);
+        expect(x + wide, `${width}`).toBeLessThanOrEqual(width);
+        if (width === 320) await shot(page, `D19-${locale}-320`);
+      }
+    });
+
+    test("an empty deck beside the board shows its field's words whole", async ({ page }) => {
+      await mocked(page);
+      await page.goto("/b/new");
+      for (const [width, height] of [
+        [844, 390],
+        [915, 412],
+        [1024, 500],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        const field = page.locator("#card-input");
+        await expect(field).toBeVisible();
+        const cut = await field.evaluate((input: HTMLInputElement) => {
+          const pen = document.createElement("canvas").getContext("2d")!;
+          pen.font = getComputedStyle(input).font;
+          return pen.measureText(input.placeholder).width - input.clientWidth;
+        });
+        expect(cut, `${width}`).toBeLessThanOrEqual(0);
+        await expectNoOverflow(page, `${width}`);
+      }
+      await shot(page, `D27-${locale}`);
+    });
+
     test("a page with nothing to show stands in the middle with its ways", async ({ page }) => {
       await mocked(page);
       await page.route("**/lists/gone", (route) =>

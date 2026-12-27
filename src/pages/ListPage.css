@@ -48,6 +48,23 @@
   align-items: center;
 }
 
+/* An author's name can be long: a chip is no wider than its row, and its words are cut short (27.12.2026). */
+.ranking--read .list-page__views .chip {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* It is the name that gives way, not the words for whose ranking is open. */
+.ranking--read .list-page__views .chip:first-child {
+  min-width: max-content;
+}
+
+.ranking--read .list-page__views .chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .list-head__meta .ranking-byline-placeholder {
   display: inline-block;
   vertical-align: middle;

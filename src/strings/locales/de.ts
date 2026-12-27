@@ -2595,6 +2595,8 @@ const de: Translation = {
     turnOffGuest:
       "Ohne Konto kannst du diesen Link nur in diesem Browser abschalten. Melde dich an, um ihn in deinem Konto zu behalten.",
     linkFailed: "Der Link konnte nicht erstellt werden. Versuche es noch einmal.",
+    linkUnchecked:
+      "Dieser Browser hat die Prüfung nicht bestanden, deshalb lässt sich gerade kein Link erstellen. Deine Rangliste ist auf diesem Gerät gespeichert, und du kannst das Bild speichern und verschicken.",
     linkLimit:
       "Gerade können keine weiteren Links erstellt werden. Versuche es später noch einmal oder teile das Bild.",
   },

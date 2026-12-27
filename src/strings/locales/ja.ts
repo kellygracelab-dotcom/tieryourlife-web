@@ -2476,6 +2476,8 @@ const ja: Translation = {
     turnOffGuest:
       "アカウントがない場合、このリンクはこのブラウザでしか無効にできません。アカウントに保存するにはログインしてください。",
     linkFailed: "リンクを作成できませんでした。もう一度お試しください。",
+    linkUnchecked:
+      "このブラウザは確認を通過できなかったため、今はリンクを作成できません。ランキングはこの端末に保存されています。画像を保存して送ることはできます。",
     linkLimit: "現在、新しいリンクを作成できません。時間をおいて試すか、画像を共有してください。",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).

@@ -2608,6 +2608,9 @@ export const en = {
     turnOffGuest:
       "Without an account, you can only turn this link off in this browser. Sign in to keep it in your account.",
     linkFailed: "Could not make the link. Try again.",
+    // Refused again after the reload: no more reloads, what can be done instead (27.12.2026).
+    linkUnchecked:
+      "This browser did not pass the check, so a link can’t be made for now. Your ranking is kept on this device, and you can save the picture and send it.",
     linkLimit: "No more links can be made right now. Try again later, or share the picture.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).

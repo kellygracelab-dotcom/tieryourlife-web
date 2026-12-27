@@ -2670,6 +2670,8 @@ const ptBR: Translation = {
     turnOffGuest:
       "Sem uma conta, você só pode desativar este link neste navegador. Entre para guardá-lo na sua conta.",
     linkFailed: "Não foi possível criar o link. Tente de novo.",
+    linkUnchecked:
+      "Este navegador não passou na verificação, então por enquanto não dá para criar um link. Seu ranking está salvo neste dispositivo, e você pode salvar a imagem e enviá-la.",
     linkLimit: "Não é possível criar mais links agora. Tente mais tarde ou compartilhe a imagem.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).

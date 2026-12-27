@@ -2844,6 +2844,8 @@ const pl: Translation = {
     turnOffGuest:
       "Bez konta możesz wyłączyć ten link tylko w tej przeglądarce. Zaloguj się, aby zachować go na koncie.",
     linkFailed: "Nie udało się utworzyć linku. Spróbuj ponownie.",
+    linkUnchecked:
+      "Ta przeglądarka nie przeszła weryfikacji, więc na razie nie można utworzyć linku. Twój ranking jest zapisany na tym urządzeniu, a obrazek możesz zapisać i wysłać.",
     linkLimit: "Teraz nie można utworzyć więcej linków. Spróbuj później albo udostępnij obrazek.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).

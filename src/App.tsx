@@ -11,6 +11,7 @@ import { StartedSync } from "./features/started/StartedSyncRunner";
 import { announceWith, reloadInto } from "./lib/freshChunk";
 import { withFreshPages } from "./lib/freshTab";
 import { spendPreload } from "./lib/preload";
+import { leftServedPage } from "./lib/servedPage";
 import { strings } from "./strings";
 import { NameTip } from "./ui/NameTip";
 import { Tips } from "./ui/Tips";
@@ -50,6 +51,7 @@ const servedAt = router.state.location.pathname;
 const stopWatching = router.subscribe((state) => {
   if (state.location.pathname !== servedAt) {
     spendPreload();
+    leftServedPage();
     stopWatching();
   }
 });

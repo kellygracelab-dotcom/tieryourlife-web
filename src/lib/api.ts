@@ -87,6 +87,7 @@ import { withRules, type RulesDeps } from "./rulesGate";
 import { noteListChanged } from "./listChanges";
 import { whileWorking } from "./work";
 import { preloadedList, preloadedNoRanking, preloadedRanking } from "./preload";
+import { orServed } from "./servedPage";
 import { rememberedSearch } from "./searchMemory";
 import { limitedSearch } from "./searchLimit";
 import { limitedLink } from "./linkPictures";
@@ -166,11 +167,16 @@ export const loadList = async (
   from: ListOpenedFrom | null = null,
 ): Promise<PublishedList> =>
   (asAccount ? undefined : listAtHand(id)) ??
-  listIn(await lists.loadList(api, id, from), currentLocale());
+  listIn(await orServed(lists.loadList(api, id, from)), currentLocale());
 
-export const loadFeed = (query: FeedQuery): Promise<FeedPage> => lists.loadFeed(api, query);
+/** More of a feed, a search and what one follows are not in the server's page: only a feed's first page is. */
+export const loadFeed = (query: FeedQuery): Promise<FeedPage> => {
+  const page = lists.loadFeed(api, query);
+  const served = query.after === undefined && query.q === undefined && query.following !== true;
+  return served ? orServed(page) : page;
+};
 
-export const loadFresh = (): Promise<ListSummary[]> => lists.loadFresh(api);
+export const loadFresh = (): Promise<ListSummary[]> => orServed(lists.loadFresh(api));
 
 export const embeddedRanking = (code: string): Ranking | null => {
   const preloaded = preloadedRanking(code);
@@ -187,7 +193,9 @@ export const loadRanking = (code: string, asAccount = false): Promise<Ranking> =
     );
   }
   const preloaded = asAccount ? null : embeddedRanking(code);
-  return preloaded === null ? rank.loadRanking(api, code, asAccount) : Promise.resolve(preloaded);
+  return preloaded === null
+    ? orServed(rank.loadRanking(api, code, asAccount))
+    : Promise.resolve(preloaded);
 };
 
 export const keepRanking = (listId: string, body: rank.LinkBody): Promise<SavedRanking> =>
@@ -442,7 +450,8 @@ export const restorePhotoSlot = (): Promise<community.RestoredPhoto> =>
 export const suggestedAuthors = (): Promise<{ authors: SuggestedAuthor[] }> =>
   community.suggestedAuthors(api);
 
-export const loadSections = (): Promise<{ sections: SectionStats[] }> => sections.loadSections(api);
+export const loadSections = (): Promise<{ sections: SectionStats[] }> =>
+  orServed(sections.loadSections(api));
 
 export const loadSection = (id: string): Promise<SectionStats> => sections.loadSection(api, id);
 
@@ -462,7 +471,7 @@ export const withdrawSectionProposal = (id: string): Promise<sections.Withdrawal
   sections.withdrawSectionProposal(api, id);
 
 export const loadTopics = (section: string, limit?: number): Promise<{ topics: Topic[] }> =>
-  sections.loadTopics(api, section, limit);
+  orServed(sections.loadTopics(api, section, limit));
 
 export const loadAllTopics = (section: string): Promise<{ topics: Topic[] }> =>
   sections.loadAllTopics(api, section);
