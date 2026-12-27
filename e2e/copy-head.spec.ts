@@ -199,6 +199,9 @@ for (const locale of ["en", "uk", "fr", "de", "ar"] as const) {
         for (const scrolled of [false, true]) {
           await page.evaluate((to) => window.scrollTo(0, to), scrolled ? 400 : 0);
           await expect(page.locator(".list-head--tight")).toHaveCount(scrolled ? 1 : 0);
+          // The letter of the tier read under the head comes a moment after it, and takes room.
+          // The letter of the tier read under the head comes a moment after it, and takes room (CI, 27.12.2026).
+          if (scrolled) await page.waitForTimeout(200);
           const seen = await look();
           const at = `${state} at ${width}${scrolled ? ", scrolled" : ""}`;
           for (const [one, name] of [
