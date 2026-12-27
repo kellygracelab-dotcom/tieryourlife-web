@@ -143,6 +143,7 @@ import {
   type Report,
   type Unpublish,
 } from "./ListPageMenus";
+import { ListPageEnd } from "./ListPageEnd";
 import { VersionTabs } from "./ListPageVersionTabs";
 import { useReporting, type ReportSubject } from "../features/community/useReporting";
 import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
@@ -1415,6 +1416,7 @@ function OpenList({
             />
           </BoardFrameContext.Provider>
         ))}
+      {editorial && !outOfSight && <ListPageEnd id={list.id} />}
       {!own && !outOfSight && play.view}
       {sheet && (
         <RankingsSheet

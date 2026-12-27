@@ -499,6 +499,7 @@ const es: Translation = {
     stale: "No se pudo actualizar. Estas son las listas de tu última visita.",
   },
   list: {
+    similar: "Listas parecidas",
     opening: "Abriendo la lista…",
     by: "de {name}",
     home: "Ir a la página principal",

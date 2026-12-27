@@ -504,6 +504,8 @@ export const en = {
     stale: "Couldn’t refresh. These are the lists from your last visit.",
   },
   list: {
+    /** Over the house lists like this one, under its board. */
+    similar: "Similar lists",
     opening: "Opening the list…",
     by: "by {name}",
     home: "Go to the front page",

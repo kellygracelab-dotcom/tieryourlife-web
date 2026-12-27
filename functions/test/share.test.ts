@@ -177,11 +177,11 @@ describe("shareCardOf", () => {
     }
   });
 
-  it("is kept under a look of its own, a ranked card under the one it had", () => {
+  it("is kept under a look of its own, a ranked card under another", () => {
     assert.equal(shareLookOf(list), LINK_LOOK);
     assert.equal(shareLookOf({ ...list, locale: "ar" }), LINK_LOOK);
     const ranked = { ...list, items: items.map((item) => ({ ...item, tierIndex: 0 })) };
-    assert.equal(shareLookOf(ranked), 7);
+    assert.equal(shareLookOf(ranked), 16);
     assert.equal(shareLookOf({ ...ranked, editorial: true }), LINK_LOOK);
     assert.equal(shareLookOf(ranking), RANKING_LOOK);
   });
@@ -485,16 +485,16 @@ describe("addresses", () => {
   it("points a chat at a versioned picture and keeps one copy per version", () => {
     assert.equal(
       shareImageUrl("tieryourlife.web.app", "l", "abc def", 17),
-      "https://tieryourlife.web.app/og/l/abc%20def.png?v=17.7",
+      "https://tieryourlife.web.app/og/l/abc%20def.png?v=17.16",
     );
     // A house list's picture in its reader's language is asked for in that language.
     assert.equal(
       shareImageUrl("tieryourlife.web.app", "l", "abc", "17", "pt-BR"),
-      "https://tieryourlife.web.app/og/l/abc.png?v=17.7&hl=pt-BR",
+      "https://tieryourlife.web.app/og/l/abc.png?v=17.16&hl=pt-BR",
     );
-    assert.equal(shareImagePath("r", "xfruzbap", 0), "share/r/xfruzbap/0.7.png");
+    assert.equal(shareImagePath("r", "xfruzbap", 0), "share/r/xfruzbap/0.16.png");
     // A ranking whose list is gone is kept and fetched apart from the one with the name.
-    assert.equal(shareImagePath("r", "xfruzbap", "0-gone"), "share/r/xfruzbap/0-gone.7.png");
+    assert.equal(shareImagePath("r", "xfruzbap", "0-gone"), "share/r/xfruzbap/0-gone.16.png");
     // The folder ends in a slash, or tidying `abc` would reach into `abcd`.
     assert.equal(shareImageFolder("r", "xfruzbap"), "share/r/xfruzbap/");
     assert.ok(shareImagePath("l", "abc", 5).startsWith(shareImageFolder("l", "abc")));

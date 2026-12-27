@@ -411,11 +411,11 @@ describe("a link's preview", () => {
     assert.equal(card.tiers[1]?.colorDark, undefined);
     // The picture's address carries the list's updatedAt: a chat fetches it again after an Update.
     const meta = listMeta("tieryourlife.com", "abc12345", own, "en", null);
-    assert.equal(meta.image, "https://tieryourlife.com/og/l/abc12345.png?v=17.7");
+    assert.equal(meta.image, "https://tieryourlife.com/og/l/abc12345.png?v=17.16");
     const updated = { ...own, updatedAt: { toMillis: () => 18 } as never };
     assert.equal(
       listMeta("tieryourlife.com", "abc12345", updated, "en", null).image,
-      "https://tieryourlife.com/og/l/abc12345.png?v=18.7",
+      "https://tieryourlife.com/og/l/abc12345.png?v=18.16",
     );
   });
 

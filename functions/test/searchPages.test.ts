@@ -24,15 +24,8 @@ import {
 } from "../src/searchEngines";
 import { HOME_WORDS } from "../src/homeWords";
 import { listSoughtAs, searchWordsFor } from "../src/searchWords";
-import {
-  aboutPage,
-  forgetShownForTests,
-  readShown,
-  sectionPage,
-  shownPages,
-  sitemapEntries,
-  startShown,
-} from "../src/searchPages";
+import { aboutPage, sectionPage, sitemapEntries } from "../src/searchPages";
+import { forgetShownForTests, readShown, shownPages, startShown } from "../src/shown";
 import { route, type WebDeps } from "../src/web";
 import { fakeDb, type Data } from "./fakeDb";
 

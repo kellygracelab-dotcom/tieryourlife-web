@@ -39,6 +39,9 @@ import {
   wordsFor,
   type AskedLanguage,
 } from "./previewWords";
+import { listEnd, type ListEnd } from "./listEnd";
+import { listEndPaint } from "./listEndPaint";
+import { shownNow, shownPages } from "./shown";
 import { varyOn } from "./compress";
 import { cardsOf, isTurnedOff, shownRanking } from "./ownLink";
 import {
@@ -584,9 +587,34 @@ export async function listPage(request: Request, response: Response, id: string)
     return send(response, withLanguage(html, language.locale), language);
   }
 
-  const names = await timing.step("section", sectionNames(data.category ?? "other"));
+  const [names, end] = await Promise.all([
+    timing.step("section", sectionNames(data.category ?? "other")),
+    isHouseList(data)
+      ? endOf(id, language.locale, isSearchEngine(request.header("user-agent")))
+      : null,
+  ]);
   timing.tell(response);
-  send(response, listPageHtml(html, id, data, askedOf(request), names), language);
+  send(
+    response,
+    listPageHtml(html, id, data, askedOf(request), names, PICTURES_ORIGIN, end),
+    language,
+  );
+}
+
+/**
+ * What stands under a house list's board. A person never waits for it: until
+ * the instance has read the lists the page goes without, and the app asks for
+ * it. A search engine reads the links here or nowhere, so it waits.
+ */
+async function endOf(id: string, locale: string, waits: boolean): Promise<ListEnd | null> {
+  try {
+    const db = getFirestore();
+    const shown = await (waits ? shownPages(db, Date.now()) : shownNow(db, Date.now()));
+    return shown === null ? null : listEnd(shown, id, locale);
+  } catch (error) {
+    console.warn("Similar lists not read", error);
+    return null;
+  }
 }
 
 /**
@@ -603,16 +631,26 @@ export function listPageHtml(
   asked: Asked,
   section: SectionNames | null,
   origin: string = PICTURES_ORIGIN,
+  end: ListEnd | null = null,
 ): string {
   const list = listPayload(id, data);
   const { locale, named } = pageLanguage(asked);
   const meta = listMeta(SITE_HOST, id, data, locale, section, named);
   const words = translatorFor(data.translations, data.names, locale);
-  const page = withFirstPaint(shell, listFirstPaint(list, words, isEditorialList(data), origin));
+  const page = withFirstPaint(
+    shell,
+    listFirstPaint(
+      list,
+      words,
+      isEditorialList(data),
+      origin,
+      listEndPaint(end, locale === AS_WRITTEN ? "" : `?hl=${encodeURIComponent(locale)}`),
+    ),
+  );
   const html = renderPage(
     page,
     meta,
-    { kind: "list", list },
+    { kind: "list", list, ...(end === null ? {} : { end }) },
     cardPreloads(list.items, origin, list.tiers.length),
   );
   // The house's lists alone are for search engines; a person's says noindex

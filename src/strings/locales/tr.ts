@@ -481,6 +481,7 @@ const tr: Translation = {
     stale: "Yenilenemedi. Bunlar son ziyaretinizdeki listeler.",
   },
   list: {
+    similar: "Benzer listeler",
     opening: "Liste açılıyor…",
     by: "{name} tarafından",
     home: "Ana sayfaya git",

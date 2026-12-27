@@ -494,6 +494,7 @@ const de: Translation = {
     stale: "Aktualisieren hat nicht geklappt. Das sind die Listen von deinem letzten Besuch.",
   },
   list: {
+    similar: "Ähnliche Listen",
     opening: "Liste wird geöffnet…",
     by: "von {name}",
     home: "Zur Startseite",

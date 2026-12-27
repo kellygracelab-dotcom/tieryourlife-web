@@ -21,7 +21,8 @@ export interface NoRanking {
 }
 
 export type Preload =
-  | { kind: "list"; list: PublishedList }
+  /** [end]: what stands under a house list's board, read where it is drawn (lib/listEnd.ts). */
+  | { kind: "list"; list: PublishedList; end?: unknown }
   | { kind: "ranking"; ranking: Ranking }
   | ({ kind: "noRanking"; code: string } & NoRanking)
   | ({ kind: "section" } & SectionPreload);
@@ -54,9 +55,13 @@ export function parsePreload(text: string | null): Preload | null {
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed === null || typeof parsed !== "object") return null;
-    const { kind, list, ranking } = parsed as Partial<Record<string, unknown>>;
+    const { kind, list, end, ranking } = parsed as Partial<Record<string, unknown>>;
     if (kind === "list" && isRecord(list) && typeof list.id === "string") {
-      return { kind, list: list as unknown as PublishedList };
+      return {
+        kind,
+        list: list as unknown as PublishedList,
+        ...(end === undefined ? {} : { end }),
+      };
     }
     if (kind === "ranking" && isRecord(ranking) && typeof ranking.code === "string") {
       return { kind, ranking: ranking as unknown as Ranking };
@@ -103,6 +108,12 @@ export function preloadedList(id: string): PublishedList | null {
 export function preloadedRanking(code: string): Ranking | null {
   const preload = readPreload();
   return preload?.kind === "ranking" && preload.ranking.code === code ? preload.ranking : null;
+}
+
+/** What the page of list [id] came with to stand under its board; undefined when it brought none. */
+export function preloadedListEnd(id: string): unknown {
+  const preload = readPreload();
+  return preload?.kind === "list" && preload.list.id === id ? preload.end : undefined;
 }
 
 /** What the page says instead of a ranking, when it has none to show. */
