@@ -118,6 +118,16 @@
   padding-top: 96px;
 }
 
+/* Two lines before the font comes and after it: at 26px a third came with it, and moved the page (QA, Q12). */
+@media (min-width: 600px) and (max-width: 699px) {
+  .home__hero {
+    max-width: 536px;
+    margin-inline: auto;
+    font-size: 22px;
+    line-height: 28px;
+  }
+}
+
 /*
  * A phone's first screen holds a list one can open, under the search
  * (Danylo's release walk, 07.11.2026). The hero is tighter, and the

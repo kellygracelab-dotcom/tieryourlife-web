@@ -5,6 +5,7 @@ import {
   LOCALE_PARAM,
   type Locale,
 } from "../../lib/locale";
+import { forgetTabLanguage } from "../../lib/linkLanguage";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { availableLocales, currentLocale, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
@@ -23,6 +24,7 @@ export function keepAndReload(
   go: (address: string | null) => void = (address) =>
     address === null ? window.location.reload() : window.location.replace(address),
 ): void {
+  forgetTabLanguage();
   const address = new URL(window.location.href);
   const linked = address.searchParams.has(LINK_LOCALE_PARAM);
   address.searchParams.delete(LINK_LOCALE_PARAM);

@@ -366,6 +366,8 @@ describe("a ranking's strips", () => {
     // A letter or two stand larger than any word.
     assert.equal(tierFit("Ні", 136, 88).size, 34);
     assert.equal(tierFit("S", 92, 188).size, 64);
+    // "№" is as wide as two letters: "№1" in the first tier's square lost its figure (QA, 27.12.2026).
+    assert.ok(tierFit("№1", 92, 188).size * 1.589 < 76);
     // "Щ" is the widest letter there is: 0.97 of the size, and "о" 0.57.
     assert.ok(tierFit("Що", 92, 188).size * 1.54 <= 80);
     assert.equal(tierFit("Love", 120, 188).size, 40);

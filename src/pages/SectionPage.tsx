@@ -182,7 +182,10 @@ function SectionView({ section, load, store, topics, loadOne }: SectionViewProps
           14.11): each block under its own title, so the two never run together.
           Each waits for its own answer only: the lists are not held back by
           the topics (audit BU10). */}
-      {sectionTopics.status === "loading" ? (
+      {/* Grey only while there is nothing to draw: a person's own waiting ones
+          are asked for once the session is known, and come after the rest,
+          which stay where they are. */}
+      {sectionTopics.status === "loading" && approved.length === 0 ? (
         <TopicsPlaceholder count={topicCount} />
       ) : (
         <div className="section-topics">
@@ -190,7 +193,7 @@ function SectionView({ section, load, store, topics, loadOne }: SectionViewProps
             <BlockTitle
               title={strings.sections.topics}
               count={
-                sectionTopics.status === "ready" && anyTopics
+                sectionTopics.status !== "failed" && anyTopics
                   ? approved.length + waiting.length
                   : null
               }

@@ -5,6 +5,7 @@ import { SIGN_IN_TAB_PATH } from "./lib/redirectPage";
 import { recover } from "./lib/freshChunk";
 import { markSamsung } from "./lib/samsung";
 import { askHomeFirst } from "./lib/homeFirst";
+import { watchLeavingAlways } from "./lib/leaving";
 import { reloadAfresh } from "./lib/reloadAfresh";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
 import { installTranslatorGuard } from "./lib/translator";
@@ -60,11 +61,13 @@ if (unmarked !== null) window.history.replaceState(window.history.state, "", unm
 // that is gone too fails there, and is answered by what is found here. Not
 // before the site has started: boot() answers for its own files, and the two
 // of them reloaded the page twice for one failure.
-const answerForPieces = () =>
+const answerForPieces = () => {
+  watchLeavingAlways();
   window.addEventListener("vite:preloadError", (event) => {
     event.preventDefault();
     void recover();
   });
+};
 
 void boot({
   // The language first, the app after it. Several modules copy their texts when
@@ -76,8 +79,7 @@ void boot({
     // words and preview for the same address follow it (audit WB29): a link's
     // ?hl= stays, it is the link; a choice this device could not keep
     // (LanguageCard, ?lang=) leaves the address, which may be shared.
-    const asked = localeInAddress(window.location.search);
-    openedIn(asked);
+    const asked = openedIn(localeInAddress(window.location.search));
     if (choiceInAddress(window.location.search) !== null) {
       const address = new URL(window.location.href);
       address.searchParams.delete(LOCALE_PARAM);

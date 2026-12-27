@@ -134,6 +134,21 @@ describe("RankingBoard", () => {
     expect(screen.getByText("Pick a card, then tap a tier or press 1–2")).toBeInTheDocument();
   });
 
+  it("names the one key of a board with one tier, not a range of it", () => {
+    const tips = memoryStore();
+    useTipsStoreForTests(tips);
+    onTestFinished(() => useTipsStoreForTests(null));
+    const one = { ...list, tiers: list.tiers.slice(0, 1) };
+    render(
+      <MemoryRouter>
+        <RankingBoard list={one} />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector("[data-tip]")).toHaveAttribute("data-tip-keys", "1");
+    expect(screen.getByText("Pick a card, then tap a tier or press 1")).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain("1–1");
+  });
+
   it("leaves a number key pressed on a link outside the board to that link", async () => {
     render(
       <MemoryRouter>

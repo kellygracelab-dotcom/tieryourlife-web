@@ -201,13 +201,14 @@ test("a section's topics are low tiles, two rows at most, then the lists under t
   // Tiles at least 170 px wide besides the gaps, and never fewer than two in a row:
   // two on a phone, six across a 1280 window's page (its 1216 column since the
   // one page width, Danylo's walk 25.11; five in the old 1016), as the app counts.
-  const { columns, width } = await grid.evaluate((element) => ({
-    columns: getComputedStyle(element).gridTemplateColumns.split(" ").length,
+  const phone = testInfo.project.name === "phone" || testInfo.project.name === "iphone";
+  const columns = phone ? 2 : 6;
+  const { drawn, width } = await grid.evaluate((element) => ({
+    drawn: getComputedStyle(element).gridTemplateColumns.split(" ").length,
     width: element.clientWidth,
   }));
-  expect(columns).toBe(Math.max(2, Math.floor((width + 12) / 182)));
-  const phone = testInfo.project.name === "phone" || testInfo.project.name === "iphone";
-  expect(columns).toBe(phone ? 2 : 6);
+  expect(drawn).toBe(Math.max(2, Math.floor((width + 12) / 182)));
+  expect(drawn).toBe(columns);
   // Lower than a list's card, so a topic reads as a way in (section layout, 14.11).
   const tile = await grid.getByRole("link").first().boundingBox();
   if (tile === null) throw new Error("no tile");
@@ -407,4 +408,32 @@ test("a mouse's wheel turns the narrow home's sections sideways, then the page",
   await expect.poll(() => row.evaluate((one) => Math.round(one.scrollLeft))).toBe(end);
   await page.mouse.wheel(0, 300);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test("a section's topics, once drawn, stay when the session comes", async ({ page }) => {
+  await mockBackend(page);
+  await page.route("**/lists/topics?**", (route) => route.fulfill({ json: { topics } }));
+  await page.route("**/lists?**", (route) =>
+    route.fulfill({ json: { lists: [summary], nextCursor: null } }),
+  );
+  await page.route("https://pictures.test/**", (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: PICTURE }),
+  );
+  // Whoever is here is known only after the topics are drawn.
+  let known: () => void = () => undefined;
+  const held = new Promise<void>((done) => (known = done));
+  await page.route("**/accounts:lookup**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/s/games");
+  const nav = page.getByRole("navigation", { name: "Topics" });
+  await expect(nav.getByRole("link", { includeHidden: true })).toHaveCount(topics.length);
+  const first = await nav.elementHandle();
+  const answered = page.waitForResponse(/accounts:lookup/);
+  known();
+  await answered;
+  // It was gone in the next frames, grey tiles in its place, and drawn anew.
+  await page.waitForTimeout(500);
+  expect(await first!.evaluate((element) => element.isConnected)).toBe(true);
 });

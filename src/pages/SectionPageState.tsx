@@ -129,7 +129,9 @@ export function useSectionTopics(section: Section, topics: TopicDeps): SectionTo
     () => (signedIn ? topics.mine() : Promise.resolve({ topics: [] })),
     [topics, signedIn],
   );
-  const mine = useResource(`${section.id}:${account?.uid ?? ""}`, loadMyTopics);
+  // A guest is asked nothing, as nobody is before the session is known: one key
+  // for both, or their coming would put a page already drawn back to loading.
+  const mine = useResource(`${section.id}:${signedIn ? account.uid : ""}`, loadMyTopics);
 
   // The page came with them (functions/src/searchPages.ts): drawn until the live
   // ones are here, and kept when those fail.

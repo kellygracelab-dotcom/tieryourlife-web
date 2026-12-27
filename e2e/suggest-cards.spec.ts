@@ -495,7 +495,21 @@ test("the keyboard goes from the field to the row; the pool's keys pass the offe
   ).toEqual(["solid", "2px"]);
   // A tier's number, the menu's key: nothing for a card that is only offered.
   await page.keyboard.press("1");
+  // The site leaves the menu's key to the browser, whose own menu would then take
+  // the Space below for itself, now and then: it is heard of here, and not opened.
+  await page.evaluate(() => {
+    const asked: boolean[] = [];
+    Object.assign(window, { __menus: asked });
+    window.addEventListener("contextmenu", (event) => {
+      asked.push(event.defaultPrevented);
+      event.preventDefault();
+    });
+  });
   await page.keyboard.press("Shift+F10");
+  // Safari has no such key.
+  expect(await page.evaluate(() => (window as unknown as { __menus: boolean[] }).__menus)).toEqual(
+    browserName === "webkit" ? [] : [false],
+  );
   await expect(page.locator(".tier__items [data-item]")).toHaveCount(0);
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(first).toHaveAttribute("aria-pressed", "false");
