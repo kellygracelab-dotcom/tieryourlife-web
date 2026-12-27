@@ -166,6 +166,70 @@
   }
 }
 
+/*
+ * Somebody's list from 840 to 1199 (the Designer, 27.12.2026): the row is
+ * Save, Share and ⋮ beside the name, which gives way first. Start from
+ * scratch is in ⋮ as well, the count is its numbers, and up to 1023 Undo is
+ * its arrow. + Add is its icon up to 1365, as in the head of one's own.
+ */
+@media (min-width: 840px) and (max-width: 1199px) {
+  .list-page:not(.board-page) > .list-head > .list-head__text {
+    flex-basis: 180px;
+  }
+
+  .list-page:not(.board-page) .list-head .ranking__stand-in,
+  .list-page:not(.board-page) .list-head .ranking__actions:has(> .ranking__stand-in:only-child) {
+    display: none;
+  }
+
+  /* The count is "265/265" to the eye, as in the head of one's own; a screen reader hears it whole. */
+  .list-page:not(.board-page) .list-head .ranking__count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .list-page:not(.board-page) .list-head .ranking__count-short {
+    display: inline;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 840px) and (max-width: 1365px) {
+  .list-page:not(.board-page) .list-head .ranking__add {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .list-page:not(.board-page) .list-head .ranking__add > span:not(.btn__icon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 840px) and (max-width: 1023px) {
+  .list-page:not(.board-page) > .list-head > .list-head__text {
+    flex-basis: 140px;
+  }
+
+  .list-page:not(.board-page) .list-head .ranking__undo > span:not(.btn__icon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .list-head__text {
   flex: 1 1 320px;
   min-width: 0;

@@ -35,7 +35,8 @@ test("reads older published photo URLs through Hosting when direct Storage reads
     (url) => url.pathname.endsWith("/lists"),
     (route) => route.fulfill({ json: { lists: [illustrated], nextCursor: null } }),
   );
-  await page.route("**/lists/abc", (route) => route.fulfill({ json: illustrated }));
+  // Opened from New it is asked for with ?from=new, which a plain glob leaves out.
+  await page.route(/\/lists\/abc(\?|$)/, (route) => route.fulfill({ json: illustrated }));
   // A list opened first: a tile asks for the card's smallest copy that covers
   // it on this screen, never the 600 × 900 original (Designer, 25.11): the
   // width a poster needs to cover the tile it has on this window, times the

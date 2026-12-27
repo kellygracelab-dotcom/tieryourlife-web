@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Link, useRouteError } from "react-router";
+import { reloadAfresh } from "../lib/reloadAfresh";
 import { isChunkFailure, newerRelease } from "../lib/freshChunk";
 import { strings } from "../strings";
 import { Button } from "../ui/Button";
@@ -74,7 +75,7 @@ function ReloadOrWait({ online, reload }: { online: boolean; reload: () => void 
  * error (Danylo, 16.11.2026).
  */
 export function RouteError({
-  reload = () => window.location.reload(),
+  reload = () => void reloadAfresh(),
   newer = newerRelease,
 }: {
   reload?: () => void;

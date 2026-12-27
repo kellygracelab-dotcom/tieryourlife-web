@@ -1764,8 +1764,8 @@ export function RankingBoard({
           <Button
             icon="undo"
             className="ranking__undo"
-            // One's own head shows its arrow alone from 840 to 1023 px (boards.css).
-            title={inHead && edit?.owner !== undefined ? strings.rank.undo : undefined}
+            // The head shows its arrow alone from 840 to 1023 px (boards.css, ListPage.css).
+            title={inHead ? strings.rank.undo : undefined}
             onClick={() => undo(canUndo(state))}
             disabled={!undoOffered}
           >
@@ -1773,15 +1773,13 @@ export function RankingBoard({
           </Button>
         )}
         {barAdd && (
-          // An icon alone beside Start from scratch in a narrow window (ranking.css) and in one's own
-          // head up to 1365 px (boards.css): named and hinted in full.
+          // An icon alone beside Start from scratch in a narrow window (ranking.css) and in a wide
+          // head (boards.css, ListPage.css): named and hinted in full.
           <Button
             variant="outlined"
             icon="add"
             className="ranking__add"
-            title={
-              standIn || (inHead && edit?.owner !== undefined) ? strings.new.sheetTitle : undefined
-            }
+            title={standIn || inHead ? strings.new.sheetTitle : undefined}
             aria-label={standIn ? strings.new.sheetTitle : undefined}
             onClick={addFromBar}
           >
