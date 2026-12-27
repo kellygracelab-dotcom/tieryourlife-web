@@ -8,8 +8,9 @@ import { preloadedListEnd } from "./preload";
  * What stands under a house list's board: a few words about it, and lists
  * like it. The page brings both (functions/src/listEnd.ts); a list opened from
  * another page, one in a language the page did not come in, or a page sent
- * before the lists were read asks the site's function for them. No answer is
- * no block: nothing of the list waits for it or says so.
+ * before the lists were read asks the site's function for them, once its
+ * reader is a screen from the board's end. No answer is no block: nothing of
+ * the list waits for it or says so.
  */
 export interface ListEnd {
   text: string | null;
@@ -56,14 +57,14 @@ async function ask(id: string, locale: string): Promise<ListEnd | null> {
   return end;
 }
 
-/** What stands under the board of the house list [id], in the reader's language; null until it is there. */
-export function useListEnd(id: string): ListEnd | null {
+/** What stands under the board of the house list [id], in the reader's language; null until it is there, and asked for only when [near]. */
+export function useListEnd(id: string, near: boolean): ListEnd | null {
   const locale = currentLocale();
   const [, setCome] = useState(0);
   const end = atHand(id, locale);
   const missing = end === null;
   useEffect(() => {
-    if (!missing) return;
+    if (!missing || !near) return;
     let current = true;
     ask(id, locale).then(
       (answer) => {
@@ -74,7 +75,7 @@ export function useListEnd(id: string): ListEnd | null {
     return () => {
       current = false;
     };
-  }, [id, locale, missing]);
+  }, [id, locale, missing, near]);
   return end;
 }
 

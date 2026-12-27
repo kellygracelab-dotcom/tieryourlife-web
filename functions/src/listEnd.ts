@@ -82,7 +82,7 @@ export function listEnd(shown: Shown, id: string, locale: string): ListEnd | nul
 /** Ten minutes at the edge: what it is made from is read twice an hour. */
 const SIMILAR_CACHE = "public, max-age=0, s-maxage=600";
 
-/** GET /api/similar/{id}?hl=uk: the same for the app. Nothing but the house's own lists, so for anybody. */
+/** GET /api/similar/{id}?hl=uk: the same for the app, word for word what the list's open page says. For a list that is not the house's, nothing. */
 export async function sendListEnd(
   response: Response,
   db: Firestore,
@@ -90,10 +90,7 @@ export async function sendListEnd(
   id: string,
   locale: string,
 ): Promise<void> {
-  const end = listEnd(await shownPages(db, nowMs), id, locale);
-  if (end === null) {
-    return void response.status(404).json({ error: "No such house list", code: "NOT_FOUND" });
-  }
+  const end = listEnd(await shownPages(db, nowMs), id, locale) ?? { locale, text: null, lists: [] };
   response.setHeader("Cache-Control", SIMILAR_CACHE);
   response.status(200).json(end);
 }

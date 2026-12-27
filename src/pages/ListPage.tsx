@@ -1416,7 +1416,7 @@ function OpenList({
             />
           </BoardFrameContext.Provider>
         ))}
-      {editorial && !outOfSight && <ListPageEnd id={list.id} />}
+      {editorial && !outOfSight && <ListPageEnd key={list.id} id={list.id} />}
       {!own && !outOfSight && play.view}
       {sheet && (
         <RankingsSheet

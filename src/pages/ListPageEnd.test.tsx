@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublishedList } from "../api/types";
@@ -114,6 +114,34 @@ describe("under a house list's board", () => {
     const block = await screen.findByTestId("list-end");
     expect(within(block).queryByRole("heading")).toBeNull();
     expect(within(block).queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  it("is asked for once its place is a screen away, not when the list opens", async () => {
+    let told: (near: boolean) => void = () => undefined;
+    let margin: string | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+          if (options?.rootMargin !== "0px 0px 100% 0px") return;
+          margin = options.rootMargin;
+          told = (isIntersecting) =>
+            callback([{ isIntersecting } as IntersectionObserverEntry], this as never);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    answers({ locale: "en", text: "Hot and cold.", lists: like(4) });
+    open();
+    expect(await screen.findByRole("heading", { level: 1, name: "Soups" })).toBeInTheDocument();
+    await waitFor(() => expect(margin).toBeDefined());
+    act(() => told(false));
+    expect(similarAsked()).toEqual([]);
+    act(() => told(true));
+    expect(await screen.findByText("Hot and cold.")).toBeInTheDocument();
+    expect(similarAsked()).toHaveLength(1);
   });
 
   it("is not there when the function says no", async () => {

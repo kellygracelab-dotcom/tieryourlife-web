@@ -122,6 +122,34 @@ test("the app keeps them under the board, unasked, and a card opens its list fro
   expect(asked).toEqual(["/api/similar/like3"]);
 });
 
+test("a long list opened inside the site asks for them only near the board's end", async ({
+  page,
+}) => {
+  const asked = await serve(page, null);
+  const long = {
+    ...house,
+    itemCount: 400,
+    items: Array.from({ length: 400 }, (_, at) => ({
+      ...house.items[0]!,
+      title: `Card ${at}`,
+      tierIndex: at % house.tiers.length,
+    })),
+  };
+  await page.route(`**/lists/${LIST_ID}*`, (route) => route.fulfill({ json: long }));
+  await page.unroute(`**/l/${LIST_ID}`);
+  await page.goto(`/l/${LIST_ID}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(house.title);
+  await page.waitForTimeout(500);
+  const far = await page.evaluate(
+    () => document.documentElement.scrollHeight > 3 * window.innerHeight,
+  );
+  expect(far).toBe(true);
+  expect(asked).toEqual([]);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(block(page).getByText("Asked for.")).toBeVisible();
+  expect(asked).toEqual([`/api/similar/${LIST_ID}`]);
+});
+
 test.describe("at a set size", () => {
   test.skip(({ isMobile }) => isMobile, "Each size is set here, once.");
 

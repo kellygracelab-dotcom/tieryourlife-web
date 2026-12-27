@@ -223,10 +223,12 @@ describe("GET /api/similar/{id}", () => {
     assert.match(answer.headers["cache-control"]!, /s-maxage=600/);
   });
 
-  it("knows no person's list, and takes nothing but a language", async () => {
-    const person = await get("/api/similar/person001");
-    assert.equal(person.status, 404);
-    assert.equal(person.headers["cache-control"], "no-store");
+  it("says nothing of a person's list or an unknown one, and takes nothing but a language", async () => {
+    for (const id of ["person001", "nosuchlist"]) {
+      const other = await get(`/api/similar/${id}`);
+      assert.equal(other.status, 200);
+      assert.deepEqual(other.json, { locale: "en", text: null, lists: [] });
+    }
     assert.equal((await get(`/api/similar/${TOLD}`, { hl: "xx" })).status, 400);
     assert.equal((await get(`/api/similar/${TOLD}`, { any: "1" })).status, 400);
     assert.equal((await get(`/api/similar/${TOLD}`, {}, "POST")).status, 405);
