@@ -3193,6 +3193,16 @@ body:has(> .tip) .pool__hint {
     margin-inline-start: 0;
   }
 
+  /* What an empty deck says has the next row too: beside the field it left it no room for its own words. */
+  @media (max-width: 1199px) {
+    .ranking--under .pool__head:has(.pool__tools) .pool__empty {
+      order: 5;
+      flex-basis: 100%;
+      margin-inline-start: 0;
+      padding-inline: 8px;
+    }
+  }
+
   /* No room for the words in the dock's row: they have the next one, from its start (D26, 27.12.2026). */
   @media (max-width: 1099px) {
     .ranking--under .pool__head {
@@ -3202,10 +3212,6 @@ body:has(> .tip) .pool__hint {
     .ranking--under .dock {
       order: 3;
       margin-inline-start: auto;
-    }
-
-    .ranking--under .pool__empty {
-      order: 4;
     }
 
     .ranking--under .pool__say {

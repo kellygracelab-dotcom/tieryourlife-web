@@ -97,7 +97,7 @@ test.describe("at a set size", () => {
           }).toPass({ timeout: 5_000 });
           await expectNoOverflow(page, `${width}`);
         }
-        for (const width of [844, 1024, 1366]) {
+        for (const width of [844, 900, 1024, 1060, 1099, 1100, 1150, 1199, 1366]) {
           await page.setViewportSize({ width, height: 700 });
           const field = page.locator("#card-input");
           await expect(field).toBeVisible();
