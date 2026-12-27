@@ -890,6 +890,18 @@ describe("shareImageFor", () => {
     assert.deepEqual(await drawn(bucket, answering(503, "text/plain", 1)), whole);
   });
 
+  it("says in the log how long a drawing took, and nothing for a kept one", async (t) => {
+    const { bucket } = shelf();
+    const log = t.mock.method(console, "log", () => undefined);
+    await drawn(bucket, answering(404, "text/plain", 1));
+    await drawn(bucket, answering(404, "text/plain", 1));
+    assert.equal(log.mock.callCount(), 1);
+    const said = JSON.parse(String(log.mock.calls[0]?.arguments[0])) as Record<string, unknown>;
+    assert.equal(said.message, "Share image drawn");
+    assert.equal(said.kind, "l");
+    assert.ok(Number(said.picturesMs) >= 0 && Number(said.drawingMs) > 0);
+  });
+
   it("keeps a card whose picture is gone for good, with the name in its place", async () => {
     const { files, bucket } = shelf();
     const image = await drawn(bucket, answering(404, "text/plain", 1));

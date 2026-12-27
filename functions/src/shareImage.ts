@@ -789,6 +789,10 @@ export async function shareImageFor(
   }
   const data = await card();
   if (data === null) return null;
+  const started = Date.now();
+  // An instance's first drawing loads the fonts and the libraries: while the
+  // pictures are on their way, not after them. A failure is told by the drawing.
+  loadRenderer().catch(() => undefined);
   // The pictures come from anywhere an author pointed, the fonts from one known host.
   let whole = true;
   const pictures = await fetchPictures(
@@ -801,8 +805,19 @@ export async function shareImageFor(
     ),
     () => (whole = false),
   );
+  const brought = Date.now();
   // Fonts, layout and a few posters at once: two cards drawn at a time in one instance.
   const bytes = await sharing(() => renderShareImage(data, pictures, fetchImpl));
+  // What a chat waited for: the log alone says how long it is on the live processor.
+  console.log(
+    JSON.stringify({
+      message: "Share image drawn",
+      kind,
+      pictures: pictures.size,
+      picturesMs: brought - started,
+      drawingMs: Date.now() - brought,
+    }),
+  );
   if (!whole) {
     console.warn(`Share image ${kind}/${id} drawn without a late picture, not kept`);
     return { bytes, whole };
