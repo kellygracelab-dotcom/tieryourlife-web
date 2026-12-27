@@ -343,7 +343,9 @@ export interface FetchedPicture {
  * One picture's bytes, or nothing. Every hop of a redirect is checked like
  * the first address, a declared size over the limit is not read at all, and
  * an undeclared one stops at the limit. [sized] picks the catalogue's size to
- * ask for: a card's tile by default.
+ * ask for: a card's tile by default. [late] is told when the picture may well
+ * come another time: too slow, or its server or the bucket failed. One that is
+ * not there, or is no picture, is nothing for good.
  */
 export async function fetchPictureBytes(
   url: string,
@@ -351,6 +353,7 @@ export async function fetchPictureBytes(
   resolve: Resolver = resolveHost,
   readPublic?: PictureDeps["read"],
   sized: (url: string) => string = tileSizeOf,
+  late: () => void = () => undefined,
 ): Promise<FetchedPicture | null> {
   const clock = new AbortController();
   const { signal } = clock;
@@ -372,7 +375,10 @@ export async function fetchPictureBytes(
         address = new URL(next, address);
         continue;
       }
-      if (!response.ok) return null;
+      if (!response.ok) {
+        if (response.status >= 500 || response.status === 429) late();
+        return null;
+      }
       const type = response.headers.get("content-type") ?? "";
       if (!type.startsWith("image/")) return null;
       const bytes = await readCapped(response, PICTURE_MAX_BYTES);
@@ -382,14 +388,19 @@ export async function fetchPictureBytes(
   };
   // The name lookup takes no signal: the clock covers it as well as the fetch.
   let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<null>((done) => {
+  const tooLate = new Promise<null>((done) => {
     timer = setTimeout(() => {
       clock.abort();
+      late();
       done(null);
     }, PICTURE_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([attempt().catch(() => null), late]);
+    const failed = () => {
+      late();
+      return null;
+    };
+    return await Promise.race([attempt().catch(failed), tooLate]);
   } finally {
     // A clock left running held the picture's bytes for its whole three seconds.
     clearTimeout(timer);
@@ -446,8 +457,9 @@ export async function fetchPicture(
   resolve: Resolver = resolveHost,
   readPublic?: PictureDeps["read"],
   tile?: Tile,
+  late?: () => void,
 ): Promise<string | null> {
-  const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic);
+  const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, tileSizeOf, late);
   const drawn = found === null || tile === undefined ? found : await pictureForTile(found, tile);
   return drawn === null ? null : dataUri(drawn);
 }
@@ -472,13 +484,14 @@ async function fetchLinkPictures(
   fetchImpl: Fetcher,
   resolve: Resolver,
   readPublic?: PictureDeps["read"],
+  late?: () => void,
 ): Promise<Pictures> {
   const asIs = (url: string) => url;
   const wanted = picturesWanted(card);
   const came = await Promise.all(
     wanted.map((url) =>
       fetching(async () => {
-        const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, asIs);
+        const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, asIs, late);
         if (found === null) return null;
         // An SVG goes as it is: satori draws it, and says nothing of its shape.
         if (rasterType(found.bytes) === null) return { found, looked: null };
@@ -530,6 +543,7 @@ async function fetchRankingPictures(
   fetchImpl: Fetcher,
   resolve: Resolver,
   readPublic?: PictureDeps["read"],
+  late?: () => void,
 ): Promise<Pictures> {
   const tiles = new Map<string, Tile>();
   for (const [tier, tile] of rankingTiles(card)) {
@@ -547,7 +561,14 @@ async function fetchRankingPictures(
       urls.map((url) =>
         fetching(async () => {
           const tile = tiles.get(url) ?? TOP_TILE;
-          const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, sized(tile));
+          const found = await fetchPictureBytes(
+            url,
+            fetchImpl,
+            resolve,
+            readPublic,
+            sized(tile),
+            late,
+          );
           const small = found === null ? null : await pictureForTile(found, tile);
           if (small === null) return;
           const src = dataUri(small);
@@ -570,13 +591,15 @@ export async function fetchPictures(
   fetchImpl: Fetcher = pictureFetch,
   resolve: Resolver = resolveHost,
   readPublic?: PictureDeps["read"],
+  late?: () => void,
 ): Promise<Pictures> {
-  if (card.kind === "ranking") return fetchRankingPictures(card, fetchImpl, resolve, readPublic);
-  if (isLinkCard(card)) return fetchLinkPictures(card, fetchImpl, resolve, readPublic);
+  if (card.kind === "ranking")
+    return fetchRankingPictures(card, fetchImpl, resolve, readPublic, late);
+  if (isLinkCard(card)) return fetchLinkPictures(card, fetchImpl, resolve, readPublic, late);
   const wanted = picturesWanted(card);
   const found = await Promise.all(
     wanted.map((url) =>
-      fetching(() => fetchPicture(url, fetchImpl, resolve, readPublic, TOP_TILE)),
+      fetching(() => fetchPicture(url, fetchImpl, resolve, readPublic, TOP_TILE, late)),
     ),
   );
   const pictures = new Map<string, string>();
@@ -678,10 +701,27 @@ export async function discardOlderCopies(
 
 const sharing = limiter(2);
 
+/** A card's file, and whether every picture that could be on it is there. */
+export interface ShareImage {
+  bytes: Buffer;
+  whole: boolean;
+}
+
+/** As much of a bucket as a card needs, so a test can stand in for one. */
+export interface ShareShelf extends CopyShelf {
+  file(path: string): {
+    exists(): Promise<readonly [boolean, ...unknown[]]>;
+    download(options?: object): Promise<[Buffer]>;
+    save(bytes: Buffer, options: object): Promise<unknown>;
+  };
+}
+
 /**
  * The picture for one version of a list or a ranking: from the bucket when it
  * has been drawn before, drawn and kept otherwise. A copy that will not save
- * still goes out; the next chat draws it again. [siblings] are the copies
+ * still goes out; the next chat draws it again. So does one that some of its
+ * pictures were too late for: kept, it had names in their places for good.
+ * [siblings] are the copies
  * kept beside it, the same version in other languages; [look] is the card's
  * (shareLookOf).
  */
@@ -693,49 +733,64 @@ export async function shareImageFor(
   fetchImpl: Fetcher = fetch,
   siblings: readonly string[] = [],
   look: number = SHARE_LOOK,
-): Promise<Buffer | null> {
-  const bucket = getStorage().bucket();
+  bucket: ShareShelf = getStorage().bucket(),
+): Promise<ShareImage | null> {
   const kept = shareImagePath(kind, id, version, look);
   const file = bucket.file(kept);
   const [exists] = await file.exists().catch(() => [false] as [boolean]);
   if (exists) {
     const [bytes] = await file.download();
-    return bytes;
+    return { bytes, whole: true };
   }
   const data = await card();
   if (data === null) return null;
   // The pictures come from anywhere an author pointed, the fonts from one known host.
+  let whole = true;
   const pictures = await fetchPictures(
     data,
     fetchImpl === fetch ? pictureFetch : fetchImpl,
     resolveHost,
     storagePictures(() => bucket).read,
+    () => (whole = false),
   );
   // Fonts, layout and a few posters at once: two cards drawn at a time in one instance.
-  const png = await sharing(() => renderShareImage(data, pictures, fetchImpl));
+  const bytes = await sharing(() => renderShareImage(data, pictures, fetchImpl));
+  if (!whole) {
+    console.warn(`Share image ${kind}/${id} drawn without a late picture, not kept`);
+    return { bytes, whole };
+  }
   await file
-    .save(png, {
-      contentType: rasterType(png) ?? "image/png",
+    .save(bytes, {
+      contentType: rasterType(bytes) ?? "image/png",
       resumable: false,
       metadata: { cacheControl: "public, max-age=31536000, immutable" },
     })
-    // Only after the new copy is in: a failed save must not leave the folder empty.
-    .then(() => discardOlderCopies(bucket, kind, id, kept, siblings))
-    .catch((error: unknown) => console.warn("Share image not kept", error));
-  return png;
+    .then(
+      // Only after the new copy is in: a failed save must not leave the folder
+      // empty. The chat does not wait for it, and what a stopped instance
+      // leaves behind goes with the next version's tidying.
+      () =>
+        void discardOlderCopies(bucket, kind, id, kept, siblings).catch((error: unknown) =>
+          console.warn("Older share images not removed", error),
+        ),
+      (error: unknown) => console.warn("Share image not kept", error),
+    );
+  return { bytes, whole };
 }
 
 export const SHARE_IMAGE_CACHE = "public, max-age=86400, s-maxage=86400";
+/** A card some pictures were late for: the next one to ask a minute later has it whole. */
+export const PARTIAL_IMAGE_CACHE = "public, max-age=60, s-maxage=60";
 
-export function sendShareImage(response: Response, png: Buffer | null): void {
-  if (png === null) {
+export function sendShareImage(response: Response, image: ShareImage | null): void {
+  if (image === null) {
     response.status(404).json({ error: "No such picture", code: "NOT_FOUND" });
     return;
   }
   // Its address ends in .png either way; what it is, is said here.
-  response.setHeader("Content-Type", rasterType(png) ?? "image/png");
+  response.setHeader("Content-Type", rasterType(image.bytes) ?? "image/png");
   // The address carries the version, but a list taken down or erased keeps
   // its old address: the edge may hold a card for a day, not for a month.
-  response.setHeader("Cache-Control", SHARE_IMAGE_CACHE);
-  response.status(200).send(png);
+  response.setHeader("Cache-Control", image.whole ? SHARE_IMAGE_CACHE : PARTIAL_IMAGE_CACHE);
+  response.status(200).send(image.bytes);
 }

@@ -43,5 +43,32 @@ export async function drawLinkPicture(
   }
 }
 
+/**
+ * The same for one's own ranking, whose link has just been made or changed.
+ * Its page may be a two minutes' old copy at the edge and name the picture
+ * before, so the picture is asked for itself: whatever its address says after
+ * the name, the server draws the ranking as it stands and keeps that. [mark]
+ * makes the address a new one, for the edge would answer with the one before.
+ * In English, as a chat that names no language gets it, then in the person's.
+ */
+export async function drawRankingPicture(
+  code: string,
+  locale: string,
+  ask: typeof fetch = (...request) => fetch(...request),
+  mark: number = Date.now(),
+): Promise<void> {
+  const address = `/og/r/${encodeURIComponent(code)}.png?drawn=${mark}`;
+  try {
+    for (const language of new Set(["en", locale])) {
+      await ask(`${address}&hl=${encodeURIComponent(language)}`, {
+        credentials: "omit",
+        priority: "low",
+      });
+    }
+  } catch {
+    // As above.
+  }
+}
+
 /** Tests play several visits in one module. */
 export const forgetLinkPicturesForTests = (): void => askedAt.clear();

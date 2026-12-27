@@ -47,7 +47,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
 import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
 import "./ListPage.css";
-import { drawLinkPicture } from "../lib/linkPicture";
+import { drawRankingPicture } from "../lib/linkPicture";
 import { siteHost } from "../lib/links";
 import { shared } from "../lib/usageEvents";
 import { TroublePage } from "../ui/TroublePage";
@@ -207,7 +207,7 @@ function AddressChip({
   const onCopy = () => {
     const button = chip.current;
     if (button !== null) button.style.minWidth = `${button.offsetWidth}px`;
-    void drawLinkPicture(`/r/${code}`);
+    void drawRankingPicture(code, currentLocale());
     copy(`https://${address}`).then(
       () => {
         shared("link");
