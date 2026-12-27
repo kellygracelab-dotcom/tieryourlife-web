@@ -21,6 +21,13 @@
   text-wrap: balance;
 }
 
+.not-found p {
+  max-width: 520px;
+  margin: 0;
+  font: var(--text-lead);
+  color: var(--ink-dim);
+}
+
 .not-found__ways {
   display: flex;
   flex-wrap: wrap;

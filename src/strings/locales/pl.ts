@@ -520,6 +520,8 @@ const pl: Translation = {
     unverifiedBody:
       "Sprawdzanie może zablokować bloker reklam lub ścisłe ustawienia prywatności, więc lista się tu nie otworzy. Otwórz stronę ponownie albo spróbuj w innej przeglądarce.",
     reload: "Otwórz stronę ponownie",
+    uncheckedSend:
+      "Nie udało się sprawdzić tej przeglądarki, więc nic nie zostało wysłane. Odśwież stronę i spróbuj ponownie.",
     offlineTitle: "Brak połączenia",
     offlineBody: "Nic nie przepadło. Spróbuj ponownie, gdy wrócisz do sieci.",
     failedTitle: "Nie udało się otworzyć tej listy",
@@ -2158,7 +2160,6 @@ const pl: Translation = {
       other: "{n} umieszczonej",
     },
     inPool: { one: "{n} została", few: "{n} zostały", many: "{n} zostało", other: "{n} zostało" },
-    nothingRanked: "nic jeszcze nie umieszczono",
     startDragging: "Przeciągnij, aby ocenić",
     filterPublic: "Publiczne",
     favourites: "Ulubione",

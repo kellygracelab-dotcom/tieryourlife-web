@@ -4,6 +4,7 @@ import { errorOf } from "../../api/errors";
 import { useSession } from "../../app/session";
 import { followAuthor, followState, unfollowAuthor } from "../../lib/api";
 import { strings } from "../../strings";
+import { uncheckedText } from "../../ui/unchecked";
 
 export interface FollowDeps {
   state: (authorUid: string) => Promise<FollowState>;
@@ -20,15 +21,17 @@ const defaultDeps: FollowDeps = {
 /** The failure line stays this long. */
 export const FOLLOW_FAILED_MS = 6000;
 
-export type FollowFailure = "follow" | "unfollow" | "limit";
+export type FollowFailure = "follow" | "unfollow" | "limit" | "unchecked";
 
 /** What a refused press says. */
 export const followFailureText = (failed: FollowFailure): string =>
-  failed === "unfollow"
-    ? strings.follow.unfollowFailed
-    : failed === "limit"
-      ? strings.follow.limit
-      : strings.follow.failed;
+  failed === "unchecked"
+    ? uncheckedText()
+    : failed === "unfollow"
+      ? strings.follow.unfollowFailed
+      : failed === "limit"
+        ? strings.follow.limit
+        : strings.follow.failed;
 
 export interface FollowControls {
   /** null until the backend has said. */
@@ -120,8 +123,15 @@ export function useFollow(
       (next ? deps.follow(authorUid) : deps.unfollow(authorUid)).catch((reason: unknown) => {
         setFollowing(before.following);
         setFollowers(before.followers);
+        const { kind } = errorOf(reason);
         setFailed(
-          !next ? "unfollow" : errorOf(reason).kind === "tooManyFollowing" ? "limit" : "follow",
+          kind === "appUnverified"
+            ? "unchecked"
+            : !next
+              ? "unfollow"
+              : kind === "tooManyFollowing"
+                ? "limit"
+                : "follow",
         );
         if (timer.current !== null) clearTimeout(timer.current);
         timer.current = setTimeout(() => setFailed(null), FOLLOW_FAILED_MS);

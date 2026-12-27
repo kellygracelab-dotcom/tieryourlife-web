@@ -16,6 +16,8 @@ import { placedOn, readerName } from "./rankings";
 import type { LikeTrouble, Rankings } from "./useRankings";
 import { initialOf } from "../../lib/initial";
 import "./rankings.css";
+import { ReloadButton } from "../../ui/ReloadButton";
+import { uncheckedText } from "../../ui/unchecked";
 
 interface RankingsSheetProps {
   list: PublishedList;
@@ -164,6 +166,8 @@ function likeTroubleText(trouble: LikeTrouble, now?: number): string {
       return trouble.retryAt === null
         ? strings.rankings.likeLimitSoon
         : fill(strings.rankings.likeLimit, { time: searchAgainAt(trouble.retryAt, now) });
+    case "unchecked":
+      return uncheckedText();
     case "failed":
       return strings.rankings.likeFailed;
   }
@@ -407,6 +411,7 @@ export function RankingsSheet({
                     <li>
                       <p className="rankings__trouble" role="alert">
                         {likeTroubleText(trouble)}
+                        {trouble.kind === "unchecked" && <ReloadButton />}
                       </p>
                     </li>
                   ))}

@@ -3,6 +3,7 @@ import { strings } from "../strings";
 import { Button } from "../ui/Button";
 import { Skeleton } from "../ui/Skeleton";
 import "./ListPage.css";
+import { TroublePage } from "../ui/TroublePage";
 
 /** A list's page, or a ranking of it, while it opens: a title, a byline, a few empty rows. */
 export function ListPageLoading({ note, rows }: { note: string; rows: number }) {
@@ -44,13 +45,22 @@ export function ListPageTrouble({
 }) {
   if (error.kind === "notFound") {
     return (
-      <section className="list-page list-page--trouble">
-        <h1>{words.unavailableTitle}</h1>
+      <TroublePage
+        icon="search_off"
+        title={words.unavailableTitle}
+        ways={
+          <>
+            <Button variant="filled" href="/">
+              {strings.list.home}
+            </Button>
+            <Button variant="outlined" href="/search">
+              {strings.nav.search}
+            </Button>
+          </>
+        }
+      >
         <p>{words.unavailableBody}</p>
-        <Button variant="filled" href="/">
-          {strings.list.home}
-        </Button>
-      </section>
+      </TroublePage>
     );
   }
   // The browser's check failed before the list was read: nothing is said of
@@ -58,26 +68,36 @@ export function ListPageTrouble({
   // which needs no check (audit WB13: WU01, BU04, 03.12).
   if (error.kind === "appUnverified") {
     return (
-      <section className="list-page list-page--trouble">
-        <h1>{strings.list.unverifiedTitle}</h1>
+      <TroublePage
+        icon="shield"
+        title={strings.list.unverifiedTitle}
+        ways={
+          <>
+            <Button variant="filled" icon="refresh" onClick={reload}>
+              {strings.list.reload}
+            </Button>
+            <Button variant="outlined" href="/">
+              {strings.list.home}
+            </Button>
+          </>
+        }
+      >
         <p>{strings.list.unverifiedBody}</p>
-        <Button variant="filled" icon="refresh" onClick={reload}>
-          {strings.list.reload}
-        </Button>
-        <Button variant="text" href="/">
-          {strings.list.home}
-        </Button>
-      </section>
+      </TroublePage>
     );
   }
   const offline = error.kind === "offline";
   return (
-    <section className="list-page list-page--trouble">
-      <h1>{offline ? strings.list.offlineTitle : words.failedTitle}</h1>
+    <TroublePage
+      icon={offline ? "cloud_off" : "error"}
+      title={offline ? strings.list.offlineTitle : words.failedTitle}
+      ways={
+        <Button variant="filled" icon="refresh" onClick={retry}>
+          {strings.list.tryAgain}
+        </Button>
+      }
+    >
       <p>{offline ? strings.list.offlineBody : strings.list.failedBody}</p>
-      <Button variant="filled" icon="refresh" onClick={retry}>
-        {strings.list.tryAgain}
-      </Button>
-    </section>
+    </TroublePage>
   );
 }

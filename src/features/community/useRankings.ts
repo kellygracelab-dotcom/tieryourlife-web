@@ -29,6 +29,7 @@ export type LikeTrouble =
   | { uid: string; kind: "banned"; until: number | null }
   | { uid: string; kind: "gone" }
   | { uid: string; kind: "limit"; retryAt: number | null }
+  | { uid: string; kind: "unchecked" }
   | { uid: string; kind: "failed" };
 
 /** What a refused like says, or null when it is simply undone: one's own or the author's (409). */
@@ -39,6 +40,8 @@ export function likeTroubleOf(uid: string, error: ApiError): LikeTrouble | null 
       return { uid, kind: "signIn" };
     case "banned":
       return { uid, kind: "banned", until: error.until };
+    case "appUnverified":
+      return { uid, kind: "unchecked" };
     case "notFound":
       return { uid, kind: "gone" };
     case "likeLimit":

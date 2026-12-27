@@ -73,6 +73,16 @@ const uids = () => {
   return () => `u${n++}`;
 };
 
+/** jsdom has no matchMedia, as a phone has no mouse: this window has one. */
+const withMouse = () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(hover: hover) and (pointer: fine)",
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  onTestFinished(() => void vi.unstubAllGlobals());
+};
+
 const filmBoard = () => {
   const next = uids();
   const b = addToPool(
@@ -594,6 +604,7 @@ describe("BoardPage", () => {
   });
 
   it("makes a new board with the phone's five tiers, and keeps it only once it is touched", async () => {
+    withMouse();
     const repository = boardsRepository(memoryStore());
     const router = open(repository, "/b/fresh?new=777");
     // On a computer the name waits, and the cursor is in the field that adds
@@ -1530,6 +1541,7 @@ describe("BoardPage: a new board", () => {
   });
 
   it("says the empty pool is empty, with the catalogue's box open and the cursor in it", async () => {
+    withMouse();
     const repository = boardsRepository(memoryStore());
     open(repository, "/b/fresh?new=100");
     // On a computer the box takes the cursor at once; the name waits for a click (Danylo, 25.11).
@@ -1556,12 +1568,34 @@ describe("BoardPage: a new board", () => {
   });
 
   it("puts the cursor in the box of a kept board with no cards, the name not asked", async () => {
+    withMouse();
     const repository = boardsRepository(memoryStore());
     repository.save(newBoard("bare", "Bare", 100, uids()));
     open(repository, "/b/bare");
     await vi.waitFor(() =>
       expect(screen.getByRole("textbox", { name: "Add a card" })).toHaveFocus(),
     );
+  });
+
+  it("leaves the cursor alone without a mouse, and on a list whose cards are all placed (27.12.2026)", async () => {
+    const repository = boardsRepository(memoryStore());
+    repository.save(newBoard("bare", "Bare", 100, uids()));
+    open(repository, "/b/bare");
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.getByRole("textbox", { name: "Add a card" })).not.toHaveFocus();
+    cleanup();
+
+    withMouse();
+    const films = filmBoard();
+    repository.save({
+      ...arrangeItems(films, [liveItems(films).map((item) => item.uid), [], [], [], []], 100),
+      uid: "done",
+    });
+    open(repository, "/b/done");
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.getByRole("textbox", { name: "Add a card" })).not.toHaveFocus();
+    // It has its cards: the words on how to add them are not said again.
+    expect(screen.queryByText(/^Add cards by name or from the catalogue/)).toBeNull();
   });
 
   it("on a phone, asks for the first cards above the tiers and adds them in a sheet of the window's height", async () => {

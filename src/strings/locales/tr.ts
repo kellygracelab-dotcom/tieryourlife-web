@@ -492,6 +492,8 @@ const tr: Translation = {
     unverifiedBody:
       "Reklam engelleyici veya sıkı gizlilik ayarları doğrulamayı engelleyebilir, bu yüzden liste burada açılamıyor. Sayfayı yeniden açın ya da başka bir tarayıcı deneyin.",
     reload: "Sayfayı yeniden aç",
+    uncheckedSend:
+      "Bu tarayıcı doğrulanamadı, bu yüzden hiçbir şey gönderilmedi. Sayfayı yeniden yükleyip tekrar deneyin.",
     offlineTitle: "Bağlantı yok",
     offlineBody: "Hiçbir şey kaybolmadı. Çevrimiçi olduğunuzda tekrar deneyin.",
     failedTitle: "Bu liste açılamadı",
@@ -1875,7 +1877,6 @@ const tr: Translation = {
     untitled: "Başlıksız liste",
     ranked: { one: "{n} yerleştirildi", other: "{n} yerleştirildi" },
     inPool: { one: "{n} kaldı", other: "{n} kaldı" },
-    nothingRanked: "henüz yerleştirilen yok",
     startDragging: "Sıralamak için sürükle",
     filterPublic: "Herkese açık",
     favourites: "Favoriler",

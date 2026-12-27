@@ -9,6 +9,7 @@ import type { SnackbarNotice } from "../../ui/Snackbar";
 import { isAuthorHidden, isListHidden } from "./hidden";
 import { ReportDialog, type ReportState, type ReportWords } from "./ReportDialog";
 import { useHidden } from "./useHidden";
+import { noticeOf } from "../../ui/unchecked";
 
 export type Report = (listId: string, request: ReportRequest) => Promise<void>;
 /** Sends a report about a person or a thing of theirs (`POST /lists/report`). */
@@ -197,15 +198,19 @@ export function useReporting({ report, reportSubject, notify, onDone }: Reportin
         }
         if (elsewhere) {
           // Wherever the reader is now: Try again sends the same report again.
-          sayOnTheSite({
-            text: strings.report.failed,
-            action: { text: strings.feed.tryAgain, onClick: () => file(what, request, hides) },
-          });
+          sayOnTheSite(
+            noticeOf(error, {
+              text: strings.report.failed,
+              action: { text: strings.feed.tryAgain, onClick: () => file(what, request, hides) },
+            }),
+          );
         } else {
-          notify({
-            text: strings.report.failed,
-            action: { text: strings.feed.tryAgain, onClick: () => open(what) },
-          });
+          notify(
+            noticeOf(error, {
+              text: strings.report.failed,
+              action: { text: strings.feed.tryAgain, onClick: () => open(what) },
+            }),
+          );
         }
       },
     );

@@ -520,6 +520,8 @@ const fr: Translation = {
     unverifiedBody:
       "Un bloqueur de publicité ou des réglages de confidentialité stricts peuvent empêcher la vérification, la liste ne peut donc pas s’ouvrir ici. Rouvrez la page ou essayez un autre navigateur.",
     reload: "Rouvrir la page",
+    uncheckedSend:
+      "Impossible de vérifier ce navigateur, rien n’a donc été envoyé. Rechargez la page et réessayez.",
     offlineTitle: "Pas de connexion",
     offlineBody: "Rien n’est perdu. Réessayez une fois de retour en ligne.",
     failedTitle: "Impossible d’ouvrir cette liste",
@@ -2060,7 +2062,6 @@ const fr: Translation = {
     untitled: "Liste sans titre",
     ranked: { one: "{n} placée", many: "{n} placées", other: "{n} placées" },
     inPool: { one: "{n} restante", many: "{n} restantes", other: "{n} restantes" },
-    nothingRanked: "rien de placé pour l’instant",
     startDragging: "Glissez pour classer",
     filterPublic: "Publics",
     favourites: "Favoris",

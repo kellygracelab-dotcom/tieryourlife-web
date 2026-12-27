@@ -493,6 +493,8 @@ const ja: Translation = {
     unverifiedBody:
       "広告ブロッカーや厳しいプライバシー設定が確認を妨げることがあるため、ここではリストを開けません。ページをもう一度開くか、別のブラウザをお試しください。",
     reload: "ページをもう一度開く",
+    uncheckedSend:
+      "このブラウザを確認できなかったため、何も送信されませんでした。ページを再読み込みして、もう一度お試しください。",
     offlineTitle: "接続がありません",
     offlineBody: "内容は失われていません。オンラインに戻ってからもう一度お試しください。",
     failedTitle: "このリストを開けませんでした",
@@ -1871,7 +1873,6 @@ const ja: Translation = {
     untitled: "無題のリスト",
     ranked: { other: "{n}枚配置済み" },
     inPool: { other: "残り{n}枚" },
-    nothingRanked: "まだ何も配置されていません",
     startDragging: "ドラッグしてランク付け",
     filterPublic: "公開",
     favourites: "お気に入り",

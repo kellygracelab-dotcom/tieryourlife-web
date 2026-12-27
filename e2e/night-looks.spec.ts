@@ -1,0 +1,197 @@
+import { expect, test, type Page } from "@playwright/test";
+import { CODE, list, LIST_ID, mockBackend } from "./fixtures";
+import { shot } from "./signedIn";
+
+/*
+ * What the Designer decided on the night of 27.12.2026 (D16 to D25), each at
+ * the sizes and in the languages it was drawn for.
+ */
+
+const box = async (page: Page, selector: string) => {
+  const found = await page.locator(selector).first().boundingBox();
+  expect(found, selector).not.toBeNull();
+  return found!;
+};
+const middle = (one: { y: number; height: number }) => one.y + one.height / 2;
+
+const expectNoOverflow = (page: Page, at: string) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      { message: at },
+    )
+    .toBe(0);
+
+async function mocked(page: Page) {
+  await mockBackend(page);
+  await page.route("**/lists/stats", (route) => route.fulfill({ status: 204 }));
+}
+
+test.skip(({ isMobile }) => isMobile, "Each size is set here, once.");
+
+for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    const rtl = locale === "ar";
+
+    test("Save stands beside Play on somebody's list from 600 up", async ({ page }) => {
+      await mocked(page);
+      await page.goto(`/l/${LIST_ID}`);
+      await expect(page.locator(".list-head .play-button")).toBeVisible();
+      for (const width of [600, 640, 699, 700, 768, 839]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(page.locator(".list-head__save"), `${width}`).toBeVisible();
+        const title = await box(page, ".list-head__title");
+        const play = await box(page, ".list-head .play-button");
+        const save = await box(page, ".list-head__save");
+        const more = await box(page, ".list-head__tools > .menu");
+        expect(Math.abs(middle(play) - middle(save)), `${width}`).toBeLessThan(3);
+        if (width < 700) {
+          expect(play.y, `${width}`).toBeGreaterThanOrEqual(title.y + title.height);
+          // From the start of the line, as the title is.
+          if (rtl) expect(Math.abs(play.x + play.width - title.x - title.width)).toBeLessThan(2);
+          else expect(Math.abs(play.x - title.x)).toBeLessThan(2);
+        } else {
+          expect(Math.abs(middle(save) - middle(more)), `${width}`).toBeLessThan(3);
+          expect(save.y, `${width}`).toBeLessThan(title.y + title.height + 20);
+        }
+        await expectNoOverflow(page, `${width}`);
+        if (width === 640 || width === 768) await shot(page, `D16-${locale}-${width}`);
+      }
+    });
+
+    test("the Share window fits, its main button on one line", async ({ page }) => {
+      await mocked(page);
+      await page.goto(`/l/${LIST_ID}`);
+      await page.getByRole("button", { name: "The Witch", exact: true }).first().click();
+      await page.keyboard.press("1");
+      for (const [width, height] of [
+        [320, 640],
+        [390, 844],
+        [844, 390],
+        [1366, 768],
+      ] as const) {
+        const at = `${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        await page.locator("[data-share]:visible").first().click();
+        const window = page.locator(".share-ranking");
+        await expect(window).toBeVisible();
+        await expect(page.locator(".share-ranking__frame")).toBeVisible();
+        // Come to rest, whatever the browser says of its animations.
+        await expect(async () => {
+          const before = await box(page, ".share-ranking__main");
+          await page.waitForTimeout(80);
+          expect(await box(page, ".share-ranking__main")).toEqual(before);
+        }).toPass({ timeout: 5_000 });
+        const main = await box(page, ".share-ranking__main");
+        const frame = await box(page, ".share-ranking__frame");
+        const image = await box(page, ".share-ranking__image");
+        const copy = await box(page, ".share-ranking__copy");
+        await shot(page, `D18-${locale}-${at}`);
+        expect(main.height, at).toBeLessThanOrEqual(50);
+        expect(copy.y, at).toBeGreaterThanOrEqual(image.y + image.height);
+        if (width < 600) {
+          expect(main.width, at).toBeGreaterThan(width - 60);
+          expect([frame.width, frame.height]).toEqual([120, 150]);
+          expect(frame.y, at).toBeGreaterThanOrEqual(main.y + main.height);
+          const buttons = (image.y + copy.y + copy.height) / 2;
+          expect(Math.abs(buttons - middle(frame)), at).toBeLessThan(3);
+          expect(image.height, at).toBeGreaterThanOrEqual(48);
+        } else {
+          expect([frame.width, frame.height]).toEqual([140, 175]);
+        }
+        const hidden = await window.evaluate(
+          (element) => element.scrollHeight - element.clientHeight,
+        );
+        expect(hidden, at).toBeLessThanOrEqual(0);
+        await expectNoOverflow(page, at);
+        await page.keyboard.press("Escape");
+        await expect(window).toHaveCount(0);
+      }
+    });
+
+    test("the version tabs say their words whole at 320", async ({ page }) => {
+      await mocked(page);
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(`/l/${LIST_ID}`);
+      await page.getByRole("button", { name: "The Witch", exact: true }).first().click();
+      await page.keyboard.press("1");
+      const tabs = page.locator(".version-tabs__tab");
+      await expect(tabs).toHaveCount(2);
+      await shot(page, `D24-${locale}`);
+      const [first, second] = [
+        (await tabs.nth(0).boundingBox())!,
+        (await tabs.nth(1).boundingBox())!,
+      ];
+      const gap = rtl ? first.x - second.x - second.width : second.x - first.x - first.width;
+      expect(Math.abs(gap - 16)).toBeLessThan(1);
+      await expectNoOverflow(page, "320");
+    });
+
+    test("no line of a list's head begins with a dot", async ({ page }) => {
+      await mocked(page);
+      await page.route(`**/lists/${LIST_ID}`, (route) =>
+        route.fulfill({ json: { ...list, itemCount: 1234 } }),
+      );
+      await page.goto(`/l/${LIST_ID}`);
+      for (const width of [320, 390, 640, 1024]) {
+        await page.setViewportSize({ width, height: 700 });
+        const seen = await page.locator(".list-head__pieces").evaluate((row) => {
+          const { left, right } = row.getBoundingClientRect();
+          const rightToLeft = getComputedStyle(row).direction === "rtl";
+          const cut = rightToLeft ? right - 14 : left + 14;
+          return [...row.querySelectorAll(".list-head__piece")].map((piece, at, all) => {
+            const own = piece.getBoundingClientRect();
+            const starts = rightToLeft ? own.right >= right - 1 : own.left <= left + 1;
+            const before = all[at - 1]?.getBoundingClientRect();
+            const alone = before === undefined || own.top >= before.bottom - 1;
+            return {
+              starts,
+              alone,
+              words: rightToLeft ? own.right - 14 <= cut + 1 : own.left + 14 >= cut - 1,
+            };
+          });
+        });
+        expect(seen.length).toBeGreaterThan(1);
+        for (const one of seen) {
+          expect(one.starts, `${width}`).toBe(one.alone);
+          expect(one.words, `${width}`).toBe(true);
+        }
+        await expectNoOverflow(page, `${width}`);
+      }
+    });
+
+    test("a page with nothing to show stands in the middle with its ways", async ({ page }) => {
+      await mocked(page);
+      await page.route("**/lists/gone", (route) =>
+        route.fulfill({ status: 404, json: { code: "NOT_FOUND" } }),
+      );
+      await page.route(`**/api/rank/${CODE}`, (route) =>
+        route.fulfill({ status: 410, json: { code: "LINK_OFF", listId: LIST_ID } }),
+      );
+      for (const [address, ways] of [
+        ["/l/gone", 2],
+        ["/b/nobody", 1],
+        ["/new?edit=gone", 1],
+      ] as const) {
+        await page.goto(address);
+        await expect(page.locator(".not-found__title")).toBeVisible();
+        await expect(page.locator(".not-found__ways > *")).toHaveCount(ways);
+        for (const width of [320, 390, 1024, 1920]) {
+          await page.setViewportSize({ width, height: 700 });
+          const title = await box(page, ".not-found__title");
+          const at = `${address} ${width}`;
+          expect(Math.abs(title.x + title.width / 2 - width / 2), at).toBeLessThan(10);
+          const button = await box(page, ".not-found__ways > *");
+          expect(button.height, at).toBeGreaterThanOrEqual(width < 600 ? 48 : 40);
+          await expectNoOverflow(page, at);
+          if (width === 390 || width === 1024)
+            await shot(page, `D25-${locale}-${address.replaceAll(/\W/g, "_")}-${width}`);
+        }
+      }
+    });
+  });
+}

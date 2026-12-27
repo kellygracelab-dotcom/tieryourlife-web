@@ -136,21 +136,6 @@
   }
 }
 
-.list-page--trouble {
-  align-items: flex-start;
-  max-width: var(--width-reading);
-  margin: 32px auto 0;
-}
-
-.list-page--trouble h1 {
-  font: var(--text-headline);
-}
-
-.list-page--trouble p {
-  font: var(--text-lead);
-  color: var(--ink-dim);
-}
-
 /* One row on a wide screen: the words, the views, the address and the menu. */
 .list-head {
   display: flex;
@@ -264,6 +249,34 @@
   margin-top: 4px;
   font: var(--text-small);
   color: var(--ink-dim);
+}
+
+/*
+ * The dot between two pieces belongs to the second: at the start of a line it
+ * stands in the margin, where the row is cut, and is not seen.
+ */
+.list-head__pieces {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -14px;
+  clip-path: inset(-6px -6px -6px 10px);
+}
+
+[dir="rtl"] .list-head__pieces {
+  clip-path: inset(-6px 10px -6px -6px);
+}
+
+.list-head__piece {
+  position: relative;
+  min-width: 0;
+  padding-inline-start: 14px;
+}
+
+.list-head__dot {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 14px;
+  text-align: center;
 }
 
 /* The board has changes its link does not show yet: said on every width, the dot Update's own. */
@@ -467,6 +480,18 @@
 /* The label's own box carries the line, so it is as wide as the words and never wider than the half. */
 .version-tabs__tab[aria-selected="true"] > .version-tabs__label {
   border-block-end-color: var(--link);
+}
+
+/* Under 360 a half cut "Yours · not saved": each tab is as wide as its words. */
+@media (max-width: 359px) {
+  .version-tabs__list {
+    gap: 16px;
+  }
+
+  .version-tabs__tab {
+    flex: 0 1 auto;
+    padding: 0;
+  }
 }
 
 /* Whose arrangement is on show in place of one's own, and the way back, over the board. */
@@ -778,6 +803,26 @@
   @media (min-width: 600px) {
     .list-head__meta {
       font: 400 12px/16px var(--font);
+    }
+
+    /* Save stands beside Play here too: under ⋮ alone nobody knew their version could be kept (the Designer, 27.12.2026). */
+    .list-head--visitor > .list-head__tools > .list-head__save {
+      display: inline-flex;
+    }
+  }
+
+  @media (min-width: 700px) {
+    .list-head--visitor > .list-head__text {
+      flex-basis: 180px;
+    }
+  }
+
+  /* No room beside the title: the buttons have a row of their own, from the line's start. */
+  @media (min-width: 600px) and (max-width: 699px) {
+    .list-head--visitor > .list-head__tools {
+      flex: 1 0 100%;
+      justify-content: flex-start;
+      margin-inline: 0;
     }
   }
 

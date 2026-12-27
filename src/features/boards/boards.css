@@ -260,7 +260,7 @@
 .boards__local-only .ms {
   flex: none;
   font-size: 18px;
-  line-height: inherit;
+  line-height: 1;
 }
 
 body:has(.fab) .boards__local-only {
@@ -863,12 +863,6 @@ body:has(.fab) .boards__local-only {
 
 .board-tile__facts .board-tile__meta {
   font: inherit;
-}
-
-/* The count and how far along each keep together while they fit (QA 19.11). */
-.board-meta__part {
-  display: inline-block;
-  max-width: 100%;
 }
 
 /* An outlined pill, read before the count; the rows' is the same. */

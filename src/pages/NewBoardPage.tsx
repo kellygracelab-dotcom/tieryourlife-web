@@ -26,6 +26,7 @@ import { Button } from "../ui/Button";
 import type { Board } from "../features/boards/model";
 import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
 import "./ListPage.css";
+import { TroublePage } from "../ui/TroublePage";
 
 interface NewBoardPageProps {
   repository?: BoardsRepository;
@@ -195,11 +196,13 @@ function OwnList({
   }
   if (account.kind !== "signedIn") {
     return (
-      <section className="list-page list-page--trouble">
-        <h1>{strings.new.editTitle}</h1>
+      <TroublePage
+        icon="lock"
+        title={strings.new.editTitle}
+        ways={<SignInButton label={strings.nav.signIn} />}
+      >
         <p>{strings.new.editSignIn}</p>
-        <SignInButton label={strings.nav.signIn} />
-      </section>
+      </TroublePage>
     );
   }
   const linked = boardOfList(rest.repository, id);
@@ -258,25 +261,37 @@ function BoardOfOwnList({
   }
   if (state.status === "ready" && !mine) {
     return (
-      <section className="list-page list-page--trouble">
-        <h1>{strings.new.editTitle}</h1>
+      <TroublePage
+        icon="lock"
+        title={strings.new.editTitle}
+        ways={
+          <Button variant="filled" href={`/l/${encodeURIComponent(id)}`}>
+            {strings.new.openList}
+          </Button>
+        }
+      >
         <p>{strings.new.notYours}</p>
-        <Button variant="filled" href={`/l/${encodeURIComponent(id)}`}>
-          {strings.new.openList}
-        </Button>
-      </section>
+      </TroublePage>
     );
   }
   if (failed) {
     return (
-      <section className="list-page list-page--trouble">
-        <h1>{strings.new.editTitle}</h1>
+      <TroublePage
+        icon="error"
+        title={strings.new.editTitle}
+        ways={
+          <>
+            <Button variant="filled" icon="refresh" onClick={() => setFailed(false)}>
+              {strings.new.tryAgain}
+            </Button>
+            <Link className="btn btn--outlined" to={`/l/${encodeURIComponent(id)}`}>
+              {strings.new.openList}
+            </Link>
+          </>
+        }
+      >
         <p>{strings.new.picturesFailed}</p>
-        <Button variant="filled" icon="refresh" onClick={() => setFailed(false)}>
-          {strings.new.tryAgain}
-        </Button>
-        <Link to={`/l/${encodeURIComponent(id)}`}>{strings.new.openList}</Link>
-      </section>
+      </TroublePage>
     );
   }
   return <ListPageLoading note={strings.new.openingList} rows={2} />;

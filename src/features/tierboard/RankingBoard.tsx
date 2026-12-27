@@ -94,6 +94,7 @@ import "./ranking.css";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
 import { hasCaption, shownLight, smallWordsOn } from "../../lib/tierColour";
 import { cardLabel } from "../../lib/cardText";
+import { ReloadButton } from "../../ui/ReloadButton";
 
 /** Cards the page offers in the pool while a list is new: none of them is on the board. */
 export interface SuggestedCards {
@@ -1117,9 +1118,12 @@ export function RankingBoard({
     };
   }, [fresh]);
 
-  // Nothing to place yet and nobody typing elsewhere (the new board's name is
-  // asked for first): the cursor waits in the field that brings cards in.
-  const askForCards = wide && poolless && tools !== undefined;
+  // No card yet and nobody typing elsewhere (the new board's name is asked for
+  // first): the cursor waits in the field that brings cards in. With a mouse
+  // alone, where no keyboard comes up over the page; and never on a list that
+  // has its cards, whose Play and number keys it took (27.12.2026).
+  const mouse = useMedia("(hover: hover) and (pointer: fine)");
+  const askForCards = wide && noCards && mouse && tools !== undefined;
   const trayFocus = useTrayFocus();
   // Unless the field that brings cards in takes the cursor: then the board lets it.
   const { announcer, onFocus: followFocus } = useMoveFollowing(
@@ -1828,6 +1832,7 @@ export function RankingBoard({
         {save.status === "failed" && (
           <p className="ranking__error" role="alert">
             {rankFailureText(save.error)}
+            {save.error.kind === "appUnverified" && <ReloadButton />}
           </p>
         )}
 
@@ -2069,7 +2074,10 @@ export function RankingBoard({
                         </Button>
                       </div>
                     ) : (
-                      <p className="pool__empty pool__empty--how">{strings.boards.poolEmpty}</p>
+                      // Once the list has cards, the field itself is enough: the words took two rows of the dock.
+                      noneToPlace && (
+                        <p className="pool__empty pool__empty--how">{strings.boards.poolEmpty}</p>
+                      )
                     ))}
                   {!allPlaced && left.length > POOL_SEARCH_FROM && tools === undefined && (
                     <input

@@ -513,6 +513,8 @@ const ptBR: Translation = {
     unverifiedBody:
       "Um bloqueador de anúncios ou configurações de privacidade rígidas podem impedir a verificação, então a lista não pode ser aberta aqui. Abra a página de novo ou tente outro navegador.",
     reload: "Abrir a página de novo",
+    uncheckedSend:
+      "Não foi possível verificar este navegador, então nada foi enviado. Recarregue a página e tente de novo.",
     offlineTitle: "Sem conexão",
     offlineBody: "Nada foi perdido. Tente de novo quando voltar a ficar online.",
     failedTitle: "Não foi possível abrir esta lista",
@@ -2032,7 +2034,6 @@ const ptBR: Translation = {
     untitled: "Lista sem título",
     ranked: { one: "{n} posicionado", many: "{n} posicionados", other: "{n} posicionados" },
     inPool: { one: "{n} restante", many: "{n} restantes", other: "{n} restantes" },
-    nothingRanked: "nada posicionado ainda",
     startDragging: "Arraste para classificar",
     filterPublic: "Públicas",
     favourites: "Favoritas",
