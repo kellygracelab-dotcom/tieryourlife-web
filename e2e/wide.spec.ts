@@ -366,7 +366,7 @@ test.describe("a wide screen", () => {
     for (const width of [1280, 2000]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto("/");
-      const card = page.locator(".home .feed > li").first();
+      const card = page.locator(".home .feed > li[data-list]").first();
       await expect(card).toBeVisible();
       const home = (await page.locator(".home").boundingBox())!;
       const feedCard = (await card.boundingBox())!;
@@ -431,7 +431,7 @@ test.describe("a wide screen", () => {
       await page.setViewportSize({ width, height: 1000 });
       const column = Math.min(width - 64, 1760);
       const pages: [string, string, string][] = [
-        ["/", ".home", ".home .feed > li"],
+        ["/", ".home", ".home .feed > li[data-list]"],
         ["/s/film_tv", ".section-page", ".section-head"],
         ["/search?q=film", ".search", ".search .list-card"],
       ];
