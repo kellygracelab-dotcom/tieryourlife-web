@@ -265,13 +265,16 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
       await page.locator(".list-head__save").first().click();
       await page.goto("/b");
       const meta = page.locator(".board-tile__meta").first();
-      await expect(meta).toContainText("29");
+      // WebKit on Linux writes Arabic in its own digits.
+      await expect(meta).toContainText(/29|٢٩/);
       for (const width of [320, 390, 768, 1024, 1100, 1366]) {
         await page.setViewportSize({ width, height: 768 });
         const lines = await meta.evaluate((words) => {
           const range = document.createRange();
           range.selectNodeContents(words);
-          return new Set([...range.getClientRects()].map((one) => Math.round(one.top))).size;
+          const tops = [...range.getClientRects()].map((one) => one.top).sort((a, b) => a - b);
+          // Letters and digits of two fonts stand a pixel or two apart in one line.
+          return tops.filter((top, at) => at === 0 || top - tops[at - 1]! > 8).length;
         });
         expect(lines, `${width}`).toBe(1);
       }
