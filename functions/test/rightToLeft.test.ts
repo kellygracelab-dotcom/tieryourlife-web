@@ -15,6 +15,7 @@ import { rasterType } from "../src/pictures";
 import { wordsFor } from "../src/previewWords";
 import {
   MARKED_LOOK,
+  RANKING_LOOK,
   SHARE_LOOK,
   shareCardOf,
   shareImagePath,
@@ -384,7 +385,8 @@ describe("the look a card is kept under", () => {
     assert.equal(shareLookOf(rankedOf("Best games of 2026")), SHARE_LOOK);
     assert.equal(shareLookOf(rankedOf("進撃の巨人 🍕️")), SHARE_LOOK);
     assert.equal(shareLookOf(rankedOf("Best games", "ar")), MARKED_LOOK);
-    assert.equal(shareLookOf(arabicRanking), MARKED_LOOK);
+    // A visitor's ranking has one look in any letters.
+    assert.equal(shareLookOf(arabicRanking), RANKING_LOOK);
     assert.equal(shareLookOf(rankedOf("أفضل 10 games 2026")), MARKED_LOOK);
     assert.equal(shareLookOf(rankedOf("Games", "en", "דנה")), MARKED_LOOK);
     assert.equal(shareLookOf(rankedOf("Café games")), MARKED_LOOK);

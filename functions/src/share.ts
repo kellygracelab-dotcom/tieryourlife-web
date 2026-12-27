@@ -17,10 +17,18 @@ export const SHARE_HEIGHT = 630;
 export const SHARE_TIERS = 5;
 /** Pictures per tier row on a ranking card. */
 export const ROW_TILES = 9;
-/** The tile of a ranking's rows. */
+/** The tile of a ranking's rows, five of them: fewer are drawn larger (rowTile). */
 const ROW_TILE = { width: 43, height: 64 } as const;
-/** Pictures fetched for one card, at most. */
-export const SHARE_PICTURES = 24;
+/** The largest it gets: a full row, its tier and its count then fill the card's width. */
+const ROW_MOST = 132;
+const ROW_GAP = 6;
+/** The height the rows have under a title of two lines. */
+const ROWS_ROOM = 354;
+/**
+ * Pictures on their way at once. Every one a card draws is fetched: past 24
+ * they were tiles with a name, which looked like a fault (27.12.2026).
+ */
+export const PICTURES_AT_ONCE = 24;
 
 const PAPER = "#e9e7e2";
 
@@ -117,11 +125,11 @@ const el = (
   extra: Record<string, string> = {},
 ): Node => ({ type, props: { style, ...extra, ...(children === undefined ? {} : { children }) } });
 
-/** The addresses a card will need, in drawing order, capped. */
+/** The addresses of the pictures a card draws, in drawing order, each once. */
 export function picturesWanted(card: ShareCard): string[] {
   const wanted: string[] = [];
   const take = (item: ShareItem | undefined) => {
-    if (item?.imageUrl && !wanted.includes(item.imageUrl) && wanted.length < SHARE_PICTURES) {
+    if (item?.imageUrl && !wanted.includes(item.imageUrl)) {
       wanted.push(item.imageUrl);
     }
   };
@@ -153,7 +161,17 @@ export const isLinkCard = (card: ShareCard): card is ShareList =>
  * tile: each picture is cut for its place (linkPlan).
  */
 export function largestTile(card: ShareCard): { width: number; height: number } {
-  return card.kind === "ranking" ? ROW_TILE : { width: TOP.width, height: TOP.height };
+  return card.kind === "ranking"
+    ? rowTile(Math.min(card.tiers.length, SHARE_TIERS))
+    : { width: TOP.width, height: TOP.height };
+}
+
+/** The tile of a ranking card of [rows] tiers: as tall as they have room for. */
+export function rowTile(rows: number): { width: number; height: number } {
+  const room = Math.floor((ROWS_ROOM - ROW_GAP * (rows - 1)) / Math.max(1, rows));
+  if (rows >= SHARE_TIERS) return ROW_TILE;
+  const height = Math.min(ROW_MOST, room);
+  return { width: Math.round((height * ROW_TILE.width) / ROW_TILE.height), height };
 }
 
 /** The catalogue's smaller size is plenty for a tile; a full poster is slow to fetch. */
@@ -255,6 +273,8 @@ const band = (tier: ShareTier, size: number): Node => {
       flexDirection: "column",
       alignItems: "center",
       justifyContent: "center",
+      // The padding is inside, as bandLabel counts it: outside, the bands met.
+      boxSizing: "border-box",
       width: size,
       height: size,
       padding: 4,
@@ -1191,6 +1211,7 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
     card.editorial === true
       ? { before: head, name: null, after: "" }
       : { before: `${head} · ${whose.before}`, name: author, after: whose.after };
+  const { width, height } = largestTile(card);
   const rows = card.tiers.slice(0, SHARE_TIERS).map((tier, index) => {
     const row = card.rows[index] ?? [];
     const items = row
@@ -1198,9 +1219,9 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
       .map((position) => card.items[position])
       .filter((item): item is ShareItem => item !== undefined);
     const more = row.length - items.length;
-    return el("div", { display: "flex", alignItems: "center", gap: 8, height: 64 }, [
-      band(tier, 64),
-      ...items.map((item) => tile(item, pictures, ROW_TILE.width, ROW_TILE.height)),
+    return el("div", { display: "flex", alignItems: "center", gap: 8, height }, [
+      band(tier, height),
+      ...items.map((item) => tile(item, pictures, width, height)),
       ...(more > 0
         ? [
             el(
@@ -1209,12 +1230,12 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 43,
-                height: 64,
+                width,
+                height,
                 borderRadius: 6,
                 background: POOL,
                 color: INK_DIM,
-                fontSize: 14,
+                fontSize: Math.round((height * 14) / ROW_TILE.height),
               },
               `+${numberIn(locale, more)}`,
             ),
@@ -1225,7 +1246,7 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
   const hidden = card.tiers.length - SHARE_TIERS;
   return frame([
     heading(card, line),
-    el("div", { display: "flex", flexDirection: "column", gap: 6 }, rows),
+    el("div", { display: "flex", flexDirection: "column", gap: ROW_GAP }, rows),
     el("div", { display: "flex", justifyContent: "space-between", alignItems: "center" }, [
       lineIn(
         locale,
@@ -1255,7 +1276,7 @@ export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
  * its own name, a house list's card in its reader's language, and a tier's
  * whole name on its band, smaller and between words, not its first three
  * letters. 7: a person's list as their own top row on the app's dark page.
- * The next look of every card is 11 (see [MARKED_LOOK] and [LINK_LOOK]).
+ * The next look of every card is 12 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
  */
 export const SHARE_LOOK = 7;
 
@@ -1277,12 +1298,19 @@ export const MARKED_LOOK = 8;
  */
 export const LINK_LOOK = 10;
 
+/**
+ * 11, only for a visitor's ranking: every card in it has its picture, and
+ * fewer than five tiers are drawn larger (27.12.2026).
+ */
+export const RANKING_LOOK = 11;
+
 /** A combining mark, but for the variation selectors an emoji carries: those drew as before. */
 const MARK = /(?![︀-️])\p{M}/u;
 
 /** The look a card is drawn and kept under. */
 export function shareLookOf(card: ShareCard): number {
-  if (isLinkCard(card)) return LINK_LOOK;
+  if (card.kind === "ranking") return RANKING_LOOK;
+  if (authorTop(card) === null) return LINK_LOOK;
   if (directionOf(card.locale ?? AS_WRITTEN) === "rtl") return MARKED_LOOK;
   const words = [
     card.title,
