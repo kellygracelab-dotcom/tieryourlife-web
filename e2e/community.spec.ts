@@ -342,6 +342,7 @@ test("lays eleven sections out in even rows at a laptop's widths", async ({ page
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    await expect(page.locator("[data-first-paint]")).toHaveCount(0);
     const tiles = page.locator(".home .sections-grid > a");
     await expect(tiles).toHaveCount(11);
     const tops = (
@@ -394,6 +395,7 @@ test("a mouse's wheel turns the narrow home's sections sideways, then the page",
   await mockBackend(page);
   await page.setViewportSize({ width: 480, height: 900 });
   await page.goto("/");
+  await expect(page.locator("[data-first-paint]")).toHaveCount(0);
   const row = page.locator(".home .sections-grid");
   await expect(row.locator("> *").first()).toBeVisible();
   const box = (await row.boundingBox())!;
