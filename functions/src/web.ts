@@ -306,7 +306,7 @@ export async function route(
     // Pages: /l/{id} and /r/{code} are the site's own shell with the words a
     // chat needs and the data the board needs.
     if (reading && segments.length === 2 && segments[0] === "l") {
-      return await listPage(request, response, segments[1] ?? "");
+      return await listPage(request, response, segments[1] ?? "", deps.db);
     }
     if (reading && segments.length === 2 && segments[0] === "r") {
       return await rankingPage(request, response, segments[1] ?? "", deps.db);

@@ -557,7 +557,12 @@ export function stepTimes(now: () => number = () => performance.now()) {
   };
 }
 
-export async function listPage(request: Request, response: Response, id: string): Promise<void> {
+export async function listPage(
+  request: Request,
+  response: Response,
+  id: string,
+  db: () => Firestore = getFirestore,
+): Promise<void> {
   const host = SITE_HOST;
   // The shell and the list are asked for together, not one after the other:
   // a region's first reader after a quiet while waited 3 s for this page
@@ -566,7 +571,7 @@ export async function listPage(request: Request, response: Response, id: string)
   const shellAsked = timing.step("shell", loadShell(host));
   const listAsked = LIST_ID.test(id)
     ? // Asked inside a promise: Firestore that throws at once is a failed read too.
-      timing.step("list", (async () => getFirestore().collection(PUBLISHED).doc(id).get())())
+      timing.step("list", (async () => db().collection(PUBLISHED).doc(id).get())())
     : Promise.resolve(null);
   // Read below; a shell that fails first must not leave it unheard.
   listAsked.catch(() => undefined);
@@ -587,18 +592,17 @@ export async function listPage(request: Request, response: Response, id: string)
     return send(response, withLanguage(html, language.locale), language);
   }
 
+  const house = isHouseList(data);
   const [names, end] = await Promise.all([
     timing.step("section", sectionNames(data.category ?? "other")),
-    isHouseList(data)
-      ? endOf(id, language.locale, isSearchEngine(request.header("user-agent")))
-      : null,
+    house ? endOf(db, id, language.locale, isSearchEngine(request.header("user-agent"))) : null,
   ]);
   timing.tell(response);
-  send(
-    response,
-    listPageHtml(html, id, data, askedOf(request), names, PICTURES_ORIGIN, end),
-    language,
-  );
+  const page = listPageHtml(html, id, data, askedOf(request), names, PICTURES_ORIGIN, end);
+  // The edge knows no search engine from a person: a page kept there without
+  // its links would be given to one that would have waited for them.
+  if (house && end === null) return sendUnkept(response, page, language);
+  send(response, page, language);
 }
 
 /**
@@ -606,10 +610,14 @@ export async function listPage(request: Request, response: Response, id: string)
  * the instance has read the lists the page goes without, and the app asks for
  * it. A search engine reads the links here or nowhere, so it waits.
  */
-async function endOf(id: string, locale: string, waits: boolean): Promise<ListEnd | null> {
+async function endOf(
+  db: () => Firestore,
+  id: string,
+  locale: string,
+  waits: boolean,
+): Promise<ListEnd | null> {
   try {
-    const db = getFirestore();
-    const shown = await (waits ? shownPages(db, Date.now()) : shownNow(db, Date.now()));
+    const shown = await (waits ? shownPages(db(), Date.now()) : shownNow(db(), Date.now()));
     return shown === null ? null : listEnd(shown, id, locale);
   } catch (error) {
     console.warn("Similar lists not read", error);

@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { Timestamp } from "firebase-admin/firestore";
 import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { listEnd, similarTo } from "../src/listEnd";
 import { listEndPaint, SIMILAR_HEADING } from "../src/listEndPaint";
 import { LIST_TEXTS } from "../src/listTexts";
-import { listPageHtml } from "../src/pages";
+import { listPage, listPageHtml, resetShellForTests } from "../src/pages";
 import { AS_WRITTEN, PREVIEW_LOCALES } from "../src/previewWords";
-import { forgetShownForTests, readShown, type HouseList } from "../src/shown";
+import { forgetShownForTests, readShown, shownPages, type HouseList } from "../src/shown";
 import { route, type WebDeps } from "../src/web";
 import { fakeDb, type Data } from "./fakeDb";
 
@@ -179,6 +179,55 @@ describe("what stands under a house list's board", () => {
       Object.keys(SIMILAR_HEADING).sort(),
       [...new Set([AS_WRITTEN, ...PREVIEW_LOCALES])].sort(),
     );
+  });
+});
+
+describe("a list's page and the edge", () => {
+  const fetched = globalThis.fetch;
+  beforeEach(() => {
+    resetShellForTests();
+    forgetShownForTests();
+    globalThis.fetch = (async () => new Response(SHELL, { status: 200 })) as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = fetched;
+    resetShellForTests();
+  });
+  const PERSON = "Mozilla/5.0 (Linux; Android 16) Chrome/143.0 Mobile Safari/537.36";
+  const GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+  const db = fakeDb(tables());
+  const page = async (id: string, agent = PERSON) => {
+    const headers: Record<string, string> = {};
+    let body = "";
+    const response = {
+      setHeader: (name: string, value: string) => void (headers[name] = value),
+      getHeader: (name: string) => headers[name],
+      status: () => response,
+      send: (html: string) => void (body = html),
+    };
+    const request = {
+      path: `/l/${id}`,
+      method: "GET",
+      query: {},
+      header: (name: string) => (name.toLowerCase() === "user-agent" ? agent : undefined),
+    };
+    await listPage(request as unknown as Request, response as unknown as Response, id, () => db);
+    return { kept: headers["Cache-Control"], links: body.includes('class="list-end"') };
+  };
+  const EDGE = "public, max-age=0, s-maxage=120";
+
+  it("keeps no house list's page that went without its links, for a search engine would be given it", async () => {
+    assert.deepEqual(await page(TOLD), { kept: "no-store", links: false });
+    await shownPages(db, Date.now());
+    assert.deepEqual(await page(TOLD), { kept: EDGE, links: true });
+  });
+
+  it("has a search engine wait for the links, and keeps that page", async () => {
+    assert.deepEqual(await page(TOLD, GOOGLE), { kept: EDGE, links: true });
+  });
+
+  it("keeps a person's list as before: it has no such links", async () => {
+    assert.deepEqual(await page("person001"), { kept: EDGE, links: false });
   });
 });
 
