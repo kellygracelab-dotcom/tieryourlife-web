@@ -3,13 +3,18 @@ import { ApiFailure, type ApiError } from "../../api/errors";
 import type { LinkBody } from "../../api/rank";
 import { memoryStore } from "../../lib/storage";
 import { finishedHere, readKept, writeKept } from "./kept";
+import type { VersionHere } from "./version";
 import {
   hasUnsent,
+  linkFrom,
   linkMadeFor,
+  linkMoves,
   noteUnsent,
   refreshLink,
   saveLink,
+  saveLinkAlong,
   saveLinkAsFar,
+  showsAnother,
   turnLinkOff,
   type Arranged,
 } from "./link";
@@ -28,6 +33,9 @@ const fox = { key: "u-fox", title: "Fox" };
 const elk = { key: "u-elk", title: "Elk", pictureId: "photo" };
 /** With cards of one's own: 3 is the fox, 4 the elk. */
 const withOwn: Arranged = { ...arranged, rows: [[1, 4], [0]], pool: [3, 2], own: [fox, elk] };
+
+/** The version these links are of, where the test is of something else. */
+const DRAFT = { version: "draft:", copy: null };
 
 const api = {
   keep: vi.fn(),
@@ -235,20 +243,20 @@ describe("the link to one's own ranking", () => {
 describe("the link kept up without a press", () => {
   it("makes none, and says the changes by the one there is", async () => {
     await refreshLink(arranged, null, store, api);
-    noteUnsent(store, "animals", null);
+    noteUnsent(store, "animals", null, DRAFT);
     expect(readKept(store, "animals")).toBeNull();
 
     await saveLink(arranged, null, store, api);
-    noteUnsent(store, "animals", null);
-    expect(hasUnsent(store, "animals", null)).toBe(true);
+    noteUnsent(store, "animals", null, DRAFT);
+    expect(hasUnsent(store, "animals", null, DRAFT)).toBe(true);
     // Back as it was: nothing to send.
     await refreshLink(arranged, null, store, api);
-    expect(hasUnsent(store, "animals", null)).toBe(false);
+    expect(hasUnsent(store, "animals", null, DRAFT)).toBe(false);
     expect(api.change).not.toHaveBeenCalled();
-    noteUnsent(store, "animals", null);
+    noteUnsent(store, "animals", null, DRAFT);
     await refreshLink({ ...arranged, rows: [[0, 1], []] }, null, store, api);
     expect(api.change).toHaveBeenCalledTimes(1);
-    expect(hasUnsent(store, "animals", null)).toBe(false);
+    expect(hasUnsent(store, "animals", null, DRAFT)).toBe(false);
     expect(api.keep).toHaveBeenCalledTimes(1);
   });
 
@@ -325,7 +333,7 @@ describe("the link kept up without a press", () => {
         knownRevision: 7,
       },
     ]);
-    expect(hasUnsent(store, "animals", "me")).toBe(false);
+    expect(hasUnsent(store, "animals", "me", DRAFT)).toBe(false);
 
     // The next change names them at once, one that came to this board since among them.
     const late = { key: "u-not-here", title: "Owl" };
@@ -379,7 +387,7 @@ describe("the link kept up without a press", () => {
     );
     const other = { ...withOwn, rows: [[0, 3], [1]], pool: [4, 2] };
     await expect(refreshLink(other, "me", store, api)).rejects.toThrow();
-    expect(hasUnsent(store, "animals", "me")).toBe(true);
+    expect(hasUnsent(store, "animals", "me", DRAFT)).toBe(true);
     expect(readKept(store, "animals")?.own).toMatchObject({ revision: 9, keys: ["u-fox"] });
   });
 
@@ -392,10 +400,10 @@ describe("the link kept up without a press", () => {
   it("forgets a link turned off elsewhere, and makes no other; keeps one the network failed", async () => {
     await saveLink(arranged, null, store, api);
     const moved = { ...arranged, rows: [[0], [1]] };
-    noteUnsent(store, "animals", null);
+    noteUnsent(store, "animals", null, DRAFT);
     api.change.mockRejectedValueOnce(refuse({ kind: "offline" }));
     await expect(refreshLink(moved, null, store, api)).rejects.toThrow();
-    expect(hasUnsent(store, "animals", null)).toBe(true);
+    expect(hasUnsent(store, "animals", null, DRAFT)).toBe(true);
     api.change.mockRejectedValueOnce(refuse({ kind: "linkOff", listId: null }));
     await refreshLink(moved, null, store, api);
     expect(linkMadeFor(store, "animals", null)).toBeNull();
@@ -416,5 +424,77 @@ describe("the link kept up without a press", () => {
       [[0, 1], []],
     ]);
     expect(readKept(store, "animals")?.rows).toEqual([[0, 1], []]);
+  });
+});
+
+describe("the version a link follows", () => {
+  const copy = { version: "board-1", copy: "board-1" };
+  const draft = { version: "draft:one", copy: "board-1" };
+  const moved = { ...arranged, rows: [[0], [1]] };
+  const code = (at: VersionHere, who: string | null = null) => linkFrom(store, "animals", who, at);
+
+  it("is the one it was copied from: another of the same list changes nothing", async () => {
+    await saveLink({ ...arranged, from: copy.version }, null, store, api);
+    expect(code(copy)).toBe("made1234");
+    expect(code(draft)).toBeNull();
+    noteUnsent(store, "animals", null, draft);
+    expect(hasUnsent(store, "animals", null, copy)).toBe(false);
+    await refreshLink({ ...moved, from: draft.version }, null, store, api);
+    expect(api.change).not.toHaveBeenCalled();
+    // Copied from the draft: the same address, which follows the draft from now on.
+    expect(await saveLink({ ...moved, from: draft.version }, null, store, api)).toBe("made1234");
+    expect([code(copy), code(draft)]).toEqual([null, "made1234"]);
+    // Begun anew it is another draft.
+    expect(code({ ...draft, version: "draft:two" })).toBeNull();
+  });
+
+  it("changes with a press even when both versions stand alike", async () => {
+    await saveLink({ ...arranged, from: copy.version }, null, store, api);
+    await saveLink({ ...arranged, from: draft.version }, null, store, api);
+    expect(api.change).not.toHaveBeenCalled();
+    expect(code(draft)).toBe("made1234");
+  });
+
+  it("is the copy for a link that does not say, and the old draft where there is no copy", async () => {
+    await saveLink(arranged, null, store, api);
+    expect(code(copy)).toBe("made1234");
+    expect(code({ version: "draft:", copy: "board-1" })).toBeNull();
+    expect(code(DRAFT)).toBe("made1234");
+    expect(code({ version: "draft:one", copy: null })).toBeNull();
+    noteUnsent(store, "animals", null, copy);
+    expect(readKept(store, "animals")).toMatchObject({ from: "board-1", unsent: true });
+  });
+
+  it("goes with a draft that is saved to one's lists", async () => {
+    await saveLink({ ...arranged, from: draft.version }, null, store, api);
+    expect(linkMoves(store, "animals", null, copy, "x")).toBe(false);
+    expect(linkMoves(store, "animals", null, draft, "board-1")).toBe(true);
+    expect(code(copy)).toBe("made1234");
+  });
+
+  it("is told from the page's before a press, one made on another device too", async () => {
+    const another = (at: typeof copy, who: string | null) =>
+      showsAnother(store, "animals", who, at, api);
+    expect(await another(draft, null)).toBe(false);
+    expect(await another(copy, "me")).toBe(false);
+    expect(api.mine).not.toHaveBeenCalled();
+    expect(await another(draft, "me")).toBe(false);
+    api.mine.mockResolvedValue({
+      rankings: [{ listId: "animals", code: "far12345" }],
+      more: false,
+    });
+    expect(await another(draft, "me")).toBe(true);
+    await saveLink({ ...arranged, from: copy.version }, "me", store, api);
+    expect(await another(draft, "me")).toBe(true);
+    expect(await another(copy, "me")).toBe(false);
+  });
+
+  it("is left alone by a ranking shown to all from another one", async () => {
+    await saveLinkAlong(arranged, copy, "me", store, api);
+    expect(code(copy, "me")).toBe("made1234");
+    await saveLinkAlong(moved, draft, "me", store, api);
+    expect(api.change).not.toHaveBeenCalled();
+    await saveLinkAlong(moved, copy, "me", store, api);
+    expect(api.change).toHaveBeenCalledTimes(1);
   });
 });

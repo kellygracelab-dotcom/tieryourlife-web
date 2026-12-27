@@ -42,7 +42,8 @@ let store = memoryStore();
 const load = vi.fn(async () => source);
 const send = vi.fn<(arranged: Arranged) => Promise<void>>(async () => undefined);
 const sent = vi.fn();
-const keeper = () => linkKeeper("animals", null, sent, { store, load, send });
+const here = { version: "copy1", copy: "copy1" };
+const keeper = (at = here) => linkKeeper("animals", null, at, sent, { store, load, send });
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => {
@@ -106,6 +107,22 @@ describe("linkKeeper", () => {
     expect(one.unsent()).toBe(true);
   });
 
+  it("says nothing of a version the link was not made from", async () => {
+    writeKept(store, "animals", { ...link, from: "copy1", unsent: true });
+    const draft = keeper({ version: "draft:old", copy: "copy1" });
+    expect(draft.unsent()).toBe(false);
+    draft.changed(placed(0));
+    draft.flush();
+    await settle();
+    expect(send).not.toHaveBeenCalled();
+    const copy = keeper();
+    expect(copy.unsent()).toBe(true);
+    copy.changed(placed(0));
+    copy.flush();
+    await settle();
+    expect(send.mock.calls[0]![0]).toMatchObject({ from: "copy1" });
+  });
+
   it("keeps the last ranking when the board is emptied", async () => {
     const one = keeper();
     one.changed(board);
@@ -116,8 +133,8 @@ describe("linkKeeper", () => {
 
 describe("useLinkUpkeep", () => {
   const open = (first = placed(0)) =>
-    renderHook(({ board }) => useLinkUpkeep("animals", board, null, sent), {
-      initialProps: { board: first as typeof first | null },
+    renderHook(({ board, at = here }) => useLinkUpkeep("animals", board, null, at, sent), {
+      initialProps: { board: first } as { board: typeof first | null; at?: typeof here },
     });
 
   it("sends nothing for opening the page, and what is moved on it", async () => {
@@ -148,6 +165,20 @@ describe("useLinkUpkeep", () => {
   it("sends at the next opening what did not go before", async () => {
     writeKept(localStorageStore, "animals", { ...link, unsent: true });
     open();
+    await vi.advanceTimersByTimeAsync(LINK_PAUSE_MS);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the change once the draft it was made in is saved over the link's copy", async () => {
+    writeKept(localStorageStore, "animals", { ...link, from: "copy1" });
+    const page = open();
+    const draft = { version: "draft:one", copy: "copy1" };
+    page.rerender({ board: placed(1), at: draft });
+    page.rerender({ board: placed(1, 2), at: draft });
+    await vi.advanceTimersByTimeAsync(LINK_PAUSE_MS);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    writeKept(localStorageStore, "animals", { ...link, from: "copy1", unsent: true });
+    page.rerender({ board: placed(1, 2), at: here });
     await vi.advanceTimersByTimeAsync(LINK_PAUSE_MS);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });

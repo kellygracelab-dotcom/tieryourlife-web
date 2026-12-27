@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   off: vi.fn(),
   made: vi.fn(),
+  another: vi.fn(),
 }));
 vi.mock("./share", () => ({ drawRanking: mocks.draw, handRanking: mocks.hand }));
 vi.mock("../../lib/linkPicture", () => ({ drawLinkPicture: vi.fn() }));
@@ -20,6 +21,7 @@ vi.mock("./link", async (original) => ({
   saveLinkAsFar: mocks.save,
   turnLinkOff: mocks.off,
   linkMadeFor: mocks.made,
+  showsAnother: mocks.another,
 }));
 
 const list = { id: "abc", title: "Pizza styles" } as PublishedList;
@@ -43,6 +45,7 @@ const plan = vi.fn<() => Promise<Arranged | NoLink>>();
 const signIn = vi.fn();
 const link = {
   listId: "abc",
+  at: { version: "draft:one", copy: null },
   arranged: plan,
   owner: null as string | null,
   onChange: changed,
@@ -107,6 +110,7 @@ beforeEach(() => {
   mocks.save.mockReset().mockResolvedValue({ code: "abcdefgh", unseen: 0 });
   mocks.off.mockReset().mockResolvedValue(undefined);
   mocks.made.mockReset().mockReturnValue(null);
+  mocks.another.mockReset().mockResolvedValue(false);
   link.owner = null;
   plan.mockReset().mockResolvedValue(arranged);
   changed.mockReset();
@@ -128,6 +132,16 @@ afterEach(() => {
 });
 
 describe("ShareRanking", () => {
+  it("says before the press that the link shows another version, and no more after it", async () => {
+    mocks.another.mockResolvedValue(true);
+    await openWindow();
+    const told = await screen.findByText(/shows another version of your ranking/);
+    expect(mocks.save).not.toHaveBeenCalled();
+    await userEvent.click(copyMine());
+    await waitFor(() => expect(told).not.toBeInTheDocument());
+    expect(mocks.save.mock.calls[0]![0]).toMatchObject({ from: "draft:one" });
+  });
+
   it("draws the ranking as it opens, says whose it is, and saves it", async () => {
     const box = await openWindow();
     expect(copyMine()).toHaveFocus();
@@ -251,7 +265,11 @@ describe("ShareRanking", () => {
     expect(mocks.save).not.toHaveBeenCalled();
     await userEvent.click(copyMine());
     expect(await screen.findByText("Link copied")).toBeVisible();
-    expect(mocks.save).toHaveBeenCalledWith(arranged, null, expect.anything());
+    expect(mocks.save).toHaveBeenCalledWith(
+      { ...arranged, from: "draft:one" },
+      null,
+      expect.anything(),
+    );
     const address = `${window.location.origin}/r/abcdefgh`;
     expect(screen.getByRole("textbox", { name: "Your ranking’s address" })).toHaveValue(address);
     expect(write).toHaveBeenCalledWith(address);

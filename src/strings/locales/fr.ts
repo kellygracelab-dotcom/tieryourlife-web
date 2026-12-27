@@ -2679,6 +2679,8 @@ const fr: Translation = {
     pictureCopied: "Image copiée",
     linkNote: "Ouvre la liste sans votre classement",
     mineNote: "Ouvre votre classement, avec vos changements futurs. Désactivable ici",
+    otherVersion:
+      "Votre lien montre pour l’instant une autre version de votre classement. Copiez-le ici et il montrera celle-ci.",
     makingLink: "Création du lien…",
     mineAddress: "Adresse de votre classement",
     listLink: "Lien vers la liste",

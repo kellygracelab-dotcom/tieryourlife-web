@@ -11,6 +11,8 @@ interface Step {
   pickedUp: boolean;
   /** A card of one's own was taken off it: a ranking sent from it leaves that card out. */
   ownOff?: boolean;
+  /** Which version it is: one begun after another was given up is not that one (ranking/version.ts). */
+  begun?: string;
 }
 
 /** One's own version of a public list, and the steps Undo takes back. */
@@ -21,10 +23,11 @@ export interface Trial extends Step {
 const UNTOUCHED: Trial = { board: null, pickedUp: false, previous: [] };
 
 /** A version kept from an earlier visit, as it is found again: nothing to undo yet. */
-export const pickedUp = (board: Board, ownOff = false): Trial => ({
+export const pickedUp = (board: Board, ownOff = false, begun?: string): Trial => ({
   board,
   pickedUp: true,
   ...(ownOff && { ownOff }),
+  ...(begun !== undefined && { begun }),
   previous: [],
 });
 
@@ -69,7 +72,8 @@ export function useCommunityTrial(
     const board = edit(was);
     if (was === board) return false;
     const ownOff = latest.current.ownOff === true || losesOwn(was, board);
-    step({ board, pickedUp: false, ...(ownOff && { ownOff }) });
+    const begun = latest.current.board === null ? crypto.randomUUID() : latest.current.begun;
+    step({ board, pickedUp: false, ...(ownOff && { ownOff }), begun });
     return true;
   };
   const finish = (edit: (board: Board) => Board) => {
@@ -97,6 +101,7 @@ export function useCommunityTrial(
     canUndo: trial.previous.length > 0,
     pickedUp: trial.pickedUp,
     ownOff: trial.ownOff === true,
+    begun: trial.begun,
     read,
     change,
     finish,

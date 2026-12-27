@@ -10,11 +10,13 @@ import {
   BAND_FLOOR,
   bandLabel,
   LINK_LOOK,
+  RANKING_LOOK,
   picturesWanted,
   rankedCount,
   ROW_TILES,
-  SHARE_PICTURES,
+  rowTile,
   SHARE_TIERS,
+  SHARE_WIDTH,
   shareCardOf,
   shareImageFolder,
   shareImagePath,
@@ -93,7 +95,7 @@ describe("picturesWanted", () => {
     );
   });
 
-  it("never asks for more than the cap, and never twice for one address", () => {
+  it("asks for every picture it draws, and never twice for one address", () => {
     const same = {
       ...list,
       items: Array.from({ length: 40 }, () => ({ title: "x", imageUrl: "https://a/1.jpg" })),
@@ -107,7 +109,8 @@ describe("picturesWanted", () => {
       })),
       rows: [0, 1, 2, 3, 4].map((t) => Array.from({ length: 12 }, (_, i) => t * 12 + i)),
     };
-    assert.equal(picturesWanted(many).length, SHARE_PICTURES);
+    // A link with 31 cards had seven of them drawn as words (27.12.2026).
+    assert.equal(picturesWanted(many).length, SHARE_TIERS * ROW_TILES);
   });
 });
 
@@ -173,7 +176,7 @@ describe("shareCardOf", () => {
     const ranked = { ...list, items: items.map((item) => ({ ...item, tierIndex: 0 })) };
     assert.equal(shareLookOf(ranked), 7);
     assert.equal(shareLookOf({ ...ranked, editorial: true }), LINK_LOOK);
-    assert.equal(shareLookOf(ranking), 7);
+    assert.equal(shareLookOf(ranking), RANKING_LOOK);
   });
 
   it("draws a ranking row by row, with a +N tile and the tiers it left out", () => {
@@ -247,6 +250,16 @@ describe("shareCardOf", () => {
   it("keeps to the tier and tile ceilings", () => {
     assert.equal(SHARE_TIERS, 5);
     assert.equal(ROW_TILES, 9);
+  });
+
+  it("draws fewer tiers larger, a full row still inside the card", () => {
+    const heights = [1, 2, 3, 4, 5].map((rows) => rowTile(rows).height);
+    assert.deepEqual(heights, [132, 132, 114, 84, 64]);
+    heights.forEach((height, at) => {
+      // The tier, nine cards and the count of the rest, 8 between them, between the margins.
+      assert.ok(height + 10 * (rowTile(at + 1).width + 8) <= SHARE_WIDTH - 96);
+      assert.ok((height + 6) * (at + 1) - 6 <= 354);
+    });
   });
 });
 
