@@ -65,6 +65,16 @@ const open = async (bytes: Buffer): Promise<Sharp> => {
   return sharp(bytes, { autoOrient: true, limitInputPixels: PICTURE_PIXEL_LIMIT });
 };
 
+/** Its size as it is looked at, from its first bytes; null when it cannot be read. */
+export async function sizeOf(bytes: Buffer): Promise<Tile | null> {
+  try {
+    const { width, height } = (await (await open(bytes)).metadata()).autoOrient;
+    return { width, height };
+  } catch {
+    return null;
+  }
+}
+
 export async function lookAt(bytes: Buffer): Promise<Looked> {
   const picture = await open(bytes);
   const { autoOrient } = await picture.metadata();

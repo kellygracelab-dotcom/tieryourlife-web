@@ -6,8 +6,14 @@
 
 import type { LookupAddress } from "node:dns";
 import { limiter } from "./limit";
-import { storedPublicMedia } from "./publicMedia";
-import { rasterType, storagePictures, type PictureDeps } from "./pictures";
+import { CARD_WIDTHS, storedPublicMedia } from "./publicMedia";
+import {
+  rasterType,
+  smallestRead,
+  storagePictures,
+  type CardRead,
+  type PictureDeps,
+} from "./pictures";
 import { lookup } from "node:dns/promises";
 import { readFile, stat } from "node:fs/promises";
 import { Agent, request as httpsRequest } from "node:https";
@@ -37,7 +43,7 @@ import {
   type ShareList,
   type ShareRanking,
 } from "./share";
-import { cutFor, lookAt, PICTURE_PIXEL_LIMIT, type Looked, type Tile } from "./linkPicture";
+import { cutFor, lookAt, PICTURE_PIXEL_LIMIT, sizeOf, type Looked, type Tile } from "./linkPicture";
 import { readCapped } from "./capped";
 import { turnMarkHeights } from "./fontMarks";
 import { BUNDLED_FONTS, missingAssets } from "./shareFonts";
@@ -450,20 +456,6 @@ export async function pictureForTile(
   });
 }
 
-/** One picture as a data URI, no bigger than [tile] needs, or nothing: a tile with the name is fine. */
-export async function fetchPicture(
-  url: string,
-  fetchImpl: Fetcher = pictureFetch,
-  resolve: Resolver = resolveHost,
-  readPublic?: PictureDeps["read"],
-  tile?: Tile,
-  late?: () => void,
-): Promise<string | null> {
-  const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, tileSizeOf, late);
-  const drawn = found === null || tile === undefined ? found : await pictureForTile(found, tile);
-  return drawn === null ? null : dataUri(drawn);
-}
-
 const dataUri = ({ type, bytes }: FetchedPicture): string =>
   `data:${type};base64,${bytes.toString("base64")}`;
 
@@ -474,6 +466,48 @@ const dataUri = ({ type, bytes }: FetchedPicture): string =>
  */
 const fetching = limiter(PICTURES_AT_ONCE);
 
+/** The width a picture of this [shape] (width / height) fills [tile] with. */
+const widthToFill = (tile: Tile, shape: number): number =>
+  Math.ceil(Math.max(tile.width, tile.height * shape));
+
+/** Whether this is a kept copy too small for its [tile], its picture having more to give. */
+const isSmallCopy = (url: string, { width, height }: Tile, tile: Tile): boolean =>
+  storedPublicMedia(url) !== null &&
+  CARD_WIDTHS.includes(width) &&
+  width < widthToFill(tile, width / height);
+
+/** Reads copies this wide or more. */
+const atLeast = (read: CardRead | undefined, width: number): PictureDeps["read"] | undefined =>
+  read && ((path, limit) => read(path, limit, width));
+
+/** Asked for first: it says a picture's shape, and is enough for most places in a link's grid. */
+const LINK_COPY = 400;
+
+/**
+ * One picture made small for [tile]. A copy wide enough for a 16:9 picture is
+ * read; a longer one asks for a larger copy.
+ */
+async function pictureFor(
+  url: string,
+  tile: Tile,
+  fetchImpl: Fetcher,
+  resolve: Resolver,
+  readPublic?: CardRead,
+  sized?: (url: string) => string,
+  late?: () => void,
+): Promise<FetchedPicture | null> {
+  const bring = (width: number) =>
+    fetchPictureBytes(url, fetchImpl, resolve, atLeast(readPublic, width), sized, late);
+  const found = await bring(widthToFill(tile, 16 / 9));
+  if (found === null) return null;
+  const size = storedPublicMedia(url) === null ? null : await sizeOf(found.bytes);
+  const larger =
+    size !== null && isSmallCopy(url, size, tile)
+      ? await bring(widthToFill(tile, size.width / size.height))
+      : null;
+  return pictureForTile(larger ?? found, tile);
+}
+
 /**
  * A link's card's pictures: the grid goes by the shapes of those that came,
  * and each is then cut for its own place in it. The pictures as they came are
@@ -483,15 +517,17 @@ async function fetchLinkPictures(
   card: ShareList,
   fetchImpl: Fetcher,
   resolve: Resolver,
-  readPublic?: PictureDeps["read"],
+  readPublic?: CardRead,
   late?: () => void,
 ): Promise<Pictures> {
   const asIs = (url: string) => url;
+  const bring = (url: string, width: number) =>
+    fetchPictureBytes(url, fetchImpl, resolve, atLeast(readPublic, width), asIs, late);
   const wanted = picturesWanted(card);
   const came = await Promise.all(
     wanted.map((url) =>
       fetching(async () => {
-        const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, asIs, late);
+        const found = await bring(url, LINK_COPY);
         if (found === null) return null;
         // An SVG goes as it is: satori draws it, and says nothing of its shape.
         if (rasterType(found.bytes) === null) return { found, looked: null };
@@ -514,21 +550,30 @@ async function fetchLinkPictures(
   const drawn = new Set(shown.map((item) => item.imageUrl));
   for (const url of uncut.keys()) if (!drawn.has(url)) uncut.delete(url);
   await Promise.all(
-    shown.map((item) =>
-      shrinking(async () => {
-        const url = item.imageUrl ?? "";
-        const one = uncut.get(url);
-        if (one === undefined) return;
-        uncut.delete(url);
-        const shape = one.looked.width / one.looked.height;
+    shown.map(async (item) => {
+      const url = item.imageUrl ?? "";
+      const one = uncut.get(url);
+      if (one === undefined) return;
+      uncut.delete(url);
+      const { looked } = one;
+      const shape = looked.width / looked.height;
+      const larger = isSmallCopy(url, looked, tile)
+        ? await fetching(() => bring(url, widthToFill(tile, shape)))
+        : null;
+      await shrinking(async () => {
         try {
-          const bytes = await cutFor(one.bytes, one.looked, tile, item.focus ?? null);
+          const size = larger === null ? null : await sizeOf(larger.bytes);
+          const [from, as] =
+            larger === null || size === null
+              ? [one.bytes, looked]
+              : [larger.bytes, { ...size, plate: looked.plate }];
+          const bytes = await cutFor(from, as, tile, item.focus ?? null);
           pictures.set(url, { src: dataUri({ type: "image/jpeg", bytes }), shape });
         } catch {
           // Its place keeps the card's name; the grid stays as it was measured.
         }
-      }),
-    ),
+      });
+    }),
   );
   return pictures;
 }
@@ -542,7 +587,7 @@ async function fetchRankingPictures(
   card: ShareRanking,
   fetchImpl: Fetcher,
   resolve: Resolver,
-  readPublic?: PictureDeps["read"],
+  readPublic?: CardRead,
   late?: () => void,
 ): Promise<Pictures> {
   const tiles = new Map<string, Tile>();
@@ -561,15 +606,15 @@ async function fetchRankingPictures(
       urls.map((url) =>
         fetching(async () => {
           const tile = tiles.get(url) ?? TOP_TILE;
-          const found = await fetchPictureBytes(
+          const small = await pictureFor(
             url,
+            tile,
             fetchImpl,
             resolve,
             readPublic,
             sized(tile),
             late,
           );
-          const small = found === null ? null : await pictureForTile(found, tile);
           if (small === null) return;
           const src = dataUri(small);
           pictures.set(url, small.shape === undefined ? src : { src, shape: small.shape });
@@ -590,7 +635,7 @@ export async function fetchPictures(
   card: ShareCard,
   fetchImpl: Fetcher = pictureFetch,
   resolve: Resolver = resolveHost,
-  readPublic?: PictureDeps["read"],
+  readPublic?: CardRead,
   late?: () => void,
 ): Promise<Pictures> {
   if (card.kind === "ranking")
@@ -599,13 +644,13 @@ export async function fetchPictures(
   const wanted = picturesWanted(card);
   const found = await Promise.all(
     wanted.map((url) =>
-      fetching(() => fetchPicture(url, fetchImpl, resolve, readPublic, TOP_TILE, late)),
+      fetching(() => pictureFor(url, TOP_TILE, fetchImpl, resolve, readPublic, tileSizeOf, late)),
     ),
   );
   const pictures = new Map<string, string>();
   wanted.forEach((url, index) => {
-    const data = found[index];
-    if (data !== null && data !== undefined) pictures.set(url, data);
+    const small = found[index];
+    if (small !== null && small !== undefined) pictures.set(url, dataUri(small));
   });
   return pictures;
 }
@@ -744,17 +789,35 @@ export async function shareImageFor(
   }
   const data = await card();
   if (data === null) return null;
+  const started = Date.now();
+  // An instance's first drawing loads the fonts and the libraries: while the
+  // pictures are on their way, not after them. A failure is told by the drawing.
+  loadRenderer().catch(() => undefined);
   // The pictures come from anywhere an author pointed, the fonts from one known host.
   let whole = true;
   const pictures = await fetchPictures(
     data,
     fetchImpl === fetch ? pictureFetch : fetchImpl,
     resolveHost,
-    storagePictures(() => bucket).read,
+    smallestRead(
+      storagePictures(() => bucket).read,
+      async (path) => (await bucket.file(path).exists())[0],
+    ),
     () => (whole = false),
   );
+  const brought = Date.now();
   // Fonts, layout and a few posters at once: two cards drawn at a time in one instance.
   const bytes = await sharing(() => renderShareImage(data, pictures, fetchImpl));
+  // What a chat waited for: the log alone says how long it is on the live processor.
+  console.log(
+    JSON.stringify({
+      message: "Share image drawn",
+      kind,
+      pictures: pictures.size,
+      picturesMs: brought - started,
+      drawingMs: Date.now() - brought,
+    }),
+  );
   if (!whole) {
     console.warn(`Share image ${kind}/${id} drawn without a late picture, not kept`);
     return { bytes, whole };

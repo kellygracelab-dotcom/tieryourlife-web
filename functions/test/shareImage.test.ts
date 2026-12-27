@@ -2,12 +2,19 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Response as ExpressResponse } from "express";
 import sharp from "sharp";
-import { SHARE_HEIGHT, SHARE_WIDTH, type ShareList, type ShareRanking } from "../src/share";
+import {
+  SHARE_HEIGHT,
+  SHARE_WIDTH,
+  type Pictures,
+  type ShareList,
+  type ShareRanking,
+} from "../src/share";
+import { smallestRead } from "../src/pictures";
 import { cutFor, lookAt } from "../src/linkPicture";
 import { resetAssetsForTests } from "../src/shareFonts";
 import {
   discardOlderCopies,
-  fetchPicture,
+  fetchPictureBytes,
   fetchPictures,
   isPublicAddress,
   pictureForTile,
@@ -61,7 +68,12 @@ function sizeOf(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
 }
 
-describe("fetchPicture", () => {
+const fetchPicture = async (...asked: Parameters<typeof fetchPictureBytes>) => {
+  const found = await fetchPictureBytes(...asked);
+  return found && `data:${found.type};base64,${found.bytes.toString("base64")}`;
+};
+
+describe("fetchPictureBytes", () => {
   it("draws a published upload directly from the public bucket path for a social crawler", async () => {
     const root = "https://firebasestorage.googleapis.com/v0/b/tieryourlife.firebasestorage.app/o/";
     const read: string[] = [];
@@ -342,6 +354,20 @@ const plain = (width: number, height: number, alpha = 1) =>
     create: { width, height, channels: 4, background: { r: 200, g: 40, b: 40, alpha } },
   });
 
+const halves = async (width: number, height: number) =>
+  sharp({ create: { width, height, channels: 3, background: "#ff0000" } })
+    .composite([
+      {
+        input: {
+          create: { width: width / 2, height, channels: 3, background: "#0000ff" },
+        },
+        left: width / 2,
+        top: 0,
+      },
+    ])
+    .jpeg()
+    .toBuffer();
+
 describe("pictureForTile", () => {
   const box = { width: 96, height: 140 };
 
@@ -477,19 +503,6 @@ describe("renderShareImage", () => {
 
 describe("a link's card", () => {
   /** Red on the left half, blue on the right. */
-  const halves = async (width: number, height: number) =>
-    sharp({ create: { width, height, channels: 3, background: "#ff0000" } })
-      .composite([
-        {
-          input: {
-            create: { width: width / 2, height, channels: 3, background: "#0000ff" },
-          },
-          left: width / 2,
-          top: 0,
-        },
-      ])
-      .jpeg()
-      .toBuffer();
   const cardOf = (count: number, over: Partial<ShareList> = {}): ShareList => ({
     ...list,
     itemCount: count,
@@ -683,6 +696,122 @@ describe("renderShareSvg", () => {
   });
 });
 
+describe("a card drawn from the kept copies of its pictures (27.12)", () => {
+  const at = (id: string) => `https://tieryourlife.com/img/original/published/x/${id}?v=3`;
+  /** A bucket with each picture and its four copies, as the site keeps them. */
+  const bucketOf = async (shapes: Record<string, [number, number]>, copies = true) => {
+    const files = new Map<string, Buffer>();
+    for (const [id, [width, height]] of Object.entries(shapes)) {
+      const whole = await halves(width, height);
+      files.set(`published/x/${id}`, whole);
+      for (const wide of copies ? [200, 400, 800, 1200] : []) {
+        const small = sharp(whole).resize({ width: wide, withoutEnlargement: true }).webp();
+        files.set(`published/x/w${wide}/${id}`, await small.toBuffer());
+      }
+    }
+    const asked: string[] = [];
+    const read = smallestRead(
+      async (path) => {
+        asked.push(path);
+        return files.get(path) ?? null;
+      },
+      async (path) => files.has(path),
+    );
+    return { files, asked, read };
+  };
+  const none: Fetcher = () => Promise.reject(new Error("nothing is asked of the network"));
+  const listOf = (ids: string[]): ShareList => ({
+    ...list,
+    itemCount: ids.length,
+    items: ids.map((id) => ({ title: id, imageUrl: at(id) })),
+  });
+  const rankingOf = (ids: string[]): ShareRanking => ({
+    kind: "ranking",
+    title: "Mine",
+    authorName: "",
+    category: "games",
+    tiers: ["S", "A", "B", "C"].map((label) => ({ label, caption: null, colorLight: "#b03a32" })),
+    items: ids.map((id) => ({ title: id, imageUrl: at(id) })),
+    rows: [0, 1, 2, 3].map((tier) => ids.map((_, i) => i).filter((i) => i % 4 === tier)),
+  });
+  const sizeIn = async (pictures: Pictures, id: string) => {
+    const one = pictures.get(at(id));
+    const src = typeof one === "object" ? one.src : (one ?? "");
+    // Come, and not among those drawn.
+    if (src === "") return { width: 0, height: 0 };
+    const { width, height } = await sharp(
+      Buffer.from(src.split(",")[1] ?? "", "base64"),
+    ).metadata();
+    return { width, height };
+  };
+  const twelve = Array.from({ length: 12 }, (_, i) => `p${i}`);
+  const all = (ids: string[], size: [number, number]) =>
+    Object.fromEntries(ids.map((id) => [id, size] as const));
+
+  it("reads copies alone, and draws the same grid of the same places as from the pictures", async () => {
+    for (const size of [
+      [1200, 800],
+      [800, 1200],
+    ] as [number, number][]) {
+      for (const card of [listOf(twelve), rankingOf(twelve)]) {
+        const small = await bucketOf(all(twelve, size));
+        const whole = await bucketOf(all(twelve, size), false);
+        const fromSmall = await fetchPictures(card, none, publicDns, small.read);
+        const fromWhole = await fetchPictures(card, none, publicDns, whole.read);
+        assert.ok(
+          small.asked.every((path) => /\/w(200|400)\//.test(path)),
+          small.asked.join(),
+        );
+        assert.deepEqual([...fromSmall.keys()].sort(), [...fromWhole.keys()].sort());
+        for (const id of twelve.filter((one) => fromWhole.has(at(one)))) {
+          const [one, other] = [await sizeIn(fromSmall, id), await sizeIn(fromWhole, id)];
+          // A copy's height is a whole number of pixels: a picture may differ by one.
+          assert.ok(Math.abs(one.width - other.width) <= 1, `${id}: ${one.width}, ${other.width}`);
+          assert.ok(Math.abs(one.height - other.height) <= 1, id);
+        }
+      }
+    }
+  });
+
+  it("asks for a larger copy where the first is too small for its place", async () => {
+    // Three pictures stand large, and a panorama among them is cut from its middle.
+    const three = await bucketOf({ a: [1200, 300], b: [1200, 900], c: [1200, 900] });
+    const pictures = await fetchPictures(listOf(["a", "b", "c"]), none, publicDns, three.read);
+    assert.ok(three.asked.includes("published/x/w400/a"));
+    assert.ok(three.asked.includes("published/x/w1200/a"), three.asked.join());
+    assert.ok((await sizeIn(pictures, "a")).width > 300);
+    const long = await bucketOf(all(twelve, [1200, 300]));
+    await fetchPictures(rankingOf(twelve), none, publicDns, long.read);
+    assert.ok(
+      long.asked.some((path) => /\/w800\/p0$/.test(path)),
+      long.asked.join(),
+    );
+  });
+
+  it("reads the picture itself while it has no copy, and nothing once the picture is gone", async () => {
+    const { files, asked, read } = await bucketOf(all(twelve, [1200, 800]));
+    files.delete("published/x/w400/p0");
+    files.delete("published/x/p1");
+    const pictures = await fetchPictures(listOf(twelve), none, publicDns, read);
+    assert.ok(asked.includes("published/x/p0"));
+    assert.ok(pictures.has(at("p0")));
+    // Its copies are still there, but a picture taken down is shown nowhere.
+    assert.ok(files.has("published/x/w400/p1"));
+    assert.equal(pictures.has(at("p1")), false);
+  });
+
+  it("calls a card late, not whole, when the bucket did not say whether a picture is there", async () => {
+    let late = 0;
+    const read = smallestRead(
+      async () => halves(400, 300),
+      () => Promise.reject(new Error("503")),
+    );
+    const pictures = await fetchPictures(listOf(["a"]), none, publicDns, read, () => void late++);
+    assert.equal(pictures.size, 0);
+    assert.ok(late > 0);
+  });
+});
+
 describe("sendShareImage", () => {
   it("lets the edge keep a card for a day, so a list taken down does not stay a month", () => {
     const headers: Record<string, string> = {};
@@ -759,6 +888,18 @@ describe("shareImageFor", () => {
     assert.deepEqual([...files.keys()], [kept]);
     // Read from now on, whatever its pictures' server says.
     assert.deepEqual(await drawn(bucket, answering(503, "text/plain", 1)), whole);
+  });
+
+  it("says in the log how long a drawing took, and nothing for a kept one", async (t) => {
+    const { bucket } = shelf();
+    const log = t.mock.method(console, "log", () => undefined);
+    await drawn(bucket, answering(404, "text/plain", 1));
+    await drawn(bucket, answering(404, "text/plain", 1));
+    assert.equal(log.mock.callCount(), 1);
+    const said = JSON.parse(String(log.mock.calls[0]?.arguments[0])) as Record<string, unknown>;
+    assert.equal(said.message, "Share image drawn");
+    assert.equal(said.kind, "l");
+    assert.ok(Number(said.picturesMs) >= 0 && Number(said.drawingMs) > 0);
   });
 
   it("keeps a card whose picture is gone for good, with the name in its place", async () => {

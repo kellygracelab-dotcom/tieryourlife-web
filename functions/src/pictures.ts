@@ -110,6 +110,30 @@ export function rasterType(bytes: Buffer): string | null {
   return null;
 }
 
+/** A published picture for a card drawn here: a copy [width] wide or more when one is kept. */
+export type CardRead = (path: string, limit?: number, width?: number) => Promise<Buffer | null>;
+
+/**
+ * Reads a published picture as small as [width] allows: the copy kept beside
+ * it for the lists' tiles, a fifth of its bytes (27.12.2026). Like the site's
+ * own tiles, only while the picture itself is there; with no such copy, or
+ * none wide enough, the picture.
+ */
+export const smallestRead =
+  (read: PictureDeps["read"], exists: SmallCopies["exists"]): CardRead =>
+  async (path, limit, width) => {
+    const wide = CARD_WIDTHS.find((one) => one >= (width ?? Infinity));
+    if (wide !== undefined && path.startsWith("published/")) {
+      const [small, there] = await Promise.all([
+        read(smallCopyPath(path, wide), SMALL_LIMIT).catch(() => null),
+        exists(path),
+      ]);
+      if (!there) return null;
+      if (small !== null && rasterType(small) === "image/webp") return small;
+    }
+    return read(path, limit);
+  };
+
 /** Answers /img/{width}/{kind}/{id}/{picture}; `segments` are the four after /img. */
 export async function sendPicture(
   response: Response,
