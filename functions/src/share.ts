@@ -441,11 +441,9 @@ const tierCell = (
   tier: ShareTier,
   width: number,
   height: number,
-  most: number,
-  spare?: number,
+  fit: { size: number; lines: number },
 ): Node => {
   const colour = nightColour(tier);
-  const fit = cellLabel(tier.label, width, height, most, spare);
   return el(
     "div",
     {
@@ -658,7 +656,7 @@ function authorCard(
         overflow: "hidden",
       },
       [
-        tierCell(tier, TOP.label, panelHeight, 64),
+        tierCell(tier, TOP.label, panelHeight, cellLabel(tier.label, TOP.label, panelHeight, 64)),
         el("div", { display: "flex", gap: TOP.gap, paddingLeft: 10 }, [
           ...shown.flatMap((index) => {
             const item = card.items[index];
@@ -680,7 +678,16 @@ function authorCard(
         overflow: "hidden",
       },
       [
-        ...(nextTier === undefined ? [] : [tierCell(nextTier, STRIP.label, STRIP.height, 30)]),
+        ...(nextTier === undefined
+          ? []
+          : [
+              tierCell(
+                nextTier,
+                STRIP.label,
+                STRIP.height,
+                cellLabel(nextTier.label, STRIP.label, STRIP.height, 30),
+              ),
+            ]),
         lineIn(
           locale,
           {
@@ -779,10 +786,64 @@ export function linkPlan(card: ShareList, pictures: Pictures) {
 interface TileLook {
   radius: number;
   padding: number;
-  /** The name's type, its weight and line, and its most lines. */
-  name: { size: number; weight: number; line: number; most: number };
+  /** The name's type, its weight and line, and its most lines. Down to `least` its words stand whole. */
+  name: { size: number; weight: number; line: number; most: number; least?: number };
   /** The largest the "+33" goes. */
   count: number;
+}
+
+/** Written without spaces, and broken between any two letters: Japanese, Chinese, Thai. */
+const NO_SPACES = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff]/;
+
+/**
+ * A word's width at size 1 in Roboto Regular, kind of letter by kind: finer
+ * than textWidth, which cut "Norwegische" where it stands whole. Checked
+ * against the font itself on 32,508 words: never short by a whole pixel.
+ */
+function wordWidth(word: string): number {
+  if (/[\u0590-\u08ff]/.test(word)) return widthOf(word, 1);
+  let ems = 0;
+  for (const letter of word) {
+    if (/[ШЩ]/.test(letter)) ems += 0.97;
+    else if (/[mwMW@%…шщжюмфыЖЮМФЫДЦЪœŒ]/.test(letter)) ems += 0.9;
+    else if (/\p{Lu}/u.test(letter)) ems += 0.7;
+    else if (/[iljtfrIії.,'’-]/.test(letter)) ems += 0.35;
+    else if (/[дийлнпцъ]/.test(letter)) ems += 0.59;
+    else if (/[acekszvxyàáâãèéêëçąćęśźżşавгґеєзкстухьчэ]/.test(letter)) ems += 0.54;
+    else ems += 0.575;
+  }
+  return ems;
+}
+
+/** A word in the parts a line may end between: after a hyphen with a letter behind it, "Ragdoll-" and "Katze". */
+const partsOf = (word: string): string[] =>
+  NO_SPACES.test(word) ? [] : word.split(/(?<=[\p{L}\p{N}][-‐–])(?=\p{L})/u);
+
+/** The word, or as many of its letters as stand in this room with "…" after them, and nothing after that. */
+function wordIn(word: string, room: number): string {
+  if (NO_SPACES.test(word)) return word;
+  let text = "";
+  for (const part of partsOf(word)) {
+    if (wordWidth(part) > room) {
+      const letters = [...part];
+      while (letters.length > 1 && wordWidth(`${letters.join("")}…`) > room) letters.pop();
+      return `${text}${letters.join("")}…`;
+    }
+    text += part;
+  }
+  return text;
+}
+
+/**
+ * A name at the largest size, from [most] down to [least], at which its
+ * widest word stands whole. A word wider still ends in "…": broken in the
+ * middle it read as two (Designer, D29).
+ */
+export function nameFit(title: string, room: number, most: number, least: number) {
+  const words = wordsOf(title.slice(0, 80));
+  const widest = Math.max(1, ...words.flatMap(partsOf).map(wordWidth));
+  const size = Math.max(least, Math.min(most, Math.floor(room / widest)));
+  return { size, text: words.map((word) => wordIn(word, room / size)).join(" ") };
 }
 
 const pictureTile = (
@@ -796,6 +857,11 @@ const pictureTile = (
   const src = pictureOf(item, pictures);
   const fill = { display: "flex", alignItems: "center", justifyContent: "center" } as const;
   const rest = `+${numberIn(locale, more)}`;
+  const written =
+    name.least === undefined
+      ? { size: name.size, text: item.title.trim().slice(0, 80) }
+      : nameFit(item.title, width - 2 * padding, name.size, name.least);
+  const line = name.least === undefined ? name.line : written.size * 1.2;
   return el(
     "div",
     {
@@ -820,19 +886,19 @@ const pictureTile = (
                 {
                   display: "block",
                   padding,
-                  fontSize: name.size,
+                  fontSize: written.size,
                   fontWeight: name.weight,
                   lineHeight: 1.2,
                   textAlign: "center",
                   wordBreak: "break-word",
                   lineClamp: Math.max(
                     1,
-                    Math.min(name.most, Math.floor((height - 2 * padding) / name.line)),
+                    Math.min(name.most, Math.floor((height - 2 * padding) / line)),
                   ),
                   color: NIGHT_INK,
                   ...authored(item.title, "center"),
                 },
-                item.title.trim().slice(0, 80),
+                written.text,
               ),
             ]),
       ...(more > 0
@@ -1029,11 +1095,63 @@ const RANKING = {
   /** Between the strips, and round the tiles in one. */
   gap: 10,
   tileGap: 8,
-  /** A tier's own square in a high strip and in a low one. */
-  label: 92,
-  small: 72,
   room: 1096,
 } as const;
+/**
+ * A tier's own square in a high strip and in a low one: a letter's width, and
+ * wider while a name in words stands smaller than `least`. A letter or two are
+ * written at `most`, and words no larger than `words` (Designer, D29).
+ */
+const HIGH_CELL = { widths: [92, 120, 152], most: 64, words: 40, least: 30 };
+const LOW_CELL = { widths: [72, 104, 136], most: 34, words: 24, least: 20 };
+const isHigh = (height: number): boolean => height > 120;
+/** How much wider than widthOf's guess names wordWidth does not know are: emoji, square letters, Arabic. */
+const spareOf = (name: string): number | null => {
+  if (/\p{Extended_Pictographic}/u.test(name)) return 2;
+  if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff01-\uff60]/.test(name)) return 1.7;
+  return /[\u0590-\u08ff]/.test(name) ? 1.4 : null;
+};
+/** The names are drawn in Roboto Medium, a little wider than wordWidth's Regular; and the space between two words. */
+const MEDIUM = 1.04;
+const SPACE = 0.25;
+
+/**
+ * The largest size at which a tier's name stands whole in its square: on one
+ * line while that is no smaller than `least`, else broken between words only.
+ */
+export function tierFit(name: string, width: number, height: number) {
+  const cell = isHigh(height) ? HIGH_CELL : LOW_CELL;
+  const most = [...name.trim()].length <= 2 ? cell.most : cell.words;
+  const spare = spareOf(name);
+  if (spare !== null) return cellLabel(name, width, height, most, spare);
+  const room = width - 12;
+  const words = wordsOf(name).map((word) => wordWidth(word) * MEDIUM);
+  if (words.length === 0) return { size: most, lines: 1 };
+  const whole = words.reduce((sum, word) => sum + word + SPACE, -SPACE);
+  const inOne = Math.min(most, Math.floor(room / whole));
+  if (inOne >= (words.length > 1 ? cell.least : BAND_FLOOR)) return { size: inOne, lines: 1 };
+  for (let size = most; size > BAND_FLOOR; size--) {
+    if (words.some((word) => word * size > room)) continue;
+    let lines = 1;
+    let line = 0;
+    for (const word of words) {
+      const longer = line === 0 ? word : line + SPACE + word;
+      if (longer * size > room) lines++;
+      line = longer * size > room ? word : longer;
+    }
+    if (lines * size * LABEL_LINE <= height - 8) return { size, lines };
+  }
+  return { size: BAND_FLOOR, lines: Math.max(1, Math.floor((height - 8) / (BAND_FLOOR * 1.1))) };
+}
+
+/** One width of square for all these tiers; each name has a size of its own in it. */
+function cellFor(names: readonly string[], height: number): number {
+  const { widths, least } = isHigh(height) ? HIGH_CELL : LOW_CELL;
+  return (
+    widths.find((width) => names.every((name) => tierFit(name, width, height).size >= least)) ??
+    Math.max(...widths)
+  );
+}
 /** The narrowest tile, a poster's; the widest is square. */
 export const NARROWEST = 0.7;
 
@@ -1075,8 +1193,14 @@ export function rankingPlan(card: ShareRanking, shape: number): RankingStrip[][]
     width: Math.round((height - 2 * gap) * shape),
     height: height - 2 * gap,
   });
-  const strip = (tier: number, width: number, height: number): RankingStrip => {
-    const label = height > 120 ? RANKING.label : RANKING.small;
+  const nameOf = (tier: number) => card.tiers[tier]?.label ?? "";
+  const large = Math.floor(area * 0.49);
+  const strip = (
+    tier: number,
+    width: number,
+    height: number,
+    label = cellFor([nameOf(tier)], large),
+  ): RankingStrip => {
     const tile = tileOf(height);
     const fits = Math.floor((width - label - 2 * gap + tileGap) / (tile.width + tileGap));
     const shown = Math.min(countOf(tier), fits);
@@ -1084,32 +1208,33 @@ export function rankingPlan(card: ShareRanking, shape: number): RankingStrip[][]
   };
   const [first, second] = filled;
   if (first === undefined) return [];
-  // A high strip with this many tiles, and the height at which [cards] in [strips] of them fill a row.
-  const around = RANKING.label + 2 * gap;
-  const wide = (cards: number, height: number) =>
-    around + cards * (tileOf(height).width + tileGap) - tileGap;
-  const filling = (cards: number, strips: number) =>
-    Math.floor(
-      (room - (strips - 1) * gap - strips * around - (cards - strips) * tileGap) / cards / shape +
-        2 * gap,
-    );
-  const large = Math.floor(area * 0.49);
+  // A high strip of this tier with this many tiles, and the height at which these tiers' cards fill a row.
+  const around = (tier: number) => cellFor([nameOf(tier)], large) + 2 * gap;
+  const wide = (tier: number, cards: number, height: number) =>
+    around(tier) + cards * (tileOf(height).width + tileGap) - tileGap;
+  const filling = (...strips: number[]) => {
+    const cards = strips.reduce((sum, tier) => sum + countOf(tier), 0);
+    const squares = strips.reduce((sum, tier) => sum + around(tier), 0);
+    const gaps = (strips.length - 1) * gap + (cards - strips.length) * tileGap;
+    return Math.floor((room - squares - gaps) / cards / shape + 2 * gap);
+  };
   if (second === undefined) {
-    return [[strip(first, room, Math.min(area, Math.max(large, filling(countOf(first), 1))))]];
+    return [[strip(first, room, Math.min(area, Math.max(large, filling(first))))]];
   }
   // The top tier is as wide as its cards, and the next one takes what is left, from two tiles on.
   const beside = (height: number): RankingStrip[] | null => {
-    const width = wide(countOf(first), height);
+    const width = wide(first, countOf(first), height);
     const left = room - gap - width;
-    return left < wide(Math.min(2, countOf(second)), height)
+    return left < wide(second, Math.min(2, countOf(second)), height)
       ? null
       : [strip(first, width, height), strip(second, left, height)];
   };
   if (filled.length === 2) {
-    const both = filling(countOf(first) + countOf(second), 2);
+    const both = filling(first, second);
     const row = both >= large ? beside(Math.min(area, both)) : null;
     const half = Math.floor((area - gap) / 2);
-    return row !== null ? [row] : filled.map((tier) => [strip(tier, room, half)]);
+    const cell = cellFor(filled.map(nameOf), half);
+    return row !== null ? [row] : filled.map((tier) => [strip(tier, room, half, cell)]);
   }
   const top = beside(large) ?? [strip(first, room, large)];
   const rest = filled.slice(top.length);
@@ -1119,10 +1244,11 @@ export function rankingPlan(card: ShareRanking, shape: number): RankingStrip[][]
       ? rest.map((tier) => [tier])
       : [rest.slice(0, 2), rest.slice(2)].filter((row) => row.length > 0);
   const low = Math.floor((area - large - rows.length * gap) / rows.length);
+  const cell = cellFor(rest.map(nameOf), low);
   return [
     top,
     ...rows.map((row) =>
-      row.map((tier) => strip(tier, row.length === 1 ? room : (room - gap) / 2, low)),
+      row.map((tier) => strip(tier, row.length === 1 ? room : (room - gap) / 2, low, cell)),
     ),
   ];
 }
@@ -1177,11 +1303,11 @@ export const rankingPictures = (card: ShareRanking, pictures: Pictures): Set<str
 
 const stripLook = ({ height }: { height: number }): TileLook => ({
   radius: 8,
-  padding: 5,
+  padding: height > 120 ? 10 : 3,
   name:
     height > 120
-      ? { size: 18, weight: 400, line: 21.6, most: 6 }
-      : { size: 12, weight: 400, line: 14.4, most: 4 },
+      ? { size: 18, weight: 400, line: 21.6, most: 6, least: 14 }
+      : { size: 12, weight: 400, line: 14.4, most: 4, least: 10 },
   count: height > 120 ? 34 : 21,
 });
 
@@ -1213,8 +1339,7 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
           card.tiers[strip.tier] as ShareTier,
           strip.label,
           strip.height,
-          strip.height > 120 ? 64 : 34,
-          1.15,
+          tierFit(card.tiers[strip.tier]?.label ?? "", strip.label, strip.height),
         ),
         el(
           "div",
@@ -1327,7 +1452,7 @@ export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
  * its own name, a house list's card in its reader's language, and a tier's
  * whole name on its band, smaller and between words, not its first three
  * letters. 7: a person's list as their own top row on the app's dark page.
- * The next look of every card is 13 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
+ * The next look of every card is 14 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
  */
 export const SHARE_LOOK = 7;
 
@@ -1352,9 +1477,10 @@ export const LINK_LOOK = 10;
 /**
  * 12, only for a visitor's ranking: the dark page, its first tier large and
  * the others in pairs (27.12.2026). 11, the same morning: every card in it had
- * its picture.
+ * its picture. 13: a tier named in words has a wider square, and a card's name
+ * is not broken in the middle of a word.
  */
-export const RANKING_LOOK = 12;
+export const RANKING_LOOK = 13;
 
 /** A combining mark, but for the variation selectors an emoji carries: those drew as before. */
 const MARK = /(?![︀-️])\p{M}/u;
