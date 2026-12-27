@@ -3205,7 +3205,7 @@ body:has(> .tip) .pool__hint {
   }
 
   /* No room for the words in the dock's row: they have the next one, from its start (D26 and D31, 27.12.2026). */
-  @media (max-width: 1119px) {
+  @media (max-width: 1159px) {
     .ranking--under .pool__head {
       row-gap: 6px;
     }
