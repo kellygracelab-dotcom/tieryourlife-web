@@ -73,6 +73,11 @@ const signIn = vi.fn<() => Promise<SignInOutcome>>();
 const scoped = vi.fn<(scope: SearchScope | null) => void>();
 
 function open(path: string, account: Session["account"] = member) {
+  return openLater(path, account).router;
+}
+
+/** The same, for a page opened before its session is known. */
+function openLater(path: string, first: Session["account"]) {
   const store = createSectionsStore({ ...sectionsDeps, now: () => 0 });
   const deps = { load, store, topics, loadOne, report };
   const router = createMemoryRouter(
@@ -84,7 +89,7 @@ function open(path: string, account: Session["account"] = member) {
     ],
     { initialEntries: [path] },
   );
-  render(
+  const under = (account: Session["account"]) => (
     <SessionContext.Provider
       value={{
         account,
@@ -96,9 +101,10 @@ function open(path: string, account: Session["account"] = member) {
       <SearchScopeContext.Provider value={scoped}>
         <RouterProvider router={router} />
       </SearchScopeContext.Provider>
-    </SessionContext.Provider>,
+    </SessionContext.Provider>
   );
-  return router;
+  const { rerender } = render(under(first));
+  return { router, comes: (account: Session["account"]) => rerender(under(account)) };
 }
 
 beforeEach(() => {
@@ -373,6 +379,27 @@ describe("SectionPage", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Pokémon");
     expect(router.state.location.pathname).toBe("/s/games/t/t2");
     await waitFor(() => expect(load).toHaveBeenLastCalledWith({ topic: "t2", sort: "popular" }));
+  });
+
+  it.each([
+    ["a guest", { ...member, kind: "guest" } as Session["account"], 2],
+    ["a person", member, 3],
+  ])("keeps the topics it has drawn when %s turns out to be there", async (_, who, after) => {
+    let answer: (found: { topics: Topic[] }) => void = () => undefined;
+    topics.mine.mockReturnValue(new Promise((done) => (answer = done)));
+    const { comes } = openLater("/s/games", null);
+    const nav = await screen.findByRole("navigation", { name: "Topics" });
+    const tile = within(nav).getByRole("link", { name: /Indies/ });
+
+    comes(who);
+    // The very same tiles, not others drawn after a moment of grey ones.
+    expect(tile).toBeInTheDocument();
+    expect(document.querySelector(".section-placeholder__tile")).toBeNull();
+    await act(async () =>
+      answer({ topics: [topic("t3", "Speedruns", { status: "pending", section: "games" })] }),
+    );
+    expect(tile).toBeInTheDocument();
+    expect(nav.children).toHaveLength(after);
   });
 
   it("opens what is known of a waiting topic in place, without a way to take it back", async () => {
