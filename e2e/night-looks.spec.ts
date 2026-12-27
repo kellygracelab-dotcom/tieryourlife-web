@@ -25,6 +25,16 @@ const expectNoOverflow = (page: Page, at: string) =>
     )
     .toBe(0);
 
+/** How much of the deck field's own words its end cuts off; less than 0 when they have room left. */
+const fieldCut = (page: Page) =>
+  page.locator("#card-input").evaluate((input: HTMLInputElement) => {
+    const look = getComputedStyle(input);
+    const pen = document.createElement("canvas").getContext("2d")!;
+    pen.font = look.font;
+    const room = input.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
+    return pen.measureText(input.placeholder).width - room;
+  });
+
 async function mocked(page: Page) {
   await mockBackend(page);
   await page.route("**/lists/stats", (route) => route.fulfill({ status: 204 }));
@@ -208,12 +218,7 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
         await page.setViewportSize({ width, height });
         const field = page.locator("#card-input");
         await expect(field).toBeVisible();
-        const cut = await field.evaluate((input: HTMLInputElement) => {
-          const pen = document.createElement("canvas").getContext("2d")!;
-          pen.font = getComputedStyle(input).font;
-          return pen.measureText(input.placeholder).width - input.clientWidth;
-        });
-        expect(cut, `${width}`).toBeLessThanOrEqual(0);
+        expect(await fieldCut(page), `${width}`).toBeLessThanOrEqual(0);
         await expectNoOverflow(page, `${width}`);
       }
       await shot(page, `D27-${locale}`);
@@ -229,10 +234,10 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
         await expect(page.locator(".pool [data-item]", { hasText: name })).toBeVisible();
       }
       const head = page.locator(".pool__head");
-      for (const width of [840, 1024, 1099, 1100, 1199, 1200, 1280, 1366, 1439]) {
+      for (const width of [840, 1024, 1100, 1159, 1160, 1199, 1200, 1280, 1366, 1439]) {
         await page.setViewportSize({ width, height: 768 });
         await expect(page.locator(".ranking--under"), `${width}`).toHaveCount(1);
-        const two = width < 1100;
+        const two = width < 1160;
         const tall = (await head.boundingBox())!.height;
         expect(tall, `${width}`).toBeLessThanOrEqual(two ? 82 : 46);
         const line = middle(await box(page, ".pool__title"));
@@ -248,9 +253,79 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
           .evaluate((words) => words.scrollHeight - words.clientHeight);
         expect(cut, `${width}`).toBeLessThanOrEqual(1);
         await expectNoOverflow(page, `${width}`);
-        if (width === 840 || width === 1100 || width === 1366)
+        if (width === 840 || width === 1160 || width === 1366)
           await shot(page, `D26-${locale}-${width}`);
       }
+    });
+
+    test("somebody's list with every card placed has one row under it, and room in it for View picture", async ({
+      page,
+    }) => {
+      await mocked(page);
+      await page.addInitScript(() => {
+        const under = { dock: "under" };
+        localStorage.setItem("tyl:pool-dock", JSON.stringify({ narrow: under, wide: under }));
+      });
+      await page.route("https://img.test/**", (route) =>
+        route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"/>',
+        }),
+      );
+      const items = Array.from({ length: 12 }, (_, at) => ({
+        ...{ title: `Card ${at + 1}`, imageUrl: `https://img.test/${at}.svg`, tierIndex: at % 2 },
+      }));
+      await page.route(`**/lists/${LIST_ID}`, (route) =>
+        route.fulfill({ json: { ...list, itemCount: items.length, items } }),
+      );
+      await page.goto(`/l/${LIST_ID}`);
+      const card = page.locator('.tile[data-item="0"]');
+      const view = page.locator(".picked-ways .view-picture");
+      const parts = [".pool__title", ".pool__tools .editor__field", ".cards__upload .btn"];
+      const stand = async () => {
+        const boxes = [];
+        for (const one of [...parts, ".pool .dock", ".pool__head"])
+          boxes.push(await box(page, one));
+        return boxes;
+      };
+      // By the key: two clicks this close are a double click, the card's menu.
+      const pick = () => card.press("Enter");
+      await expect(card).toBeVisible();
+      for (const width of [840, 1024, 1159, 1160, 1366]) {
+        await page.setViewportSize({ width, height: 768 });
+        await expect(view, `${width}`).toBeHidden();
+        const before = await stand();
+        expect(before.at(-1)!.height, `${width}`).toBeLessThanOrEqual(46);
+        await pick();
+        await expect(view, `${width}`).toBeVisible();
+        // Picking the card moves nothing, and the button stands in the same row.
+        expect(await stand(), `${width}`).toEqual(before);
+        expect(
+          Math.abs(middle(await box(page, ".picked-ways .view-picture")) - middle(before[1]!)),
+        ).toBeLessThan(3);
+        await expectNoOverflow(page, `${width}`);
+        if (width === 840 || width === 1159) await shot(page, `D30-${locale}-${width}`);
+        await pick();
+      }
+
+      // Back at what one changed, the line that says so has the second row, and the button with it.
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await expect(view).toBeHidden();
+      await pick();
+      await page.keyboard.press("2");
+      await expect(page.locator(".board > .tier").nth(1).locator('[data-item="0"]')).toBeVisible();
+      await page.reload();
+      const says = page.locator(".pool__picked-up");
+      await expect(says).toBeVisible();
+      const before = await stand();
+      expect((await says.boundingBox())!.y).toBeGreaterThan(middle(before[1]!) + 12);
+      await pick();
+      await expect(view).toBeVisible();
+      expect(await stand()).toEqual(before);
+      expect((await box(page, ".picked-ways .view-picture")).y).toBeGreaterThan(
+        middle(before[1]!) + 12,
+      );
+      await shot(page, `D30-${locale}-back`);
     });
 
     test("a hundred cards left keep the deck's head to a row, with names on its buttons or not", async ({
@@ -273,13 +348,17 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
       });
       await page.goto("/b/mine");
       const head = page.locator(".pool__head");
-      for (const width of [1366, 1440, 1480, 1535, 1536, 1600]) {
+      for (const width of [1159, 1160, 1200, 1366, 1440, 1480, 1535, 1536, 1600]) {
         await page.setViewportSize({ width, height: 900 });
         await expect(page.locator(".ranking--under"), `${width}`).toHaveCount(1);
-        expect((await head.boundingBox())!.height, `${width}`).toBeLessThanOrEqual(46);
+        const most = width < 1160 ? 82 : 46;
+        expect((await head.boundingBox())!.height, `${width}`).toBeLessThanOrEqual(most);
+        // The long count leaves the field its own words, whole and with some to spare.
+        expect(await fieldCut(page), `${width}`).toBeLessThanOrEqual(-10);
         const named = (await box(page, ".cards__upload .btn")).width > 60;
         expect(named, `${width}`).toBe(width >= 1536);
         await expectNoOverflow(page, `${width}`);
+        if (width === 1535 || width === 1536) await shot(page, `Q16-${locale}-${width}`);
       }
     });
 
