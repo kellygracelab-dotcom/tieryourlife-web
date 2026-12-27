@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -537,6 +537,28 @@ describe("POST /api/rank — Finish", () => {
     assert.equal(fresh.status, 201);
     assert.equal(table("rankTokens").get(appCheckKeyOf("fresh"))?.count, 1);
     assert.equal(table("rankTokens").has("fresh"), false);
+  });
+
+  it("counts one App Check token once, however the end of its signature is written", () => {
+    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const signed = `${Buffer.from('{"alg":"RS256"}').toString("base64url")}.${Buffer.from('{"sub":"site"}').toString("base64url")}`;
+    const token = `${signed}.${sign("sha256", Buffer.from(signed), privateKey).toString("base64url")}`;
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    // Every way to write it that still carries a good signature.
+    const good = [...letters]
+      .map((last) => token.slice(0, -1) + last)
+      .filter((one) =>
+        verify(
+          "sha256",
+          Buffer.from(signed),
+          publicKey,
+          Buffer.from(one.split(".")[2]!, "base64url"),
+        ),
+      );
+    assert.equal(good.length, 16);
+    assert.equal(new Set(good.map(appCheckKeyOf)).size, 1);
+    const other = `${signed.slice(0, -1)}x.${token.split(".")[2]}`;
+    assert.notEqual(appCheckKeyOf(other), appCheckKeyOf(token));
   });
 
   it("takes the page's own App Check token link after link, thirty from guests, and the app's one-use one", async () => {

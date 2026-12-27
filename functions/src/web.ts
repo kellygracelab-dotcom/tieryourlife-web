@@ -129,7 +129,6 @@ const methodNotAllowed = (response: Response): void =>
 export interface WebDeps {
   db: () => Firestore;
   appCheck: (request: Request, response: Response) => Promise<boolean>;
-  /** The same, for a request that costs something: the token is spent as it is checked (QA S25). */
   /** Where a browser's report of a script the page's policy would block goes (QA S27). */
   reportViolation?: (violation: Violation) => void;
   now?: () => number;

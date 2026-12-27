@@ -68,9 +68,14 @@ export const APP_CHECK_TOKEN_KEPT_MS = 8 * 24 * 60 * 60 * 1000;
 export const ceilingFor = (isAnonymous: boolean): number =>
   isAnonymous ? GUEST_DAILY_CEILING : DAILY_CEILING;
 
-/** A token is counted under its hash: the stored id never works as a token itself. */
+/**
+ * A token is counted under its hash: the stored id never works as a token
+ * itself. Its signature is left out: the last character of one has spare bits,
+ * so the same token can be written sixteen ways, all of them good, and each
+ * was a count of its own. The two parts before it are signed as they stand.
+ */
 export const appCheckKeyOf = (token: string): string =>
-  createHash("sha256").update(token).digest("hex");
+  createHash("sha256").update(token.split(".").slice(0, 2).join(".")).digest("hex");
 
 export const CODE_PATTERN = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
 
