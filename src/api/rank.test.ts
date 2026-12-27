@@ -25,7 +25,6 @@ describe("rank", () => {
     const body = { version: 5, rows: [[3], [0]], poolOrder: [1], removed: [2] };
     await keepRanking(client, "list-1", body);
     expect(request).toHaveBeenLastCalledWith("POST", "/api/rank", {
-      appCheck: "limited",
       body: { listId: "list-1", ...body },
     });
     await changeRanking(client, "abcdefgh", body);
