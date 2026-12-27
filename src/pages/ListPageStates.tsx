@@ -1,4 +1,5 @@
 import type { ApiError } from "../api/errors";
+import { reloadPage } from "../lib/linkLanguage";
 import { strings } from "../strings";
 import { Button } from "../ui/Button";
 import { Skeleton } from "../ui/Skeleton";
@@ -35,7 +36,7 @@ export function ListPageTrouble({
   error,
   retry,
   words,
-  reload = () => window.location.reload(),
+  reload = reloadPage,
 }: {
   error: ApiError;
   retry: () => void;

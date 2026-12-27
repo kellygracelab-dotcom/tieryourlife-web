@@ -16,6 +16,7 @@ import {
   pickLocale,
   readLocale,
 } from "./lib/locale";
+import { openedIn } from "./lib/linkLanguage";
 import { localStorageStore, sessionStorageStore } from "./lib/storage";
 import { availableLocales, currentLocale, loadStrings, strings } from "./strings";
 // Roboto from the site itself, every script it has, each fetched only when a page needs it.
@@ -76,6 +77,7 @@ void boot({
     // ?hl= stays, it is the link; a choice this device could not keep
     // (LanguageCard, ?lang=) leaves the address, which may be shared.
     const asked = localeInAddress(window.location.search);
+    openedIn(asked);
     if (choiceInAddress(window.location.search) !== null) {
       const address = new URL(window.location.href);
       address.searchParams.delete(LOCALE_PARAM);

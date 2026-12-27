@@ -119,6 +119,36 @@ test("opens lists and sections from the front page, and Back brings each page ba
   await shot(page, `refused-${test.info().project.name}`);
 });
 
+test.describe("a link's language", () => {
+  test.use({ locale: "en-US" });
+
+  test("stays the tab's on a page loaded from the server, and on the next", async ({ page }) => {
+    const { documents } = await refused(page);
+    await page.goto("/?hl=uk");
+    const html = page.locator("html");
+    await expect(html).toHaveAttribute("lang", "uk");
+    await expect(card(page)).toBeVisible();
+    for (const [at, address] of [
+      [1, `/l/${LIST_ID}`],
+      [2, "/s/games"],
+    ] as const) {
+      if (at === 2) {
+        await page.goBack();
+        await expect(card(page)).toBeVisible();
+        documents.length = 2;
+      }
+      await page.locator(`main a[href="${address}"]:visible`).first().click();
+      await expect.poll(() => documents.at(-1)).toBe(address);
+      await expect(html).toHaveAttribute("lang", "uk");
+      await expect(trouble(page)).toHaveCount(0);
+      // The language is said once and leaves the address: it is not the link one copies.
+      await expect
+        .poll(() => page.evaluate(() => location.pathname + location.search))
+        .toBe(address);
+    }
+  });
+});
+
 test("a page the server has nothing for says so, loaded once and not in circles", async ({
   page,
 }) => {
