@@ -298,15 +298,26 @@ for (const locale of ["en", "de", "ru", "uk", "es", "fr", "pt-BR", "pl", "tr", "
             const it = one.querySelector(part)!;
             return it.scrollWidth > it.clientWidth;
           };
+          const apart = (name: string, hint: string) => {
+            const [a, b] = [name, hint].map((part) => {
+              const words = document.createRange();
+              words.selectNodeContents(one.querySelector(part)!);
+              return words.getBoundingClientRect();
+            });
+            const gap = document.dir === "rtl" ? a!.right - b!.right : a!.left - b!.left;
+            return Math.abs(gap) > 1;
+          };
           return {
             over: boxes.some((box, n) => n > 0 && box.left < boxes[n - 1]!.right - 4.5),
             hintCut: cut(".picked-card__hint"),
             buttonCut: cut(".view-picture"),
+            // The name begins where its hint does, whichever way either is written.
+            apart: apart(".picked-card__name", ".picked-card__hint"),
             sideways: document.documentElement.scrollWidth - innerWidth,
           };
         });
         expect(at, `${width}`).toEqual({
-          ...{ over: false, hintCut: false, buttonCut: false, sideways: 0 },
+          ...{ over: false, hintCut: false, buttonCut: false, apart: false, sideways: 0 },
         });
         if (width !== 359 && width !== 411) await shot(page, `more-${locale}-${width}`);
         await page.keyboard.press("Escape");

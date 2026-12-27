@@ -361,6 +361,9 @@
 
 .picked-card__name {
   overflow: hidden;
+  /* On the line's side, over its hint, whichever way the name itself is written. Chromium has the prefixed word alone. */
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
   font: 500 15px/20px var(--font);
   color: var(--ink);
   text-overflow: ellipsis;
