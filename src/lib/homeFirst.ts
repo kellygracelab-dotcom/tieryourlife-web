@@ -15,6 +15,9 @@ export const HOME_FIRST_URL = "/api/home";
 /** Older than this it is not drawn: the live feed has long been asked for by then. */
 export const HOME_FIRST_FOR_MS = 2 * 60 * 1000;
 
+/** As long as a failed read waits for it: a trouble said sooner was swapped for lists a moment later (28.12.2026). */
+export const HOME_FIRST_WAIT_MS = 8 * 1000;
+
 export interface HomeFirstAnswer {
   sections: unknown;
   fresh: unknown;
@@ -24,6 +27,8 @@ export interface HomeFirstAnswer {
 let answer: HomeFirstAnswer | null = null;
 let askedAt: number | null = null;
 let spent = false;
+/** Asked for, and neither come nor given up on. */
+let pending = false;
 const listeners = new Set<() => void>();
 
 /**
@@ -36,16 +41,25 @@ export function askHomeFirst(
 ): Promise<void> {
   if (askedAt !== null) return Promise.resolve();
   askedAt = now();
+  pending = true;
+  const giveUp = setTimeout(() => settle(null), HOME_FIRST_WAIT_MS);
+  // One that comes after it was given up on is drawn all the same.
+  const settle = (came: HomeFirstAnswer | null) => {
+    clearTimeout(giveUp);
+    if (spent || (came === null && !pending)) return;
+    pending = false;
+    answer = came;
+    listeners.forEach((listener) => listener());
+  };
   return fetchImpl(HOME_FIRST_URL)
     .then((response) => (response.ok ? (response.json() as Promise<unknown>) : null))
     .then(
       (body) => {
-        if (spent || body === null || typeof body !== "object") return;
+        if (body === null || typeof body !== "object") return settle(null);
         const { sections, fresh, popular } = body as Partial<HomeFirstAnswer>;
-        answer = { sections, fresh, popular };
-        listeners.forEach((listener) => listener());
+        settle({ sections, fresh, popular });
       },
-      () => undefined,
+      () => settle(null),
     );
 }
 
@@ -59,6 +73,7 @@ export function homeFirst(now: number = Date.now()): HomeFirstAnswer | null {
 export function spendHomeFirst(): void {
   if (spent) return;
   spent = true;
+  pending = false;
   answer = null;
   listeners.forEach((listener) => listener());
 }
@@ -76,9 +91,19 @@ export function useHomeFirst(): HomeFirstAnswer | null {
   );
 }
 
+/** Whether it may still come soon: what failed meanwhile is not said yet. */
+export function useHomeFirstPending(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => pending,
+    () => false,
+  );
+}
+
 export function resetHomeFirstForTests(): void {
   answer = null;
   askedAt = null;
   spent = false;
+  pending = false;
   listeners.clear();
 }

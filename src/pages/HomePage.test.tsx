@@ -7,7 +7,12 @@ import { CATEGORIES, type FeedPage, type FeedQuery, type ListSummary } from "../
 import { routes } from "../app/routes";
 import { SessionContext } from "../app/session";
 import { forgetFurtherPagesForTests } from "../features/feed/useFeed";
-import { askHomeFirst, HOME_FIRST_FOR_MS, resetHomeFirstForTests } from "../lib/homeFirst";
+import {
+  askHomeFirst,
+  HOME_FIRST_FOR_MS,
+  HOME_FIRST_WAIT_MS,
+  resetHomeFirstForTests,
+} from "../lib/homeFirst";
 
 const mocks = vi.hoisted(() => ({
   loadFeed: vi.fn<(query: FeedQuery) => Promise<FeedPage>>(),
@@ -277,26 +282,75 @@ describe("Community's first screen", () => {
   });
 
   // Danylo in incognito, 29.11: App Check refused before /api/home came, and
-  // "Couldn't check this browser" stayed where its Popular belonged.
-  it("puts the first screen in the failure's place when it comes after App Check refused", async () => {
-    mocks.loadFeed.mockRejectedValue(new ApiFailure({ kind: "appUnverified" }));
-    let arrive!: (body: unknown) => void;
-    const later = askHomeFirst(
-      () =>
-        new Promise<Response>(
-          (resolve) =>
-            (arrive = (body) => resolve({ ok: true, json: async () => body } as Response)),
-        ),
-    );
-    open();
-    expect(await screen.findByText(/Couldn’t check this browser/)).toBeInTheDocument();
-    await act(async () => {
-      arrive(answer);
-      await later;
+  // "Couldn't check this browser" stayed where its Popular belonged. Since
+  // 28.12 it isn't said at all while the first screen is on its way.
+  describe("on its way when App Check has refused", () => {
+    const TROUBLE = /Couldn’t check this browser/;
+    /** The front page with both reads refused; [arrive] is the first screen's answer, null a failure. */
+    const refused = async () => {
+      const { loadSections } = await import("../lib/api");
+      const { sectionsStore } = await import("../features/sections/useSections");
+      const asked = vi.mocked(loadSections).mock.calls.length;
+      vi.mocked(loadSections).mockRejectedValueOnce(new ApiFailure({ kind: "appUnverified" }));
+      sectionsStore.invalidate();
+      mocks.loadFeed.mockRejectedValue(new ApiFailure({ kind: "appUnverified" }));
+      let arrive!: (body: unknown) => void;
+      const later = askHomeFirst(
+        () =>
+          new Promise<Response>(
+            (resolve) =>
+              (arrive = (body) =>
+                resolve({ ok: body !== null, json: async () => body } as Response)),
+          ),
+      );
+      open();
+      await waitFor(() => expect(mocks.loadFeed).toHaveBeenCalled());
+      await waitFor(() => expect(vi.mocked(loadSections).mock.calls.length).toBe(asked + 1));
+      await act(async () => undefined);
+      return async (body: unknown) => {
+        await act(async () => {
+          arrive(body);
+          await later;
+        });
+      };
+    };
+
+    it("waits for it with grey places, then draws it", async () => {
+      const arrive = await refused();
+      expect(screen.queryByText(TROUBLE)).toBeNull();
+      expect(document.querySelector(".home .feed--loading")).not.toBeNull();
+      await arrive(answer);
+      expect(
+        await screen.findByRole("link", { name: /Every A24 film, ranked/ }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(TROUBLE)).toBeNull();
+      expect(screen.queryByText(/from your last visit/)).toBeNull();
     });
-    expect(await screen.findByRole("link", { name: /Every A24 film, ranked/ })).toBeInTheDocument();
-    expect(screen.queryByText(/Couldn’t check this browser/)).toBeNull();
-    expect(screen.queryByText(/from your last visit/)).toBeNull();
+
+    it("says the trouble once it has failed too", async () => {
+      const arrive = await refused();
+      expect(screen.queryByText(TROUBLE)).toBeNull();
+      await arrive(null);
+      expect(await screen.findByText(TROUBLE)).toBeInTheDocument();
+    });
+
+    it("says the trouble after eight seconds, and still draws it when it comes", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const arrive = await refused();
+        await act(() => vi.advanceTimersByTimeAsync(HOME_FIRST_WAIT_MS - 1000));
+        expect(screen.queryByText(TROUBLE)).toBeNull();
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+        expect(screen.getByText(TROUBLE)).toBeInTheDocument();
+        await arrive(answer);
+        expect(
+          await screen.findByRole("link", { name: /Every A24 film, ranked/ }),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(TROUBLE)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   // QA, 29.11: the nine without pictures took the place of the first screen's sections.

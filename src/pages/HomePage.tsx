@@ -25,6 +25,8 @@ import { FOLLOWING_PATH } from "../features/sections/model";
 import { SectionGrid } from "../features/sections/SectionGrid";
 import { useSections, type SectionsStore } from "../features/sections/useSections";
 import { loadFresh as siteFresh } from "../lib/api";
+import { useHomeFirstPending } from "../lib/homeFirst";
+import { homePaint } from "../lib/homePaint";
 import { HOME_PLACES } from "../lib/homePlaces";
 import { wasSignedIn } from "../lib/signedInHint";
 import { homeWords } from "../lib/pageHead";
@@ -86,13 +88,20 @@ function Explore({
 }) {
   // Drawn at once in a browser new to the site, until the live answers come.
   const first = useFirstScreen();
+  // While it is on its way to a guest a failed read says nothing yet: App Check
+  // refused, "Couldn't check this browser" stood until it came (28.12.2026).
+  const waiting = useHomeFirstPending() && !signedIn;
   const popular = useFeed({ sort: "popular" }, load, undefined, undefined, first?.popular ?? null);
   const live = useSections(store);
   // Kept when the live answer fails: the nine without pictures were drawn over
   // the eleven with theirs (QA, 29.11).
   const standIn = live.known && !live.failed ? null : (first?.sections ?? null);
   const sections = standIn ?? live.sections;
-  const known = live.known || standIn !== null;
+  // The site's own nine, not one read from the backend: drawn only when nothing
+  // better is there or coming, neither the first screen nor the page's own tiles.
+  const builtIn = live.failed && live.sections.every((section) => !section.counted);
+  const better = waiting || (!signedIn && homePaint() !== null);
+  const known = standIn !== null || (live.known && !(builtIn && better));
   const { hidden, hiddenThisVisit } = useHidden();
   const fresh = useFresh(loadFresh, undefined, first?.fresh ?? null);
   const top = useMemo(
@@ -100,7 +109,10 @@ function Explore({
     [fresh, hidden, hiddenThisVisit],
   );
   const freshIds = useFreshIds(top);
-  const shown = withFreshOnTop(popular.state, top);
+  const shown = withFreshOnTop(
+    waiting && popular.state.status === "error" ? { status: "loading" } : popular.state,
+    top,
+  );
   // The places the first screen gave its cards, once it is drawn: they keep them.
   const [placed, setPlaced] = useState<readonly string[] | null>(null);
   if (placed === null && popular.standingIn && shown.status === "ready") {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { HOME_SECTIONS } from "../config/home-words";
 import { withPreload } from "../functions/src/sectionPaint";
 import { list, LIST_ID, mockBackend } from "./fixtures";
 import { shot } from "./signedIn";
@@ -117,6 +118,73 @@ test("opens lists and sections from the front page, and Back brings each page ba
   await expect(card(page)).toBeVisible();
   await settled(page, documents, ["/s/games", `/l/${LIST_ID}`, "/s/games"]);
   await shot(page, `refused-${test.info().project.name}`);
+});
+
+/*
+ * The Coordinator's walk of 28.12: refused 0.1 s after the app came and
+ * /api/home 3.5 s late, the trouble and the site's own nine sections stood
+ * between the page as it came and its lists.
+ */
+test.describe("the front page while its first screen is on its way", () => {
+  /** What stood on the page, each change once: the sections, and the trouble. */
+  const watch = (page: Page) =>
+    page.addInitScript(() => {
+      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+      const look = () => {
+        const links = [...document.querySelectorAll("a.section-tile")];
+        const ids = links.map((one) => one.getAttribute("href")!.replace(/^\/s\/|\?.*$/g, ""));
+        const now = `${ids.join(" ")}${document.querySelector(".feed__trouble") ? " TROUBLE" : ""}`;
+        if (now !== "" && seen.at(-1) !== now) seen.push(now);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+  const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  const PAINTED = HOME_SECTIONS.map(({ id }) => id).join(" ");
+
+  test("nothing is said and no section changes place until it comes", async ({ page }) => {
+    await refused(page);
+    await watch(page);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/home", async (route) => {
+      await held;
+      await route.fulfill({
+        json: {
+          sections: HOME_SECTIONS.map(({ id, names }, rank) => ({
+            ...SECTION,
+            id,
+            name: names.uk,
+            rank,
+          })),
+          fresh: [],
+          popular: { lists: [SUMMARY], nextCursor: null },
+          at: Date.now(),
+        },
+      });
+    });
+    const refusedOnce = page.waitForResponse((one) => /\/lists\?/.test(one.url()));
+    await page.goto("/uk");
+    await refusedOnce;
+    await page.waitForTimeout(1000);
+    await expect(page.locator(".home .feed--loading")).toBeVisible();
+    await expect(page.locator(".feed__trouble")).toHaveCount(0);
+    answer();
+    await expect(card(page)).toBeVisible();
+    expect(await seen(page)).toEqual([PAINTED]);
+  });
+
+  test("when it fails too the trouble is said, and the page's own sections stay", async ({
+    page,
+  }) => {
+    await refused(page);
+    await watch(page);
+    await page.route("**/api/home", (route) => route.fulfill({ status: 500, json: {} }));
+    await page.goto("/uk");
+    await expect(page.locator(".feed__trouble")).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await seen(page)).toEqual([PAINTED, `${PAINTED} TROUBLE`]);
+  });
 });
 
 test.describe("a link's language", () => {
