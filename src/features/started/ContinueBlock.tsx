@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import type { PublishedList } from "../../api/types";
 import { fill, formatCount, strings } from "../../strings";
 import { fillNodes } from "../../strings/fillNodes";
 import { localStorageStore, type KeyValueStore } from "../../lib/storage";
@@ -54,18 +53,15 @@ export function ContinueBlock({
   repository = site,
   sections = sectionsStore,
   onNotice,
-  load,
 }: {
   store?: KeyValueStore;
   repository?: BoardsRepository;
   sections?: SectionsStore;
   /** Discard my arrangement says so, with Undo, where the page says things. */
   onNotice?: (notice: SnackbarNotice) => void;
-  /** Whether a begun list is still there; a test hands in its own. */
-  load?: (id: string) => Promise<PublishedList>;
 }) {
   const navigate = useNavigate();
-  const started = useStartedLists(store, repository, load);
+  const started = useStartedLists(store, repository);
 
   const sectionOf = useSectionNames(
     started.map((one) => one.category),

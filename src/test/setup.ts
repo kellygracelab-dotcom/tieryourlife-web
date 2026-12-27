@@ -5,7 +5,6 @@ import { forgetOpenListForTests } from "../features/boards/openVersion";
 import { resetRunsForTests } from "../features/boards/publicationRuns";
 import { forgetEveryRevisionToGoOver } from "../features/boards/publishedRevision";
 import { forgetBoardSizeForTests } from "../features/tierboard/useBoardSize";
-import { forgetToldForTests } from "../features/started/told";
 import { resetStorageTroubleForTests } from "../lib/storage";
 import { forgetPicturesCome } from "../lib/picturesCome";
 
@@ -40,9 +39,6 @@ afterEach(() => resetRunsForTests());
 
 // A refused Update met, kept for the tab: a test is a tab.
 afterEach(() => forgetEveryRevisionToGoOver());
-
-// What was told of the begun lists is kept for the visit, and a test is a visit.
-afterEach(() => forgetToldForTests());
 
 // The pictures that came are remembered for the visit, and a test is a visit.
 afterEach(() => forgetPicturesCome());

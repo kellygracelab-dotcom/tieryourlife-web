@@ -1,25 +1,18 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiFailure } from "../../api/errors";
-import type { PublishedList } from "../../api/types";
 import { memoryStore, type KeyValueStore } from "../../lib/storage";
 import { newBoard } from "../boards/model";
 import { boardsRepository, type BoardsRepository } from "../boards/repository";
-import {
-  withAuthor,
-  withList,
-  writeHidden,
-  type Hidden,
-  NOTHING_HIDDEN,
-} from "../community/hidden";
+import { withList, writeHidden, type Hidden, NOTHING_HIDDEN } from "../community/hidden";
 import { useHiddenStoreForTests as hiddenIn } from "../community/useHidden";
 import { EVERYTHING } from "../play/chosen";
 import { newGame } from "../play/game";
 import { encodeGame, playKey } from "../play/savedGames";
 import { draftKey } from "../tierboard/draft";
 import { ContinueBlock } from "./ContinueBlock";
+import { GONE_KEY, goneLists, noteGone } from "./goneLists";
 import { noteChanged, wantsContinue, wantsResume, wantsSave } from "./started";
 import type { SnackbarNotice } from "../../ui/Snackbar";
 
@@ -60,15 +53,9 @@ function ListStub() {
   );
 }
 
-const thereBy =
-  (authorUid: string) =>
-  (id: string): Promise<PublishedList> =>
-    Promise.resolve({ id, authorUid } as PublishedList);
-
 function show(
   store: KeyValueStore,
   onNotice?: (notice: SnackbarNotice) => void,
-  load: (id: string) => Promise<PublishedList> = thereBy("someone"),
   repository: BoardsRepository = boardsRepository(memoryStore()),
 ) {
   const router = createMemoryRouter(
@@ -79,7 +66,6 @@ function show(
           <ContinueBlock
             store={store}
             repository={repository}
-            load={load}
             {...(onNotice === undefined ? {} : { onNotice })}
           />
         ),
@@ -88,7 +74,7 @@ function show(
     ],
     { initialEntries: ["/"] },
   );
-  return render(<RouterProvider router={router} />);
+  render(<RouterProvider router={router} />);
 }
 
 // jsdom has no PointerEvent, so a mouse event carries the pointer type and finger by hand.
@@ -111,7 +97,6 @@ function swipe(row: Element, to: number, y = 100, pointerType = "touch") {
 const rowOf = (title: string) => screen.getByText(title).closest("li")!;
 
 describe("a begun list that is not there (Coordinator, 27.12)", () => {
-  const refuse = (error: unknown) => vi.fn(() => Promise.reject(error));
   const everything = (store: KeyValueStore) =>
     (store.keys?.() ?? []).map((key) => [key, store.read(key)]);
   const hide = (hidden: Hidden) => {
@@ -121,68 +106,58 @@ describe("a begun list that is not there (Coordinator, 27.12)", () => {
   };
   afterEach(() => hide(NOTHING_HIDDEN));
 
-  it("is no row once the server says it is gone, and what was placed stays kept", async () => {
-    const store = memoryStore();
-    begin(store, "l1", "Pizza", 3);
-    const before = everything(store);
-    const load = refuse(new ApiFailure({ kind: "notFound" }));
-    show(store, undefined, load);
-    await waitFor(() => expect(screen.queryByText("Pizza")).toBeNull());
-    expect(everything(store)).toEqual(before);
-    // Your lists opened again draws no row to take away, and asks nothing twice.
-    cleanup();
-    show(store, undefined, load);
-    expect(screen.queryByText("Pizza")).toBeNull();
-    expect(load).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps its row while nobody answers, and asks again the next time", async () => {
-    const store = memoryStore();
-    begin(store, "l1", "Pizza", 3);
-    const load = refuse(new ApiFailure({ kind: "offline" }));
-    show(store, undefined, load);
-    await act(async () => undefined);
-    expect(screen.getByText("Pizza")).toBeInTheDocument();
-    cleanup();
-    show(store, undefined, load);
-    expect(load).toHaveBeenCalledTimes(2);
-    await act(async () => undefined);
-  });
-
-  it("only reads: showing the rows writes nothing here", async () => {
+  it("only reads: showing the rows writes nothing here", () => {
     const store = memoryStore();
     begin(store, "l1", "Pizza", 3);
     const before = everything(store);
     show(store);
-    await act(async () => undefined);
     expect(screen.getByText("Pizza")).toBeInTheDocument();
     expect(everything(store)).toEqual(before);
   });
 
-  it("is no row when hidden on this device, or its author is, and is one again when shown", async () => {
+  it("is no row once its page said it is gone, what was placed kept, and one again when it is back", () => {
     const store = memoryStore();
     begin(store, "l1", "Pizza", 3);
-    show(store, undefined, thereBy("rude"));
-    await act(async () => undefined);
+    const placed = store.read(draftKey("l1"));
+    noteGone(store, "l1", true);
+    show(store);
+    expect(screen.queryByText("Pizza")).toBeNull();
+    expect(store.read(draftKey("l1"))).toBe(placed);
+    cleanup();
+    noteGone(store, "l1", false);
+    expect(store.read(GONE_KEY)).toBeNull();
+    show(store);
+    expect(screen.getByText("Pizza")).toBeInTheDocument();
+  });
+
+  it("keeps the latest fifty that are gone, and reads a broken note as none", () => {
+    const store = memoryStore();
+    for (let n = 0; n < 60; n++) noteGone(store, `l${n}`, true);
+    expect(goneLists(store)).toHaveLength(50);
+    expect(goneLists(store).at(-1)).toBe("l59");
+    store.write(GONE_KEY, "{");
+    expect(goneLists(store)).toEqual([]);
+  });
+
+  it("is no row when hidden on this device, and is one again when shown", () => {
+    const store = memoryStore();
+    begin(store, "l1", "Pizza", 3);
+    show(store);
     hide(withList(NOTHING_HIDDEN, { id: "l1", title: "Pizza" }));
     expect(screen.queryByText("Pizza")).toBeNull();
     hide(NOTHING_HIDDEN);
     expect(screen.getByText("Pizza")).toBeInTheDocument();
-    hide(withAuthor(NOTHING_HIDDEN, { uid: "rude", name: "Rude" }));
-    expect(screen.queryByText("Pizza")).toBeNull();
   });
 
-  it("gives its place to the next one begun", async () => {
+  it("gives its place to the next one begun", () => {
     const store = memoryStore();
     for (const [n, title] of ["One", "Two", "Three", "Four"].entries()) {
       begin(store, `l${n}`, title, 3, { savedAt: Date.now() - n });
     }
-    show(store, undefined, (id) =>
-      id === "l0" ? Promise.reject(new ApiFailure({ kind: "notFound" })) : thereBy("x")(id),
-    );
-    expect(screen.queryByText("Four")).toBeNull();
-    expect(await screen.findByText("Four")).toBeInTheDocument();
+    noteGone(store, "l0", true);
+    show(store);
     expect(screen.queryByText("One")).toBeNull();
+    expect(screen.getByText("Four")).toBeInTheDocument();
   });
 
   it("is no second row beside a saved copy of the same list", () => {
@@ -191,7 +166,7 @@ describe("a begun list that is not there (Coordinator, 27.12)", () => {
     const repository = boardsRepository(memoryStore());
     let n = 0;
     repository.saveAll([{ ...newBoard("b1", "Pizza", 1, () => `t${n++}`), takenFrom: "l1" }]);
-    show(store, undefined, undefined, repository);
+    show(store, undefined, repository);
     expect(screen.queryByText("Pizza")).toBeNull();
   });
 });

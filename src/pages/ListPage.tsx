@@ -133,6 +133,7 @@ import {
   wantsResume,
   wantsSave,
 } from "../features/started/started";
+import { noteGone } from "../features/started/goneLists";
 import { usePlay } from "../features/play/usePlay";
 import type { PlayCard, PlayTier } from "../features/play/board";
 import {
@@ -346,6 +347,14 @@ export function ListPage(props: ListPageProps) {
     visit?.lists,
     { peek, group: id },
   );
+  // Gone from Community: Your lists no longer leads to it, whatever was begun on it here.
+  const there =
+    state.status === "ready" ||
+    (state.status === "error" && state.error.kind === "notFound" ? false : null);
+  // Before the page says so: one who leaves at once finds it noted.
+  useLayoutEffect(() => {
+    if (there !== null) noteGone(localStorageStore, id, !there);
+  }, [id, there]);
   // Republished while it was ranked: read again from the network, since the
   // page's copy may be as old as the list a Finish was just refused for.
   const reread = useCallback(() => {

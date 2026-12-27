@@ -22,7 +22,7 @@ async function place(page: Page, name: string, tier: number) {
   await expect(page.locator(".tier").nth(tier).locator(".tile", { hasText: name })).toHaveCount(1);
 }
 
-test("a list taken down leaves no row, and one's version of it stays on the device", async ({
+test("a list its page found taken down leaves no row, and one's version of it stays on the device", async ({
   page,
 }) => {
   await mockBackend(page);
@@ -36,7 +36,10 @@ test("a list taken down leaves no row, and one's version of it stays on the devi
   await page.route(`**/lists/${LIST_ID}`, (route) =>
     route.fulfill({ status: 404, json: { error: "No such list", code: "NOT_FOUND" } }),
   );
-  await page.reload();
+  await block.getByRole("link", { name: /^Continue/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/l/${LIST_ID}$`));
+  await expect(page.getByRole("heading", { name: "This list isn’t available" })).toBeVisible();
+  await page.goto("/b");
   await expect(page.getByText("No lists yet")).toBeVisible();
   await expect(block).toHaveCount(0);
   expect(
