@@ -76,7 +76,7 @@ import { arrangedOf } from "../features/boards/rankingLink";
 import { usePublicAddress } from "../features/boards/publicAddress";
 import { finishedHere } from "../features/ranking/kept";
 import { useLinkUpkeep } from "../features/boards/useLinkUpkeep";
-import { linkFrom, linkMoves, noteUnsent, saveLinkAlong } from "../features/ranking/link";
+import { linkFrom, linkSaved, saveLinkAlong } from "../features/ranking/link";
 import { draftVersion } from "../features/ranking/version";
 import { arrange } from "../features/tierboard/arrange";
 import { BoardFrameContext } from "../features/tierboard/boardFrame";
@@ -803,10 +803,9 @@ function OpenList({
   const unsaved =
     !own && (trial.dirty || (shown === "mine" && savedCopy !== null && board !== savedCopy));
   // The version on the page, for the link made from one of them (ranking/version.ts).
-  const here = {
-    version: unsaved || savedCopy === null ? draftVersion(trial.begun) : savedCopy.uid,
-    copy: savedCopy?.uid ?? null,
-  };
+  const version = unsaved || savedCopy === null ? draftVersion(trial.begun) : savedCopy.uid;
+  const copy = savedCopy?.uid ?? null;
+  const here = { version, copy };
   const linkOwner = account?.kind === "signedIn" ? account.uid : null;
   // The app's table (ReaderBar.saveLabel; Android's word to the Coordinator, 22.12): the
   // label, and the other one of its pair, whose room the button keeps.
@@ -858,10 +857,13 @@ function OpenList({
         return;
       }
       savedHere.current = next.uid;
-      const saved = { version: next.uid, copy: next.uid };
-      // A link to this version is now to the copy; one to the copy has the change to say.
-      const moved = linkMoves(localStorageStore, list.id, linkOwner, here, next.uid);
-      if (!moved) noteUnsent(localStorageStore, list.id, linkOwner, saved);
+      const linkBack = linkSaved(
+        localStorageStore,
+        list.id,
+        linkOwner,
+        { version, copy },
+        next.uid,
+      );
       localStorageStore.remove(draftKey(list.id, startedOwner(localStorageStore)));
       if (!existing) {
         void noteTake(list.id);
@@ -885,8 +887,7 @@ function OpenList({
                 savedHere.current = null;
                 savedAtStart.current = back;
                 begunOver.current = replaced.over;
-                if (moved) linkMoves(localStorageStore, list.id, linkOwner, saved, here.version);
-                else noteUnsent(localStorageStore, list.id, linkOwner, saved);
+                linkBack();
                 trial.restore(replaced.trial);
               },
             }

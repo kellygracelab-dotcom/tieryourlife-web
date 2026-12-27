@@ -131,6 +131,26 @@ export function linkMoves(
 }
 
 /**
+ * The version on the page was saved as the copy `uid`: a link to it is now to
+ * the copy, and one to the copy has the change to say. Gives the way back.
+ */
+export function linkSaved(
+  store: KeyValueStore,
+  listId: string,
+  who: string | null,
+  at: VersionHere,
+  uid: string,
+): () => void {
+  const saved = { version: uid, copy: uid };
+  const moved = linkMoves(store, listId, who, at, uid);
+  if (!moved) noteUnsent(store, listId, who, saved);
+  return () => {
+    if (moved) linkMoves(store, listId, who, saved, at.version);
+    else noteUnsent(store, listId, who, saved);
+  };
+}
+
+/**
  * Whether the person has a link to the list that shows another version than
  * the one on the page, one made on another device too: it is never changed
  * without their being told.
