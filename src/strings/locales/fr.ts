@@ -236,6 +236,7 @@ const fr: Translation = {
     popular: "Populaires",
     popularNote: "Ouvrez-en une et commencez à glisser. Aucun compte nécessaire.",
     popularNoteSignedIn: "Ouvrez-en une et commencez à glisser.",
+    startLists: "Pour commencer",
     source: "Quelles listes afficher",
     everyone: "Toutes",
     following: "Abonnements",

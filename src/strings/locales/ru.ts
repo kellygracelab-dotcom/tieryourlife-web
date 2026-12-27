@@ -239,6 +239,7 @@ const ru: Translation = {
     popular: "Популярные",
     popularNote: "Откройте любой и начинайте перетаскивать. Аккаунт не нужен.",
     popularNoteSignedIn: "Откройте любой и начинайте перетаскивать.",
+    startLists: "С чего начать",
     source: "Чьи списки показывать",
     everyone: "Все",
     following: "Подписки",

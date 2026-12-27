@@ -252,6 +252,7 @@ const ar: Translation = {
     popular: "الأكثر رواجًا",
     popularNote: "افتح واحدة وابدأ السحب. لا حاجة إلى حساب.",
     popularNoteSignedIn: "افتح واحدة وابدأ السحب.",
+    startLists: "للبدء",
     source: "قوائم من تُعرض",
     everyone: "الكل",
     following: "المتابَعون",

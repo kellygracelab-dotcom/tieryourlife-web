@@ -230,6 +230,7 @@ const de: Translation = {
     popular: "Beliebt",
     popularNote: "Öffne eine und fang an zu ziehen. Kein Konto nötig.",
     popularNoteSignedIn: "Öffne eine und fang an zu ziehen.",
+    startLists: "Zum Loslegen",
     source: "Wessen Listen zeigen",
     everyone: "Alle",
     following: "Abos",

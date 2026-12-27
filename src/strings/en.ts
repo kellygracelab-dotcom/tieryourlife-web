@@ -226,6 +226,8 @@ export const en = {
     popularNote: "Open one and start dragging. No account needed.",
     // Signed in, "No account needed" says nothing (Danylo's walk, 25.11).
     popularNoteSignedIn: "Open one and start dragging.",
+    // A dozen of the house's lists that stay the same, for a guest (src/lib/startLists.ts).
+    startLists: "Lists to start with",
     source: "Whose lists to show",
     // "All" is the phone app's word for the same switch.
     everyone: "All",

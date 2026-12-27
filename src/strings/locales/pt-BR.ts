@@ -229,6 +229,7 @@ const ptBR: Translation = {
     popular: "Populares",
     popularNote: "Abra uma e comece a arrastar. Não precisa de conta.",
     popularNoteSignedIn: "Abra uma e comece a arrastar.",
+    startLists: "Para começar",
     source: "Listas de quem mostrar",
     everyone: "Todas",
     following: "Seguindo",

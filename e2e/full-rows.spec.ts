@@ -32,8 +32,7 @@ test("the feed shows whole rows above Show more, and every card on its last page
           json: { lists: Array.from({ length: 20 }, (_, n) => summary(n)), nextCursor: "p2" },
         }),
   );
-  // The live lists: the page comes with a dozen of its own, which the app replaces.
-  const cards = page.locator(".home .feed > li[data-list]");
+  const cards = page.locator(".home .feed > li");
   const columns = () =>
     page
       .locator(".home .feed")
