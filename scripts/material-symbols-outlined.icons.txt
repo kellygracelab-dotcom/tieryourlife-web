@@ -1,3 +1,4 @@
+account_circle
 account_tree
 add
 add_photo_alternate
@@ -80,6 +81,7 @@ save
 schedule
 science
 search
+search_off
 settings
 share
 shield

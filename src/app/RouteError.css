@@ -227,7 +227,7 @@
   border-radius: 6px;
   background: color-mix(in oklab, var(--error) 14%, var(--surface-container-high));
   color: var(--error);
-  font: 700 18px/20px var(--font);
+  font: 500 18px/20px var(--font);
   transform-origin: 50% 0;
   animation: reload-notice-sway 2.4s ease-in-out 3 alternate both;
 }

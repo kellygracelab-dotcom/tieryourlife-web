@@ -283,7 +283,7 @@
   background: var(--band);
   box-shadow: var(--band-fill);
   color: var(--band-words);
-  font: 600 18px/24px var(--font);
+  font: 500 18px/24px var(--font);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -334,7 +334,7 @@
   border-radius: 0 0 6px 6px;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
   color: #fff;
-  font: 600 10px/12px var(--font);
+  font: 500 10px/12px var(--font);
   text-align: center;
   overflow: hidden;
   display: -webkit-box;
@@ -362,7 +362,7 @@
   min-width: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  font: 700 11px/18px var(--font);
+  font: 500 11px/18px var(--font);
   text-align: center;
   white-space: nowrap;
 }

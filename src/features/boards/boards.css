@@ -1058,6 +1058,26 @@ body:has(.fab) .boards__local-only {
   }
 }
 
+/* A new list's head, with no card, Play or Share yet, is one row on a tablet (the Designer, 27.12.2026). */
+@media (min-width: 600px) and (max-width: 839px) {
+  .board-page:has(.first-cards) > .list-head {
+    flex-wrap: nowrap;
+  }
+
+  .board-page:has(.first-cards) > .list-head > .list-head__back {
+    margin-inline-end: 0;
+  }
+
+  .board-page:has(.first-cards) > .list-head > .list-head__text {
+    order: 0;
+    flex: 1 1 0;
+  }
+
+  .board-page:has(.first-cards) .list-head__tools > .menu:has(> .view-button) {
+    order: 0;
+  }
+}
+
 /* ⋮'s own way to Rankings, on a copy: up to 1365, where the head has no room for its button. */
 .menu__copy-rank {
   display: none;

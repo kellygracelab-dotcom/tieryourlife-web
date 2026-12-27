@@ -520,7 +520,7 @@
 
 .web-picture-signin .dialog__title {
   padding-inline-end: 28px;
-  font: 600 22px/28px var(--font);
+  font: 500 22px/28px var(--font);
 }
 .web-picture-signin__close {
   position: absolute;
@@ -678,7 +678,7 @@
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--on-accent);
-  font: 600 14px/20px var(--font);
+  font: 500 14px/20px var(--font);
 }
 
 /* Said on the picture where there is a key to press. */
@@ -716,7 +716,7 @@
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--on-accent);
-  font: 600 11px/16px var(--font);
+  font: 500 11px/16px var(--font);
 }
 
 .cards__pick-mark .ms {
@@ -1513,7 +1513,7 @@
 }
 
 .cards__paste-missing-name {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .cards__paste-missing-name::after {

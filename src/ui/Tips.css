@@ -81,7 +81,7 @@
   background: none;
   color: var(--tip-action);
   font: var(--text-label);
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
 }
 

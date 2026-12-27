@@ -21,6 +21,10 @@ const GAP = 10;
 const MARGIN = 8;
 /** The strip stands this far over the bottom panel, as a notice does. */
 const STRIP_GAP = 8;
+/** And this far over a wide window's foot with nothing docked there, as a notice does. */
+const OPEN_GAP = 16;
+/** A strip narrower than this is worse than one over the field beside it. */
+const STRIP_LEAST = 320;
 /** The element a tip points at wears this while the tip is on screen. */
 export const TIP_RING = "tip-ring";
 
@@ -215,12 +219,14 @@ function panelTop(foot: number, tip: HTMLElement): number {
 }
 
 /**
- * How far above the window's foot the strip stands: over the bottom
- * panel, an open keyboard and any notice there, and off the element it
- * explains and the field being typed into (above it where there is room,
- * else under it).
+ * Where the strip stands: over the bottom panel, an open keyboard and any
+ * notice there, and off the element it explains and the field being typed into
+ * (above it where there is room, else under it). A field in a column at the
+ * window's end, the pool beside the board, leaves it room of its own: it keeps
+ * to the foot, no wider than up to that field, where over the field it lay in
+ * the middle of a phone held sideways, on the first tier (27.12.2026).
  */
-function stripLift(tip: HTMLElement, at: HTMLElement): number {
+function stripPlace(tip: HTMLElement, at: HTMLElement): { lift: number; end: number | null } {
   const foot = document.documentElement.clientHeight;
   const view = window.visualViewport;
   // An open keyboard covers the window's foot and whatever is docked there.
@@ -231,21 +237,33 @@ function stripLift(tip: HTMLElement, at: HTMLElement): number {
     if (box.height > 0 && box.top > foot / 2) floor = Math.min(floor, box.top);
   }
   const { height } = tip.getBoundingClientRect();
-  let bottom = floor - STRIP_GAP;
+  const width = document.documentElement.clientWidth;
+  let bottom = floor - (floor === foot && width >= 840 ? OPEN_GAP : STRIP_GAP);
+  let end: number | null = null;
   // The field typed into goes last, so it wins where both cannot be kept clear.
   for (const kept of [at, typedInto()]) {
     if (kept === null) continue;
     const box = kept.getBoundingClientRect();
     if (bottom <= box.top || bottom - height >= box.bottom) continue;
+    if (width >= 840 && kept !== at) {
+      const rtl = getComputedStyle(document.documentElement).direction === "rtl";
+      // The field as it is drawn, its icon and frame too.
+      const drawn = (kept.closest("form") ?? kept).getBoundingClientRect();
+      const room = rtl ? width - drawn.right : drawn.left;
+      if (room - GAP - MARGIN >= STRIP_LEAST) {
+        end = width - room + GAP;
+        continue;
+      }
+    }
     if (box.top - GAP - height >= MARGIN) bottom = box.top - GAP;
     else if (box.bottom + GAP + height <= floor - STRIP_GAP) bottom = box.bottom + GAP + height;
   }
-  return Math.max(0, foot - bottom);
+  return { lift: Math.max(0, foot - bottom), end };
 }
 
 function Strip({ id, at, onClose }: { id: TipId; at: HTMLElement; onClose: () => void }) {
   const strip = useRef<HTMLDivElement>(null);
-  const [lift, setLift] = useState<number | null>(null);
+  const [place, setPlace] = useState<{ lift: number; end: number | null } | null>(null);
 
   // Over the bottom panel as it grows or shrinks, the page scrolls, the
   // window turns, a keyboard opens, the field focused changes, its own words
@@ -256,7 +274,8 @@ function Strip({ id, at, onClose }: { id: TipId; at: HTMLElement; onClose: () =>
     let frame = 0;
     const measure = () => {
       frame = 0;
-      setLift(stripLift(element, at));
+      const next = stripPlace(element, at);
+      setPlace((now) => (now?.lift === next.lift && now.end === next.end ? now : next));
     };
     const soon = () => {
       if (frame === 0) frame = requestAnimationFrame(measure);
@@ -310,7 +329,14 @@ function Strip({ id, at, onClose }: { id: TipId; at: HTMLElement; onClose: () =>
       ref={strip}
       className="tip"
       data-tip-for={id}
-      style={lift === null ? { visibility: "hidden" } : { ["--tip-lift" as string]: `${lift}px` }}
+      style={
+        place === null
+          ? { visibility: "hidden" }
+          : {
+              ["--tip-lift" as string]: `${place.lift}px`,
+              ...(place.end !== null && { insetInlineEnd: place.end }),
+            }
+      }
     >
       {/* Read out when it comes, without taking the focus from where it is. */}
       <p className="tip__text" role="status">

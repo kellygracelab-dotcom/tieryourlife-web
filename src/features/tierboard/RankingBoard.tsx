@@ -1026,13 +1026,8 @@ export function RankingBoard({
     <div className="first-cards">
       <h2 className="first-cards__title">{strings.new.firstTitle}</h2>
       <p className="first-cards__caption">{strings.new.firstCaption}</p>
-      {/* The newcomer's third tip points here on a phone: the sheet's own field waits closed (ui/Tips). */}
-      <button
-        type="button"
-        className="first-cards__field"
-        data-tip="add"
-        onClick={() => openSheetFor("field")}
-      >
+      {/* No tip here: this card says itself what the third one would, which lay over the tiers (27.12.2026). */}
+      <button type="button" className="first-cards__field" onClick={() => openSheetFor("field")}>
         <Icon name="search" />
         <span>{strings.new.firstField}</span>
       </button>

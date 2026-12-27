@@ -404,7 +404,7 @@ export function SearchPage({
               {found.status === "failed" ? (
                 <TopicsTrouble retry={found.retry} />
               ) : (
-                <FoundTopicTiles topics={topics} sections={sections} />
+                <FoundTopicTiles key={filters.q} topics={topics} sections={sections} />
               )}
             </section>
           )}

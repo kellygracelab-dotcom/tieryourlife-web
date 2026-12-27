@@ -4,6 +4,7 @@
  * type error rather than a word printed where an icon should be.
  */
 export const ICONS = [
+  "account_circle",
   "account_tree",
   "add",
   "add_photo_alternate",
@@ -86,6 +87,7 @@ export const ICONS = [
   "schedule",
   "science",
   "search",
+  "search_off",
   "settings",
   "share",
   "shield",

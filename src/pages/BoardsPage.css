@@ -42,9 +42,9 @@
   }
 }
 
+/* The trash stays beside the title, which gives way to it (320 px, 27.12.2026). */
 .boards__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 12px 16px;
 }
@@ -92,7 +92,7 @@
 
 .boards__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: 8px;
   margin-inline-start: auto;

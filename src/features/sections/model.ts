@@ -376,6 +376,13 @@ export function evenColumns(count: number, most: number): number {
   return Math.ceil(count / rows);
 }
 
+/** The same for a grid of `count` tiles, at each of its widths' most: `--cols-5`, `--cols-6`, `--cols-12`. */
+export const evenRows = (count: number): Record<string, number> => ({
+  "--cols-5": evenColumns(count, 5),
+  "--cols-6": evenColumns(count, 6),
+  "--cols-12": evenColumns(count, 12),
+});
+
 export const sectionPath = (id: string): string => `/s/${encodeURIComponent(id)}`;
 
 export const topicPath = (section: string, topic: string): string =>
