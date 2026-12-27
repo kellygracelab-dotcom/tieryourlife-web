@@ -17,9 +17,11 @@ import {
   renderShareImage,
   renderShareSvg,
   sendShareImage,
+  shareImageFor,
   type CopyShelf,
   type Fetcher,
   type Resolver,
+  type ShareShelf,
 } from "../src/shareImage";
 
 const answering =
@@ -689,12 +691,90 @@ describe("sendShareImage", () => {
       status: () => response,
       send: () => response,
     };
-    sendShareImage(response as unknown as ExpressResponse, Buffer.from([1]));
+    sendShareImage(response as unknown as ExpressResponse, {
+      bytes: Buffer.from([1]),
+      whole: true,
+    });
     assert.equal(headers["Cache-Control"], "public, max-age=86400, s-maxage=86400");
     assert.equal(headers["Content-Type"], "image/png");
     // A link's card is a JPEG under the same kind of address.
-    sendShareImage(response as unknown as ExpressResponse, Buffer.from([255, 216, 255, 224]));
+    sendShareImage(response as unknown as ExpressResponse, {
+      bytes: Buffer.from([255, 216, 255, 224]),
+      whole: false,
+    });
     assert.equal(headers["Content-Type"], "image/jpeg");
+    // One a picture was late for: the next to ask gets it whole.
+    assert.equal(headers["Cache-Control"], "public, max-age=60, s-maxage=60");
+  });
+});
+
+describe("shareImageFor", () => {
+  const poster = () => plain(40, 60).flatten().jpeg().toBuffer();
+  const shelf = () => {
+    const files = new Map<string, Buffer>();
+    const bucket: ShareShelf = {
+      file: (path) => ({
+        exists: async () => [files.has(path)],
+        download: async () => {
+          const bytes = files.get(path);
+          if (bytes === undefined) throw Object.assign(new Error("none"), { code: 404 });
+          return [bytes];
+        },
+        save: async (bytes) => void files.set(path, bytes),
+      }),
+      getFiles: async ({ prefix }) => [
+        [...files.keys()]
+          .filter((name) => name.startsWith(prefix))
+          .map((name) => ({ name, delete: async () => files.delete(name) })),
+      ],
+    };
+    return { files, bucket };
+  };
+  const drawn = (bucket: ShareShelf, fetchImpl: Fetcher) =>
+    shareImageFor("l", "abc", 2, async () => list, fetchImpl, [], 10, bucket);
+  const kept = "share/l/abc/2.10.png";
+
+  it("does not keep a card a picture was late for: the next one asked for is whole, and kept", async () => {
+    const { files, bucket } = shelf();
+    files.set("share/l/abc/1.10.png", Buffer.from([1]));
+    const bytes = await poster();
+    for (const failing of [
+      answering(503, "text/plain", 1),
+      answering(429, "text/plain", 1),
+      async () => Promise.reject(new TypeError("no connection")),
+    ] as Fetcher[]) {
+      const partial = await drawn(bucket, failing);
+      assert.equal(partial?.whole, false);
+      assert.deepEqual([...files.keys()], ["share/l/abc/1.10.png"]);
+    }
+    const whole = await drawn(
+      bucket,
+      async () =>
+        new Response(new Uint8Array(bytes), { headers: { "content-type": "image/jpeg" } }),
+    );
+    assert.equal(whole?.whole, true);
+    assert.ok(files.has(kept));
+    // The version before goes on its own time.
+    await new Promise((later) => setTimeout(later, 5));
+    assert.deepEqual([...files.keys()], [kept]);
+    // Read from now on, whatever its pictures' server says.
+    assert.deepEqual(await drawn(bucket, answering(503, "text/plain", 1)), whole);
+  });
+
+  it("keeps a card whose picture is gone for good, with the name in its place", async () => {
+    const { files, bucket } = shelf();
+    const image = await drawn(bucket, answering(404, "text/plain", 1));
+    assert.equal(image?.whole, true);
+    assert.ok(files.has(kept));
+  });
+
+  it("does not wait for the older copies to go, nor mind their refusal", async () => {
+    const { files, bucket } = shelf();
+    const stuck: ShareShelf = { ...bucket, getFiles: () => new Promise(() => undefined) };
+    assert.equal((await drawn(stuck, answering(404, "text/plain", 1)))?.whole, true);
+    files.clear();
+    const refused: ShareShelf = { ...bucket, getFiles: () => Promise.reject(new Error("no")) };
+    assert.equal((await drawn(refused, answering(404, "text/plain", 1)))?.whole, true);
   });
 });
 

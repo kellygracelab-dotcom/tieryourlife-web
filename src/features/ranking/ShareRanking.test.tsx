@@ -13,9 +13,10 @@ const mocks = vi.hoisted(() => ({
   off: vi.fn(),
   made: vi.fn(),
   another: vi.fn(),
+  picture: vi.fn(),
 }));
 vi.mock("./share", () => ({ drawRanking: mocks.draw, handRanking: mocks.hand }));
-vi.mock("../../lib/linkPicture", () => ({ drawLinkPicture: vi.fn() }));
+vi.mock("../../lib/linkPicture", () => ({ drawRankingPicture: mocks.picture }));
 vi.mock("./link", async (original) => ({
   ...(await original<typeof import("./link")>()),
   saveLinkAsFar: mocks.save,
@@ -108,6 +109,7 @@ function clipboard(write: (items: unknown[]) => Promise<void>) {
 
 beforeEach(() => {
   mocks.save.mockReset().mockResolvedValue({ code: "abcdefgh", unseen: 0 });
+  mocks.picture.mockReset();
   mocks.off.mockReset().mockResolvedValue(undefined);
   mocks.made.mockReset().mockReturnValue(null);
   mocks.another.mockReset().mockResolvedValue(false);
@@ -265,6 +267,8 @@ describe("ShareRanking", () => {
     expect(mocks.save).not.toHaveBeenCalled();
     await userEvent.click(copyMine());
     expect(await screen.findByText("Link copied")).toBeVisible();
+    // Its picture is drawn while the person picks whom to send it to.
+    expect(mocks.picture.mock.calls).toEqual([["abcdefgh", "en"]]);
     expect(mocks.save).toHaveBeenCalledWith(
       { ...arranged, from: "draft:one" },
       null,

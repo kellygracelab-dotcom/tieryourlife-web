@@ -3,10 +3,10 @@ import { createPortal } from "react-dom";
 import type { PublishedList } from "../../api/types";
 import { errorOf } from "../../api/errors";
 import { copyText } from "../../lib/copyText";
-import { drawLinkPicture } from "../../lib/linkPicture";
+import { drawRankingPicture } from "../../lib/linkPicture";
 import { localStorageStore, type KeyValueStore } from "../../lib/storage";
 import { shared } from "../../lib/usageEvents";
-import { fill, strings } from "../../strings";
+import { currentLocale, fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Skeleton } from "../../ui/Skeleton";
@@ -164,7 +164,7 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
       setAnother(false);
       onChange();
       const address = rankingAddress(code);
-      void drawLinkPicture(address);
+      void drawRankingPicture(code, currentLocale());
       return { address, bare: unseen > 0 };
     });
     const copying = copyText(saving.then(({ address }) => address)).then(
