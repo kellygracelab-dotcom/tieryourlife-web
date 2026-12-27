@@ -79,8 +79,7 @@ void boot({
     // words and preview for the same address follow it (audit WB29): a link's
     // ?hl= stays, it is the link; a choice this device could not keep
     // (LanguageCard, ?lang=) leaves the address, which may be shared.
-    const asked = localeInAddress(window.location.search);
-    openedIn(asked);
+    const asked = openedIn(localeInAddress(window.location.search));
     if (choiceInAddress(window.location.search) !== null) {
       const address = new URL(window.location.href);
       address.searchParams.delete(LOCALE_PARAM);

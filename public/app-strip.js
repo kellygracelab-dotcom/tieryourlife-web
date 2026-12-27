@@ -29,6 +29,15 @@
   } catch {
     // Storage that will not answer kept no language.
   }
+  // A link's language, kept by the tab through a reload (src/lib/linkLanguage.ts).
+  try {
+    var entry = performance.getEntriesByType("navigation")[0];
+    if (entry && (entry.type === "reload" || entry.type === "back_forward")) {
+      kept = sessionStorage.getItem("tyl:tab-language") || kept;
+    }
+  } catch {
+    // The same.
+  }
   var asked = new URLSearchParams(location.search);
   var language = asked.get("hl") || asked.get("lang") || kept || navigator.language || "en";
   if (!/^en\b/i.test(language)) {

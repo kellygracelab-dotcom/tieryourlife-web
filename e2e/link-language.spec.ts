@@ -70,6 +70,28 @@ test.describe("a link in another language than the browser's", () => {
     );
   });
 
+  test("stays in the link's language on another page through a reload, until one is chosen", async ({
+    page,
+  }) => {
+    await stubbed(page);
+    await page.goto(`/l/${LIST_ID}?hl=uk`);
+    await expect(page.locator("html")).toHaveAttribute("lang", "uk");
+    await page.locator(".top .brand").click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "uk");
+    await expect(page.locator(".home__hero")).toContainText("по рівнях");
+    // The address stays as it was, and nothing is taken for the person's choice.
+    expect(new URL(page.url()).search).toBe("");
+    expect(await page.evaluate(() => localStorage.getItem("tyl:locale"))).toBeNull();
+
+    // An address typed anew is no longer the link's.
+    await page.goto("/about");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  });
+
   test("keeps a person's title as written in the link's language", async ({ page }) => {
     await stubbed(page, list);
     await page.goto(`/l/${LIST_ID}?hl=uk`);
