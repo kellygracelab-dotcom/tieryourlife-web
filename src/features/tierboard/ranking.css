@@ -1544,9 +1544,10 @@ body:has(> .tip) .pool__hint {
    * A wide dock has room (Codex review 22.12, 6): Upload images and Paste a
    * list of names say their names beside the field, outlined, and the line
    * that repeated what the field is for goes. A narrower dock and the column
-   * keep the icons, their names in the tooltip and for a screen reader.
+   * keep the icons, their names in the tooltip and for a screen reader. Up to
+   * 1439 the words left the hint and the switch no room in the row (D26, 27.12.2026).
    */
-  @media (min-width: 1200px) {
+  @media (min-width: 1440px) {
     .ranking--under .pool__tools {
       flex: 1 1 auto;
     }
@@ -1579,10 +1580,23 @@ body:has(> .tip) .pool__hint {
       background: var(--hover);
       color: var(--ink);
     }
+  }
 
-    /* Only the line that repeats the field's words; "Every card is in place" stays. */
+  /* Only the line that repeats the field's words; "Every card is in place" stays. */
+  @media (min-width: 1200px) {
     .ranking--under .pool__head:has(.pool__tools) .pool__empty--how {
       display: none;
+    }
+  }
+
+  /* With icons for the two, the field takes whatever the row has left. */
+  @media (max-width: 1439px) {
+    .ranking--under .pool__tools {
+      flex: 1 1 260px;
+    }
+
+    .ranking--under .pool__tools .cards__add {
+      max-width: none;
     }
   }
 
@@ -3177,6 +3191,48 @@ body:has(> .tip) .pool__hint {
   .ranking--under .pool__head .pool__say ~ .dock,
   .ranking--under .pool__head:has(.pool__say) .dock {
     margin-inline-start: 0;
+  }
+
+  /* What an empty deck says has the next row too: beside the field it left it no room for its own words. */
+  @media (max-width: 1199px) {
+    .ranking--under .pool__head:has(.pool__tools) .pool__empty {
+      order: 5;
+      flex-basis: 100%;
+      margin-inline-start: 0;
+      padding-inline: 8px;
+    }
+  }
+
+  /* No room for the words in the dock's row: they have the next one, from its start (D26, 27.12.2026). */
+  @media (max-width: 1099px) {
+    .ranking--under .pool__head {
+      row-gap: 6px;
+    }
+
+    .ranking--under .dock {
+      order: 3;
+      margin-inline-start: auto;
+    }
+
+    .ranking--under .pool__say {
+      order: 4;
+      flex-basis: 100%;
+      justify-items: start;
+      margin-inline-start: 0;
+      padding-inline: 8px;
+    }
+
+    .ranking--under .pool__hint-words {
+      text-align: start;
+    }
+
+    .ranking--under .pool__say .picked-ways {
+      justify-self: start;
+    }
+
+    .ranking--under .pool__say :is(.pool__hint, .pool__picked-up) {
+      margin-inline-start: 0;
+    }
   }
 
   .ranking:not(.ranking--under) .pool__say {

@@ -15,11 +15,12 @@ interface OwnLink {
  * Where Edit on one's own link leads: to the version the link was made from,
  * since what is changed anywhere else does not reach it, and what was changed
  * in the link itself was written over by the copy's next move. Null when that
- * version is no more, or cannot be told: the link is then edited as it stands.
+ * version is no more, or cannot be told: an account then edits the link as it
+ * stands, and a guest, whose link the server knows nobody by, is offered nothing.
  */
 export function editAddress(
   { code, listId }: OwnLink,
-  owner: string,
+  owner: string | null,
   store: KeyValueStore,
   boards: Pick<BoardsRepository, "all" | "get">,
 ): string | null {

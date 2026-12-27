@@ -919,7 +919,8 @@ test("Edit on one's own link opens the copy from the account, and the link follo
   );
   // Made on another device: this one knows nothing of it.
   await page.goto(`/r/${CODE}`);
-  await page.locator(".list-page__edit").click();
+  // Known late to be one's own: on a phone Edit then stands under the board, not over it.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.locator(".board-page")).toBeVisible();
   await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
   expect(sent).toEqual([]);

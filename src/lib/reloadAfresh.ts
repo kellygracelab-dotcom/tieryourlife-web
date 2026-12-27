@@ -1,3 +1,5 @@
+import { inTabLanguage, reloadPage } from "./linkLanguage";
+
 /** How long the files may take before the page is loaded again all the same. */
 const PATIENCE_MS = 3_000;
 
@@ -27,6 +29,6 @@ export async function reloadAfresh(to: string | null = null): Promise<void> {
     Promise.all([...links].map((link) => ask(link.href))),
     new Promise((later) => setTimeout(later, PATIENCE_MS)),
   ]);
-  if (to === null) window.location.reload();
-  else window.location.assign(to);
+  if (to === null) reloadPage();
+  else window.location.assign(inTabLanguage(to));
 }
