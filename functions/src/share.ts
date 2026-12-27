@@ -441,11 +441,9 @@ const tierCell = (
   tier: ShareTier,
   width: number,
   height: number,
-  most: number,
-  spare?: number,
+  fit: { size: number; lines: number },
 ): Node => {
   const colour = nightColour(tier);
-  const fit = cellLabel(tier.label, width, height, most, spare);
   return el(
     "div",
     {
@@ -658,7 +656,7 @@ function authorCard(
         overflow: "hidden",
       },
       [
-        tierCell(tier, TOP.label, panelHeight, 64),
+        tierCell(tier, TOP.label, panelHeight, cellLabel(tier.label, TOP.label, panelHeight, 64)),
         el("div", { display: "flex", gap: TOP.gap, paddingLeft: 10 }, [
           ...shown.flatMap((index) => {
             const item = card.items[index];
@@ -680,7 +678,16 @@ function authorCard(
         overflow: "hidden",
       },
       [
-        ...(nextTier === undefined ? [] : [tierCell(nextTier, STRIP.label, STRIP.height, 30)]),
+        ...(nextTier === undefined
+          ? []
+          : [
+              tierCell(
+                nextTier,
+                STRIP.label,
+                STRIP.height,
+                cellLabel(nextTier.label, STRIP.label, STRIP.height, 30),
+              ),
+            ]),
         lineIn(
           locale,
           {
@@ -797,7 +804,8 @@ function wordWidth(word: string): number {
   if (/[\u0590-\u08ff]/.test(word)) return widthOf(word, 1);
   let ems = 0;
   for (const letter of word) {
-    if (/[mwMW@%…шщжюмфыШЩЖЮМФЫДЦЪœŒ]/.test(letter)) ems += 0.9;
+    if (/[ШЩ]/.test(letter)) ems += 0.97;
+    else if (/[mwMW@%…шщжюмфыЖЮМФЫДЦЪœŒ]/.test(letter)) ems += 0.9;
     else if (/\p{Lu}/u.test(letter)) ems += 0.7;
     else if (/[iljtfrIії.,'’-]/.test(letter)) ems += 0.35;
     else if (/[дийлнпцъ]/.test(letter)) ems += 0.59;
@@ -1080,29 +1088,58 @@ const RANKING = {
 } as const;
 /**
  * A tier's own square in a high strip and in a low one: a letter's width, and
- * wider for a name in words, until it stands no smaller than `least` (D29).
+ * wider while a name in words stands smaller than `least`. A letter or two are
+ * written at `most`, and words no larger than `words` (Designer, D29).
  */
-const HIGH_CELL = { widths: [92, 120, 152], most: 64, least: 30 };
-const LOW_CELL = { widths: [72, 104, 136], most: 34, least: 20 };
+const HIGH_CELL = { widths: [92, 120, 152], most: 64, words: 40, least: 30 };
+const LOW_CELL = { widths: [72, 104, 136], most: 34, words: 24, least: 20 };
 const isHigh = (height: number): boolean => height > 120;
-/** How much wider than widthOf's guess a tier's name is: bold letters a little, Arabic ones more, square ones and emoji most. */
-const spareOf = (name: string): number => {
+/** How much wider than widthOf's guess names wordWidth does not know are: emoji, square letters, Arabic. */
+const spareOf = (name: string): number | null => {
   if (/\p{Extended_Pictographic}/u.test(name)) return 2;
   if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff01-\uff60]/.test(name)) return 1.7;
-  return /[\u0590-\u08ff]/.test(name) ? 1.4 : 1.15;
+  return /[\u0590-\u08ff]/.test(name) ? 1.4 : null;
 };
-/** "S", "A", "Ні": they stand as large as the square lets them, whatever the others are. */
-const isShort = (name: string): boolean => [...name.trim()].length <= 2;
+/** The names are drawn in Roboto Medium, a little wider than wordWidth's Regular; and the space between two words. */
+const MEDIUM = 1.04;
+const SPACE = 0.25;
 
-/** One width of square for all these tiers, and one size for those named in words. */
-function cellFor(names: readonly string[], height: number): { width: number; most: number } {
-  const { widths, most, least } = isHigh(height) ? HIGH_CELL : LOW_CELL;
-  const sizeIn = (name: string, width: number) =>
-    cellLabel(name, width, height, most, spareOf(name)).size;
-  const width =
-    widths.find((one) => names.every((name) => sizeIn(name, one) >= least)) ?? Math.max(...widths);
-  const inWords = names.filter((name) => !isShort(name));
-  return { width, most: Math.min(most, ...inWords.map((name) => sizeIn(name, width))) };
+/**
+ * The largest size at which a tier's name stands whole in its square: on one
+ * line while that is no smaller than `least`, else broken between words only.
+ */
+export function tierFit(name: string, width: number, height: number) {
+  const cell = isHigh(height) ? HIGH_CELL : LOW_CELL;
+  const most = [...name.trim()].length <= 2 ? cell.most : cell.words;
+  const spare = spareOf(name);
+  if (spare !== null) return cellLabel(name, width, height, most, spare);
+  const room = width - 12;
+  const words = wordsOf(name).map((word) => wordWidth(word) * MEDIUM);
+  if (words.length === 0) return { size: most, lines: 1 };
+  const whole = words.reduce((sum, word) => sum + word + SPACE, -SPACE);
+  const inOne = Math.min(most, Math.floor(room / whole));
+  if (inOne >= (words.length > 1 ? cell.least : BAND_FLOOR)) return { size: inOne, lines: 1 };
+  for (let size = most; size > BAND_FLOOR; size--) {
+    if (words.some((word) => word * size > room)) continue;
+    let lines = 1;
+    let line = 0;
+    for (const word of words) {
+      const longer = line === 0 ? word : line + SPACE + word;
+      if (longer * size > room) lines++;
+      line = longer * size > room ? word : longer;
+    }
+    if (lines * size * LABEL_LINE <= height - 8) return { size, lines };
+  }
+  return { size: BAND_FLOOR, lines: Math.max(1, Math.floor((height - 8) / (BAND_FLOOR * 1.1))) };
+}
+
+/** One width of square for all these tiers; each name has a size of its own in it. */
+function cellFor(names: readonly string[], height: number): number {
+  const { widths, least } = isHigh(height) ? HIGH_CELL : LOW_CELL;
+  return (
+    widths.find((width) => names.every((name) => tierFit(name, width, height).size >= least)) ??
+    Math.max(...widths)
+  );
 }
 /** The narrowest tile, a poster's; the widest is square. */
 export const NARROWEST = 0.7;
@@ -1113,8 +1150,6 @@ export interface RankingStrip {
   width: number;
   height: number;
   label: number;
-  /** The most the tier's name is written at. */
-  most: number;
   tile: { width: number; height: number };
   shown: number;
   more: number;
@@ -1153,20 +1188,17 @@ export function rankingPlan(card: ShareRanking, shape: number): RankingStrip[][]
     tier: number,
     width: number,
     height: number,
-    cell = cellFor([nameOf(tier)], large),
+    label = cellFor([nameOf(tier)], large),
   ): RankingStrip => {
-    const label = cell.width;
-    const short = (isHigh(height) ? HIGH_CELL : LOW_CELL).most;
-    const most = isShort(nameOf(tier)) ? short : cell.most;
     const tile = tileOf(height);
     const fits = Math.floor((width - label - 2 * gap + tileGap) / (tile.width + tileGap));
     const shown = Math.min(countOf(tier), fits);
-    return { tier, width, height, label, most, tile, shown, more: countOf(tier) - shown };
+    return { tier, width, height, label, tile, shown, more: countOf(tier) - shown };
   };
   const [first, second] = filled;
   if (first === undefined) return [];
   // A high strip of this tier with this many tiles, and the height at which these tiers' cards fill a row.
-  const around = (tier: number) => cellFor([nameOf(tier)], large).width + 2 * gap;
+  const around = (tier: number) => cellFor([nameOf(tier)], large) + 2 * gap;
   const wide = (tier: number, cards: number, height: number) =>
     around(tier) + cards * (tileOf(height).width + tileGap) - tileGap;
   const filling = (...strips: number[]) => {
@@ -1263,7 +1295,7 @@ const stripLook = ({ height }: { height: number }): TileLook => ({
   padding: height > 120 ? 10 : 3,
   name:
     height > 120
-      ? { size: 18, weight: 400, line: 21.6, most: 6, least: 10 }
+      ? { size: 18, weight: 400, line: 21.6, most: 6, least: 14 }
       : { size: 12, weight: 400, line: 14.4, most: 4, least: 10 },
   count: height > 120 ? 34 : 21,
 });
@@ -1296,8 +1328,7 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
           card.tiers[strip.tier] as ShareTier,
           strip.label,
           strip.height,
-          strip.most,
-          spareOf(card.tiers[strip.tier]?.label ?? ""),
+          tierFit(card.tiers[strip.tier]?.label ?? "", strip.label, strip.height),
         ),
         el(
           "div",

@@ -9,6 +9,7 @@ import {
   authorTop,
   cellLabel,
   nameFit,
+  tierFit,
   rankingTiles,
   NARROWEST,
   LINK_LOOK,
@@ -353,17 +354,22 @@ describe("a ranking's strips", () => {
     assert.equal(rankingShape(card, new Map()), NARROWEST);
   });
 
-  it("write a tier's name between words, never in the middle of one", () => {
-    for (const [label, width] of [
-      ["Шедевр на все часи", 92],
-      ["Дуже смачно", 72],
-      ["Можна", 72],
-      ["Обязательно", 92],
-    ] as const) {
-      const { size } = cellLabel(label, width, 88, 34, 1.15);
-      const longest = Math.max(...label.split(" ").map((word) => [...word].length));
-      assert.ok(longest * 0.6 * 1.15 * size <= width - 12, `${label} at ${size}`);
-    }
+  it("write each tier's name at a size of its own, whole, and on one line while that is large", () => {
+    const low = (name: string) => tierFit(name, 136, 88);
+    // A short name keeps its size beside a long one (QA, Q19).
+    assert.deepEqual(low("Fine"), { size: 24, lines: 1 });
+    assert.deepEqual(low("Sehr gut"), { size: 24, lines: 1 });
+    assert.deepEqual(low("Disappointing"), { size: 17, lines: 1 });
+    assert.deepEqual(low("Durchschnittlich"), { size: 15, lines: 1 });
+    assert.deepEqual(low("Дуже добре"), { size: 24, lines: 2 });
+    assert.equal(tierFit("Шедевр на все часи", 152, 188).lines, 3);
+    // A letter or two stand larger than any word.
+    assert.equal(tierFit("Ні", 136, 88).size, 34);
+    assert.equal(tierFit("S", 92, 188).size, 64);
+    // "Щ" is the widest letter there is: 0.97 of the size, and "о" 0.57.
+    assert.ok(tierFit("Що", 92, 188).size * 1.54 <= 80);
+    assert.equal(tierFit("Love", 120, 188).size, 40);
+    assert.equal(tierFit(" ", 92, 188).lines, 1);
     // The author's own list keeps the size it had, and so its copies.
     assert.equal(cellLabel("Можна", 92, 188, 64).size, 26);
   });
@@ -375,30 +381,31 @@ describe("a ranking's strips", () => {
 
   it("widen the square of a tier named in words, and leave a letter's as it was", () => {
     const five = placed([3, 6, 8, 5, 2]);
-    const cells = (card: ShareRanking) =>
-      rankingPlan(card, 1)
+    const cells = (...labels: string[]) =>
+      rankingPlan(named(five, ...labels), 1)
         .flat()
-        .map(({ label, most }) => [label, most]);
-    assert.deepEqual(cells(named(five, "S", "A", "B", "C", "D")), [
-      [92, 64],
-      ...Array.from({ length: 4 }, () => [72, 34]),
-    ]);
-    const [top, ...low] = cells(named(five, "Шедевр", "Дуже добре", "Можна", "Слабко", "Ні"));
-    assert.ok(top![0]! > 92 && top![1]! >= 30, `${top}`);
-    // One width for the low ones, one size for their words, and the short one as large as a letter.
-    assert.equal(new Set(low.map(([label]) => label)).size, 1);
-    assert.ok(low[0]![0]! > 72 && low[0]![1]! >= 20, `${low[0]}`);
-    assert.equal(new Set(low.slice(0, 3).map(([, most]) => most)).size, 1);
-    assert.equal(low[3]![1], 34);
-    // Too long for the widest: that one it is, and smaller letters.
-    const long = cells(named(five, "S", "Нормально", "Можна", "C", "D"));
-    assert.deepEqual(long[1], [136, 19]);
+        .map(({ label }) => label);
+    assert.deepEqual(cells("S", "A", "B", "C", "D"), [92, 72, 72, 72, 72]);
+    // One width for the low ones, by the longest of them.
+    assert.deepEqual(cells("S", "Fine", "B", "C", "D"), [92, 72, 72, 72, 72]);
+    assert.deepEqual(cells("S", "Fine", "Слабко", "C", "D"), [92, 104, 104, 104, 104]);
+    assert.deepEqual(
+      cells("Шедевр", "Fine", "Disappointing", "C", "Ні"),
+      [152, 136, 136, 136, 136],
+    );
     // A Japanese letter is a square, half as wide again as ours.
-    for (const { label, most } of rankingPlan(
+    for (const { tier, label, height } of rankingPlan(
       named(five, "最高傑作", "とても良い", "ふつう", "いまいち", "🔥🔥🔥"),
       1,
-    ).flat())
-      assert.ok(most * 4 <= label - 12, `${most} in ${label}`);
+    ).flat()) {
+      const letters = [4, 5, 3, 4, 3][tier]!;
+      const { size, lines } = tierFit(
+        ["最高傑作", "とても良い", "ふつう", "いまいち", "🔥🔥🔥"][tier]!,
+        label,
+        height,
+      );
+      assert.ok(lines === 1 && size * letters <= label - 12, `${size} in ${label}`);
+    }
   });
 
   it("leave every tier room for a card, whichever of them is named in words", () => {
@@ -437,6 +444,10 @@ describe("a ranking's strips", () => {
     for (const wide of ["Mammutbaum", "Маршмеллоу"])
       assert.match(nameFit(wide, 62, 12, 10).text, /^\p{L}{6,8}…$/u);
     assert.match(nameFit("Норвезька короткошерста", 62, 12, 10).text, /^Норвезька короткош?е?…$/);
+    // On a large tile no smaller than 14: "Donaudampfschifffahrt" would stand whole only at 13.
+    const long = nameFit("Donaudampfschifffahrt", 140, 18, 14);
+    assert.equal(long.size, 14);
+    assert.match(long.text, /^Donaudampfschiff?f?…$/);
     // Japanese has no spaces to break at, and breaks anywhere.
     assert.equal(nameFit("ノルウェージャンフォレストキャット", 62, 12, 10).size, 12);
     assert.doesNotMatch(nameFit("ノルウェージャンフォレストキャット", 62, 12, 10).text, /…/);
