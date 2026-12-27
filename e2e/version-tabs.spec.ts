@@ -266,6 +266,8 @@ test("beside Start from scratch in a narrow and low window + Add is an icon with
   await expect(add).not.toHaveAttribute("title");
 });
 
+const SCRATCH: Record<string, string> = { "en-US": "Start from scratch", ar: "البدء من الصفر" };
+
 for (const locale of ["en-US", "ar"]) {
   test.describe(`one line under the tabs: ${locale}`, () => {
     test.use({ locale });
@@ -275,7 +277,10 @@ for (const locale of ["en-US", "ar"]) {
       await openList(page, baseURL);
       const head = page.locator(".list-head");
       const before = (await head.boundingBox())!;
-      await page.locator(".ranking__stand-in").click();
+      // In ⋮ at this width: the head's row has no Start from scratch of its own (27.12.2026).
+      await expect(page.locator(".ranking__stand-in")).toBeHidden();
+      await page.locator(".list-head details > summary").click();
+      await page.locator(".menu__list button", { hasText: SCRATCH[locale] }).click();
       const open = page.locator('.version-tabs [aria-selected="true"] > .version-tabs__label');
       for (const turn of [0, 1]) {
         await page

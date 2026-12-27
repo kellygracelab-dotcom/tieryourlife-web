@@ -297,16 +297,20 @@ export const approvedOnly = (sections: readonly Section[]): Section[] =>
   sections.filter((section) => section.status === "approved");
 
 /**
- * The name of whatever section a list or a board is filed under: the one the
- * backend sent, in this language; one of the nine by the site's own words;
- * and an id nobody here knows yet (hidden, or approved since the sections
- * were read) as Other, the way the app draws it (docs/sections-api.md, 6).
+ * The name of the section a list or a board is filed under: the one the
+ * backend sent, in this language, or one of the nine by the site's own words.
+ * Null for an id nobody here knows yet: a list opened by its link in a new
+ * browser said "Other" of a list in Animals (27.12.2026).
  */
-export function sectionName(id: string, sections: readonly Section[]): string {
+export function knownSectionName(id: string, sections: readonly Section[]): string | null {
   const known = sections.find((section) => section.id === id);
   if (known !== undefined) return known.name;
-  return isCategory(id) ? strings.category[id] : sectionName(OTHER, sections);
+  return isCategory(id) ? strings.category[id] : null;
 }
+
+/** The same where some name must stand: an unknown one as Other, as the app draws it (docs/sections-api.md, 6). */
+export const sectionName = (id: string, sections: readonly Section[]): string =>
+  knownSectionName(id, sections) ?? knownSectionName(OTHER, sections) ?? "";
 
 /**
  * The order the app draws sections in, so a follow made here moves its tile
@@ -330,7 +334,6 @@ function compareSections(a: Section, b: Section): number {
   return a.approvedAt - b.approvedAt;
 }
 
-/** How many sections the front page has room for at each width (Claude Design). */
 /** How many sections the front page shows before the way to all of them, as the app does. */
 export const HOME_TOP = 20;
 
@@ -375,6 +378,13 @@ export function evenColumns(count: number, most: number): number {
   const rows = Math.ceil(count / most);
   return Math.ceil(count / rows);
 }
+
+/** The same for a grid of `count` tiles, at each of its widths' most: `--cols-5`, `--cols-6`, `--cols-12`. */
+export const evenRows = (count: number): Record<string, number> => ({
+  "--cols-5": evenColumns(count, 5),
+  "--cols-6": evenColumns(count, 6),
+  "--cols-12": evenColumns(count, 12),
+});
 
 export const sectionPath = (id: string): string => `/s/${encodeURIComponent(id)}`;
 

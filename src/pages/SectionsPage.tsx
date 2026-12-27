@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import type { SectionProposal, SectionStats, Withdrawal } from "../api/sections";
 import { useSession } from "../app/session";
 import { SignInDialog } from "../features/community/SignInDialog";
-import { OTHER, sectionName, type Section } from "../features/sections/model";
+import { evenRows, OTHER, sectionName, type Section } from "../features/sections/model";
 import { myWaiting, PENDING_MAX } from "../features/sections/proposal";
 import { ProposalNotices } from "../features/sections/ProposalNotices";
 import type { EditorDeps } from "../features/sections/editorDeps";
@@ -131,15 +131,16 @@ export function SectionsPage({
             {plural(strings.sections.count, shown.length)}
           </p>
         </div>
-        <select
-          className="all-sections__order"
-          aria-label={strings.search.sortBy}
-          value={order}
-          onChange={(event) => change("order", event.target.value === "name" ? "name" : null)}
-        >
-          <option value="lists">{strings.sections.sortMostLists}</option>
-          <option value="name">{strings.sections.sortName}</option>
-        </select>
+        <div className="all-sections__order">
+          <select
+            aria-label={strings.search.sortBy}
+            value={order}
+            onChange={(event) => change("order", event.target.value === "name" ? "name" : null)}
+          >
+            <option value="lists">{strings.sections.sortMostLists}</option>
+            <option value="name">{strings.sections.sortName}</option>
+          </select>
+        </div>
       </div>
       <ProposalNotices notices={notices} nameOf={nameOf} onDismiss={store.dismissNotice} />
       {sections.length > FIND_FROM && (
@@ -159,6 +160,7 @@ export function SectionsPage({
       )}
       <nav
         className="all-sections__grid"
+        style={evenRows(shown.length)}
         aria-label={strings.sections.all}
         aria-busy={known ? undefined : true}
       >

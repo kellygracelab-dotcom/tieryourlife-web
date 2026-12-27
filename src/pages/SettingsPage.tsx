@@ -426,7 +426,7 @@ export function SettingsPage({
         // 400 ms after the first paint, and a bare line in its place let the cards
         // below jump 200 px when it came (WebKit's click landed on the wrong one).
         <section className={guestCard} aria-busy="true">
-          <Skeleton height="34px" width="34px" className="settings__guest-icon" />
+          <Skeleton height="40px" width="40px" className="settings__guest-icon" />
           <Skeleton height={phone ? "22px" : "26px"} width="70%" />
           <Skeleton height={phone ? "54px" : "44px"} width="90%" />
           <Skeleton height="40px" width="200px" />
@@ -435,8 +435,8 @@ export function SettingsPage({
 
       {account?.kind === "guest" && (
         <section className={guestCard}>
-          {/* On a phone the person, as the app's sign-in card has; the gear says "settings" on a computer. */}
-          <Icon name={phone ? "person" : "settings"} className="settings__guest-icon" />
+          {/* The person, as the app's sign-in card has: this is about the account, not the settings. */}
+          <Icon name={phone ? "person" : "account_circle"} className="settings__guest-icon" />
           <p className="settings__guest-title">{strings.settings.guestTitle}</p>
           <p className="settings__helper">{strings.settings.guestBody}</p>
           <SignInButton label={strings.keep.google} />

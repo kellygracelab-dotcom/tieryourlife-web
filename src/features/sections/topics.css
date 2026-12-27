@@ -175,8 +175,10 @@
 }
 
 /* Show all N topics / Show fewer, under the tiles at their start. */
+/* As tall as the row kept for it while the topics come (SectionPage.css). */
 .topic-tiles__more {
   align-self: flex-start;
+  min-height: 44px;
 }
 
 .topic-tile__name {

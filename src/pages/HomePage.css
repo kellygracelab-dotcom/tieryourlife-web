@@ -64,9 +64,15 @@
   color: var(--ink-dim);
 }
 
+/* Its last line is never one word, nor a word of Japanese cut in two. */
 .home__hero {
+  text-wrap: balance;
   font: var(--text-headline);
   font-size: 26px;
+}
+
+.home__hero:lang(ja) {
+  word-break: auto-phrase;
 }
 
 .home__intro .search-box {

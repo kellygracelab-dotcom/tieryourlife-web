@@ -199,6 +199,9 @@ for (const locale of ["en", "uk", "fr", "de", "ar"] as const) {
         for (const scrolled of [false, true]) {
           await page.evaluate((to) => window.scrollTo(0, to), scrolled ? 400 : 0);
           await expect(page.locator(".list-head--tight")).toHaveCount(scrolled ? 1 : 0);
+          // The letter of the tier read under the head comes a moment after it, and takes room.
+          // The letter of the tier read under the head comes a moment after it, and takes room (CI, 27.12.2026).
+          if (scrolled) await page.waitForTimeout(200);
           const seen = await look();
           const at = `${state} at ${width}${scrolled ? ", scrolled" : ""}`;
           for (const [one, name] of [
@@ -402,37 +405,81 @@ for (const locale of ["ru", "uk", "pl", "es", "fr", "de", "ar"] as const) {
 }
 
 /*
- * Somebody's list keeps all its words, so at 840 and 1024 it may take two
- * rows: the second ends where the first does. One button stood there alone,
- * at the other end.
+ * Somebody's list from 840 px on is one row in every language, however long
+ * its count (the Designer, 27.12.2026): from 840 to 1199 Start from scratch
+ * is in ⋮ alone, and up to 1023 Undo is its arrow.
  */
-for (const locale of ["en", "uk", "de"] as const) {
-  test(`a list's buttons keep to its head's end on every row: ${locale}`, async ({
+const PLACED = 265;
+const long = {
+  ...list,
+  itemCount: PLACED,
+  items: Array.from({ length: PLACED }, (_, at) => ({
+    title: `Card ${at + 1}`,
+    imageUrl: null,
+    tierIndex: at % 2,
+  })),
+};
+for (const locale of ["uk", "de", "ru", "fr", "ar"] as const) {
+  test(`a list's head is one row to its end, before the first move, after it and with + Add: ${locale}`, async ({
     page,
   }, info) => {
     test.skip(info.project.use.hasTouch === true, "a wide window's head");
+    test.setTimeout(60_000);
     await mockBackend(page);
-    await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: list }));
+    await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: long }));
     await page.addInitScript((locale) => {
       localStorage.setItem("tyl:locale", locale);
       localStorage.setItem("tyl.tips", '{"off":true,"seen":[]}');
     }, locale);
     await page.setViewportSize({ width: 1366, height: 700 });
     await page.goto(`/l/${LIST_ID}`);
-    await expect(page.locator(".list-head .play-button")).toBeVisible({ timeout: 20_000 });
-    for (const width of WIDE.filter((one) => one >= 840)) {
-      await page.setViewportSize({ width, height: 700 });
-      await expect(async () => {
-        const { end, over } = await wideHead(page);
-        expect(end, `at ${width}`).toBeLessThanOrEqual(1);
-        expect(over, `at ${width}`).toBe(0);
-      }).toPass({ timeout: 5_000 });
-      const shots = process.env.E2E_SHOTS_DIR;
-      if (shots && info.project.name === "desktop")
-        await page.screenshot({
-          path: `${shots}/wide-l-${locale}-${width}.png`,
-          clip: { x: 0, y: 0, width, height: 260 },
-        });
+    const head = page.locator(".list-head");
+    await expect(head.locator(".play-button")).toBeVisible({ timeout: 20_000 });
+    // "low": a low window read past the pool, so the row has + Add as well.
+    for (const state of ["before", "after", "low"] as const) {
+      if (state === "after") {
+        await page.getByRole("button", { name: "Card 1", exact: true }).click();
+        await page.keyboard.press("2");
+        await expect(head.locator(".ranking__undo")).toBeVisible();
+      }
+      for (const width of [840, 1023, 1024, 1199, 1200, 1280]) {
+        await page.setViewportSize({ width, height: state === "low" ? 400 : 700 });
+        const at = `${state} at ${width}`;
+        if (state === "low") {
+          await page.evaluate(() => window.scrollTo(0, 1500));
+          await expect(head.locator(".ranking__add"), at).toBeVisible();
+          await expect(head.locator(".ranking__add"), at).toHaveAttribute("title", /\S/);
+        }
+        await expect(async () => {
+          const { rows, end, over } = await wideHead(page);
+          expect(rows, at).toBe(1);
+          expect(end, at).toBeLessThanOrEqual(1);
+          expect(over, at).toBe(0);
+        }).toPass({ timeout: 5_000 });
+        const numbers = head.locator(".ranking__count-short");
+        // In the browser's own digits: Safari writes an Arabic page's as ٢٦٥, Chrome as 265.
+        const n = await page.evaluate(
+          (placed) => new Intl.NumberFormat(document.documentElement.lang).format(placed),
+          PLACED,
+        );
+        await expect(numbers, at).toHaveText(`${n}/${n}`);
+        await expect(numbers, at).toBeVisible({ visible: width < 1200 });
+        if (state === "before")
+          await expect(head.locator(".ranking__stand-in"), at).toBeVisible({
+            visible: width >= 1200,
+          });
+        else {
+          const word = await head.locator(".ranking__undo > span:not(.btn__icon)").boundingBox();
+          expect(word!.width > 2, at).toBe(width >= 1024);
+        }
+        const shots = process.env.E2E_SHOTS_DIR;
+        if (shots && info.project.name === "desktop")
+          await page.screenshot({
+            path: `${shots}/l-${state}-${locale}-${width}.png`,
+            clip: { x: 0, y: 0, width, height: 260 },
+          });
+      }
+      await page.setViewportSize({ width: 1366, height: 700 });
     }
   });
 }

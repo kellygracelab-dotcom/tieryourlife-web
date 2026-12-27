@@ -3,6 +3,14 @@ import { portFrom } from "./config/emulator-ports";
 
 const PORT = portFrom(process.env.TYL_WEB_SMOKE_PORT, 4173, "TYL_WEB_SMOKE_PORT");
 const HOST = "127.0.0.1";
+// The site as it is released, built in two seconds: the development server
+// lays the stylesheets in another order, and seven smokes passed on it that
+// the built site failed (27.12.2026). TYL_WEB_SMOKE_DEV=1 takes the
+// development server, to see a change without building.
+const ON_DEV_SERVER = process.env.TYL_WEB_SMOKE_DEV === "1";
+const AT = `--host ${HOST} --port ${PORT} --strictPort`;
+// A folder for each port, so two suites side by side do not empty each other's.
+const BUILT = `dist-e2e/${PORT}`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -43,10 +51,13 @@ export default defineConfig({
   webServer: {
     // The e2e mode runs without App Check, and every request the page makes
     // is answered by a fixture, so the smokes never leave the machine.
-    command: `npx vite --mode e2e --host ${HOST} --port ${PORT} --strictPort`,
+    command: ON_DEV_SERVER
+      ? `npx vite --mode e2e ${AT}`
+      : `npx vite build --mode e2e --outDir ${BUILT} --emptyOutDir --logLevel warn && npx vite preview --mode e2e --outDir ${BUILT} ${AT}`,
     url: `http://${HOST}:${PORT}`,
+    // Never a build left running: it would be of the code as it was.
     reuseExistingServer:
-      process.env.CI === undefined && process.env.TYL_WEB_SMOKE_PORT === undefined,
-    timeout: 60_000,
+      ON_DEV_SERVER && process.env.CI === undefined && process.env.TYL_WEB_SMOKE_PORT === undefined,
+    timeout: 120_000,
   },
 });

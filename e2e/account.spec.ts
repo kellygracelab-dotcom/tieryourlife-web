@@ -578,7 +578,11 @@ test("reopens illustrated lists from Community and Following and returns to the 
     (route) =>
       route.fulfill({ json: { lists: [illustrated], nextCursor: null, followingNobody: false } }),
   );
-  await page.route(`**/lists/${list.id}`, (route) => route.fulfill({ json: illustrated }));
+  // Opened from New it is asked for with ?from=new, which a plain glob leaves out.
+  await page.route(
+    (url) => url.pathname.endsWith(`/lists/${list.id}`),
+    (route) => route.fulfill({ json: illustrated }),
+  );
   const loaded = (image: Locator) =>
     expect
       .poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))

@@ -1,7 +1,6 @@
 import { useWidthClass, type WidthClass } from "../../lib/useWidthClass";
 import { strings } from "../../strings";
-import type { CSSProperties } from "react";
-import { approvedOnly, evenColumns, homeSlots, type Section } from "./model";
+import { approvedOnly, evenRows, homeSlots, type Section } from "./model";
 import { AllSectionsTile, SectionTile } from "./SectionTile";
 import "./sections.css";
 
@@ -14,38 +13,43 @@ interface SectionGridProps {
   known?: boolean;
 }
 
+/**
+ * How many sections the site has, for a browser that has not read them yet;
+ * one that has opens with the ones it read. The nine's places took fewer rows
+ * than the eleven that came, and Popular jumped down (27.12.2026).
+ */
+const FIRST_COUNT = 11;
+
 /** The front page's sections: as many as there is room for, then the way to all of them. */
 export function SectionGrid({ sections, width, known = true }: SectionGridProps) {
   const measured = useWidthClass();
   // Somebody's own waiting section shows on /s and in Following, not here.
   const shown = approvedOnly(sections);
-  const slots = homeSlots(shown, width ?? measured);
-  // How many a row keeps the rows even at each width's most (HomePage.css; Danylo's walk, 25.11).
-  const count = slots.tiles.length + (slots.allTile ? 1 : 0);
-  const columns = {
-    "--cols-5": evenColumns(count, 5),
-    "--cols-6": evenColumns(count, 6),
-    "--cols-12": evenColumns(count, 12),
-  } as CSSProperties;
+  const compact = (width ?? measured) === "compact";
   if (!known) {
-    // The nine's places, nothing in them: drawn as art and then replaced by
+    // Their places, nothing in them: drawn as art and then replaced by
     // the backend's pictures in its own order, the tiles flashed and jumped.
     return (
       <nav
         className="sections-grid"
-        style={columns}
+        style={evenRows(FIRST_COUNT)}
         aria-label={strings.home.categories}
         aria-busy="true"
       >
-        {slots.tiles.map((section) => (
-          <span key={section.id} className="section-tile section-tile--blank" />
+        {Array.from({ length: FIRST_COUNT }, (_, at) => (
+          <span
+            key={at}
+            className={`section-tile section-tile--blank${
+              compact && at === FIRST_COUNT - 1 ? " section-tile--row" : ""
+            }`}
+          />
         ))}
-        {slots.row !== null && (
-          <span className="section-tile section-tile--blank section-tile--row" />
-        )}
       </nav>
     );
   }
+  const slots = homeSlots(shown, width ?? measured);
+  // How many a row keeps the rows even at each width's most (HomePage.css; Danylo's walk, 25.11).
+  const columns = evenRows(slots.tiles.length + (slots.allTile ? 1 : 0));
   return (
     <nav className="sections-grid" style={columns} aria-label={strings.home.categories}>
       {slots.tiles.map((section) => (

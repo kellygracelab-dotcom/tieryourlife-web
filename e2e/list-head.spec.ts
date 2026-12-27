@@ -153,6 +153,23 @@ test("a phone gives one's own list its buttons over the whole name, and one row 
   count = (await head.getByText(/of 1 placed/).boundingBox())!;
   expect(count.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
 
+  // The letter of the tier read under it comes and goes as the page moves, and
+  // moves nothing in the head: it once made it 5 px higher and the buttons jumped.
+  const passed = await page.evaluate(async () => {
+    const seen = { heights: new Set<number>(), letters: new Set<string>() };
+    for (let y = 400; y > 60; y -= 10) {
+      window.scrollTo(0, y);
+      await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+      const now = document.querySelector(".list-head--tight");
+      if (now === null) continue;
+      seen.heights.add(now.getBoundingClientRect().height);
+      seen.letters.add(now.querySelector(".ranking__tier")?.textContent ?? "");
+    }
+    return { heights: [...seen.heights], letters: [...seen.letters] };
+  });
+  expect(passed.letters.filter(Boolean).length).toBeGreaterThan(0);
+  expect(passed.heights).toEqual([64]);
+
   // Back at the top, the name whole again.
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(head).not.toHaveClass(/list-head--tight/);

@@ -42,9 +42,9 @@
   }
 }
 
+/* The trash stays beside the title, which gives way to it (320 px, 27.12.2026). */
 .boards__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 12px 16px;
 }
@@ -92,7 +92,7 @@
 
 .boards__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: 8px;
   margin-inline-start: auto;
@@ -465,6 +465,37 @@
   margin: 0 0 6px;
   font: 400 14px/21px var(--font);
   color: var(--ink-dim);
+}
+
+/* The five ways to start in one row, or three and two: never four and "Books" alone (QA, 27.12.2026). */
+@media (min-width: 600px) and (max-width: 699px) {
+  /* The row ends after the third, however short the words: in Arabic four fitted. */
+  .boards__starts::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    margin-bottom: -8px;
+  }
+
+  .boards__starts > :nth-child(n + 4) {
+    order: 2;
+  }
+}
+
+@media (min-width: 700px) {
+  .boards__empty {
+    max-width: 640px;
+  }
+
+  .boards__empty .boards__ready {
+    max-width: 428px;
+  }
+}
+
+@media (max-width: 599px), (pointer: coarse) {
+  .boards__starts .boards__start {
+    height: 44px;
+  }
 }
 
 .boards__start-with {

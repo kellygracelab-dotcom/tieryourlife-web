@@ -384,6 +384,11 @@
   text-align: center;
 }
 
+/* Start's box: no box of its own but in a low narrow window. */
+.play-go {
+  display: contents;
+}
+
 /* Under the games, where it scrolls with them: the foot is for what has to be seen (Designer, 23.12). */
 .play-tiles + .play-kept {
   margin-top: 10px;
@@ -823,9 +828,10 @@
 
 /*
  * A short window (a flip phone, a landscape laptop, a zoomed page): the
- * picker scrolls as one, its buttons after the games instead of pinned under
- * them, so the first game is whole on screen and the next ones show below it
- * before Start is reached (audit WU06).
+ * picker scrolls as one, so the first game is whole on screen and the next
+ * ones show below it (audit WU06). The warning scrolls with them; Start's row
+ * stays at the foot, where nobody has to look for it (the Designer,
+ * 27.12.2026).
  */
 @media (max-height: 640px) {
   .dialog.play-sheet.play-sheet--wide {
@@ -836,6 +842,48 @@
   .play-sheet--wide .play-sheet__scroll {
     flex: none;
     overflow: visible;
+  }
+
+  .play-sheet--wide:not(.play-sheet--flow) .play-foot {
+    display: contents;
+  }
+
+  .play-sheet--wide:not(.play-sheet--flow) .play-warning {
+    margin: 8px 24px 10px;
+  }
+
+  .play-sheet--wide:not(.play-sheet--flow) .play-sheet__actions:has(.play-go) {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    flex: none;
+    padding: 10px 24px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+}
+
+/* On a phone Start alone is that row: Cancel is above it, after the warning. */
+@media (max-height: 640px) and (max-width: 599px) {
+  .play-sheet--wide:not(.play-sheet--flow) .play-sheet__actions:has(.play-go) {
+    display: contents;
+  }
+
+  .play-sheet--wide:not(.play-sheet--flow) .play-sheet__actions:has(.play-go) > .btn {
+    flex: none;
+    align-self: center;
+    margin-bottom: 8px;
+  }
+
+  .play-sheet--wide:not(.play-sheet--flow) .play-go {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    display: flex;
+    flex: none;
+    padding: 10px 24px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
   }
 }
 
@@ -1275,7 +1323,7 @@
 /* "Duel 4 of 63", bold over the game's name (artboards 16, 22). */
 .duel__title {
   min-height: 24px;
-  font: 700 16px/24px var(--font);
+  font: 500 16px/24px var(--font);
   outline: none;
 }
 

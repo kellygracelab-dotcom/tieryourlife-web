@@ -892,8 +892,10 @@ export function AddCardBox({
               id="card-input"
               type="text"
               value={typed}
-              // The sheet says the link under the field; the pool's one row has no room for that line.
-              placeholder={inSheet ? strings.new.firstField : strings.new.addPlaceholder}
+              // The pool's field cut the longer words short in every language (27.12.2026): a
+              // screen reader still hears them, and the sheet says the link under the field.
+              placeholder={strings.new.firstField}
+              aria-description={inSheet ? undefined : strings.new.addPlaceholder}
               autoComplete="off"
               // A link is longer than any name.
               maxLength={linkTyped === null && !typed.includes("://") ? 80 : 2000}

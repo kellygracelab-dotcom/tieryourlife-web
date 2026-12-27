@@ -130,6 +130,8 @@ test("the bar goes up as the page scrolls down, and comes back as it scrolls up"
   await mockBackend(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The page's own HTML has a heading before the app is here to hear a scroll.
+  await expect(page.locator("[data-first-paint]")).toHaveCount(0);
   await page.evaluate(() => {
     document.body.style.minHeight = "4000px";
   });

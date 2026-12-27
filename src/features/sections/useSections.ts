@@ -12,6 +12,7 @@ import {
 import { remembered, type Remembered } from "../../lib/remembered";
 import { localStorageStore } from "../../lib/storage";
 import {
+  knownSectionName,
   orderSections,
   proposalHomesFrom,
   proposalNoticesFrom,
@@ -380,12 +381,38 @@ if (typeof window !== "undefined") {
   });
 }
 
+/** Whom the sections are asked for. Until the session is known nobody: the backend needs a token. */
+function useWho(): string | null {
+  const { account } = useSession();
+  return account === null ? null : account.kind === "signedIn" ? account.uid : "guest";
+}
+
+/**
+ * The names of the sections lists are filed under, for a page that shows no
+ * sections itself: as last known here, and the backend asked only when one is
+ * not known, for them all once and then for that one. Null until it is.
+ */
+export function useSectionNames(
+  ids: readonly (string | null)[],
+  store: SectionsStore = sectionsStore,
+): (id: string) => string | null {
+  const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const who = useWho();
+  const nameOf = (id: string) => knownSectionName(id, [...snapshot.sections, ...snapshot.extra]);
+  const unknown = ids.filter((id) => id !== null && nameOf(id) === null).join("|");
+  const answered = snapshot.loaded || snapshot.failed;
+  useEffect(() => {
+    if (unknown === "" || who === null) return;
+    if (answered) unknown.split("|").forEach((id) => store.lookUp(id));
+    else store.refresh(who);
+  }, [unknown, who, answered, store]);
+  return nameOf;
+}
+
 /** The sections in the app's order, asked for once the page that shows them opens. */
 export function useSections(store: SectionsStore = sectionsStore): SectionsSnapshot {
   const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
-  const { account } = useSession();
-  // Until the session is known nobody is asked for: the backend needs a token.
-  const who = account === null ? null : account.kind === "signedIn" ? account.uid : "guest";
+  const who = useWho();
   useEffect(() => {
     if (who !== null) store.refresh(who);
   }, [store, who]);

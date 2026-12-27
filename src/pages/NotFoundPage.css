@@ -1,16 +1,55 @@
-.opening {
+/* In the middle, as one's own lists are while there are none (the Designer, 27.12.2026). */
+.not-found {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  align-items: center;
+  gap: 16px;
   max-width: var(--width-reading);
   margin: 0 auto;
+  padding-top: 64px;
+  text-align: center;
 }
 
-.opening__title {
+.not-found__icon {
+  font-size: 40px;
+  color: var(--ink-faint);
+}
+
+.not-found__title {
+  margin: 0;
   font: var(--text-headline);
+  text-wrap: balance;
 }
 
-.opening__text {
-  font: var(--text-lead);
-  color: var(--ink-dim);
+.not-found__ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.not-found__ways .btn {
+  min-height: 40px;
+  text-decoration: none;
+}
+
+@media (max-width: 599px) {
+  .not-found {
+    padding-top: 40px;
+  }
+
+  .not-found__ways .btn {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 399px) {
+  .not-found__ways {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .not-found__ways .btn {
+    justify-content: center;
+  }
 }

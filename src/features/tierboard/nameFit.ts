@@ -186,8 +186,13 @@ export function nameFitter(
  * size and leans on hyphens.
  */
 export function canvasMeasure(): Measure | null {
-  if (typeof OffscreenCanvas === "undefined") return null;
-  const context = new OffscreenCanvas(1, 1).getContext("2d");
+  // A Safari before 16.4 has only the page's own canvas: unmeasured, "Midsommar" was cut on a phone's card.
+  const context =
+    typeof OffscreenCanvas !== "undefined"
+      ? new OffscreenCanvas(1, 1).getContext("2d")
+      : typeof CanvasRenderingContext2D !== "undefined"
+        ? document.createElement("canvas").getContext("2d")
+        : null;
   if (context === null) return null;
   return (word, size) => {
     context.font = `500 ${size}px Roboto, system-ui, sans-serif`;

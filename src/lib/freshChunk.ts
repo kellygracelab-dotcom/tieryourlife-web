@@ -1,4 +1,5 @@
 import { stillHere, watchLeaving } from "./leaving";
+import { reloadAfresh } from "./reloadAfresh";
 import { sessionStorageStore, type KeyValueStore } from "./storage";
 
 /**
@@ -79,10 +80,7 @@ export async function liveEntry(): Promise<string | null> {
   }
 }
 
-const reloadTab = (to: string | null) => {
-  if (to === null) window.location.reload();
-  else window.location.assign(to);
-};
+const reloadTab = (to: string | null) => void reloadAfresh(to);
 
 /** How the site says it was updated; the app tells this module, as it tells it where the tab is going. */
 let sayUpdated: () => void = () => undefined;

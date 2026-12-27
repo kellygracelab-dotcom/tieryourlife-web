@@ -133,7 +133,7 @@ describe("the sections store", () => {
     expect(sections.map((section) => section.id)).toEqual(["games", "other"]);
     expect(filedUnder("street", sections, "a", homes)).toBe("Games");
     // A section nobody here knows yet is still Other, as the app draws it.
-    expect(filedUnder("unknown", sections, "a", homes)).toBe("Other");
+    expect(filedUnder("unknown", sections, "a", homes)).toBeNull();
     // The next visit knows it too.
     const next = createSectionsStore(deps([], { memory }).deps);
     expect(filedUnder("street", next.get().sections, "a", next.get().homes)).toBe("Games");
@@ -289,7 +289,7 @@ describe("SectionGrid", () => {
     const grid = screen.getByRole("navigation", { name: "Sections" });
     expect(grid).toHaveAttribute("aria-busy", "true");
     expect(screen.queryAllByRole("link")).toEqual([]);
-    expect(grid.querySelectorAll(".section-tile--blank")).toHaveLength(9);
+    expect(grid.querySelectorAll(".section-tile--blank")).toHaveLength(11);
   });
 
   it("draws every one of the nine on a wide screen, each a link to its page, with no count of new lists", () => {

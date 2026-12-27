@@ -74,3 +74,21 @@ export function searchPages(): Plugin {
     },
   };
 }
+
+/**
+ * `vite preview` as Hosting serves the build (firebase.json): app.html for
+ * every page without a file of its own, where preview gives the home page.
+ */
+export function previewShell(): Plugin {
+  return {
+    name: "preview-shell",
+    configurePreviewServer(server) {
+      server.middlewares.use((request, _response, next) => {
+        const { pathname } = new URL(request.url ?? "/", "http://localhost");
+        const page = request.headers.accept?.includes("text/html") === true;
+        if (page && pathname !== "/" && !pathname.includes(".")) request.url = "/app.html";
+        next();
+      });
+    },
+  };
+}

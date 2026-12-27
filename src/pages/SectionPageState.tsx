@@ -17,6 +17,8 @@ import {
   unfollowTopic as unfollowTopicNow,
 } from "../lib/api";
 import { preloadedSection } from "../lib/preload";
+import { remembered } from "../lib/remembered";
+import { localStorageStore } from "../lib/storage";
 import { useResource } from "../lib/useResource";
 import { fill, strings } from "../strings";
 import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
@@ -95,6 +97,25 @@ export interface SectionTopics {
   status: "loading" | "ready" | "failed";
   /** Asks again for whichever could not be read. */
   retry: () => void;
+}
+
+/**
+ * How many topics a section had when last read on this device: their places
+ * are drawn as many while they come again, so a section with one or two moves
+ * nothing either.
+ */
+const topicCounts = remembered(localStorageStore, "tyl:topicCount", 24, (kept) =>
+  typeof kept === "number" && Number.isInteger(kept) && kept >= 0 ? kept : null,
+);
+
+/** That number, or null for a section not read here yet; kept anew once the topics are in. */
+export function useTopicCount(section: string, topics: SectionTopics): number | null {
+  const total = topics.approved.length + topics.waiting.length;
+  const ready = topics.status === "ready";
+  useEffect(() => {
+    if (ready) topicCounts.keep(section, total);
+  }, [ready, section, total]);
+  return useMemo(() => topicCounts.recall(section), [section]);
 }
 
 /** A section's approved topics, and the ones this person proposed in it that still wait. */

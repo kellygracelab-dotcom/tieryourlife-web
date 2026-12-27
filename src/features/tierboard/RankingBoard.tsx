@@ -1026,13 +1026,8 @@ export function RankingBoard({
     <div className="first-cards">
       <h2 className="first-cards__title">{strings.new.firstTitle}</h2>
       <p className="first-cards__caption">{strings.new.firstCaption}</p>
-      {/* The newcomer's third tip points here on a phone: the sheet's own field waits closed (ui/Tips). */}
-      <button
-        type="button"
-        className="first-cards__field"
-        data-tip="add"
-        onClick={() => openSheetFor("field")}
-      >
+      {/* No tip here: this card says itself what the third one would, which lay over the tiers (27.12.2026). */}
+      <button type="button" className="first-cards__field" onClick={() => openSheetFor("field")}>
         <Icon name="search" />
         <span>{strings.new.firstField}</span>
       </button>
@@ -1764,8 +1759,8 @@ export function RankingBoard({
           <Button
             icon="undo"
             className="ranking__undo"
-            // One's own head shows its arrow alone from 840 to 1023 px (boards.css).
-            title={inHead && edit?.owner !== undefined ? strings.rank.undo : undefined}
+            // The head shows its arrow alone from 840 to 1023 px (boards.css, ListPage.css).
+            title={inHead ? strings.rank.undo : undefined}
             onClick={() => undo(canUndo(state))}
             disabled={!undoOffered}
           >
@@ -1773,15 +1768,13 @@ export function RankingBoard({
           </Button>
         )}
         {barAdd && (
-          // An icon alone beside Start from scratch in a narrow window (ranking.css) and in one's own
-          // head up to 1365 px (boards.css): named and hinted in full.
+          // An icon alone beside Start from scratch in a narrow window (ranking.css) and in a wide
+          // head (boards.css, ListPage.css): named and hinted in full.
           <Button
             variant="outlined"
             icon="add"
             className="ranking__add"
-            title={
-              standIn || (inHead && edit?.owner !== undefined) ? strings.new.sheetTitle : undefined
-            }
+            title={standIn || inHead ? strings.new.sheetTitle : undefined}
             aria-label={standIn ? strings.new.sheetTitle : undefined}
             onClick={addFromBar}
           >
