@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -240,7 +240,6 @@ function setup(who: Identity | null = GUEST, codes: string[] = []) {
   const deps: WebDeps = {
     db: () => store.db,
     appCheck: async () => true,
-    freshAppCheck: async () => true,
     user: async (_request, response) => {
       if (who !== null) return who;
       response.status(401).json({ code: "UNAUTHENTICATED" });
@@ -540,6 +539,76 @@ describe("POST /api/rank — Finish", () => {
     assert.equal(table("rankTokens").has("fresh"), false);
   });
 
+  it("counts one App Check token once, however the end of its signature is written", () => {
+    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const signed = `${Buffer.from('{"alg":"RS256"}').toString("base64url")}.${Buffer.from('{"sub":"site"}').toString("base64url")}`;
+    const token = `${signed}.${sign("sha256", Buffer.from(signed), privateKey).toString("base64url")}`;
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    // Every way to write it that still carries a good signature.
+    const good = [...letters]
+      .map((last) => token.slice(0, -1) + last)
+      .filter((one) =>
+        verify(
+          "sha256",
+          Buffer.from(signed),
+          publicKey,
+          Buffer.from(one.split(".")[2]!, "base64url"),
+        ),
+      );
+    assert.equal(good.length, 16);
+    assert.equal(new Set(good.map(appCheckKeyOf)).size, 1);
+    const other = `${signed.slice(0, -1)}x.${token.split(".")[2]}`;
+    assert.notEqual(appCheckKeyOf(other), appCheckKeyOf(token));
+  });
+
+  it("takes the page's own App Check token link after link, thirty from guests, and the app's one-use one", async () => {
+    const { deps, table } = setup(GUEST);
+    let guest = 0;
+    const checked: WebDeps = {
+      ...deps,
+      // The real check, asked of a list of good tokens instead of Google.
+      appCheck: (request, response) =>
+        requireAppCheck(
+          request,
+          response,
+          async (token) => {
+            if (!["the page's", "the app's one-use"].includes(token)) throw new Error("bad");
+          },
+          { GCLOUD_PROJECT: "somewhere" },
+        ),
+      user: async () => ({ ...GUEST, uid: `guest-${++guest}` }),
+      random: (max) => Math.floor(Math.random() * max),
+    };
+    const link = (token?: string) =>
+      call(
+        checked,
+        "POST",
+        "/api/rank",
+        { listId: LIST_ID, rows: [[0], []] },
+        token === undefined ? {} : { "X-Firebase-AppCheck": token },
+      );
+    for (let made = 1; made <= GUEST_RANKINGS_PER_APP_CHECK_TOKEN; made++)
+      assert.equal((await link("the page's")).status, 201, `${made}`);
+    const over = await link("the page's");
+    assert.deepEqual(
+      [over.status, over.body],
+      [429, { error: "Too many rankings", code: "TOO_MANY" }],
+    );
+    assert.equal(table("rankings").size, GUEST_RANKINGS_PER_APP_CHECK_TOKEN);
+    // The count outlives the token, which works for seven days.
+    const kept = table("rankTokens").get(appCheckKeyOf("the page's"))?.expireAt as {
+      toMillis(): number;
+    };
+    assert.ok(kept.toMillis() > Date.now() + 7 * 24 * 60 * 60 * 1000);
+    assert.equal((await link("the app's one-use")).status, 201);
+    for (const token of [undefined, "forged"]) {
+      const refused = await link(token);
+      assert.equal(refused.status, 401);
+      assert.equal((refused.body as { code: string }).code, "APP_UNVERIFIED");
+    }
+    assert.equal(table("rankings").size, GUEST_RANKINGS_PER_APP_CHECK_TOKEN + 1);
+  });
+
   it("stops at the daily ceiling and leaves the count where it was", async () => {
     const { deps, table } = setup();
     const today = dayKey(Date.now());
@@ -584,8 +653,7 @@ describe("POST /api/rank — Finish", () => {
       response.status(401).json({ code: "APP_UNVERIFIED" });
       return false;
     };
-    // A new ranking spends its token: the fresh check is the one asked (QA S25).
-    const blocked: WebDeps = { ...deps, freshAppCheck: refuse };
+    const blocked: WebDeps = { ...deps, appCheck: refuse };
     const answer = await call(blocked, "POST", "/api/rank", { listId: LIST_ID, rows: [[0], []] });
     assert.deepEqual(answer.body, { code: "APP_UNVERIFIED" });
     assert.equal(table("rankUsage").size, 0);
