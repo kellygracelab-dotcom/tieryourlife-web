@@ -1,0 +1,55 @@
+/* Under a house list's board, in its column: 32 below the last row, the page's gap of 12 included. */
+.list-end {
+  --end-gap: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--end-gap);
+  width: 100%;
+  max-width: var(--board-w, 100%);
+  margin: 20px auto 0;
+}
+
+.list-end__about {
+  max-width: 640px;
+  margin: 0;
+  font: var(--text-body);
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.list-end__heading {
+  margin: 0 0 12px;
+  font: 400 22px/28px var(--font);
+  color: var(--ink);
+}
+
+/* No whole row: nothing is seen and no room is taken, but the grid still says its columns. */
+.list-end__similar--none {
+  height: 0;
+  margin-top: calc(-1 * var(--end-gap));
+  overflow: hidden;
+}
+
+.list-end--none {
+  height: 0;
+  margin-top: -12px;
+  overflow: hidden;
+}
+
+/* The page's own HTML names all eight; below 840 the app draws six (ListPageEnd.tsx). */
+@media (max-width: 839.98px) {
+  [data-first-paint] .list-end .feed > li:nth-child(n + 7) {
+    display: none;
+  }
+}
+
+@media (min-width: 600px) {
+  .list-end {
+    --end-gap: 32px;
+    margin-top: 28px;
+  }
+
+  .list-end__heading {
+    margin-bottom: 16px;
+  }
+}

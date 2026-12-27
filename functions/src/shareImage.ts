@@ -666,13 +666,18 @@ export async function fetchPictures(
   const wanted = picturesWanted(card);
   const found = await Promise.all(
     wanted.map((url) =>
-      fetching(() => pictureFor(url, TOP_TILE, fetchImpl, resolve, readPublic, tileSizeOf, late)),
+      fetching(() =>
+        pictureFor(url, TOP_TILE, fetchImpl, resolve, readPublic, tileSizeOf, late, true),
+      ),
     ),
   );
-  const pictures = new Map<string, string>();
+  const pictures = new Map<string, string | ShapedPicture>();
   wanted.forEach((url, index) => {
     const small = found[index];
-    if (small !== null && small !== undefined) pictures.set(url, dataUri(small));
+    if (small === null || small === undefined) return;
+    const src = dataUri(small);
+    const { shape, plate } = small;
+    pictures.set(url, shape === undefined ? src : { src, shape, plate });
   });
   return pictures;
 }

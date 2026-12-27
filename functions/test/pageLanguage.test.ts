@@ -101,7 +101,7 @@ describe("a list's page in one language", () => {
     assert.equal(metaOf(uk, "property", "og:description"), "3 картки · рейтинг від Mira · Anime");
     assert.equal(
       metaOf(uk, "property", "og:image"),
-      "https://tieryourlife.com/og/l/abc12345.png?v=17.7&amp;hl=uk",
+      "https://tieryourlife.com/og/l/abc12345.png?v=17.16&amp;hl=uk",
     );
     // The reader's languages chose it: the address stays the list's own.
     assert.equal(metaOf(uk, "property", "og:url"), "https://tieryourlife.com/l/abc12345");
@@ -299,11 +299,11 @@ describe("a list's page in one language", () => {
 describe("a card's copies in every language", () => {
   it("keeps one version's copies in the other languages when it keeps a new one", async () => {
     const names = [
-      "share/l/abc/16.7.png",
-      "share/l/abc/16-uk.7.png",
-      "share/l/abc/17.7.png",
-      "share/l/abc/17-ar.7.png",
-      "share/l/abc/17-uk.7.png",
+      "share/l/abc/16.16.png",
+      "share/l/abc/16-uk.16.png",
+      "share/l/abc/17.16.png",
+      "share/l/abc/17-ar.16.png",
+      "share/l/abc/17-uk.16.png",
     ];
     const deleted: string[] = [];
     const shelf: CopyShelf = {
@@ -318,19 +318,19 @@ describe("a card's copies in every language", () => {
     const siblings = languageCopies("l", "abc", 17);
     assert.equal(siblings.length, PREVIEW_LOCALES.length);
     assert.ok(siblings.includes(shareImagePath("l", "abc", 17)));
-    assert.ok(siblings.includes("share/l/abc/17-pt-BR.7.png"));
+    assert.ok(siblings.includes("share/l/abc/17-pt-BR.16.png"));
     const removed = await discardOlderCopies(
       shelf,
       "l",
       "abc",
-      "share/l/abc/17-uk.7.png",
+      "share/l/abc/17-uk.16.png",
       siblings,
     );
     assert.equal(removed, 2);
-    assert.deepEqual(deleted.sort(), ["share/l/abc/16-uk.7.png", "share/l/abc/16.7.png"]);
+    assert.deepEqual(deleted.sort(), ["share/l/abc/16-uk.16.png", "share/l/abc/16.16.png"]);
     // A ranking's version for a list gone is a version of its own.
     assert.ok(
-      languageCopies("r", "abcdefgh", "5-gone").includes("share/r/abcdefgh/5-gone-ar.7.png"),
+      languageCopies("r", "abcdefgh", "5-gone").includes("share/r/abcdefgh/5-gone-ar.16.png"),
     );
   });
 });

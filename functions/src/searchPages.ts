@@ -1,18 +1,9 @@
-import type { Firestore, Timestamp } from "firebase-admin/firestore";
+import type { Firestore } from "firebase-admin/firestore";
 import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { aboutPaint } from "./aboutPaint";
-import { inDemoEmulator } from "./appCheck";
-import { EDITORIAL_UIDS, isHouseList } from "./editorial";
 import { withFirstPaint } from "./firstPaint";
-import {
-  HOME_FIRST_CACHE,
-  publicMediaJson,
-  readPopular,
-  sectionTile,
-  titleNames,
-  type StoredSection,
-} from "./homeFirst";
+import { HOME_FIRST_CACHE, publicMediaJson, readPopular, sectionTile } from "./homeFirst";
 import { sectionLabelOf, SITE_NAME, withLanguage, type SectionNames } from "./og";
 import { loadShell, pageLanguageOf, send, sendBare, sendUnkept, SITE_HOST } from "./pages";
 import { translatorFor } from "./previewWords";
@@ -21,7 +12,6 @@ import {
   everyLocale,
   forSearchEngines,
   isSearchEngine,
-  localesOfList,
   sectionWords,
   sitemapXml,
   topicWords,
@@ -31,6 +21,16 @@ import {
 import { SEARCH_OPEN } from "./searchOpen";
 import { searchWordsFor } from "./searchWords";
 import { headPaint, withPreload } from "./sectionPaint";
+import {
+  MISSING_MS,
+  readWithin,
+  shownAnew,
+  shownNow,
+  shownPages,
+  type HouseList,
+  type Shown,
+  type StoredTopic,
+} from "./shown";
 
 /*
  * The pages besides a list's that search engines may show (audit WB30,
@@ -40,181 +40,6 @@ import { headPaint, withPreload } from "./sectionPaint";
  * section everybody sees that holds a house list, and a topic that holds a few.
  * Any other address goes out as the site's own page, which says noindex.
  */
-
-/**
- * A topic is shown once it holds so many house lists: with one it only says
- * that list's page again, and the two stand in each other's way in a search.
- */
-export const TOPIC_LISTS = 3;
-
-const PUBLISHED = "publishedLists";
-const SECTIONS = "sections";
-const TOPICS = "topics";
-
-interface HouseList {
-  id: string;
-  title: string;
-  /** Its title in the languages it is translated into. */
-  names: Record<string, string>;
-  locales: string[];
-  category: string;
-  topicId: string | null;
-  changedAt: number;
-}
-
-interface StoredTopic {
-  name?: string;
-  names?: Record<string, string>;
-  section?: string | null;
-  status?: string;
-  listCount?: number;
-  followerCount?: number;
-  picture?: { url?: string } | null;
-  pictureFocus?: unknown;
-  pictureAttribution?: unknown;
-}
-
-/** What search engines may be shown besides the home page and About. */
-export interface Shown {
-  sections: { id: string; data: StoredSection }[];
-  /** Approved topics, the biggest first, as the proxy lists them; [shown] to search engines or not. */
-  topics: { id: string; data: StoredTopic; shown: boolean }[];
-  lists: HouseList[];
-}
-
-/** So many lists read at once: their translations are long, and only their titles are kept. */
-const LISTS_AT_ONCE = 50;
-
-const millis = (time: unknown): number => (time as Timestamp | undefined)?.toMillis?.() ?? 0;
-
-async function readHouseLists(db: Firestore): Promise<HouseList[]> {
-  const lists: HouseList[] = [];
-  const asked = db
-    .collection(PUBLISHED)
-    .where("authorUid", "in", [...EDITORIAL_UIDS])
-    .select(
-      ...["authorUid", "underReview", "awaitingApproval", "title", "names", "translations"],
-      ...["category", "topicId", "updatedAt"],
-    )
-    .orderBy("__name__")
-    .limit(LISTS_AT_ONCE);
-  for (let page = await asked.get(); ; page = await asked.startAfter(page.docs.at(-1)!).get()) {
-    for (const doc of page.docs) {
-      const data = doc.data();
-      if (!isHouseList(data) || typeof data.title !== "string") continue;
-      const locales = localesOfList(data.title, data.translations, data.names);
-      lists.push({
-        id: doc.id,
-        title: data.title,
-        names: {
-          ...titleNames(data.title, data.translations),
-          ...(data.names as Record<string, string> | undefined),
-        },
-        locales,
-        category: typeof data.category === "string" ? data.category : "other",
-        topicId: typeof data.topicId === "string" ? data.topicId : null,
-        changedAt: millis(data.updatedAt),
-      });
-    }
-    if (page.docs.length < LISTS_AT_ONCE) return lists;
-  }
-}
-
-export async function readShown(db: Firestore): Promise<Shown> {
-  const [sections, topics, lists] = await Promise.all([
-    db.collection(SECTIONS).where("status", "in", ["approved"]).get(),
-    db.collection(TOPICS).where("status", "==", "approved").get(),
-    // Last: thrown past by the two above, its refusal would be nobody's to catch.
-    readHouseLists(db),
-  ]);
-  const filed = new Set(lists.map((list) => list.category));
-  const shownSections = sections.docs
-    .map((doc) => ({ id: doc.id, data: doc.data() as StoredSection }))
-    .filter((one) => one.data.hidden !== true && filed.has(one.id));
-  const open = new Set(shownSections.map((one) => one.id));
-  const listsOf = (topic: string) => lists.filter((list) => list.topicId === topic).length;
-  return {
-    sections: shownSections,
-    topics: topics.docs
-      .map((doc) => ({
-        id: doc.id,
-        data: doc.data() as StoredTopic,
-        shown: listsOf(doc.id) >= TOPIC_LISTS,
-      }))
-      .filter((one) => open.has(one.data.section ?? "other"))
-      .sort((a, b) => (b.data.listCount ?? 0) - (a.data.listCount ?? 0)),
-    // A list of a section nobody sees is still its own page.
-    lists,
-  };
-}
-
-/** What was read is read again after this long, beside the answers: some four hundred documents, which change seldom. */
-const FRESH_MS = 30 * 60 * 1000;
-/** What was read says that a page is NOT to be shown only this long: a topic may have got its lists since. */
-const MISSING_MS = 5 * 60 * 1000;
-/** A read asked for longer ago than this may not be coming: another one is started. */
-const READ_LOST_MS = 2 * 60 * 1000;
-
-let kept: { at: number; shown: Shown } | null = null;
-let reading: { at: number; shown: Promise<Shown> } | null = null;
-
-const readWithin = (ms: number, nowMs: number): boolean => kept !== null && nowMs - kept.at < ms;
-
-/** Reads what may be shown unless it is known and fresh, or being read already. */
-function readBeside(db: Firestore, nowMs: number, freshMs = FRESH_MS): Promise<Shown> | null {
-  if (readWithin(freshMs, nowMs)) return null;
-  if (reading !== null && nowMs - reading.at <= READ_LOST_MS) return reading.shown;
-  const mine = { at: nowMs, shown: readShown(db) };
-  reading = mine;
-  mine.shown.then(
-    (shown) => {
-      if (kept === null || kept.at < nowMs) kept = { at: nowMs, shown };
-      if (reading === mine) reading = null;
-    },
-    (error: unknown) => {
-      console.warn("The pages for search engines not read", error);
-      if (reading === mine) reading = null;
-    },
-  );
-  return mine.shown;
-}
-
-/** An instance's first request starts the read, so that it is there for the first section asked for. */
-export function startShown(db: () => Firestore, nowMs: number): void {
-  if (kept !== null || reading !== null || inDemoEmulator()) return;
-  void readBeside(db(), nowMs)?.catch(() => undefined);
-}
-
-/**
- * What was read, however long ago, and null before the first read has ended:
- * it takes some five seconds, which nobody opening a page waits (Coordinator,
- * 25.12.2026). The emulators' smokes change what is there: read each time.
- */
-async function shownNow(db: Firestore, nowMs: number): Promise<Shown | null> {
-  if (inDemoEmulator()) return readShown(db);
-  readBeside(db, nowMs)?.catch(() => undefined);
-  return kept?.shown ?? null;
-}
-
-/** The same for who can wait for the first read: a search engine and the sitemap. */
-export async function shownPages(db: Firestore, nowMs: number): Promise<Shown> {
-  if (inDemoEmulator()) return readShown(db);
-  const read = readBeside(db, nowMs);
-  if (kept === null) return read!;
-  read?.catch(() => undefined);
-  return kept.shown;
-}
-
-/** What was read minutes ago at most: before a search engine is told that a page is not for it. */
-async function shownAnew(db: Firestore, nowMs: number): Promise<Shown> {
-  if (inDemoEmulator()) return readShown(db);
-  return (await readBeside(db, nowMs, MISSING_MS)) ?? kept!.shown;
-}
-
-export function forgetShownForTests(): void {
-  kept = null;
-  reading = null;
-}
 
 const isShown = (topic: { shown: boolean }): boolean => topic.shown;
 

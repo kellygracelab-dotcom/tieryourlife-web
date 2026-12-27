@@ -510,6 +510,7 @@ const fr: Translation = {
     stale: "Impossible d’actualiser. Voici les listes de votre dernière visite.",
   },
   list: {
+    similar: "Listes similaires",
     opening: "Ouverture de la liste…",
     by: "de {name}",
     home: "Aller à la page d’accueil",

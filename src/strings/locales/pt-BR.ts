@@ -503,6 +503,7 @@ const ptBR: Translation = {
     stale: "Não foi possível atualizar. Estas são as listas da sua última visita.",
   },
   list: {
+    similar: "Listas parecidas",
     opening: "Abrindo a lista…",
     by: "de {name}",
     home: "Ir para a página inicial",

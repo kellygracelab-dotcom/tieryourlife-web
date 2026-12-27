@@ -873,6 +873,28 @@ describe("a logo in a ranking's picture (27.12)", () => {
       [204, 68],
       [57, 19],
     ]);
+
+    // The author's own top row, as large: the same logo whole, the photograph cut to its tile.
+    const own: ShareList = {
+      ...list,
+      itemCount: 3,
+      items: card.items.map((item) => ({ ...item, tierIndex: 0 })),
+    };
+    const row = await fetchPictures(own, async (url) => {
+      const bytes = files.get(/([a-z]+)\.png$/.exec(url)?.[1] ?? "") ?? Buffer.alloc(0);
+      return new Response(new Uint8Array(bytes), { headers: { "content-type": "image/png" } });
+    });
+    const inRow = [
+      ...(await renderShareSvg(own, row)).matchAll(
+        /<image [^>]*?width="([\d.]+)" height="([\d.]+)"[^>]*>/g,
+      ),
+    ]
+      .map(([, width, height]) => [Number(width), Number(height)] as const)
+      .filter(([width, height]) => Math.abs(width / height - 3) < 0.1);
+    assert.deepEqual(inRow, [
+      [113, 38],
+      [564, 188],
+    ]);
   });
 });
 

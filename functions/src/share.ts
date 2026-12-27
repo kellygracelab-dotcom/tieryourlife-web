@@ -483,7 +483,12 @@ const topTile = (item: ShareItem, pictures: Pictures): Node => {
   const { width, height } = TOP;
   const src = pictureOf(item, pictures);
   if (src !== undefined) {
-    return el("img", { width, height, borderRadius: 8, objectFit: "cover" }, undefined, { src });
+    const shaped = pictures.get(item.imageUrl ?? "");
+    if (typeof shaped !== "object" || shaped.plate === undefined)
+      return el("img", { width, height, borderRadius: 8, objectFit: "cover" }, undefined, { src });
+    return el("div", { display: "flex", borderRadius: 8, overflow: "hidden", flexShrink: 0 }, [
+      pictureIn({ width, height }, src, shaped),
+    ]);
   }
   // No picture, or none in time: the card's name on a dark cell, as a tile without one.
   return el(
@@ -1485,9 +1490,10 @@ export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
  * its own name, a house list's card in its reader's language, and a tier's
  * whole name on its band, smaller and between words, not its first three
  * letters. 7: a person's list as their own top row on the app's dark page.
- * The next look of every card is 16 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
+ * 16: a logo whole on a plate in that row, not cut like a photograph (27.12.2026).
+ * The next look of every card is 18 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
  */
-export const SHARE_LOOK = 7;
+export const SHARE_LOOK = 16;
 
 /**
  * 8, only for a card whose drawing changed with it: Arabic and Hebrew from
@@ -1495,9 +1501,9 @@ export const SHARE_LOOK = 7;
  * (fontMarks.ts), and a person's right-to-left words in their order. That is
  * a card in a right-to-left language, or one with a right-to-left letter or a
  * combining mark anywhere in its words. Every other card is the same picture
- * as at 7 and keeps its copy and its address.
+ * as before them and kept its copy and its address. 17, as 16 above.
  */
-export const MARKED_LOOK = 8;
+export const MARKED_LOOK = 17;
 
 /**
  * 9, only for the card of a list nobody has placed, or a house list: its

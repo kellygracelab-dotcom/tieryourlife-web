@@ -380,8 +380,8 @@ describe("the look a card is kept under", () => {
         items: card.items.map((item) => ({ ...item, tierIndex: 0 })),
       };
     };
-    assert.equal(SHARE_LOOK, 7);
-    assert.equal(MARKED_LOOK, 8);
+    assert.equal(SHARE_LOOK, 16);
+    assert.equal(MARKED_LOOK, 17);
     assert.equal(shareLookOf(rankedOf("Best games of 2026")), SHARE_LOOK);
     assert.equal(shareLookOf(rankedOf("進撃の巨人 🍕️")), SHARE_LOOK);
     assert.equal(shareLookOf(rankedOf("Best games", "ar")), MARKED_LOOK);
@@ -397,11 +397,11 @@ describe("the look a card is kept under", () => {
   });
 
   it("names the look in the copy's path and the picture's address", () => {
-    assert.equal(shareImagePath("l", "abc", 17), "share/l/abc/17.7.png");
-    assert.equal(shareImagePath("l", "abc", "17-ar", MARKED_LOOK), "share/l/abc/17-ar.8.png");
+    assert.equal(shareImagePath("l", "abc", 17), "share/l/abc/17.16.png");
+    assert.equal(shareImagePath("l", "abc", "17-ar", MARKED_LOOK), "share/l/abc/17-ar.17.png");
     assert.equal(
       shareImageUrl("tieryourlife.com", "r", "abc", "5", "ar", MARKED_LOOK),
-      "https://tieryourlife.com/og/r/abc.png?v=5.8&hl=ar",
+      "https://tieryourlife.com/og/r/abc.png?v=5.17&hl=ar",
     );
   });
 
@@ -417,23 +417,23 @@ describe("the look a card is kept under", () => {
     };
     assert.equal(
       listMeta("tieryourlife.com", "abc12345", stored, "en", null).image,
-      "https://tieryourlife.com/og/l/abc12345.png?v=17.8",
+      "https://tieryourlife.com/og/l/abc12345.png?v=17.17",
     );
     const english = { ...stored, title: "Best games" };
     assert.equal(
       listMeta("tieryourlife.com", "abc12345", english, "de", null).image,
-      "https://tieryourlife.com/og/l/abc12345.png?v=17.7&hl=de",
+      "https://tieryourlife.com/og/l/abc12345.png?v=17.16&hl=de",
     );
     assert.equal(
       listMeta("tieryourlife.com", "abc12345", english, "ar", null).image,
-      "https://tieryourlife.com/og/l/abc12345.png?v=17.8&hl=ar",
+      "https://tieryourlife.com/og/l/abc12345.png?v=17.17&hl=ar",
     );
     const copies = languageCopies("l", "abc12345", 17, (locale) =>
       shareLookOf(listCard(english, locale, null)),
     );
-    assert.ok(copies.includes("share/l/abc12345/17.7.png"));
-    assert.ok(copies.includes("share/l/abc12345/17-de.7.png"));
-    assert.ok(copies.includes("share/l/abc12345/17-ar.8.png"));
-    assert.ok(!copies.includes("share/l/abc12345/17-ar.7.png"));
+    assert.ok(copies.includes("share/l/abc12345/17.16.png"));
+    assert.ok(copies.includes("share/l/abc12345/17-de.16.png"));
+    assert.ok(copies.includes("share/l/abc12345/17-ar.17.png"));
+    assert.ok(!copies.includes("share/l/abc12345/17-ar.16.png"));
   });
 });

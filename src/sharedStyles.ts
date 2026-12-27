@@ -22,3 +22,7 @@ import "./ui/Chip.css";
 import "./ui/CoverAdjust.css";
 // /about comes with its words in the page (functions/src/aboutPaint.ts), before its piece of the app.
 import "./pages/AboutPage.css";
+// A house list's page comes with the lists like it (functions/src/listEnd.ts), as the feed draws them.
+import "./ui/ListCard.css";
+import "./features/feed/feed.css";
+import "./pages/ListPageEnd.css";

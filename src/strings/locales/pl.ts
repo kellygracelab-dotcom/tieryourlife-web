@@ -510,6 +510,7 @@ const pl: Translation = {
     stale: "Nie udało się odświeżyć. To listy z ostatniej wizyty.",
   },
   list: {
+    similar: "Podobne listy",
     opening: "Otwieranie listy…",
     by: "od {name}",
     home: "Przejdź na stronę główną",

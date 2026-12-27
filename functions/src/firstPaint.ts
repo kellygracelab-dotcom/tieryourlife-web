@@ -229,12 +229,14 @@ export const pageFirstPaint = (kind: string, main: string, home?: string): strin
  * The page's first screen, for inside #root: the site's bar, the list's head
  * with its title, the author's rows and the cards left over, at most
  * [FIRST_PAINT_CARDS] cards in all, the first [PRELOADED_CARDS] asked at once.
+ * [end] stands under the board (listEnd.ts), a house list's.
  */
 export function listFirstPaint(
   list: FirstPaintList,
   words: FirstPaintWords,
   editorial: boolean,
   origin: string = PICTURES_ORIGIN,
+  end = "",
 ): string {
   const tiers = list.tiers.map((tier) => tierOf(tier, words.word));
   const cards = list.items.map((item) => cardOf(item, words.word));
@@ -331,7 +333,7 @@ export function listFirstPaint(
     topBar() +
     // The dock under the board, as a laptop's window has it unless chosen otherwise (dock.ts).
     `<main id="main" class="shell__main"><article class="list-page board-frame list-page--under">${head}` +
-    `<section class="ranking ranking--under"><div class="ranking__main"><div class="board">${bands.join("")}</div></div>${side}</section>` +
+    `<section class="ranking ranking--under"><div class="ranking__main"><div class="board">${bands.join("")}</div></div>${side}</section>${end}` +
     `</article></main></div>`
   );
 }

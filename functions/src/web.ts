@@ -44,7 +44,10 @@ import { sendPicture, storagePictures, storedCopies, type PictureDeps } from "./
 import { collageScaleOf, collageSizeOf, sendCollage, type CollageDeps } from "./collage";
 import { sendHomeFirst, type HomeFirst } from "./homeFirst";
 import { noteMemory } from "./memory";
-import { aboutPage, sectionPage, sendSitemap, startShown } from "./searchPages";
+import { sendListEnd } from "./listEnd";
+import { PREVIEW_LOCALES } from "./previewWords";
+import { aboutPage, sectionPage, sendSitemap } from "./searchPages";
+import { startShown } from "./shown";
 import { discardOlderCopies, fetchPictureBytes } from "./shareImage";
 import {
   APP_CHECK_TOKEN_KEPT_MS,
@@ -303,7 +306,7 @@ export async function route(
     // Pages: /l/{id} and /r/{code} are the site's own shell with the words a
     // chat needs and the data the board needs.
     if (reading && segments.length === 2 && segments[0] === "l") {
-      return await listPage(request, response, segments[1] ?? "");
+      return await listPage(request, response, segments[1] ?? "", deps.db);
     }
     if (reading && segments.length === 2 && segments[0] === "r") {
       return await rankingPage(request, response, segments[1] ?? "", deps.db);
@@ -375,6 +378,17 @@ export async function route(
         return void response.status(400).json({ error: "No parameters here", code: "BAD_REQUEST" });
       }
       return await sendHomeFirst(response, deps.db(), (deps.now ?? Date.now)(), deps.homeFirst);
+    }
+
+    // What stands under a house list's board (listEnd.ts), in a language of the site's.
+    if (resource === "similar" && rest !== undefined) {
+      if (!reading) return methodNotAllowed(response);
+      const { hl = "en", ...more } = (request.query as Record<string, unknown> | undefined) ?? {};
+      const known = typeof hl === "string" && (hl === "en" || PREVIEW_LOCALES.includes(hl));
+      if (!known || Object.keys(more).length > 0) {
+        return void response.status(400).json({ error: "Only hl here", code: "BAD_REQUEST" });
+      }
+      return await sendListEnd(response, deps.db(), (deps.now ?? Date.now)(), rest, hl);
     }
 
     if (resource === "me") {

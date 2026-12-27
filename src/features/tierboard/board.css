@@ -468,3 +468,53 @@
 .rename-card .dialog__actions {
   margin-top: 12px;
 }
+
+/*
+ * The page's own board, before the app: rowFill.ts's size from the window's
+ * width, or every row grew as the app came and all under it moved. A row's
+ * inside is the window less 118: the page's sides, the band and the row's
+ * padding. As many cards as fit at 44 with gaps of 7.
+ */
+@media (max-width: 599px) {
+  [data-first-paint] .board {
+    --per-line: 3;
+    --tile-w: calc((100vw - 118px - (var(--per-line) - 1) * 7px) / var(--per-line));
+    --tile-h: calc(var(--tile-w) * 16 / 11);
+  }
+}
+
+@media (min-width: 315px) and (max-width: 599px) {
+  [data-first-paint] .board {
+    --per-line: 4;
+  }
+}
+
+@media (min-width: 366px) and (max-width: 599px) {
+  [data-first-paint] .board {
+    --per-line: 5;
+  }
+}
+
+@media (min-width: 417px) and (max-width: 599px) {
+  [data-first-paint] .board {
+    --per-line: 6;
+  }
+}
+
+@media (min-width: 468px) and (max-width: 599px) {
+  [data-first-paint] .board {
+    --per-line: 7;
+  }
+}
+
+@media (min-width: 519px) and (max-width: 599px) {
+  [data-first-paint] .board {
+    --per-line: 8;
+  }
+}
+
+@media (min-width: 570px) and (max-width: 599px) {
+  [data-first-paint] .board {
+    --per-line: 9;
+  }
+}

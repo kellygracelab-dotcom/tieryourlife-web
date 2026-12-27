@@ -484,6 +484,7 @@ const ja: Translation = {
     stale: "更新できませんでした。前回表示したリストです。",
   },
   list: {
+    similar: "似たリスト",
     opening: "リストを開いています…",
     by: "{name} さん",
     home: "トップページへ",
