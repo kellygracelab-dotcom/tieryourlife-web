@@ -114,6 +114,42 @@ test.describe("at a set size", () => {
     });
   }
 
+  // The number kept from the last visit may be an old one: the lists then move
+  // once at most, by the rows it was wrong by, and stand still the time after.
+  for (const width of [390, 1280])
+    for (const [was, now, moves] of [
+      [1, 1, 0],
+      [27, 25, 0],
+      [27, 1, 1],
+      [1, 27, 1],
+      [0, 27, 1],
+      [27, 0, 1],
+    ] as const) {
+      test(`a section that had ${was} topics and has ${now}, ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await watchTop(page, ".section-sort");
+        await mocked(page);
+        let many: number = was;
+        await page.route(/\/topics(\?|$)/, (route) =>
+          after(700, { topics: TOPICS.slice(0, many) })(route),
+        );
+        const visit = async () => {
+          // With no topics nothing on the page tells «not asked yet» from «none».
+          const answered = page.waitForResponse(/\/topics(\?|$)/);
+          await page.goto("/s/film_tv");
+          await answered;
+          await expect(page.locator("a.topic-tile")).toHaveCount(many);
+          await expect(page.locator(".section-topics .section-placeholder__pill")).toHaveCount(0);
+          await page.waitForTimeout(300);
+          return (await tops(page)).length - 1;
+        };
+        await visit();
+        many = now;
+        expect(await visit(), "the visit it changed by").toBe(moves);
+        expect(await visit(), "the visit after").toBe(0);
+      });
+    }
+
   for (const width of [390, 1280])
     for (const [topics, sections] of [
       [600, 0],
