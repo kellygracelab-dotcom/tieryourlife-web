@@ -1,4 +1,5 @@
 import type { DataRouter } from "react-router";
+import { sitePath } from "../lib/homePath";
 
 /**
  * Page to page, the way the app moves (Claude Design, 03.11.2026): the new
@@ -18,7 +19,8 @@ const inAdmin = (path: string): boolean => path === "/admin" || path.startsWith(
  * Whether going from one page to another moves. Only a page changing does:
  * not a query, not a tab or a pane within one page, not a top-level switch.
  */
-export function animates(from: string, to: string): boolean {
+export function animates(left: string, opened: string): boolean {
+  const [from, to] = [sitePath(left), sitePath(opened)];
   if (from === to) return false;
   if (TOP.has(from) && TOP.has(to)) return false;
   if (inAdmin(from) && inAdmin(to)) return false;

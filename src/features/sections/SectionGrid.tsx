@@ -1,6 +1,9 @@
 import { useWidthClass, type WidthClass } from "../../lib/useWidthClass";
 import { strings } from "../../strings";
-import { approvedOnly, evenRows, homeSlots, type Section } from "./model";
+import type { CSSProperties } from "react";
+import { Link } from "react-router";
+import { homePaint } from "../../lib/homePaint";
+import { approvedOnly, evenRows, homeSlots, sectionPath, type Section } from "./model";
 import { AllSectionsTile, SectionTile } from "./SectionTile";
 import "./sections.css";
 
@@ -26,6 +29,32 @@ export function SectionGrid({ sections, width, known = true }: SectionGridProps)
   // Somebody's own waiting section shows on /s and in Following, not here.
   const shown = approvedOnly(sections);
   const compact = (width ?? measured) === "compact";
+  const painted = known ? null : homePaint();
+  if (painted !== null) {
+    // The page came with their names in the order they will have: they stay in
+    // their places, and only the pictures are still to come.
+    return (
+      <nav
+        className="sections-grid"
+        style={evenRows(painted.sections.length)}
+        aria-label={strings.home.categories}
+      >
+        {painted.sections.map(({ id, name, tint }) => (
+          <Link
+            key={id}
+            className="section-tile section-tile--pictured"
+            to={sectionPath(id)}
+            style={{ "--tint-light": tint.light, "--tint-dark": tint.dark } as CSSProperties}
+          >
+            <span className="section-tile__label">
+              <span className="ms section-tile__icon" />
+              <span className="section-tile__name">{name}</span>
+            </span>
+          </Link>
+        ))}
+      </nav>
+    );
+  }
   if (!known) {
     // Their places, nothing in them: drawn as art and then replaced by
     // the backend's pictures in its own order, the tiles flashed and jumped.

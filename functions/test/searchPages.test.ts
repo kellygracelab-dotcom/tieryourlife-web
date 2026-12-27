@@ -715,6 +715,19 @@ describe("the words and the tags", () => {
     assert.equal(listSoughtAs("toString", "en", "Mine"), "Mine");
   });
 
+  it("ends a sentence once after a card whose name ends with a full stop", () => {
+    const words = listWords("en", dogs("Video games", { cards: ["Tetris", "Super Mario Bros."] }));
+    assert.match(words.description, /: Tetris, Super Mario Bros\. Rank/);
+    // Dots of a name's own stay.
+    assert.match(listWords("en", dogs("Wait...")).description, /^Wait\.\.\./);
+  });
+
+  it("gives the home page an address of its own in each language, and every other page ?hl=", () => {
+    assert.equal(addressIn("/", "en"), "https://tieryourlife.com/");
+    assert.equal(addressIn("/", "pt-BR"), "https://tieryourlife.com/pt-BR");
+    assert.equal(addressIn("/about", "pt-BR"), "https://tieryourlife.com/about?hl=pt-BR");
+  });
+
   it("names the plain address for English, an unnamed language and one the page is not in", () => {
     const own = (locale: string, named: boolean) =>
       canonicalLink("/l/x", { locale, named }, ["en", "uk"]);

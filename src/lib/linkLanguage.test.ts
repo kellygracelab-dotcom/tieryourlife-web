@@ -20,6 +20,7 @@ it("names the language a link was opened in, where the address names none", () =
   expect(inTabLanguage("/l/a?x=1#top")).toBe("/l/a?x=1&lang=uk#top");
   expect(inTabLanguage("/l/a?hl=de")).toBe("/l/a?hl=de");
   expect(inTabLanguage("/l/a?lang=de")).toBe("/l/a?lang=de");
+  expect(inTabLanguage("/uk")).toBe("/uk");
 });
 
 it("keeps the link's language through a person's own reload, and no longer", () => {

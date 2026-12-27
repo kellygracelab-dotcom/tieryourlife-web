@@ -1,5 +1,6 @@
 import { errorOf } from "../api/errors";
 import { homeFirst } from "./homeFirst";
+import { sitePath } from "./homePath";
 import { reloadPage } from "./linkLanguage";
 import { working } from "./work";
 
@@ -34,7 +35,7 @@ export interface ServedDeps {
 }
 
 const site: ServedDeps = {
-  path: () => window.location.pathname,
+  path: () => sitePath(window.location.pathname),
   reload: reloadPage,
 };
 

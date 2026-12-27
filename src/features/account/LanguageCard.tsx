@@ -5,6 +5,7 @@ import {
   LOCALE_PARAM,
   type Locale,
 } from "../../lib/locale";
+import { localeOfHome } from "../../lib/homePath";
 import { forgetTabLanguage } from "../../lib/linkLanguage";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { availableLocales, currentLocale, strings } from "../../strings";
@@ -16,7 +17,8 @@ import { onRadioKeys, radioTabIndex } from "../../ui/radioKeys";
  * takes a fresh load of the page; it opens in the language just kept. A
  * device that keeps nothing gets the language in the address instead, or
  * the reload would come back in the old one. A link's own language (`?hl=`)
- * leaves the address: it would win over the one just chosen.
+ * leaves the address: it would win over the one just chosen. So does a home
+ * page of its own (`/uk`), which gives way to the plain one.
  */
 export function keepAndReload(
   locale: Locale,
@@ -26,7 +28,9 @@ export function keepAndReload(
 ): void {
   forgetTabLanguage();
   const address = new URL(window.location.href);
-  const linked = address.searchParams.has(LINK_LOCALE_PARAM);
+  const home = localeOfHome(address.pathname) !== null;
+  const linked = home || address.searchParams.has(LINK_LOCALE_PARAM);
+  if (home) address.pathname = "/";
   address.searchParams.delete(LINK_LOCALE_PARAM);
   if (keepLocale(store, locale)) return go(linked ? address.toString() : null);
   address.searchParams.set(LOCALE_PARAM, locale);

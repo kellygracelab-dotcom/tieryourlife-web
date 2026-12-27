@@ -20,3 +20,5 @@ import "./ui/Snackbar.css";
 import "./features/tierboard/board.css";
 import "./ui/Chip.css";
 import "./ui/CoverAdjust.css";
+// /about comes with its words in the page (functions/src/aboutPaint.ts), before its piece of the app.
+import "./pages/AboutPage.css";

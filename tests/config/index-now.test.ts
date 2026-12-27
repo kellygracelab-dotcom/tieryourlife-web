@@ -57,7 +57,7 @@ describe("the site known to search engines, and IndexNow after a release", () =>
     expect(bodies[0]).toMatchObject({ host: "tieryourlife.com", key: KEY });
     expect(bodies[0]!.urlList).toEqual([
       "https://tieryourlife.com/",
-      "https://tieryourlife.com/?hl=uk",
+      "https://tieryourlife.com/uk",
       "https://tieryourlife.com/about",
       "https://tieryourlife.com/s/games",
       "https://tieryourlife.com/s/games/t/classic",

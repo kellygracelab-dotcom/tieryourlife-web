@@ -9,14 +9,9 @@ import { watchLeavingAlways } from "./lib/leaving";
 import { reloadAfresh } from "./lib/reloadAfresh";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
 import { installTranslatorGuard } from "./lib/translator";
-import {
-  applyLocale,
-  choiceInAddress,
-  LOCALE_PARAM,
-  localeInAddress,
-  pickLocale,
-  readLocale,
-} from "./lib/locale";
+import { applyLocale, choiceInAddress, LOCALE_PARAM, pickLocale, readLocale } from "./lib/locale";
+import { readHomePaint } from "./lib/homePaint";
+import { localeOfAddress, sitePath } from "./lib/homePath";
 import { openedIn } from "./lib/linkLanguage";
 import { localStorageStore, sessionStorageStore } from "./lib/storage";
 import { availableLocales, currentLocale, loadStrings, strings } from "./strings";
@@ -34,7 +29,7 @@ installTranslatorGuard();
 
 // Community's first screen, before the language and the app: Hosting asked
 // for it with the page, and this takes it over (src/lib/homeFirst.ts).
-if (window.location.pathname === "/") void askHomeFirst();
+if (sitePath(window.location.pathname) === "/") void askHomeFirst();
 
 // App Check's first token and the account, before the language: lib/firebase
 // says no words, and the backend's first answer waits on both, reCAPTCHA's
@@ -79,7 +74,7 @@ void boot({
     // words and preview for the same address follow it (audit WB29): a link's
     // ?hl= stays, it is the link; a choice this device could not keep
     // (LanguageCard, ?lang=) leaves the address, which may be shared.
-    const asked = openedIn(localeInAddress(window.location.search));
+    const asked = openedIn(localeOfAddress(window.location));
     if (choiceInAddress(window.location.search) !== null) {
       const address = new URL(window.location.href);
       address.searchParams.delete(LOCALE_PARAM);
@@ -92,6 +87,7 @@ void boot({
     );
     // What actually loaded: a dictionary that would not come leaves the page in English.
     applyLocale(currentLocale());
+    readHomePaint(currentLocale());
     if (window.location.pathname === SIGN_IN_TAB_PATH) {
       const { openSignInPage } = await import("./app/signInPage");
       return { mount: () => void openSignInPage(root) };

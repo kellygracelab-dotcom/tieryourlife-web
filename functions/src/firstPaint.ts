@@ -208,8 +208,8 @@ export const held = (tag: string, className: string, inner = "&nbsp;"): string =
   `<${tag} class="${className}" aria-hidden="true" style="visibility: hidden">${inner}</${tag}>`;
 
 /** The site's bar as a guest's page has it: the name, and the room of what the app draws in it. */
-const topBar = (): string =>
-  `<header class="top top--guest"><a class="brand" href="/">` +
+const topBar = (home = "/"): string =>
+  `<header class="top top--guest"><a class="brand" href="${home}">` +
   `<img class="brand__mark" alt="" width="26" height="26" src="/mark.png" />` +
   `<span class="brand__name">TierYourLife</span></a>` +
   held("div", "top__search", "&nbsp;") +
@@ -221,9 +221,9 @@ const topBar = (): string =>
   ) +
   `</header>`;
 
-/** Any other page's first paint for inside #root: the bar, and [main] as the app's page has it. */
-export const pageFirstPaint = (kind: string, main: string): string =>
-  `<div class="shell" ${FIRST_PAINT_MARK}="${kind}">${topBar()}<main id="main" class="shell__main">${main}</main></div>`;
+/** Any other page's first paint for inside #root: the bar, its name leading [home], and [main] as the app's page has it. */
+export const pageFirstPaint = (kind: string, main: string, home?: string): string =>
+  `<div class="shell" ${FIRST_PAINT_MARK}="${kind}">${topBar(home)}<main id="main" class="shell__main">${main}</main></div>`;
 
 /**
  * The page's first screen, for inside #root: the site's bar, the list's head

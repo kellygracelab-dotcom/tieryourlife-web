@@ -103,6 +103,46 @@
           "destination": "/store-credits.html"
         },
         {
+          "source": "/uk",
+          "destination": "/uk.html"
+        },
+        {
+          "source": "/ru",
+          "destination": "/ru.html"
+        },
+        {
+          "source": "/es",
+          "destination": "/es.html"
+        },
+        {
+          "source": "/pt-BR",
+          "destination": "/pt-BR.html"
+        },
+        {
+          "source": "/de",
+          "destination": "/de.html"
+        },
+        {
+          "source": "/fr",
+          "destination": "/fr.html"
+        },
+        {
+          "source": "/pl",
+          "destination": "/pl.html"
+        },
+        {
+          "source": "/tr",
+          "destination": "/tr.html"
+        },
+        {
+          "source": "/ja",
+          "destination": "/ja.html"
+        },
+        {
+          "source": "/ar",
+          "destination": "/ar.html"
+        },
+        {
           "source": "**",
           "destination": "/app.html"
         }
@@ -166,6 +206,19 @@
         },
         {
           "source": "/",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            },
+            {
+              "key": "Link",
+              "value": "</api/home>; rel=preload; as=fetch; crossorigin=anonymous"
+            }
+          ]
+        },
+        {
+          "source": "/@(uk|ru|es|pt-BR|de|fr|pl|tr|ja|ar)",
           "headers": [
             {
               "key": "Cache-Control",

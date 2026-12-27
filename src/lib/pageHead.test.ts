@@ -67,13 +67,14 @@ describe("pageHead (audit WB29)", () => {
   it("gives the front page its own words in the reader's language, and its address", () => {
     document.head.innerHTML =
       `<meta name="description" content="English" />` +
+      `<link rel="canonical" href="https://tieryourlife.com/uk" />` +
       `<link rel="alternate" hreflang="en" href="https://tieryourlife.com/" />` +
       `<script type="application/ld+json">{}</script>`;
     const head = pageHead();
-    head.show(true, { locale: "uk", search: "?hl=uk" });
+    head.show(true, { locale: "uk", pathname: "/uk" });
     expect(description()).toBe(homeWords("uk").description);
     const canonical = () => document.head.querySelectorAll<HTMLLinkElement>("link[rel=canonical]");
-    expect([...canonical()].map((one) => one.href)).toEqual(["https://tieryourlife.com/?hl=uk"]);
+    expect([...canonical()].map((one) => one.href)).toEqual(["https://tieryourlife.com/uk"]);
     expect(document.head.querySelectorAll("[hreflang], script")).toHaveLength(2);
     head.show(false);
     expect(canonical()).toHaveLength(0);
@@ -81,11 +82,10 @@ describe("pageHead (audit WB29)", () => {
   });
 
   it("names one address a language for the front page", () => {
-    const plain = "https://tieryourlife.com/";
-    for (const search of ["", "?hl=en", "?hl=xx", "?utm_source=reddit", "?hl=toString"]) {
-      expect(homeAddress(search)).toBe(plain);
+    for (const path of ["/", "/en", "/xx", "/toString", "/UK"]) {
+      expect(homeAddress(path)).toBe("https://tieryourlife.com/");
     }
-    expect(homeAddress("?utm_source=x&hl=pt-BR")).toBe(`${plain}?hl=pt-BR`);
+    expect(homeAddress("/pt-BR")).toBe("https://tieryourlife.com/pt-BR");
     for (const locale of LOCALES) expect(homeWords(locale).title).not.toBe("");
   });
 
