@@ -69,13 +69,17 @@ async function mocked(page: Page, { sections = 0, topics = 0, lists = 0 }: Waits
   await page.route(/\/topics(\?|$)/, after(topics, { topics: TOPICS }));
 }
 
-/** Where an element's top stands in every frame it is drawn in, from the page's first. */
+/** Where an element's top stands in every frame it is seen in, from the page's first. */
 const watchTop = (page: Page, selector: string) =>
   page.addInitScript((wanted) => {
     const tops: number[] = [];
     (window as unknown as { tops: number[] }).tops = tops;
     const look = () => {
-      const top = document.querySelector(wanted)?.getBoundingClientRect().top;
+      const element = document.querySelector(wanted);
+      const top =
+        element !== null && getComputedStyle(element).visibility === "visible"
+          ? element.getBoundingClientRect().top
+          : undefined;
       if (top !== undefined && tops.at(-1) !== Math.round(top)) tops.push(Math.round(top));
       requestAnimationFrame(look);
     };
