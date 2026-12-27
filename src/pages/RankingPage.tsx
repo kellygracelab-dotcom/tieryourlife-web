@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Ranking } from "../api/rank";
 import type { PublishedList } from "../api/types";
 import { PageTitle } from "../app/pageTitle";
@@ -11,7 +11,11 @@ import { RankingBoard, type EditMode } from "../features/tierboard/RankingBoard"
 import { ReadOnlyBoard } from "../features/tierboard/ReadOnlyBoard";
 import { bylineName } from "../features/community/rankings";
 import { useReporting, type ReportSubject } from "../features/community/useReporting";
-import { keptBy, readKept } from "../features/ranking/kept";
+import { useBoardOnItsWay } from "../features/boards/boardOnItsWay";
+import { boards as site } from "../features/boards/owners";
+import { editAddress, followHere } from "../features/boards/rankingVersion";
+import type { BoardsRepository } from "../features/boards/repository";
+import { keptBy, readKept, writeKept } from "../features/ranking/kept";
 import { downloadShare, type Share } from "../features/ranking/share";
 import { copyText } from "../lib/copyText";
 import {
@@ -56,6 +60,7 @@ export type Rearrange = (
 interface RankingPageProps {
   load?: LoadRanking;
   store?: KeyValueStore;
+  boards?: Pick<BoardsRepository, "all" | "get">;
   rearrange?: Rearrange;
   share?: Share;
   copy?: (text: string) => Promise<void>;
@@ -456,6 +461,7 @@ function OpenRanking({
   code,
   load = loadRanking,
   store = localStorageStore,
+  boards = site,
   rearrange = rearrangeRanking,
   share = downloadShare,
   copy = copyText,
@@ -481,6 +487,7 @@ function OpenRanking({
   const [poolOrder, setPoolOrder] = useState<number[] | undefined>();
   // null until the person chooses; before that `?edit` in the address decides.
   const [chosen, setChosen] = useState<boolean | null>(null);
+  const navigate = useNavigate();
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const scratch = useMemo(() => memoryStore(), []);
   // The shape the board takes on a wide screen while the owner edits, and the bar's place in the header.
@@ -491,7 +498,20 @@ function OpenRanking({
   const wantsEdit = params.has("edit");
   const ranking = state.status === "ready" ? state.value : publicBoard.get(code);
   const owned = asAccount && state.status === "ready" && state.value.yours === true;
-  const editing = owned && (chosen ?? wantsEdit);
+  const asked = owned && (chosen ?? wantsEdit);
+  // The version the link was made from is what is edited, when it is there: here, or in the
+  // account, whose lists may still be on their way.
+  const link = ranking === undefined ? null : { code, listId: ranking.listId };
+  const source =
+    asked && link !== null && reader !== null ? editAddress(link, reader, store, boards) : null;
+  const onItsWay = useBoardOnItsWay(asked && source === null);
+  const editing = asked && source === null && !onItsWay;
+  const listId = ranking?.listId;
+  useEffect(() => {
+    if (source === null || reader === null || listId === undefined) return;
+    followHere({ code, listId }, reader, store, boards);
+    void navigate(source, { replace: wantsEdit });
+  }, [source, reader, listId, code, store, boards, navigate, wantsEdit]);
   const leaveEditing = useCallback(() => {
     if (ranking !== undefined) clearDraft(scratch, ranking.listId);
     setChosen(false);
@@ -508,12 +528,15 @@ function OpenRanking({
     async (next: readonly (readonly number[])[], order?: readonly number[]) => {
       if (order === undefined) await rearrange(code, next);
       else await rearrange(code, next, order);
+      // What this browser last sent is not what the link says now.
+      const kept = listId === undefined ? null : readKept(store, listId);
+      if (kept?.code === code) writeKept(store, listId!, { ...kept, said: undefined });
       setPoolOrder(order === undefined ? undefined : [...order]);
       setRows(next.map((row) => [...row]));
       leaveEditing();
       setSavedAt(Date.now());
     },
-    [rearrange, code, leaveEditing],
+    [rearrange, code, leaveEditing, listId, store],
   );
 
   if (state.status === "error" && state.error.kind === "linkOff")

@@ -819,3 +819,112 @@ test("a ranking sent so is offered to be put right on its board, which did not c
   await expect(page.getByText("saved with a mistake")).toHaveCount(0);
   expect(sent).toHaveLength(1);
 });
+
+/** The page put away, as with another tab or app: what waits to be sent goes at once. */
+async function putAway(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { get: () => "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(500);
+}
+
+for (const before of [false, true]) {
+  test(`an old draft on the list's page does not touch the link made from the copy${before ? ", one from before 27.12 too" : ""}`, async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    const sent = await rankings(page);
+    await page.addInitScript((copy) => {
+      if (localStorage.getItem(`tyl:board:${copy.uid}`) === null)
+        localStorage.setItem(`tyl:board:${copy.uid}`, JSON.stringify(copy));
+    }, copy);
+    await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: list }));
+    // The draft, begun over the copy and left.
+    await page.goto(`/l/${LIST_ID}`);
+    await place(page, "The Witch", "2");
+    await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+    // The link, from the copy.
+    await page.goto(`/b/${copy.uid}`);
+    await shareButton(page).click();
+    await expect(window_(page)).not.toContainText("another version");
+    await copyLink(page).click();
+    await expect(address(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+    expect(sent).toHaveLength(1);
+    if (before)
+      await page.evaluate((id) => {
+        const kept = JSON.parse(localStorage.getItem(`tyl:ranking:${id}`)!) as { from?: string };
+        delete kept.from;
+        localStorage.setItem(`tyl:ranking:${id}`, JSON.stringify({ ...kept, unsent: true }));
+      }, LIST_ID);
+
+    // Back to the draft: the bar has the list's address, and a move in it stays in it.
+    await page.goto(`/l/${LIST_ID}`);
+    await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+    await place(page, "The Witch", "1");
+    await place(page, "The Witch", "2");
+    await putAway(page);
+    expect(sent).toHaveLength(1);
+    expect(await path(page)).toBe(`/l/${LIST_ID}`);
+
+    // Copied from here it is the same link, said before the press, and follows the draft.
+    await shareButton(page).click();
+    await expect(window_(page)).toContainText("shows another version of your ranking");
+    await shot(page, "another-version");
+    await copyLink(page).click();
+    await expect(address(page)).toBeVisible();
+    await expect(window_(page)).not.toContainText("another version");
+    await page.keyboard.press("Escape");
+    expect(sent.map((one) => one.method)).toEqual(["POST", "PUT"]);
+    await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+    await place(page, "The Witch", "1");
+    await putAway(page);
+    expect(sent).toHaveLength(3);
+    await page.goto(`/b/${copy.uid}`);
+    await expect(page.locator(".board-page")).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await path(page)).toBe(`/b/${copy.uid}`);
+  });
+}
+
+test("Edit on one's own link opens the copy from the account, and the link follows it", async ({
+  page,
+}) => {
+  const account = await signIn(page);
+  const sent = await rankings(page, true);
+  account.boards.set(copy.uid, {
+    uid: copy.uid,
+    revision: 1,
+    title: copy.title,
+    deleted: false,
+    body: { ...copy, items: copy.items.filter(({ uid }) => uid !== "wikidata:123") },
+  });
+  await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: list }));
+  await page.route(`**/api/rank/${CODE}`, (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            code: CODE,
+            listId: LIST_ID,
+            listAvailable: true,
+            createdAt: 0,
+            rows: [[1], []],
+            snapshot: list,
+            yours: true,
+          },
+        })
+      : route.fallback(),
+  );
+  // Made on another device: this one knows nothing of it.
+  await page.goto(`/r/${CODE}`);
+  await page.locator(".list-page__edit").click();
+  await expect(page.locator(".board-page")).toBeVisible();
+  await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
+  expect(sent).toEqual([]);
+  await place(page, "The Witch", "2");
+  await putAway(page);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ method: "PUT", body: { rows: [[], [1]] } });
+});

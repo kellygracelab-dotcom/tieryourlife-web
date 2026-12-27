@@ -20,6 +20,7 @@ export function CopyShare({
   board,
   sourceId,
   drawing,
+  copy,
   owner,
   anchor,
   notify,
@@ -30,6 +31,8 @@ export function CopyShare({
   board: Board;
   sourceId: string;
   drawing: OwnRanking;
+  /** The list's copy in one's lists, which may be another board than this one. */
+  copy: string | null;
   owner: string | null;
   anchor: HTMLElement;
   notify: (notice: SnackbarNotice) => void;
@@ -45,6 +48,7 @@ export function CopyShare({
       ranking={at.drawing}
       link={{
         listId: sourceId,
+        at: { version: board.uid, copy },
         arranged: () => loadListAsWritten(sourceId).then((list) => arrangedOf(at.board, list)),
         owner,
         onChange,

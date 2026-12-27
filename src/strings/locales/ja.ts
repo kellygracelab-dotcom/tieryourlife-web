@@ -2454,6 +2454,8 @@ const ja: Translation = {
     pictureCopied: "画像をコピーしました",
     linkNote: "あなたのランキングなしでリストを開きます",
     mineNote: "あとからの変更も含めてランキングを開きます。ここで無効にできます",
+    otherVersion:
+      "今のリンクは、あなたのランキングの別のバージョンを表示しています。ここでコピーすると、このバージョンが表示されます。",
     makingLink: "リンクを作成中…",
     mineAddress: "あなたのランキングのアドレス",
     listLink: "リストへのリンク",

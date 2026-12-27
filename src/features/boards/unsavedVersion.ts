@@ -46,13 +46,15 @@ export interface UnsavedVersion {
   copy: CopyStamp | null;
   /** A card of one's own was taken off it. */
   ownOff?: boolean;
+  /** Tells it from one begun after it was given up (ranking/version.ts). */
+  begun?: string;
 }
 
 export function keepUnsaved(
   store: KeyValueStore,
   listId: string,
   owner: string | null,
-  { board, seen, copy, ownOff }: UnsavedVersion,
+  { board, seen, copy, ownOff, begun }: UnsavedVersion,
   now: number,
 ): void {
   const cards = seen.cards.map(({ title, imageUrl }) => [title, imageUrl]);
@@ -65,6 +67,7 @@ export function keepUnsaved(
       version: seen.version,
       copy,
       ...(ownOff && { ownOff }),
+      ...(begun !== undefined && { begun }),
       cards,
       board,
     }),
@@ -109,6 +112,7 @@ export function loadUnsaved(
         ? { uid: copy.uid, editedAt: copy.editedAt }
         : null,
     ...(kept.ownOff === true && { ownOff: true }),
+    ...(typeof kept.begun === "string" && { begun: kept.begun }),
   };
 }
 

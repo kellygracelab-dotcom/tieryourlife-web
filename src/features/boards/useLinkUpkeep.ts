@@ -3,7 +3,8 @@ import { errorOf } from "../../api/errors";
 import type { PublishedList } from "../../api/types";
 import { loadListAsWritten } from "../../lib/api";
 import { localStorageStore, type KeyValueStore } from "../../lib/storage";
-import { hasUnsent, linkMadeFor, noteUnsent, refreshLink } from "../ranking/link";
+import { hasUnsent, linkFrom, noteUnsent, refreshLink } from "../ranking/link";
+import type { VersionHere } from "../ranking/version";
 import type { Board } from "./model";
 import { arrangedOf, linkStampOf } from "./rankingLink";
 
@@ -21,11 +22,13 @@ interface KeeperDeps {
  * (Coordinator, 26.12.2026): its address stands in the bar, and a friend it
  * was copied to would see an older ranking. Only a link already made; nothing
  * is said to the person when it does not go, it goes with the next change or
- * the next opening.
+ * the next opening. Only the version the link was made from, `at`, says
+ * anything: another one of the same list leaves it as it is (27.12.2026).
  */
 export function linkKeeper(
   listId: string,
   owner: string | null,
+  at: VersionHere,
   sent: () => void,
   { store = localStorageStore, load = loadListAsWritten, send = refreshLink }: KeeperDeps = {},
 ) {
@@ -42,7 +45,7 @@ export function linkKeeper(
   };
   const say = async (board: Board): Promise<void> => {
     const arranged = arrangedOf(board, await written());
-    if (typeof arranged !== "string") await send(arranged, owner, store);
+    if (typeof arranged !== "string") await send({ ...arranged, from: at.version }, owner, store);
   };
   const flush = () => {
     clearTimeout(timer);
@@ -60,15 +63,15 @@ export function linkKeeper(
   };
   return {
     changed(board: Board) {
-      if (linkMadeFor(store, listId, owner) === null) return;
-      noteUnsent(store, listId, owner);
+      if (linkFrom(store, listId, owner, at) === null) return;
+      noteUnsent(store, listId, owner, at);
       written().catch(() => undefined);
       waiting = board;
       clearTimeout(timer);
       timer = setTimeout(flush, LINK_PAUSE_MS);
     },
     flush,
-    unsent: () => hasUnsent(store, listId, owner),
+    unsent: () => hasUnsent(store, listId, owner, at),
   };
 }
 
@@ -80,12 +83,13 @@ export function useLinkUpkeep(
   listId: string | null,
   board: Board | null,
   owner: string | null | undefined,
+  { version, copy }: VersionHere,
   sent: () => void,
 ): void {
   const here = listId !== null && board !== null && owner !== undefined;
   const keeper = useMemo(
-    () => (here ? linkKeeper(listId, owner, sent) : null),
-    [here, listId, owner, sent],
+    () => (here ? linkKeeper(listId, owner, { version, copy }, sent) : null),
+    [here, listId, owner, version, copy, sent],
   );
   const stamp = useMemo(() => (here ? linkStampOf(board) : null), [here, board]);
   // What the page opened with is no change of the person's here.
