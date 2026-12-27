@@ -969,7 +969,6 @@ describe("GET /api/home", () => {
   const deps = (read: WebDeps["homeFirst"]): WebDeps => ({
     db: () => fakeDb({}),
     appCheck: refuse,
-    freshAppCheck: refuse,
     user: refuse,
     account: refuse,
     viewer: refuse,
