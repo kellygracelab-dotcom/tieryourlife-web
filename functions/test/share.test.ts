@@ -8,6 +8,8 @@ import {
   askText,
   authorTop,
   cellLabel,
+  nameFit,
+  tierFit,
   rankingTiles,
   NARROWEST,
   LINK_LOOK,
@@ -352,19 +354,111 @@ describe("a ranking's strips", () => {
     assert.equal(rankingShape(card, new Map()), NARROWEST);
   });
 
-  it("write a tier's name between words, never in the middle of one", () => {
-    for (const [label, width] of [
-      ["Шедевр на все часи", 92],
-      ["Дуже смачно", 72],
-      ["Можна", 72],
-      ["Обязательно", 92],
-    ] as const) {
-      const { size } = cellLabel(label, width, 88, 34, 1.15);
-      const longest = Math.max(...label.split(" ").map((word) => [...word].length));
-      assert.ok(longest * 0.6 * 1.15 * size <= width - 12, `${label} at ${size}`);
-    }
+  it("write each tier's name at a size of its own, whole, and on one line while that is large", () => {
+    const low = (name: string) => tierFit(name, 136, 88);
+    // A short name keeps its size beside a long one (QA, Q19).
+    assert.deepEqual(low("Fine"), { size: 24, lines: 1 });
+    assert.deepEqual(low("Sehr gut"), { size: 24, lines: 1 });
+    assert.deepEqual(low("Disappointing"), { size: 17, lines: 1 });
+    assert.deepEqual(low("Durchschnittlich"), { size: 15, lines: 1 });
+    assert.deepEqual(low("Дуже добре"), { size: 24, lines: 2 });
+    assert.equal(tierFit("Шедевр на все часи", 152, 188).lines, 3);
+    // A letter or two stand larger than any word.
+    assert.equal(tierFit("Ні", 136, 88).size, 34);
+    assert.equal(tierFit("S", 92, 188).size, 64);
+    // "Щ" is the widest letter there is: 0.97 of the size, and "о" 0.57.
+    assert.ok(tierFit("Що", 92, 188).size * 1.54 <= 80);
+    assert.equal(tierFit("Love", 120, 188).size, 40);
+    assert.equal(tierFit(" ", 92, 188).lines, 1);
     // The author's own list keeps the size it had, and so its copies.
     assert.equal(cellLabel("Можна", 92, 188, 64).size, 26);
+  });
+
+  const named = (card: ShareRanking, ...labels: string[]): ShareRanking => ({
+    ...card,
+    tiers: card.tiers.slice(0, labels.length).map((tier, at) => ({ ...tier, label: labels[at]! })),
+  });
+
+  it("widen the square of a tier named in words, and leave a letter's as it was", () => {
+    const five = placed([3, 6, 8, 5, 2]);
+    const cells = (...labels: string[]) =>
+      rankingPlan(named(five, ...labels), 1)
+        .flat()
+        .map(({ label }) => label);
+    assert.deepEqual(cells("S", "A", "B", "C", "D"), [92, 72, 72, 72, 72]);
+    // One width for the low ones, by the longest of them.
+    assert.deepEqual(cells("S", "Fine", "B", "C", "D"), [92, 72, 72, 72, 72]);
+    assert.deepEqual(cells("S", "Fine", "Слабко", "C", "D"), [92, 104, 104, 104, 104]);
+    assert.deepEqual(
+      cells("Шедевр", "Fine", "Disappointing", "C", "Ні"),
+      [152, 136, 136, 136, 136],
+    );
+    // A Japanese letter is a square, half as wide again as ours.
+    for (const { tier, label, height } of rankingPlan(
+      named(five, "最高傑作", "とても良い", "ふつう", "いまいち", "🔥🔥🔥"),
+      1,
+    ).flat()) {
+      const letters = [4, 5, 3, 4, 3][tier]!;
+      const { size, lines } = tierFit(
+        ["最高傑作", "とても良い", "ふつう", "いまいち", "🔥🔥🔥"][tier]!,
+        label,
+        height,
+      );
+      assert.ok(lines === 1 && size * letters <= label - 12, `${size} in ${label}`);
+    }
+  });
+
+  it("leave every tier room for a card, whichever of them is named in words", () => {
+    const names = ["S", "Чудово", "Durchschnittlich", "Absolutely incredible things", "ضعيف"];
+    for (const first of names)
+      for (const second of names)
+        for (const counts of [
+          [1, 1],
+          [3, 1],
+          [4, 1],
+          [5, 1],
+          [1, 5],
+          [3, 2, 1],
+          [4, 1, 9, 2, 3],
+        ])
+          for (const shape of [NARROWEST, 0.8, 0.9, 1]) {
+            const card = named(placed(counts), first, second, "B", "C", "D");
+            for (const row of rankingPlan(card, shape)) {
+              const at = `${first}, ${second}, ${counts} at ${shape}`;
+              const width = row.reduce((sum, one) => sum + one.width, 10 * (row.length - 1));
+              assert.equal(width, 1096, at);
+              for (const { label, tile, shown, width: whole } of row) {
+                assert.ok(shown >= 1, at);
+                assert.ok(label + 20 + shown * (tile.width + 8) - 8 <= whole, at);
+              }
+            }
+          }
+  });
+
+  it("write a card's name with its words whole, smaller, or cut at the end of one", () => {
+    assert.deepEqual(nameFit("Devon Rex", 62, 12, 10), { size: 12, text: "Devon Rex" });
+    assert.deepEqual(nameFit("Єгипетська мау", 62, 12, 10), { size: 10, text: "Єгипетська мау" });
+    // As many letters, and narrow enough or not: they are counted by their own widths.
+    for (const whole of ["Norwegische", "Бенгальська"])
+      assert.deepEqual(nameFit(whole, 62, 12, 10), { size: 10, text: whole });
+    for (const wide of ["Mammutbaum", "Маршмеллоу"])
+      assert.match(nameFit(wide, 62, 12, 10).text, /^\p{L}{6,8}…$/u);
+    assert.match(nameFit("Норвезька короткошерста", 62, 12, 10).text, /^Норвезька короткош?е?…$/);
+    // A line may end after a hyphen, so the parts are counted apart (QA, Q20).
+    assert.deepEqual(nameFit("Ragdoll-Katze", 62, 12, 10), { size: 12, text: "Ragdoll-Katze" });
+    assert.deepEqual(nameFit("Gato-de-bengala", 62, 12, 10), { size: 12, text: "Gato-de-bengala" });
+    // Nothing comes after a part cut short, and no line ends before a figure.
+    assert.match(nameFit("Rindfleischetikett-Katze", 62, 12, 10).text, /^Rindfleisch?…$/);
+    assert.match(nameFit("Ragdoll-Rindfleischetikett", 62, 12, 10).text, /^Ragdoll-Rindfleisch?…$/);
+    assert.match(nameFit("Weltmeister-2026", 62, 12, 10).text, /^Weltmeist?e?r?…$/);
+    // On a large tile no smaller than 14: "Donaudampfschifffahrt" would stand whole only at 13.
+    const long = nameFit("Donaudampfschifffahrt", 140, 18, 14);
+    assert.equal(long.size, 14);
+    assert.match(long.text, /^Donaudampfschiff?f?…$/);
+    // Japanese has no spaces to break at, and breaks anywhere.
+    assert.equal(nameFit("ノルウェージャンフォレストキャット", 62, 12, 10).size, 12);
+    assert.doesNotMatch(nameFit("ノルウェージャンフォレストキャット", 62, 12, 10).text, /…/);
+    assert.deepEqual(nameFit("  ", 62, 12, 10), { size: 12, text: "" });
   });
 
   it("are drawn inside the card with a long title, names, Arabic words, or no pictures at all", async () => {
