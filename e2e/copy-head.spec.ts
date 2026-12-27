@@ -454,7 +454,12 @@ for (const locale of ["uk", "de", "ru", "fr", "ar"] as const) {
           expect(over, at).toBe(0);
         }).toPass({ timeout: 5_000 });
         const numbers = head.locator(".ranking__count-short");
-        await expect(numbers, at).toHaveText(`${PLACED}/${PLACED}`);
+        // In the browser's own digits: Safari writes an Arabic page's as ٢٦٥, Chrome as 265.
+        const n = await page.evaluate(
+          (placed) => new Intl.NumberFormat(document.documentElement.lang).format(placed),
+          PLACED,
+        );
+        await expect(numbers, at).toHaveText(`${n}/${n}`);
         await expect(numbers, at).toBeVisible({ visible: width < 1200 });
         if (state === "before")
           await expect(head.locator(".ranking__stand-in"), at).toBeVisible({
