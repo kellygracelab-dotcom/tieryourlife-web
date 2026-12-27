@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { stillHere, watchLeaving } from "./leaving";
+import { stillHere, watchLeaving, watchLeavingAlways } from "./leaving";
 import { onApple } from "./links";
 
 vi.mock("./links", () => ({ onApple: vi.fn(() => false) }));
@@ -53,6 +53,24 @@ describe("a page on its way out", () => {
     const said = saysSo();
     await vi.advanceTimersByTimeAsync(0);
     expect(said).toHaveBeenCalledOnce();
+  });
+
+  it("that stayed long ago, for a download, is not leaving any more", async () => {
+    const stop = watchLeaving();
+    leave();
+    await vi.advanceTimersByTimeAsync(60_000);
+    const said = saysSo();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(said).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it("is watched for good but in Firefox, which would keep no page for Back", () => {
+    const added = vi.spyOn(window, "addEventListener");
+    watchLeavingAlways("Mozilla/5.0 (Windows NT 10.0; rv:145.0) Gecko/20100101 Firefox/145.0");
+    expect(added).not.toHaveBeenCalled();
+    watchLeavingAlways("Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15");
+    expect(added).toHaveBeenCalledWith("beforeunload", expect.any(Function));
   });
 
   it("on an iPhone, which does not say it leaves, gives it a moment", async () => {

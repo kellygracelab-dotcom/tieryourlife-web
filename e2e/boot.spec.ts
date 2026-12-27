@@ -3,6 +3,7 @@ import { list, mockBackend } from "./fixtures";
 
 /** The app's own piece: a file of the build, or the module as the development server hands it. */
 const APP = /\/(assets\/App-[\w-]+\.js|src\/App\.tsx)/;
+const PALETTE = /\/(assets\/palette-[\w-]+\.js|src\/lib\/palette\.ts)/;
 
 /** How many times the page itself was asked for. */
 function loadsOf(page: Page): () => number {
@@ -58,31 +59,40 @@ test("says so, with a way out, when the site cannot start at all", async ({ page
 
 // Safari drops the files still coming the moment the page is left, and their
 // imports fail: the site's own quiet reload used to take over from there.
-test("a page left while it is still loading goes where the person went", async ({ page }) => {
-  await mockBackend(page);
-  let held = 0;
-  // The way there takes a moment too, as it does anywhere but on this machine.
-  await page.route("**/about", async (route) => {
-    await new Promise((later) => setTimeout(later, 700));
-    await route.continue();
-  });
-  await page.route(APP, async (route) => {
-    if (held++ > 0) return route.continue();
-    await new Promise((later) => setTimeout(later, 3_000));
-    await route.continue().catch(() => undefined);
-  });
-  const opened: string[] = [];
-  page.on("request", (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-      opened.push(new URL(request.url()).pathname);
-    }
-  });
+for (const [what, from, piece, retry] of [
+  ["it is still loading", `/l/${list.id}`, APP, "tyl:boot-retry"],
+  // The palette is asked for by the open page, with nothing on it waiting (27.12.2026).
+  ["a piece of it is", "/settings", PALETTE, "tyl:chunk-retry"],
+] as const) {
+  test(`a page left while ${what} goes where the person went`, async ({ page, isMobile }) => {
+    await mockBackend(page);
+    let held = 0;
+    // The way there takes a moment too, as it does anywhere but on this machine.
+    await page.route("**/about", async (route) => {
+      await new Promise((later) => setTimeout(later, 700));
+      await route.continue();
+    });
+    await page.route(piece, async (route) => {
+      if (held++ > 0) return route.continue();
+      await new Promise((later) => setTimeout(later, 3_000));
+      await route.continue().catch(() => undefined);
+    });
+    const opened: string[] = [];
+    page.on("request", (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+        opened.push(new URL(request.url()).pathname);
+      }
+    });
 
-  await page.goto(`/l/${list.id}`, { waitUntil: "commit" });
-  await expect.poll(() => held).toBe(1);
-  await page.evaluate(() => window.location.assign("/about"));
-  await expect(page).toHaveURL(/\/about$/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(opened).toEqual([`/l/${list.id}`, "/about"]);
-  expect(await page.evaluate(() => sessionStorage.getItem("tyl:boot-retry"))).toBeNull();
-});
+    await page.goto(from, { waitUntil: "commit" });
+    // On a phone the palette comes with the colours, which are a row to open.
+    if (isMobile && from === "/settings")
+      await page.getByRole("button", { name: "Colour" }).click();
+    await expect.poll(() => held).toBe(1);
+    await page.evaluate(() => window.location.assign("/about"));
+    await expect(page).toHaveURL(/\/about$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(opened).toEqual([from, "/about"]);
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), retry)).toBeNull();
+  });
+}

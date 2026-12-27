@@ -5,6 +5,7 @@ import { SIGN_IN_TAB_PATH } from "./lib/redirectPage";
 import { recover } from "./lib/freshChunk";
 import { markSamsung } from "./lib/samsung";
 import { askHomeFirst } from "./lib/homeFirst";
+import { watchLeavingAlways } from "./lib/leaving";
 import { reloadAfresh } from "./lib/reloadAfresh";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
 import { installTranslatorGuard } from "./lib/translator";
@@ -60,11 +61,13 @@ if (unmarked !== null) window.history.replaceState(window.history.state, "", unm
 // that is gone too fails there, and is answered by what is found here. Not
 // before the site has started: boot() answers for its own files, and the two
 // of them reloaded the page twice for one failure.
-const answerForPieces = () =>
+const answerForPieces = () => {
+  watchLeavingAlways();
   window.addEventListener("vite:preloadError", (event) => {
     event.preventDefault();
     void recover();
   });
+};
 
 void boot({
   // The language first, the app after it. Several modules copy their texts when
