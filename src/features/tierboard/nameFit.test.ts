@@ -139,6 +139,15 @@ describe("canvasMeasure", () => {
     expect(fonts).toEqual(["500 9.5px Roboto, system-ui, sans-serif"]);
   });
 
+  it("measures on the page's canvas in a Safari that has no other", () => {
+    vi.stubGlobal("OffscreenCanvas", undefined);
+    vi.stubGlobal("CanvasRenderingContext2D", class {});
+    const context = { font: "", measureText: (word: string) => ({ width: word.length * 3 }) };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => context }) });
+    expect(canvasMeasure()!("Heat", 9)).toBe(12);
+    expect(context.font).toBe("500 9px Roboto, system-ui, sans-serif");
+  });
+
   it("gives nothing where there is no canvas to measure on", () => {
     vi.stubGlobal("OffscreenCanvas", undefined);
     expect(canvasMeasure()).toBeNull();
