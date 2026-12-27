@@ -46,6 +46,7 @@ import {
   useFollowFlow,
   useSectionTopics,
   useSort,
+  useTopicCount,
   type TopicDeps,
 } from "./SectionPageState";
 
@@ -63,6 +64,7 @@ function SectionView({ section, load, store, topics, loadOne }: SectionViewProps
   const feed = useFeed({ category: section.id, sort }, load, undefined, undefined, first);
   const sectionTopics = useSectionTopics(section, topics);
   const { approved, waiting } = sectionTopics;
+  const topicCount = useTopicCount(section.id, sectionTopics);
   const collapsed = useCollapsed();
   const { toggle, failed, overlays } = useFollowFlow();
   const [opened, setOpened] = useState<Topic | null>(null);
@@ -181,7 +183,7 @@ function SectionView({ section, load, store, topics, loadOne }: SectionViewProps
           Each waits for its own answer only: the lists are not held back by
           the topics (audit BU10). */}
       {sectionTopics.status === "loading" ? (
-        <TopicsPlaceholder />
+        <TopicsPlaceholder count={topicCount} />
       ) : (
         <div className="section-topics">
           <div className="section-topics__head">

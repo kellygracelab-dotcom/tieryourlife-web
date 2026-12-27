@@ -140,23 +140,26 @@ export function SortRow({
 /**
  * Two full rows of grey topic tiles under the Topics title, as many across as
  * the topics will be, and the row of «Show all N topics» under them: with one
- * row the lists jumped down when the topics came (27.12.2026).
+ * row the lists jumped down when the topics came (27.12.2026). A section read
+ * here before has the places of as many as it had.
  */
-export function TopicsPlaceholder() {
+export function TopicsPlaceholder({ count }: { count: number | null }) {
   const grid = useRef<HTMLDivElement>(null);
-  const columns = useColumns(grid);
+  const fold = useColumns(grid) * 2;
   return (
     <div className="section-topics">
       <div className="section-topics__head">
         <BlockTitle title={strings.sections.topics} />
         <Skeleton width="132px" height="28px" className="section-placeholder__pill" />
       </div>
-      <div ref={grid} className="topic-tiles" aria-hidden="true">
-        {Array.from({ length: columns * 2 }, (_, n) => (
-          <Skeleton key={n} height="64px" className="section-placeholder__tile" />
-        ))}
-      </div>
-      <div className="section-placeholder__more" />
+      {count !== 0 && (
+        <div ref={grid} className="topic-tiles" aria-hidden="true">
+          {Array.from({ length: Math.min(count ?? fold, fold) }, (_, n) => (
+            <Skeleton key={n} height="64px" className="section-placeholder__tile" />
+          ))}
+        </div>
+      )}
+      {(count === null || count > fold) && <div className="section-placeholder__more" />}
     </div>
   );
 }
