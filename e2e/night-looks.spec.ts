@@ -253,6 +253,36 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
       }
     });
 
+    test("a hundred cards left keep the deck's head to a row, with names on its buttons or not", async ({
+      page,
+    }) => {
+      await mocked(page);
+      await page.addInitScript(() => {
+        const under = { dock: "under" };
+        localStorage.setItem("tyl:pool-dock", JSON.stringify({ narrow: under, wide: under }));
+        const items = Array.from({ length: 127 }, (_, position) => ({
+          ...{ uid: `c${position}`, title: `Can ${position}`, imageUrl: null },
+          ...{ tierUid: "p", position, deletedAt: null },
+        }));
+        const tiers = [
+          { uid: "s", label: "S", position: 0 },
+          { uid: "p", label: "Pool", position: 1, isPool: true },
+        ];
+        const board = { uid: "mine", title: "Energy drinks", category: "food", tiers, items };
+        localStorage.setItem("tyl:board:mine", JSON.stringify(board));
+      });
+      await page.goto("/b/mine");
+      const head = page.locator(".pool__head");
+      for (const width of [1366, 1440, 1480, 1535, 1536, 1600]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(page.locator(".ranking--under"), `${width}`).toHaveCount(1);
+        expect((await head.boundingBox())!.height, `${width}`).toBeLessThanOrEqual(46);
+        const named = (await box(page, ".cards__upload .btn")).width > 60;
+        expect(named, `${width}`).toBe(width >= 1536);
+        await expectNoOverflow(page, `${width}`);
+      }
+    });
+
     test("how far a copy is stays in one piece on its tile", async ({ page }) => {
       await mocked(page);
       const items = Array.from({ length: 29 }, (_, at) => ({
