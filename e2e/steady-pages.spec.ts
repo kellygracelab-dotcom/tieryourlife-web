@@ -243,7 +243,7 @@ test("what is drawn low takes a finger over 44 px", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".list-card__author").first()).toBeVisible();
   for (const selector of [".brand", ".search-box__go", ".foot a", ".list-card__author"]) {
-    expect(await reach(selector), selector).toBeGreaterThanOrEqual(43);
+    await expect.poll(() => reach(selector), { message: selector }).toBeGreaterThanOrEqual(43);
   }
   // The title's own words still open the list, not its author.
   const title = page.locator(".list-card__title").first();
@@ -252,20 +252,20 @@ test("what is drawn low takes a finger over 44 px", async ({ page }) => {
 
   await page.goto("/s/film_tv");
   await expect(page.locator(".section-sort select")).toBeVisible();
-  expect(await reach(".section-sort select")).toBeGreaterThanOrEqual(43);
+  await expect.poll(() => reach(".section-sort select")).toBeGreaterThanOrEqual(43);
   await page.goto("/s");
   await expect(page.locator(".all-sections__order select")).toBeVisible();
-  expect(await reach(".all-sections__order select")).toBeGreaterThanOrEqual(43);
+  await expect.poll(() => reach(".all-sections__order select")).toBeGreaterThanOrEqual(43);
   await page.goto("/search?q=music");
   await expect(page.locator(".search__chips .chip")).toHaveCount(12);
-  expect(await reach(".search__chips .chip")).toBeGreaterThanOrEqual(43);
+  await expect.poll(() => reach(".search__chips .chip")).toBeGreaterThanOrEqual(43);
   await page.goto("/b");
-  expect(await reach(".boards__start")).toBeGreaterThanOrEqual(43);
+  await expect.poll(() => reach(".boards__start")).toBeGreaterThanOrEqual(43);
 
   await page.goto("/settings");
   const usage = page.locator("#usage-switch");
   await expect(usage).toBeChecked();
-  expect(await reach("#usage-switch")).toBeGreaterThanOrEqual(47);
+  await expect.poll(() => reach("#usage-switch")).toBeGreaterThanOrEqual(47);
   const row = (await page.locator(".settings__switch").boundingBox())!;
   await page.mouse.click(row.x + row.width - 20, row.y + 5);
   await expect(usage).not.toBeChecked();
