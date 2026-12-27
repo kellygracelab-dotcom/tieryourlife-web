@@ -2647,6 +2647,8 @@ const ptBR: Translation = {
     pictureCopied: "Imagem copiada",
     linkNote: "Abre a lista sem a sua classificação",
     mineNote: "Abre a sua classificação com as mudanças futuras. Dá para desativar aqui",
+    otherVersion:
+      "Seu link mostra agora outra versão da sua classificação. Copie-o aqui e ele mostrará esta.",
     makingLink: "Criando o link…",
     mineAddress: "Endereço da sua classificação",
     listLink: "Link da lista",

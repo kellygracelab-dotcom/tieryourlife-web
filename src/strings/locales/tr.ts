@@ -2463,6 +2463,8 @@ const tr: Translation = {
     pictureCopied: "Görsel kopyalandı",
     linkNote: "Listeyi sıralamanız olmadan açar",
     mineNote: "Sıralamanızı sonraki değişikliklerle açar. Buradan kapatabilirsiniz",
+    otherVersion:
+      "Bağlantınız şu anda sıralamanızın başka bir sürümünü gösteriyor. Buradan kopyalarsanız bunu gösterir.",
     makingLink: "Bağlantı oluşturuluyor…",
     mineAddress: "Sıralamanızın adresi",
     listLink: "Listenin bağlantısı",

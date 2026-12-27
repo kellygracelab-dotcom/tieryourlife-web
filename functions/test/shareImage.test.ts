@@ -434,6 +434,41 @@ describe("renderShareImage", () => {
     assert.ok(taken() <= first + 64 * 1024, `${first} bytes, then ${taken()}`);
   });
 
+  it("draws every card of a visitor's ranking with its picture, 24 asked for at once (27.12)", async () => {
+    const poster = await plain(400, 600).flatten().jpeg().toBuffer();
+    const at = Array.from({ length: 60 }, (_, i) => i);
+    const card: ShareRanking = {
+      kind: "ranking",
+      title: "Sixty games",
+      authorName: "",
+      category: "games",
+      tiers: ["S", "A", "B", "C", "D"].map((label) => ({
+        label,
+        caption: null,
+        colorLight: "#b03a32",
+      })),
+      items: at.map((i) => ({
+        title: `Card ${i}`,
+        imageUrl: `https://image.tmdb.org/t/p/w500/${i}.jpg`,
+      })),
+      rows: [0, 1, 2, 3, 4].map((tier) => at.slice(tier * 12, tier * 12 + 12)),
+    };
+    let now = 0;
+    let most = 0;
+    const fetchImpl: Fetcher = async () => {
+      most = Math.max(most, ++now);
+      await new Promise((later) => setTimeout(later, 5));
+      now--;
+      return new Response(new Uint8Array(poster), { headers: { "content-type": "image/jpeg" } });
+    };
+    const pictures = await fetchPictures(card, fetchImpl);
+    assert.equal(pictures.size, 45);
+    assert.ok(most <= 24, `${most} at once`);
+    const file = await renderShareImage(card, pictures, fetchImpl);
+    assert.equal((await sharp(file).metadata()).format, "jpeg");
+    assert.ok(file.length < 300 * 1024, `${file.length} bytes`);
+  });
+
   it("draws a 1200×630 PNG with the bundled fonts, pictures or not", async () => {
     const png = await renderShareImage(placed, new Map());
     assert.deepEqual(sizeOf(png), { width: SHARE_WIDTH, height: SHARE_HEIGHT });

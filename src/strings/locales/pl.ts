@@ -2826,6 +2826,7 @@ const pl: Translation = {
     pictureCopied: "Obraz skopiowany",
     linkNote: "Otwiera listę bez Twojego rankingu",
     mineNote: "Otwiera Twój ranking z późniejszymi zmianami. Link wyłączysz tutaj",
+    otherVersion: "Twój link pokazuje teraz inną wersję rankingu. Skopiuj go tutaj, a pokaże tę.",
     makingLink: "Tworzenie linku…",
     mineAddress: "Adres Twojego rankingu",
     listLink: "Link do listy",

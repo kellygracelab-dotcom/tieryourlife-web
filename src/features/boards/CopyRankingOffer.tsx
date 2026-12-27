@@ -11,7 +11,8 @@ import type { SnackbarNotice } from "../../ui/Snackbar";
 import { liveItems, rankedCount, setRanking, type Board } from "./model";
 import { hasRankingEdit } from "./sourceRanking";
 import { copyRankingOf, rankingFailureText } from "./copyRanking";
-import { saveLink } from "../ranking/link";
+import { saveLinkAlong } from "../ranking/link";
+import { copyOfList } from "./listCopies";
 import { arrangedOf } from "./rankingLink";
 import type { BoardsRepository } from "./repository";
 
@@ -100,7 +101,12 @@ export function CopyRankingOffer({
       notify({ text: strings.rankings.shown });
       const arranged = arrangedOf(board, source);
       if (typeof arranged !== "string")
-        void saveLink(arranged, action.uid, localStorageStore).then(onLink, () => undefined);
+        void saveLinkAlong(
+          arranged,
+          { version: board.uid, copy: copyOfList(repository.all(), sourceId)?.uid ?? null },
+          action.uid,
+          localStorageStore,
+        ).then(onLink, () => undefined);
       return true;
     } catch (reason: unknown) {
       if (!action.isCurrent()) return false;

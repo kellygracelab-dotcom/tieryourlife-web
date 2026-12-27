@@ -2663,6 +2663,8 @@ const es: Translation = {
     pictureCopied: "Imagen copiada",
     linkNote: "Abre la lista sin tu clasificación",
     mineNote: "Abre tu clasificación con los cambios posteriores. Se desactiva aquí",
+    otherVersion:
+      "Tu enlace muestra ahora otra versión de tu clasificación. Cópialo aquí y mostrará esta.",
     makingLink: "Creando el enlace…",
     mineAddress: "Dirección de tu clasificación",
     listLink: "Enlace a la lista",
