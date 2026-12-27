@@ -832,7 +832,9 @@ body:has(.fab) .boards__local-only {
   font: 500 13px/18px var(--font);
 }
 
+/* Beside the mark "From Community" it goes to the next line whole, never in the middle (D28, 27.12.2026). */
 .board-tile__meta {
+  display: inline-block;
   font: 400 11px/15px var(--font);
   color: var(--ink-dim);
 }

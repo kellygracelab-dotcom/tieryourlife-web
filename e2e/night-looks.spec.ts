@@ -253,6 +253,30 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
       }
     });
 
+    test("how far a copy is stays in one piece on its tile", async ({ page }) => {
+      await mocked(page);
+      const items = Array.from({ length: 29 }, (_, at) => ({
+        ...{ title: `Card ${at + 1}`, imageUrl: null, tierIndex: 0 },
+      }));
+      await page.route(`**/lists/${LIST_ID}`, (route) =>
+        route.fulfill({ json: { ...list, itemCount: 29, items } }),
+      );
+      await page.goto(`/l/${LIST_ID}`);
+      await page.locator(".list-head__save").first().click();
+      await page.goto("/b");
+      const meta = page.locator(".board-tile__meta").first();
+      await expect(meta).toContainText("29");
+      for (const width of [320, 390, 768, 1024, 1100, 1366]) {
+        await page.setViewportSize({ width, height: 768 });
+        const lines = await meta.evaluate((words) => {
+          const range = document.createRange();
+          range.selectNodeContents(words);
+          return new Set([...range.getClientRects()].map((one) => Math.round(one.top))).size;
+        });
+        expect(lines, `${width}`).toBe(1);
+      }
+    });
+
     test("a guest changes their own link from its page, while its version is here", async ({
       page,
     }) => {
