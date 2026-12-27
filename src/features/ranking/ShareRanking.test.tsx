@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiFailure } from "../../api/errors";
 import type { PublishedList } from "../../api/types";
 import type { Arranged, NoLink } from "./link";
 import { ShareRanking } from "./ShareRanking";
@@ -14,9 +15,14 @@ const mocks = vi.hoisted(() => ({
   made: vi.fn(),
   another: vi.fn(),
   picture: vi.fn(),
+  reload: vi.fn(),
 }));
 vi.mock("./share", () => ({ drawRanking: mocks.draw, handRanking: mocks.hand }));
 vi.mock("../../lib/linkPicture", () => ({ drawRankingPicture: mocks.picture }));
+vi.mock("../../lib/shareAgain", () => ({
+  reloadedToShare: () => false,
+  reloadToShare: mocks.reload,
+}));
 vi.mock("./link", async (original) => ({
   ...(await original<typeof import("./link")>()),
   saveLinkAsFar: mocks.save,
@@ -378,6 +384,17 @@ describe("ShareRanking", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not make the link");
     await userEvent.click(copyMine());
     expect(await screen.findByRole("textbox")).toBeVisible();
+  });
+
+  it("makes no link while the page is on its way to be loaded again", async () => {
+    mocks.save.mockRejectedValue(new ApiFailure({ kind: "appUnverified" }));
+    await openWindow();
+    await userEvent.click(copyMine());
+    await userEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    expect(mocks.reload).toHaveBeenCalledTimes(1);
+    expect(copyMine()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(copyMine());
+    expect(mocks.save).toHaveBeenCalledTimes(1);
   });
 
   it.each([null, "me"])("turns the link off once it is asked again: %s", async (owner) => {
