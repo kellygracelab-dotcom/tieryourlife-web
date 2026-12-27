@@ -1566,6 +1566,13 @@ body:has(.fab) .boards__local-only {
     clip-path: inset(50%);
   }
 
+  /* Beside Update the letter of the tier has no room: it stood under the button (CI, 27.12.2026). */
+  @media (max-width: 535px) {
+    .board-page .list-head--copy.list-head--tight:has(.publish-button--update) .ranking__tier {
+      display: none;
+    }
+  }
+
   /* Under 360 the row beside Update has no room for the count. */
   @media (max-width: 359px) {
     .board-page .list-head--copy.list-head--tight:has(.publish-button--update) > .list-head__bar {
