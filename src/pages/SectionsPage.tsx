@@ -131,15 +131,16 @@ export function SectionsPage({
             {plural(strings.sections.count, shown.length)}
           </p>
         </div>
-        <select
-          className="all-sections__order"
-          aria-label={strings.search.sortBy}
-          value={order}
-          onChange={(event) => change("order", event.target.value === "name" ? "name" : null)}
-        >
-          <option value="lists">{strings.sections.sortMostLists}</option>
-          <option value="name">{strings.sections.sortName}</option>
-        </select>
+        <div className="all-sections__order">
+          <select
+            aria-label={strings.search.sortBy}
+            value={order}
+            onChange={(event) => change("order", event.target.value === "name" ? "name" : null)}
+          >
+            <option value="lists">{strings.sections.sortMostLists}</option>
+            <option value="name">{strings.sections.sortName}</option>
+          </select>
+        </div>
       </div>
       <ProposalNotices notices={notices} nameOf={nameOf} onDismiss={store.dismissNotice} />
       {sections.length > FIND_FROM && (

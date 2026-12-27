@@ -9,7 +9,7 @@ import { HIDDEN_KEY } from "../features/community/hidden";
 import { useHiddenStoreForTests } from "../features/community/useHidden";
 import { createSectionsStore } from "../features/sections/useSections";
 import { localStorageStore, memoryStore } from "../lib/storage";
-import { MAX_SEARCH_QUERY, SEARCH_DEBOUNCE_MS, SearchPage } from "./SearchPage";
+import { MAX_SEARCH_QUERY, SEARCH_DEBOUNCE_MS, SearchPage, TOGETHER_MS } from "./SearchPage";
 
 const mocks = vi.hoisted(() => ({
   loadFeed: vi.fn<(query: FeedQuery) => Promise<FeedPage>>(),
@@ -148,16 +148,33 @@ describe("SearchPage", () => {
     expect(await screen.findByRole("link", { name: /Something/ })).toBeInTheDocument();
   });
 
-  it("asks for topics in the section chosen, and shows the lists that came without waiting for them (audit BU10)", async () => {
+  it("draws the lists together with the topics, however much later the topics come within a second", async () => {
+    let answer: (value: { topics: Topic[] }) => void = () => undefined;
+    mocks.findTopics.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    open("/search?q=zel");
+    await waitFor(() => expect(mocks.findTopics).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.queryByRole("link", { name: /Something/ })).toBeNull();
+    expect(document.querySelector(".feed--loading")).not.toBeNull();
+    await act(async () => answer({ topics: [topic("t1", "Zelda")] }));
+    const nav = screen.getByRole("navigation", { name: "Topics" });
+    const lists = screen.getByRole("link", { name: /Something/ });
+    expect(nav.compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("asks for topics in the section chosen; lists on screen after a second stay put, the topics under them", async () => {
     let answer: (value: { topics: Topic[] }) => void = () => undefined;
     mocks.findTopics.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     open("/search?q=zel&category=games");
     await waitFor(() => expect(mocks.findTopics).toHaveBeenCalledWith("zel", "games"));
-    expect(await screen.findByRole("link", { name: /Something/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: /Something/ }, { timeout: 3 * TOGETHER_MS }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Topics" })).toBeNull();
     answer({ topics: [topic("t1", "Zelda")] });
-    expect(await screen.findByRole("navigation", { name: "Topics" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Something/ })).toBeInTheDocument();
+    const nav = await screen.findByRole("navigation", { name: "Topics" });
+    const lists = screen.getByRole("link", { name: /Something/ });
+    expect(nav.compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it("says nothing was found only once the topics have answered none", async () => {

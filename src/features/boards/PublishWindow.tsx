@@ -13,7 +13,7 @@ import type { IconName } from "../../ui/icons";
 import { useModal } from "../../ui/useModal";
 import type { Upload } from "../editor/AddCardBox";
 import { failureText } from "../editor/failureText";
-import { sectionName, type Section } from "../sections/model";
+import { OTHER, sectionName, type Section } from "../sections/model";
 import { isSectionName, SECTION_NAME_MAX } from "../sections/proposal";
 import { isUntitled, titleOf } from "./boardText";
 import { rankingFailureText } from "./copyRanking";
@@ -503,7 +503,9 @@ export function PublishWindow({
   const name = me?.displayName ?? null;
   const meta = name === null ? cards : `${cards} · ${fill(strings.publishWindow.by, { name })}`;
   const sectionLabel =
-    category === null ? null : filedUnder(category, sections, uid, proposalHomes);
+    category === null
+      ? null
+      : (filedUnder(category, sections, uid, proposalHomes) ?? sectionName(OTHER, sections));
 
   const head = (heading: string, sub: ReactNode) => (
     <div className="publish-window__head">

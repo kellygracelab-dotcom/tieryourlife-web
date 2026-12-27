@@ -14,8 +14,7 @@ import type { ScreenPoint } from "../tierboard/CardMenu";
 import { boards as site } from "../boards/owners";
 import type { BoardsRepository } from "../boards/repository";
 import { useBoards } from "../boards/useBoards";
-import { sectionName } from "../sections/model";
-import { sectionsStore, type SectionsStore } from "../sections/useSections";
+import { sectionsStore, useSectionNames, type SectionsStore } from "../sections/useSections";
 import { useSwipeAway } from "./swipeAway";
 import {
   discardStarted,
@@ -61,8 +60,6 @@ export function ContinueBlock({
   const navigate = useNavigate();
   // Drawn again when a begun list is discarded or put back, here or on another device.
   useSyncExternalStore(subscribeStarted, startedVersion, startedVersion);
-  // The names as last known here; the nine stand in until the backend answered.
-  const known = useSyncExternalStore(sections.subscribe, sections.get, sections.get).sections;
   // Read afresh on every drawing: a discard or its Undo changes the store and draws again by `changed`.
   const started = startedLists(
     store,
@@ -71,6 +68,11 @@ export function ContinueBlock({
         board.takenFrom !== null && board.deletedAt === null ? [board.takenFrom] : [],
       ),
     ),
+  );
+
+  const sectionOf = useSectionNames(
+    started.map((one) => one.category),
+    sections,
   );
 
   // A begun list's menu (artboard 39): as a list's in Your lists, shorter.
@@ -123,7 +125,7 @@ export function ContinueBlock({
           <StartedCard
             key={one.listId}
             one={one}
-            section={one.category === null ? null : sectionName(one.category, known)}
+            section={one.category === null ? null : sectionOf(one.category)}
             onDiscard={() => discard(one)}
           />
         ))}

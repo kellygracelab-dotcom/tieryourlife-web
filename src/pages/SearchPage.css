@@ -47,18 +47,19 @@
 
 /*
  * On a phone the sections' twelve chips wrapped into three rows over the
- * results: one row there, swiped sideways, edge to edge of the screen
- * (walkthrough item 9, Danylo, 25.11).
+ * results, and up to 959 px into two: one row there, swiped sideways, edge to
+ * edge of the screen (walkthrough item 9, Danylo, 25.11; QA, 27.12.2026).
  */
-@media (max-width: 599px) {
+@media (max-width: 959px) {
   .search__chips {
+    --side: var(--space-8);
     flex-wrap: nowrap;
-    margin: -4px calc(-1 * var(--space-4));
-    /* Room for a chip's focus ring, which the scrolling row would cut off. */
-    padding: 4px var(--space-4);
+    margin: -6px calc(-1 * var(--side));
+    /* Room for a chip's focus ring and a finger, which the scrolling row would cut off. */
+    padding: 6px var(--side);
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-padding-inline: var(--space-4);
+    scroll-padding-inline: var(--side);
     scrollbar-width: none;
   }
 
@@ -67,7 +68,20 @@
   }
 
   .search__chips > * {
+    position: relative;
     flex: none;
+  }
+
+  .search__chips > *::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .search__chips {
+    --side: var(--space-4);
   }
 }
 
