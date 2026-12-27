@@ -224,6 +224,7 @@ const ja: Translation = {
     popular: "人気",
     popularNote: "開いてドラッグするだけ。アカウントは要りません。",
     popularNoteSignedIn: "開いてドラッグするだけ。",
+    startLists: "まずはここから",
     source: "表示するリスト",
     everyone: "すべて",
     following: "フォロー中",

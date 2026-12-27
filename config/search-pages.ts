@@ -16,7 +16,9 @@ import {
   withoutNoindex,
 } from "../functions/src/searchEngines.ts";
 import { SEARCH_OPEN } from "../functions/src/searchOpen.ts";
-import { HOME_LISTS, HOME_PAINT_WORDS, HOME_SECTIONS } from "./home-words.ts";
+import { HOME_PLACES } from "../src/lib/homePlaces.ts";
+import { START_LISTS } from "../src/lib/startLists.ts";
+import { HOME_PAINT_WORDS, HOME_SECTIONS } from "./home-words.ts";
 
 /*
  * The site's own pages (audit WB30). app.html is index.html as it is written:
@@ -54,20 +56,30 @@ function sectionTiles(locale: string): string {
 /** How many tiles a row keeps the rows even at each width (src/features/sections/model.ts evenRows; the test holds them together). */
 export const GRID_COLUMNS = "--cols-5: 4; --cols-6: 6; --cols-12: 11";
 
-/** The lists as the app's cards stand while their pictures are on the way: the title in its place. */
-const listCards = (locale: string): string =>
-  HOME_LISTS.map(
+/** One grey bar of the app's placeholder (src/ui/Skeleton.tsx). */
+const bar = (width: string, height: string, name = ""): string =>
+  `<span class="skeleton${name && ` ${name}`}" style="width: ${width}; height: ${height}" aria-hidden="true"></span>`;
+
+/** Popular's places as the app keeps them until the lists come (FeedGrid.tsx): no names, which only the live feed knows. */
+const POPULAR_PLACES = (
+  `<div class="list-card list-card--placeholder">` +
+  bar("100%", "var(--card-cover)", "list-card__cover-placeholder") +
+  `<span class="list-card__text list-card__text--placeholder">${bar("85%", "13px")}${bar("55%", "13px")}</span>` +
+  `<span class="list-card__body"><span class="list-card__author">${bar("20px", "20px", "list-card__face")}${bar("56px", "10px")}</span>` +
+  `${bar("44px", "10px", "list-card__count")}</span></div>`
+).repeat(HOME_PLACES);
+
+/** The lists to start with, as the app draws them there and leaves them (HomePageLists.tsx). */
+const startLists = (locale: string): string =>
+  START_LISTS.map(
     ({ id, titles }) =>
-      `<li><article class="list-card list-card--authorless">` +
-      `<a class="list-card__main" href="${linkTo(`/l/${id}`, locale)}"><span class="art"></span>` +
-      `<span class="list-card__text"><bdi class="list-card__title">${escapeHtml(titles[locale] ?? titles.en!)}</bdi></span></a>` +
-      `<span class="list-card__body"></span></article></li>`,
+      `<li><a class="chip" href="${linkTo(`/l/${id}`, locale)}"><bdi>${escapeHtml(titles[locale] ?? titles.en!)}</bdi></a></li>`,
   ).join("");
 
 /**
  * What a guest sees until the app takes over, laid out by the app's own
- * classes where the app draws the same: the first line, the sections, a dozen
- * lists and the paragraph about the site. Seen by everybody it is written
+ * classes where the app draws the same: the first line, the sections, the
+ * places of Popular, a dozen lists and the paragraph about the site. Seen by everybody it is written
  * for: nothing here is for search engines alone.
  */
 function homePaint(locale: string): string {
@@ -79,7 +91,9 @@ function homePaint(locale: string): string {
       `</section>` +
       sectionTiles(locale) +
       `<section class="home__popular" aria-labelledby="popular"><div class="home__heading"><h2 id="popular">${escapeHtml(words.popular)}</h2>` +
-      `<p>${escapeHtml(words.popularNote)}</p></div><ul class="feed">${listCards(locale)}</ul></section>` +
+      `<p>${escapeHtml(words.popularNote)}</p></div><div class="feed feed--loading" aria-busy="true" aria-label="${escapeHtml(words.popular)}">${POPULAR_PLACES}</div></section>` +
+      `<section class="home__start" aria-labelledby="start-lists"><h2 id="start-lists">${escapeHtml(words.startLists)}</h2>` +
+      `<ul class="home__start-lists">${startLists(locale)}</ul></section>` +
       `<p class="home__about">${escapeHtml(HOME_WORDS[locale]!.intro)}</p></div>`,
     linkTo("/", locale),
   );

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HOME_LISTS, HOME_PAINT_WORDS, HOME_SECTIONS } from "../../config/home-words";
+import { HOME_PAINT_WORDS, HOME_SECTIONS } from "../../config/home-words";
 import {
   GRID_COLUMNS,
   homeFiles,
@@ -12,6 +12,7 @@ import { HOME_WORDS } from "../../functions/src/homeWords";
 import { SEARCH_OPEN } from "../../functions/src/searchOpen";
 import { evenRows } from "../../src/features/sections/model";
 import { homeAddress } from "../../src/lib/pageHead";
+import { START_LISTS } from "../../src/lib/startLists";
 import { LOCALES } from "../../src/lib/locale";
 import { loadStrings, strings } from "../../src/strings";
 
@@ -38,6 +39,9 @@ describe("the home page and every other page (audit WB30)", () => {
     );
     expect(page.querySelector(".home__heading h2")?.textContent).toBe(strings.sections.popular);
     expect(page.querySelector(".home__heading p")?.textContent).toBe(strings.home.popularNote);
+    // Popular has places alone: only the live feed knows its lists.
+    expect(page.querySelector(".home__popular .feed")?.textContent).toBe("");
+    expect(page.querySelector(".home__start h2")?.textContent).toBe(strings.home.startLists);
     expect(page.querySelector(".home__about")?.textContent).toBe(HOME_WORDS[locale]!.intro);
     // Written for people: nothing is there for a search engine alone.
     expect(page.querySelector("#root .visually-hidden")).toBeNull();
@@ -49,9 +53,11 @@ describe("the home page and every other page (audit WB30)", () => {
     const links = (selector: string) =>
       [...page.querySelectorAll(selector)].map((link) => link.getAttribute("href"));
     expect(links("a.section-tile")).toEqual(HOME_SECTIONS.map(({ id }) => `/s/${id}${language}`));
-    expect(links("a.list-card__main")).toEqual(HOME_LISTS.map(({ id }) => `/l/${id}${language}`));
+    expect(links(".home__start a.chip")).toEqual(
+      START_LISTS.map(({ id }) => `/l/${id}${language}`),
+    );
     for (const { names } of HOME_SECTIONS) expect(names[locale]).toBeTruthy();
-    for (const { titles } of HOME_LISTS) expect(titles[locale]).toBeTruthy();
+    for (const { titles } of START_LISTS) expect(titles[locale]).toBeTruthy();
     expect(HOME_PAINT_WORDS[locale]).toBeDefined();
   });
 

@@ -1,11 +1,11 @@
 /*
  * What the home page says in its own HTML, in each of the site's languages
- * (config/search-pages.ts): the words the app draws there, the sections in the
- * order the app shows them, and a dozen of the house's lists that stay the
- * same from build to build, so a build asks the live site nothing. Only the
- * pages' HTML holds these: the app reads them off the page it opened on
- * (src/lib/homePaint.ts), and tests/config/search-pages.test.ts holds the
- * words to the dictionaries.
+ * (config/search-pages.ts): the words the app draws there and the sections in
+ * the order the app shows them, the same from build to build, so a build asks
+ * the live site nothing. Only the pages' HTML holds these: the app reads the
+ * sections off the page it opened on (src/lib/homePaint.ts), and
+ * tests/config/search-pages.test.ts holds the words to the dictionaries. The
+ * lists under Popular are the app's own (src/lib/startLists.ts).
  */
 
 type InEachLanguage = Readonly<Record<string, string>>;
@@ -15,6 +15,7 @@ export interface HomePaintWords {
   sections: string;
   popular: string;
   popularNote: string;
+  startLists: string;
 }
 
 export const HOME_PAINT_WORDS: Readonly<Record<string, HomePaintWords>> = {
@@ -23,66 +24,77 @@ export const HOME_PAINT_WORDS: Readonly<Record<string, HomePaintWords>> = {
     sections: "Sections",
     popular: "Popular",
     popularNote: "Open one and start dragging. No account needed.",
+    startLists: "Lists to start with",
   },
   uk: {
     hero: "Розкладайте що завгодно по рівнях або візьміть чужий список і розкладіть по‑своєму.",
     sections: "Розділи",
     popular: "Популярне",
     popularNote: "Відкрийте будь-який і починайте перетягувати. Акаунт не потрібен.",
+    startLists: "З чого почати",
   },
   ru: {
     hero: "Раскладывайте что угодно по уровням или возьмите чужой список и разложите по-своему.",
     sections: "Разделы",
     popular: "Популярное",
     popularNote: "Откройте любой и начинайте перетаскивать. Аккаунт не нужен.",
+    startLists: "С чего начать",
   },
   es: {
     hero: "Clasifica lo que quieras, o toma la lista de otra persona y ordénala a tu manera.",
     sections: "Secciones",
     popular: "Populares",
     popularNote: "Abre una y empieza a arrastrar. No hace falta cuenta.",
+    startLists: "Para empezar",
   },
   "pt-BR": {
     hero: "Classifique o que quiser, ou pegue a lista de outra pessoa e organize do seu jeito.",
     sections: "Seções",
     popular: "Populares",
     popularNote: "Abra uma e comece a arrastar. Não precisa de conta.",
+    startLists: "Para começar",
   },
   de: {
     hero: "Ordne alles ein, oder nimm die Liste von jemand anderem und ordne sie auf deine Art.",
     sections: "Rubriken",
     popular: "Beliebt",
     popularNote: "Öffne eine und fang an zu ziehen. Kein Konto nötig.",
+    startLists: "Zum Loslegen",
   },
   fr: {
     hero: "Classez n’importe quoi, ou prenez la liste de quelqu’un d’autre et classez-la à votre façon.",
     sections: "Rubriques",
     popular: "Populaires",
     popularNote: "Ouvrez-en une et commencez à glisser. Aucun compte nécessaire.",
+    startLists: "Pour commencer",
   },
   pl: {
     hero: "Oceniaj cokolwiek albo weź cudzą listę i ułóż ją po swojemu.",
     sections: "Działy",
     popular: "Popularne",
     popularNote: "Otwórz jedną i zacznij przeciągać. Konto nie jest potrzebne.",
+    startLists: "Na początek",
   },
   tr: {
     hero: "Her şeyi sıralayın ya da başkasının listesini alıp kendinizce sıralayın.",
     sections: "Bölümler",
     popular: "Popüler",
     popularNote: "Birini açın ve sürüklemeye başlayın. Hesap gerekmez.",
+    startLists: "Başlangıç için",
   },
   ja: {
     hero: "なんでもランク付け。ほかの人のリストを自分流に並べることも。",
     sections: "セクション",
     popular: "人気",
     popularNote: "開いてドラッグするだけ。アカウントは要りません。",
+    startLists: "まずはここから",
   },
   ar: {
     hero: "رتّب أي شيء، أو خذ قائمة شخص آخر ورتّبها بطريقتك.",
     sections: "الأقسام",
     popular: "الأكثر رواجًا",
     popularNote: "افتح واحدة وابدأ السحب. لا حاجة إلى حساب.",
+    startLists: "للبدء",
   },
 };
 
@@ -279,202 +291,6 @@ export const HOME_SECTIONS: readonly PaintedSection[] = [
       tr: "Diğer",
       ja: "その他",
       ar: "أخرى",
-    },
-  },
-];
-
-/** Lists of the house's own, one or more of most sections: a dozen fills whole rows of two, three, four and six. */
-export const HOME_LISTS: readonly { id: string; titles: InEachLanguage }[] = [
-  {
-    id: "U2agP2mKlTwD2H1srEMI",
-    titles: {
-      en: "Popular films",
-      uk: "Популярні фільми",
-      ru: "Популярные фильмы",
-      es: "Películas populares",
-      "pt-BR": "Filmes populares",
-      de: "Beliebte Filme",
-      fr: "Films populaires",
-      pl: "Popularne filmy",
-      tr: "Popüler filmler",
-      ja: "人気の映画",
-      ar: "أفلام رائجة",
-    },
-  },
-  {
-    id: "gHkGIlSU3XEOtuF19pk9",
-    titles: {
-      en: "Best Anime of All Time",
-      uk: "Найкраще аніме всіх часів",
-      ru: "Лучшее аниме всех времён",
-      es: "El mejor anime de todos los tiempos",
-      "pt-BR": "Os melhores animes de todos os tempos",
-      de: "Die besten Animes aller Zeiten",
-      fr: "Les meilleurs animes de tous les temps",
-      pl: "Najlepsze anime wszech czasów",
-      tr: "Tüm zamanların en iyi animeleri",
-      ja: "史上最高のアニメ",
-      ar: "أفضل أنمي على الإطلاق",
-    },
-  },
-  {
-    id: "dASUJSZvXBH3RnsV3kr1",
-    titles: {
-      en: "Greatest Video Games of All Time",
-      uk: "Найвидатніші відеоігри всіх часів",
-      ru: "Величайшие видеоигры всех времён",
-      es: "Los mejores videojuegos de todos los tiempos",
-      "pt-BR": "Os maiores videogames de todos os tempos",
-      de: "Die größten Videospiele aller Zeiten",
-      fr: "Les plus grands jeux vidéo de tous les temps",
-      pl: "Najlepsze gry wideo wszech czasów",
-      tr: "Tüm zamanların en iyi video oyunları",
-      ja: "史上最高のビデオゲーム",
-      ar: "أعظم ألعاب الفيديو على الإطلاق",
-    },
-  },
-  {
-    id: "qDJplEAY98Waa8I5om0S",
-    titles: {
-      en: "Best TV Series of All Time",
-      uk: "Найкращі серіали всіх часів",
-      ru: "Лучшие сериалы всех времён",
-      es: "Las mejores series de todos los tiempos",
-      "pt-BR": "As melhores séries de todos os tempos",
-      de: "Die besten Serien aller Zeiten",
-      fr: "Les meilleures séries de tous les temps",
-      pl: "Najlepsze seriale wszech czasów",
-      tr: "Tüm zamanların en iyi dizileri",
-      ja: "史上最高のテレビドラマ",
-      ar: "أفضل المسلسلات على الإطلاق",
-    },
-  },
-  {
-    id: "59cnp3rZO9KWsViz4Xpj",
-    titles: {
-      en: "World dishes",
-      uk: "Страви світу",
-      ru: "Блюда мира",
-      es: "Platos del mundo",
-      "pt-BR": "Pratos do mundo",
-      de: "Gerichte der Welt",
-      fr: "Plats du monde",
-      pl: "Dania z całego świata",
-      tr: "Dünya yemekleri",
-      ja: "世界の料理",
-      ar: "أطباق من حول العالم",
-    },
-  },
-  {
-    id: "6Qp9NikBtk10bBPBGfHF",
-    titles: {
-      en: "The Best Pixar Movies",
-      uk: "Найкращі мультфільми Pixar",
-      ru: "Лучшие мультфильмы Pixar",
-      es: "Las mejores películas de Pixar",
-      "pt-BR": "Os melhores filmes da Pixar",
-      de: "Die besten Pixar-Filme",
-      fr: "Les meilleurs films Pixar",
-      pl: "Najlepsze filmy Pixara",
-      tr: "En iyi Pixar filmleri",
-      ja: "ピクサー映画ベスト",
-      ar: "أفضل أفلام بيكسار",
-    },
-  },
-  {
-    id: "mCQNEAighAghZoOhGLoo",
-    titles: {
-      en: "Cat breeds",
-      uk: "Породи котів",
-      ru: "Породы кошек",
-      es: "Razas de gatos",
-      "pt-BR": "Raças de gato",
-      de: "Katzenrassen",
-      fr: "Races de chats",
-      pl: "Rasy kotów",
-      tr: "Kedi ırkları",
-      ja: "猫種",
-      ar: "سلالات القطط",
-    },
-  },
-  {
-    id: "ucLZS58PckrC8MAtNcEf",
-    titles: {
-      en: "Flags of the world",
-      uk: "Прапори світу",
-      ru: "Флаги мира",
-      es: "Banderas del mundo",
-      "pt-BR": "Bandeiras do mundo",
-      de: "Flaggen der Welt",
-      fr: "Drapeaux du monde",
-      pl: "Flagi świata",
-      tr: "Dünya bayrakları",
-      ja: "世界の国旗",
-      ar: "أعلام العالم",
-    },
-  },
-  {
-    id: "zFO1HnaOZV6cfbJhpU0A",
-    titles: {
-      en: "Every MCU film",
-      uk: "Усі фільми MCU",
-      ru: "Все фильмы MCU",
-      es: "Todas las películas del MCU",
-      "pt-BR": "Todos os filmes do MCU",
-      de: "Alle MCU-Filme",
-      fr: "Tous les films du MCU",
-      pl: "Wszystkie filmy MCU",
-      tr: "Tüm MCU filmleri",
-      ja: "MCU全作品",
-      ar: "جميع أفلام MCU",
-    },
-  },
-  {
-    id: "h9fMXtQMunEyoHvb7qHs",
-    titles: {
-      en: "School subjects",
-      uk: "Шкільні предмети",
-      ru: "Школьные предметы",
-      es: "Asignaturas escolares",
-      "pt-BR": "Matérias da escola",
-      de: "Schulfächer",
-      fr: "Matières scolaires",
-      pl: "Przedmioty szkolne",
-      tr: "Okul dersleri",
-      ja: "学校の教科",
-      ar: "المواد الدراسية",
-    },
-  },
-  {
-    id: "hwVcvBZkobYOcjb25pZF",
-    titles: {
-      en: "Musical instruments",
-      uk: "Музичні інструменти",
-      ru: "Музыкальные инструменты",
-      es: "Instrumentos musicales",
-      "pt-BR": "Instrumentos musicais",
-      de: "Musikinstrumente",
-      fr: "Instruments de musique",
-      pl: "Instrumenty muzyczne",
-      tr: "Müzik aletleri",
-      ja: "楽器",
-      ar: "الآلات الموسيقية",
-    },
-  },
-  {
-    id: "p1fPGC8cOfrSy9Ds9GF8",
-    titles: {
-      en: "Animals I Could Beat in a Fight",
-      uk: "Тварини, яких я переміг би в бійці",
-      ru: "Животные, которых я одолел бы в драке",
-      es: "Animales a los que podría ganar en una pelea",
-      "pt-BR": "Animais que eu venceria numa briga",
-      de: "Tiere, die ich im Kampf besiegen könnte",
-      fr: "Les animaux que je pourrais battre en combat",
-      pl: "Zwierzęta, które pokonałbym w walce",
-      tr: "Dövüşte yenebileceğim hayvanlar",
-      ja: "ケンカで勝てそうな動物",
-      ar: "حيوانات يمكنني هزيمتها في قتال",
     },
   },
 ];

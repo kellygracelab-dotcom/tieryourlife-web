@@ -3,8 +3,7 @@ import { usePageTitle } from "../app/pageTitle";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useSession } from "../app/session";
 import { MadeBanner } from "../features/asked/MadeBanner";
-import { FeedGrid } from "../features/feed/FeedGrid";
-import { PaintedFeed } from "../features/feed/PaintedFeed";
+import { FeedGrid, FeedPlaceholder } from "../features/feed/FeedGrid";
 import {
   freshOnTop,
   useFresh,
@@ -26,11 +25,12 @@ import { FOLLOWING_PATH } from "../features/sections/model";
 import { SectionGrid } from "../features/sections/SectionGrid";
 import { useSections, type SectionsStore } from "../features/sections/useSections";
 import { loadFresh as siteFresh } from "../lib/api";
-import { homePaint } from "../lib/homePaint";
+import { HOME_PLACES } from "../lib/homePlaces";
 import { wasSignedIn } from "../lib/signedInHint";
 import { homeWords } from "../lib/pageHead";
 import { currentLocale, strings } from "../strings";
 import { Spinner } from "../ui/Spinner";
+import { HomePageLists } from "./HomePageLists";
 import "./HomePage.css";
 
 /** The one line after an account is deleted stays this long. */
@@ -110,7 +110,6 @@ function Explore({
     placed !== null && shown.status === "ready"
       ? { ...shown, lists: keepPlaces(placed, shown.lists) }
       : shown;
-  const painted = state.status === "loading" ? homePaint() : null;
   return (
     <>
       <SectionGrid sections={sections} known={known} />
@@ -120,8 +119,8 @@ function Explore({
           {/* "No account needed" is for a guest; signed in it says nothing (Danylo's walk, 25.11). */}
           <p>{signedIn ? strings.home.popularNoteSignedIn : strings.home.popularNote}</p>
         </div>
-        {painted !== null ? (
-          <PaintedFeed lists={painted.lists} label={strings.sections.popular} />
+        {state.status === "loading" ? (
+          <FeedPlaceholder label={strings.sections.popular} count={HOME_PLACES} />
         ) : (
           <FeedGrid
             state={state}
@@ -202,6 +201,7 @@ export function HomePage({
       ) : (
         <Explore load={load} loadFresh={loadFresh} store={store} signedIn={tabs} />
       )}
+      {!tabs && <HomePageLists />}
       {/* What the site is, for who meets it the first time, and for a search engine (audit WB30). */}
       {!tabs && <p className="home__about">{homeWords(currentLocale()).intro}</p>}
     </div>

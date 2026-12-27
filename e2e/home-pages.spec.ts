@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { HOME_LISTS, HOME_PAINT_WORDS, HOME_SECTIONS } from "../config/home-words";
+import { HOME_PAINT_WORDS, HOME_SECTIONS } from "../config/home-words";
 import { aboutPaint } from "../functions/src/aboutPaint";
 import { withFirstPaint } from "../functions/src/firstPaint";
 import { withLanguage } from "../functions/src/og";
-import { mockBackend } from "./fixtures";
+import { START_LISTS } from "../src/lib/startLists";
+import { list, mockBackend } from "./fixtures";
 import { shot, signIn } from "./signedIn";
 
 /*
@@ -11,6 +12,20 @@ import { shot, signIn } from "./signedIn";
  * the sections and a dozen lists stand in the page itself, a person sees them
  * before the scripts, and the app draws the same in the same places.
  */
+
+/** A live list as Popular's answer has it. */
+const LIVE = {
+  authorUid: list.authorUid,
+  authorName: list.authorName,
+  authorPhotoUrl: null,
+  category: list.category,
+  itemCount: list.itemCount,
+  coverImageUrl: null,
+  previewImages: [],
+  tierColors: list.tierColors,
+  updatedAt: list.updatedAt,
+  takeCount: list.takeCount,
+};
 
 /** Everything the app would read, waiting for ever: the page is what it came with. */
 async function silent(page: Page) {
@@ -52,8 +67,11 @@ const WATCHED = [
   ".sections-grid > :last-child",
   ".home__heading h2",
   ".home__heading p",
-  ".feed > :first-child .list-card__title",
-  ".feed > :last-child .list-card",
+  ".feed > :first-child .list-card__text",
+  ".feed > :last-child",
+  ".home__start h2",
+  ".home__start li:first-child a",
+  ".home__start li:last-child a",
   ".home__about",
 ];
 const places = (page: Page, watched: readonly string[]) =>
@@ -79,7 +97,7 @@ test.describe("without scripts", () => {
       );
       for (const [path, name] of [
         ...HOME_SECTIONS.map(({ id, names }) => [`/s/${id}`, names[locale]!]),
-        ...HOME_LISTS.map(({ id, titles }) => [`/l/${id}`, titles[locale]!]),
+        ...START_LISTS.map(({ id, titles }) => [`/l/${id}`, titles[locale]!]),
       ]) {
         const link = page.locator(`main a[href="${path}${hl}"]`);
         await expect(link).toHaveText(name!);
@@ -111,6 +129,57 @@ test.describe("an English browser", () => {
       expect(await page.locator("main").innerText()).toContain(words.split("\n").at(-1)!);
       await shot(page, `home${path.replace("/", "-")}-after-${test.info().project.name}`);
       expect(new URL(page.url()).pathname).toBe(path);
+    });
+  }
+
+  // The Coordinator's word of 27.12: a name read before the scripts is not
+  // swapped for another when the live lists come, nor does it move away.
+  for (const [width, height] of [
+    [360, 740],
+    [390, 844],
+    [768, 1024],
+    [1280, 800],
+    [1920, 1080],
+    [2560, 1300],
+  ] as const) {
+    test(`the names seen before the scripts stay when the live lists come, ${width}`, async ({
+      page,
+    }) => {
+      await mockBackend(page);
+      let answer = () => {};
+      const asked = new Promise<void>((resolve) => (answer = resolve));
+      const live = Array.from({ length: 20 }, (_, n) => ({
+        ...LIVE,
+        id: `live${n}`,
+        title: `Live ${n + 1}`,
+      }));
+      await page.route("**/lists?**", async (route) => {
+        await asked;
+        await route.fulfill({ json: { lists: live, nextCursor: "p2" } });
+      });
+      await page.setViewportSize({ width, height });
+      const go = await heldBack(page);
+      await page.goto("/uk", { waitUntil: "commit" });
+      const names = page.locator(".home__start li a");
+      await expect(names).toHaveCount(START_LISTS.length);
+      await fonts(page);
+      const titles = START_LISTS.map((one) => one.titles.uk!);
+      const links = page.locator('main a[href^="/l/"]');
+      expect(await links.allInnerTexts()).toEqual(titles);
+      const row = () =>
+        page.locator(".home__start").evaluate((one) => Math.round(one.getBoundingClientRect().top));
+      const before = await row();
+      go();
+      await expect(page.locator("[data-first-paint]")).toHaveCount(0);
+      expect(await links.allInnerTexts()).toEqual(titles);
+      answer();
+      await expect(page.locator(".home .feed > li[data-list]").first()).toBeVisible();
+      expect(await names.allInnerTexts()).toEqual(titles);
+      // Out of sight it may move; in sight it may not.
+      if (before < height) expect(Math.abs((await row()) - before)).toBeLessThanOrEqual(1);
+      else expect(await row()).toBeGreaterThanOrEqual(height);
+      await page.locator(".home__start").scrollIntoViewIfNeeded();
+      await shot(page, `start-${width}-${test.info().project.name}`);
     });
   }
 
