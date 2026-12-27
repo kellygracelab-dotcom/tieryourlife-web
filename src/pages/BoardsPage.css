@@ -478,11 +478,12 @@
     content: "";
     order: 1;
     flex-basis: 100%;
-    margin-bottom: -8px;
   }
 
   .boards__starts > :nth-child(n + 4) {
     order: 2;
+    /* The row that ends the first one is empty, and has a gap of its own. */
+    margin-top: -8px;
   }
 }
 
@@ -491,11 +492,11 @@
     content: "";
     order: 1;
     flex-basis: 100%;
-    margin-bottom: -8px;
   }
 
   .boards__starts:lang(ar) > :nth-child(n + 4) {
     order: 2;
+    margin-top: -8px;
   }
 }
 

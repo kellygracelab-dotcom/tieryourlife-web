@@ -59,11 +59,39 @@
   min-width: max-content;
 }
 
+/*
+ * With no room for two letters of the name, or for the words where there is
+ * none, the author's chip takes a row of its own: Spanish and Portuguese ended
+ * at "Clasificación del au" beside the first one (QA, Q22).
+ */
+.ranking--read .list-page__views .chip:nth-child(2) {
+  min-width: min-content;
+}
+
 .ranking--read .list-page__views .chip > span {
-  display: flex;
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-page__view-named {
+  display: flex;
   text-align: start;
+  white-space: pre;
+}
+
+/* A name keeps room for two of its letters, and a shorter one its own width: the words stand right by it (QA, Q21). */
+.list-page__view-room {
+  min-width: min-content;
+}
+
+.list-page__view-room::before {
+  content: attr(data-name);
+  display: block;
+  max-width: 2.2em;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
   white-space: pre;
 }
 
@@ -72,9 +100,9 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
-  min-width: 2.2em;
   overflow: hidden;
-  /* On the page's side, whichever way the name itself is written. */
+  /* On the page's side, whichever way the name itself is written. Chromium has the prefixed word alone. */
+  text-align: -webkit-match-parent;
   text-align: match-parent;
   word-break: break-all;
   white-space: normal;
@@ -891,11 +919,6 @@
   .ranking--read .list-page__views .chip {
     flex: 1;
     justify-content: center;
-  }
-
-  /* With no room for two letters of the name, the author's chip takes a row of its own. */
-  .ranking--read .list-page__views .chip:nth-child(2) {
-    min-width: min-content;
   }
 
   .ranking--read .list-page__edit {

@@ -451,15 +451,21 @@ function Body({
                   title={authorChip}
                 >
                   {/* The name alone is cut, at its own end: in Arabic a Ukrainian one lost its start (QA, Q15). */}
-                  {authorName === ""
-                    ? authorChip
-                    : fillNodes(strings.list.authorsRanking, {
+                  {authorName === "" ? (
+                    authorChip
+                  ) : (
+                    <span className="list-page__view-named">
+                      {fillNodes(strings.list.authorsRanking, {
                         name: (
-                          <span className="list-page__view-name" dir="auto">
-                            {authorName}
+                          <span className="list-page__view-room" data-name={authorName}>
+                            <span className="list-page__view-name" dir="auto">
+                              {authorName}
+                            </span>
                           </span>
                         ),
                       })}
+                    </span>
+                  )}
                 </Chip>
               )}
               {canEdit !== false &&
