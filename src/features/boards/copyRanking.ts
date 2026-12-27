@@ -7,6 +7,7 @@ import { fill, strings } from "../../strings";
 import { failureText } from "../editor/failureText";
 import { itemsIn, liveItems, poolTier, rankedTiers, type Board, type BoardItem } from "./model";
 import { cardLabel } from "../../lib/cardText";
+import { uncheckedText } from "../../ui/unchecked";
 
 /**
  * A board saved from somebody else's list, as one's ranking of that list
@@ -184,6 +185,8 @@ export function rankingFailureText(error: ApiError, added: readonly AddedCard[] 
       return strings.rank.failedChanged;
     case "notFound":
       return strings.rank.failedGone;
+    case "appUnverified":
+      return uncheckedText();
     case "offline":
       return strings.rank.failedOffline;
     case "banned":

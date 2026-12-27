@@ -2,7 +2,7 @@ import { copyText } from "../lib/copyText";
 import { isInAppBrowser } from "../lib/inAppBrowser";
 import { copyByHand } from "../ui/copyByHand";
 import { InAppNote } from "../ui/InAppNote";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { errorOf, type ApiError } from "../api/errors";
 import { creditAsAttribution } from "../api/pictureAttribution";
@@ -33,6 +33,7 @@ import "./ListPage.css";
 import { drawLinkPicture } from "../lib/linkPicture";
 import { siteOrigin } from "../lib/links";
 import { shared } from "../lib/usageEvents";
+import { takeShareAgain } from "../lib/shareAgain";
 
 export type Report = typeof sendReport;
 export type Unpublish = typeof unpublishList;
@@ -92,6 +93,12 @@ export function ShareButton({
     ranking: OwnRanking & { link: RankingLink };
     button: HTMLElement;
   } | null>(null);
+  // Loaded again for the browser's check on a press in this window: it opens by itself.
+  const head = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (inTray || ranking === null || !takeShareAgain() || head.current === null) return;
+    setSharing({ ranking, button: head.current });
+  }, [inTray, ranking]);
   const copyLink = () => {
     copy().then(
       () => notify({ text: strings.list.linkCopied }),
@@ -101,6 +108,7 @@ export function ShareButton({
   return (
     <>
       <button
+        ref={head}
         type="button"
         {...(inTray
           ? { className: "btn btn--text tray-line__icon" }

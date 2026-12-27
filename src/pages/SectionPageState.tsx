@@ -22,6 +22,7 @@ import { localStorageStore } from "../lib/storage";
 import { useResource } from "../lib/useResource";
 import { fill, strings } from "../strings";
 import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
+import { noticeOf } from "../ui/unchecked";
 
 /** How far the page scrolls before its header folds into a bar. */
 export const COLLAPSE_AT = 136;
@@ -177,7 +178,7 @@ export function useFollowFlow() {
   const closeAsk = useCallback(() => setAsking("closed"), []);
 
   const failed = (error: ApiError, following: boolean) =>
-    setNotice({ text: followRefusal(error, following) });
+    setNotice(noticeOf(error, { text: followRefusal(error, following) }));
 
   const sending = useRef(false);
   const send = (apply: ApplyFollow, following: boolean): boolean => {

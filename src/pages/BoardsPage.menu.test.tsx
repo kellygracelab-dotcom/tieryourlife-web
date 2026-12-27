@@ -83,7 +83,7 @@ describe("a list's menu in Your lists (artboard 39)", () => {
     open(repository);
     fireEvent.contextMenu(listLink("Films"), { clientX: 40, clientY: 50 });
     const menu = screen.getByRole("menu", { name: "More for Films" });
-    expect(menu).toHaveTextContent("3 cards · 2 placed · private");
+    expect(menu).toHaveTextContent("2 of 3 placed · private");
     expect(menuItems()).toEqual([
       "OpenEnter",
       "Play",

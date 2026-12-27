@@ -1444,6 +1444,15 @@ body:has(> .tip) .pool__hint {
     position: static;
   }
 
+  /* Nothing to place yet: the field has the row to itself, or its words were cut (D27, 27.12.2026). */
+  .board-page--no-cards .ranking:not(.ranking--under) .pool__tools {
+    flex-wrap: wrap;
+  }
+
+  .board-page--no-cards .ranking:not(.ranking--under) .pool__tools .editor__field {
+    flex: 1 1 220px;
+  }
+
   .ranking:not(.ranking--under) .pool__tools .cards__found {
     top: calc(100% + 4px);
     inset-inline: auto 0;

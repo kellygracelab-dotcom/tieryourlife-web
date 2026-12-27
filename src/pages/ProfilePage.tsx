@@ -25,6 +25,7 @@ import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
 import { NotFoundPage } from "./NotFoundPage";
 import { initialOf } from "../lib/initial";
 import "./ProfilePage.css";
+import { ReloadButton } from "../ui/ReloadButton";
 
 /** What a link to a profile may carry along, so the head is drawn before any answer. */
 export interface AuthorHint {
@@ -183,6 +184,7 @@ function AuthorProfile({
             <p className="follow__failed" role="alert">
               <Icon name="cloud_off" />
               {followFailureText(following.failed)}
+              {following.failed === "unchecked" && <ReloadButton />}
             </p>
           )}
         </div>

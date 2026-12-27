@@ -205,6 +205,9 @@ import {
   ownPicture,
   pictureFromLink,
 } from "../lib/usageEvents";
+import { noticeOf } from "../ui/unchecked";
+import { takeShareAgain } from "../lib/shareAgain";
+import { TroublePage } from "../ui/TroublePage";
 
 /** Play or Publish… chosen in the list's menu in Your lists (artboard 39): opened as the page opens. */
 export interface BoardPageState {
@@ -332,13 +335,17 @@ function TitleEditor({
 
 function NotFound() {
   return (
-    <section className="list-page list-page--trouble">
-      <h1>{strings.boards.personal}</h1>
+    <TroublePage
+      icon="lock"
+      title={strings.boards.personal}
+      ways={
+        <Link className="btn btn--filled" to="/b">
+          <span>{strings.boards.back}</span>
+        </Link>
+      }
+    >
       <p>{strings.boards.personalBody}</p>
-      <Link className="btn btn--filled" to="/b">
-        <span>{strings.boards.back}</span>
-      </Link>
-    </section>
+    </TroublePage>
   );
 }
 
@@ -356,33 +363,41 @@ function KeptWithoutAccount({ uid, title }: { uid: string; title: string }) {
       sessionStorageStore.remove(PUBLISH_AFTER_SIGN_IN);
   }, [uid]);
   return (
-    <section className="list-page list-page--trouble">
-      <h1>{title.trim().length > 0 ? title : strings.boards.untitled}</h1>
+    <TroublePage
+      icon="computer"
+      title={title.trim().length > 0 ? title : strings.boards.untitled}
+      ways={
+        <Link className="btn btn--filled" to="/b">
+          <span>{strings.boards.back}</span>
+        </Link>
+      }
+    >
       <p>{strings.sync.mergeTitle}</p>
       <p>{strings.sync.mergeFootnote}</p>
-      <Link className="btn btn--filled" to="/b">
-        <span>{strings.boards.back}</span>
-      </Link>
-    </section>
+    </TroublePage>
   );
 }
 
 /** A list in the trash, reached by Back after its Delete or by an old link: it says so, and Restore brings it back. */
 function InTrash({ title, onRestore }: { title: string; onRestore: () => void }) {
   return (
-    <section className="list-page list-page--trouble">
-      <h1>{fill(strings.boards.inTrash, { name: title })}</h1>
+    <TroublePage
+      icon="delete"
+      title={fill(strings.boards.inTrash, { name: title })}
+      ways={
+        <>
+          <button type="button" className="btn btn--filled" onClick={onRestore}>
+            <Icon name="restore_from_trash" className="btn__icon" />
+            <span>{strings.trash.restore}</span>
+          </button>
+          <Link className="btn btn--outlined" to="/b">
+            <span>{strings.boards.back}</span>
+          </Link>
+        </>
+      }
+    >
       <p>{strings.boards.inTrashBody}</p>
-      <span className="board-page__trash-actions">
-        <button type="button" className="btn btn--filled" onClick={onRestore}>
-          <Icon name="restore_from_trash" className="btn__icon" />
-          <span>{strings.trash.restore}</span>
-        </button>
-        <Link className="btn btn--text" to="/b">
-          <span>{strings.boards.back}</span>
-        </Link>
-      </span>
-    </section>
+    </TroublePage>
   );
 }
 
@@ -564,6 +579,13 @@ function OpenBoard({
       : null,
   );
   const [sharingRanking, setSharingRanking] = useState<HTMLElement | null>(null);
+  // Loaded again for the browser's check on a press in the Share window: it opens by itself.
+  const sharesRanking =
+    house === null && own !== null && own.takenFrom !== null && own.publishedId === null;
+  useEffect(() => {
+    if (sharesRanking && takeShareAgain())
+      setSharingRanking(document.querySelector<HTMLElement>(".list-head [data-share]"));
+  }, [sharesRanking]);
   const [, setLinkRound] = useState(0);
   const linkChanged = useCallback(() => setLinkRound((round) => round + 1), []);
   // Its link says what is changed here afterwards, without a press.
@@ -1178,11 +1200,14 @@ function OpenBoard({
     const send = () => {
       if (runOf(publication.key).busy !== "idle") return;
       void publish.rankCopy(listId).then((out) => {
-        if (out || shownUid.current !== sentFrom || runOf(publication.key).failure === null) return;
-        setNotice({
-          text: strings.boards.updateFailed,
-          action: { text: strings.boards.tryAgain, onClick: send },
-        });
+        const { failure } = runOf(publication.key);
+        if (out || shownUid.current !== sentFrom || failure === null) return;
+        setNotice(
+          noticeOf(failure.error, {
+            text: strings.boards.updateFailed,
+            action: { text: strings.boards.tryAgain, onClick: send },
+          }),
+        );
       });
     };
     setNotice({
@@ -1218,10 +1243,11 @@ function OpenBoard({
       openPublish();
       return;
     }
-    setNotice({
+    const again = {
       text: strings.boards.updateFailed,
       action: { text: strings.boards.tryAgain, onClick: publishFromHeader },
-    });
+    };
+    setNotice(failure === null ? again : noticeOf(failure.error, again));
   };
 
   // Out as the house: the board is tied to the list from now on, and the address says which.

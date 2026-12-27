@@ -43,6 +43,7 @@ import { initialOf } from "../lib/initial";
 import "../features/feed/feed.css";
 import "./FollowingManagePage.css";
 import { usePageTitle } from "../app/pageTitle";
+import { noticeOf } from "../ui/unchecked";
 
 export interface ManageDeps {
   load: () => Promise<Following>;
@@ -163,7 +164,7 @@ export function FollowingManagePage({
     set(key, next);
     apply(next).catch((reason: unknown) => {
       set(key, on);
-      setNotice({ text: followRefusal(errorOf(reason), next, limit) });
+      setNotice(noticeOf(errorOf(reason), { text: followRefusal(errorOf(reason), next, limit) }));
     });
     if (!next) {
       setNotice({
@@ -174,7 +175,9 @@ export function FollowingManagePage({
             set(key, true);
             apply(true).catch((reason: unknown) => {
               set(key, false);
-              setNotice({ text: followRefusal(errorOf(reason), true, limit) });
+              setNotice(
+                noticeOf(errorOf(reason), { text: followRefusal(errorOf(reason), true, limit) }),
+              );
             });
           },
         },

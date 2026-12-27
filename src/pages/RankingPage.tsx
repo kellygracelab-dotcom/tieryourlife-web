@@ -50,6 +50,7 @@ import "./ListPage.css";
 import { drawLinkPicture } from "../lib/linkPicture";
 import { siteHost } from "../lib/links";
 import { shared } from "../lib/usageEvents";
+import { TroublePage } from "../ui/TroublePage";
 
 export type Rearrange = (
   code: string,
@@ -112,14 +113,31 @@ const inReadersLanguage = (ranking: Ranking): Ranking => {
 /** The owner turned the link off: said so, with the way on, since the address will never open again. */
 function LinkOff({ listId }: { listId: string | null }) {
   return (
-    <section className="list-page list-page--trouble">
+    <>
       <PageTitle title={strings.ranking.offTitle} />
-      <h1>{strings.ranking.offTitle}</h1>
-      <p>{listId === null ? strings.ranking.offBodyGone : strings.ranking.offBody}</p>
-      <Button variant="filled" href={listId === null ? "/" : `/l/${encodeURIComponent(listId)}`}>
-        {listId === null ? strings.sections.community : strings.ranking.offOpen}
-      </Button>
-    </section>
+      <TroublePage
+        icon="visibility_off"
+        title={strings.ranking.offTitle}
+        ways={
+          listId === null ? (
+            <Button variant="filled" href="/">
+              {strings.sections.community}
+            </Button>
+          ) : (
+            <>
+              <Button variant="filled" href={`/l/${encodeURIComponent(listId)}`}>
+                {strings.ranking.offOpen}
+              </Button>
+              <Button variant="outlined" href="/">
+                {strings.list.home}
+              </Button>
+            </>
+          )
+        }
+      >
+        <p>{listId === null ? strings.ranking.offBodyGone : strings.ranking.offBody}</p>
+      </TroublePage>
+    </>
   );
 }
 
@@ -282,8 +300,12 @@ function Body({
   // The chips use the phone app's words when the ranking is this person's own;
   // somebody else's ranking has three parties, and "Your version" would name the wrong one.
   const visitorChip = mine ? strings.list.viewYours : strings.ranking.visitors;
-  // The list page's "Theirs" would be ambiguous beside a visitor's ranking.
-  const authorChip = strings.list.theirRanking;
+  // The words of the list's own tab: "Their ranking" beside a visitor's read as the visitor's (27.12.2026).
+  const authorName = editorial ? "" : snapshot.authorName.trim();
+  const authorChip =
+    authorName === ""
+      ? strings.list.authorsRankingUnnamed
+      : fill(strings.list.authorsRanking, { name: authorName });
   const byline = mine ? strings.ranking.byYou : strings.ranking.byVisitor;
   return (
     <>

@@ -493,6 +493,8 @@ const ja: Translation = {
     unverifiedBody:
       "広告ブロッカーや厳しいプライバシー設定が確認を妨げることがあるため、ここではリストを開けません。ページをもう一度開くか、別のブラウザをお試しください。",
     reload: "ページをもう一度開く",
+    uncheckedSend:
+      "このブラウザを確認できなかったため、何も送信されませんでした。ページを再読み込みして、もう一度お試しください。",
     offlineTitle: "接続がありません",
     offlineBody: "内容は失われていません。オンラインに戻ってからもう一度お試しください。",
     failedTitle: "このリストを開けませんでした",
@@ -1871,7 +1873,6 @@ const ja: Translation = {
     untitled: "無題のリスト",
     ranked: { other: "{n}枚配置済み" },
     inPool: { other: "残り{n}枚" },
-    nothingRanked: "まだ何も配置されていません",
     startDragging: "ドラッグしてランク付け",
     filterPublic: "公開",
     favourites: "お気に入り",
@@ -2475,6 +2476,8 @@ const ja: Translation = {
     turnOffGuest:
       "アカウントがない場合、このリンクはこのブラウザでしか無効にできません。アカウントに保存するにはログインしてください。",
     linkFailed: "リンクを作成できませんでした。もう一度お試しください。",
+    linkUnchecked:
+      "このブラウザは確認を通過できなかったため、今はリンクを作成できません。ランキングはこの端末に保存されています。画像を保存して送ることはできます。",
     linkLimit: "現在、新しいリンクを作成できません。時間をおいて試すか、画像を共有してください。",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).

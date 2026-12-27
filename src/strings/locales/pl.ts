@@ -520,6 +520,8 @@ const pl: Translation = {
     unverifiedBody:
       "Sprawdzanie może zablokować bloker reklam lub ścisłe ustawienia prywatności, więc lista się tu nie otworzy. Otwórz stronę ponownie albo spróbuj w innej przeglądarce.",
     reload: "Otwórz stronę ponownie",
+    uncheckedSend:
+      "Nie udało się sprawdzić tej przeglądarki, więc nic nie zostało wysłane. Odśwież stronę i spróbuj ponownie.",
     offlineTitle: "Brak połączenia",
     offlineBody: "Nic nie przepadło. Spróbuj ponownie, gdy wrócisz do sieci.",
     failedTitle: "Nie udało się otworzyć tej listy",
@@ -2158,7 +2160,6 @@ const pl: Translation = {
       other: "{n} umieszczonej",
     },
     inPool: { one: "{n} została", few: "{n} zostały", many: "{n} zostało", other: "{n} zostało" },
-    nothingRanked: "nic jeszcze nie umieszczono",
     startDragging: "Przeciągnij, aby ocenić",
     filterPublic: "Publiczne",
     favourites: "Ulubione",
@@ -2843,6 +2844,8 @@ const pl: Translation = {
     turnOffGuest:
       "Bez konta możesz wyłączyć ten link tylko w tej przeglądarce. Zaloguj się, aby zachować go na koncie.",
     linkFailed: "Nie udało się utworzyć linku. Spróbuj ponownie.",
+    linkUnchecked:
+      "Ta przeglądarka nie przeszła weryfikacji, więc na razie nie można utworzyć linku. Twój ranking jest zapisany na tym urządzeniu, a obrazek możesz zapisać i wysłać.",
     linkLimit: "Teraz nie można utworzyć więcej linków. Spróbuj później albo udostępnij obrazek.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).

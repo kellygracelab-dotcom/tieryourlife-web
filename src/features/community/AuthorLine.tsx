@@ -10,6 +10,7 @@ import { bylineName } from "./rankings";
 import { SignInDialog } from "./SignInDialog";
 import { followFailureText, useFollow, type FollowDeps } from "./useFollow";
 import "./follow.css";
+import { uncheckedNotice } from "../../ui/unchecked";
 
 type Notify = (notice: SnackbarNotice) => void;
 
@@ -75,7 +76,8 @@ function FollowChip({
 
   useEffect(() => {
     if (following.failed !== null) {
-      notify({ text: followFailureText(following.failed) });
+      const said = { text: followFailureText(following.failed) };
+      notify(following.failed === "unchecked" ? uncheckedNotice() : said);
     }
   }, [following.failed, notify]);
 

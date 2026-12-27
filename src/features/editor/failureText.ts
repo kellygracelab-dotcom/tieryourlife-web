@@ -1,5 +1,6 @@
 import type { ApiError } from "../../api/errors";
 import { formatLocale, fill, strings } from "../../strings";
+import { uncheckedText } from "../../ui/unchecked";
 
 /**
  * What a refused publish says, in the page's own words. The proxy's own
@@ -18,6 +19,8 @@ export function failureText(
   titleOf: (imageUrl: string) => string | null = () => null,
 ): string {
   switch (error.kind) {
+    case "appUnverified":
+      return uncheckedText();
     case "offline":
       return strings.new.failedOffline;
     // A ban with an end says when it ends, as the app and the proposal form do.
