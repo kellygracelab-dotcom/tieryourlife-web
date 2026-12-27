@@ -405,7 +405,7 @@
 }
 
 /* The whole row turns it: the switch alone is 40 by 22 (QA, 27.12.2026). */
-.settings__switch-text::after {
+.settings__switch > .settings__switch-text::after {
   content: "";
   position: absolute;
   inset: 0;
