@@ -591,6 +591,8 @@
   /* One column for every page, its padding outside --width-page (Danylo's 2560 walk, 25.11). */
   max-width: calc(var(--width-page) + 2 * var(--space-8));
   margin: 0 auto;
+  /* An Android tablet turned keeps the page as wide as what stuck out of it for a moment (QA Q9, 27.12.2026). */
+  overflow-x: clip;
   padding: var(--space-6) var(--space-8) var(--space-8);
 }
 

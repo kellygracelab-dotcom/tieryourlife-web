@@ -26,6 +26,9 @@ import {
 import { drawRanking, handRanking } from "./share";
 import type { VersionHere } from "./version";
 import "./sharing.css";
+import { ReloadButton } from "../../ui/ReloadButton";
+import { uncheckedText } from "../../ui/unchecked";
+import { reloadedToShare, reloadToShare } from "../../lib/shareAgain";
 
 /** One's own arrangement of a list, as it stands on the board. */
 export interface OwnRanking {
@@ -111,7 +114,9 @@ type LinkState =
   | { status: "idle" | "making" }
   /** In the window, to be read, and on the clipboard unless the browser refused it. */
   | { status: "made"; address: string; copied: boolean; bare: boolean }
-  | { status: "failed"; text: string };
+  | { status: "failed"; text: string }
+  /** The browser's check failed: only the page loaded again can make a link. */
+  | { status: "unchecked" };
 
 /**
  * One's own link. What it would say is read as the window opens, so the
@@ -175,6 +180,12 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
       (reason: unknown) => {
         if (reason instanceof ToldFirst) return setState({ status: "idle" });
         const error = errorOf(reason);
+        if (error.kind === "appUnverified")
+          return setState(
+            reloadedToShare()
+              ? { status: "failed", text: strings.share.linkUnchecked }
+              : { status: "unchecked" },
+          );
         setState({
           status: "failed",
           text:
@@ -208,7 +219,7 @@ function TurnOff({
   /** Theirs to turn off in this browser alone, which is said beside the button. */
   guest: boolean;
 }) {
-  const [step, setStep] = useState<"closed" | "asking" | "busy" | "failed">("closed");
+  const [step, setStep] = useState<"closed" | "asking" | "busy" | "failed" | "unchecked">("closed");
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (step === "asking") first.current?.focus();
@@ -221,6 +232,13 @@ function TurnOff({
         </button>
         {guest && <p className="share-ranking__note">{strings.share.turnOffGuest}</p>}
       </>
+    );
+  if (step === "unchecked")
+    return (
+      <p className="share-ranking__note share-ranking__note--failed" role="alert">
+        {uncheckedText()}
+        <ReloadButton onClick={() => reloadToShare()} />
+      </p>
     );
   return (
     <div className="share-ranking__asking">
@@ -237,7 +255,13 @@ function TurnOff({
           onClick={() => {
             if (step === "busy") return;
             setStep("busy");
-            off().then(onOff, () => setStep("failed"));
+            off().then(onOff, (reason: unknown) =>
+              setStep(
+                errorOf(reason).kind === "appUnverified" && !reloadedToShare()
+                  ? "unchecked"
+                  : "failed",
+              ),
+            );
           }}
         >
           {strings.share.turnOff}
@@ -477,6 +501,12 @@ export function ShareRanking({
         {state.status === "failed" && (
           <p className="share-ranking__note share-ranking__note--failed" role="alert">
             {state.text}
+          </p>
+        )}
+        {state.status === "unchecked" && (
+          <p className="share-ranking__note share-ranking__note--failed" role="alert">
+            {uncheckedText()}
+            <ReloadButton onClick={() => reloadToShare()} />
           </p>
         )}
         {state.status === "made" && (

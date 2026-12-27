@@ -289,6 +289,15 @@ describe("PublishWindow: the window", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("asks for a reload when the server could not check the browser", async () => {
+    const publish = vi.fn(() => Promise.reject(new ApiFailure({ kind: "appUnverified" })));
+    show(filmBoard(), signedIn, { publish });
+    await userEvent.click(go());
+    const said = await screen.findByRole("alert");
+    expect(said).toHaveTextContent("Reload the page and try again.");
+    expect(within(said).getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
   it("goes with Cancel, with the close button and with Escape, sending nothing", async () => {
     const publish = vi.fn();
     show(filmBoard(), signedIn, { publish });

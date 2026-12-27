@@ -517,6 +517,10 @@ export const en = {
     unverifiedBody:
       "An ad blocker or strict privacy settings can stop the check, so the list can’t open here. Open the page again, or try another browser.",
     reload: "Open the page again",
+    // A press the server refused for want of that check: only the page loaded
+    // again asks for a new one (27.12.2026). Beside it stands boot.reload.
+    uncheckedSend:
+      "Couldn’t check this browser, so nothing was sent. Reload the page and try again.",
     offlineTitle: "No connection",
     offlineBody: "Nothing was lost. Try again once you are back online.",
     failedTitle: "Could not open this list",
@@ -1925,7 +1929,6 @@ export const en = {
     untitled: "Untitled list",
     ranked: { one: "{n} placed", other: "{n} placed" },
     inPool: { one: "{n} left", other: "{n} left" },
-    nothingRanked: "nothing placed yet",
     startDragging: "Start dragging to rank these",
     filterPublic: "Public",
     favourites: "Favourites",
@@ -2605,6 +2608,9 @@ export const en = {
     turnOffGuest:
       "Without an account, you can only turn this link off in this browser. Sign in to keep it in your account.",
     linkFailed: "Could not make the link. Try again.",
+    // Refused again after the reload: no more reloads, what can be done instead (27.12.2026).
+    linkUnchecked:
+      "This browser did not pass the check, so a link can’t be made for now. Your ranking is kept on this device, and you can save the picture and send it.",
     linkLimit: "No more links can be made right now. Try again later, or share the picture.",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).

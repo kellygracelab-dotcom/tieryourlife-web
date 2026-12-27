@@ -505,6 +505,8 @@ const de: Translation = {
     unverifiedBody:
       "Ein Werbeblocker oder strenge Datenschutzeinstellungen können die Prüfung verhindern, deshalb lässt sich die Liste hier nicht öffnen. Öffne die Seite noch einmal oder versuch es in einem anderen Browser.",
     reload: "Seite noch einmal öffnen",
+    uncheckedSend:
+      "Dieser Browser konnte nicht geprüft werden, deshalb wurde nichts gesendet. Lade die Seite neu und versuch es noch einmal.",
     offlineTitle: "Keine Verbindung",
     offlineBody: "Nichts ist verloren. Versuch es erneut, sobald du wieder online bist.",
     failedTitle: "Diese Liste ließ sich nicht öffnen",
@@ -1969,7 +1971,6 @@ const de: Translation = {
     untitled: "Unbenannte Liste",
     ranked: { one: "{n} platziert", other: "{n} platziert" },
     inPool: { one: "{n} übrig", other: "{n} übrig" },
-    nothingRanked: "noch nichts platziert",
     startDragging: "Zum Einstufen ziehen",
     filterPublic: "Öffentlich",
     favourites: "Favoriten",
@@ -2594,6 +2595,8 @@ const de: Translation = {
     turnOffGuest:
       "Ohne Konto kannst du diesen Link nur in diesem Browser abschalten. Melde dich an, um ihn in deinem Konto zu behalten.",
     linkFailed: "Der Link konnte nicht erstellt werden. Versuche es noch einmal.",
+    linkUnchecked:
+      "Dieser Browser hat die Prüfung nicht bestanden, deshalb lässt sich gerade kein Link erstellen. Deine Rangliste ist auf diesem Gerät gespeichert, und du kannst das Bild speichern und verschicken.",
     linkLimit:
       "Gerade können keine weiteren Links erstellt werden. Versuche es später noch einmal oder teile das Bild.",
   },

@@ -747,7 +747,7 @@
 .cards__link-hint .ms {
   flex: none;
   font-size: 16px;
-  line-height: inherit;
+  line-height: 1;
 }
 
 .cards__pick-title {

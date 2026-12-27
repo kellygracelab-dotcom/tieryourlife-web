@@ -57,6 +57,8 @@ import { forgetRevisionToGoOver } from "./publishedRevision";
 import "./boards.css";
 import "./publishing.css";
 import { cardLabel } from "../../lib/cardText";
+import { ReloadButton } from "../../ui/ReloadButton";
+import { uncheckedText } from "../../ui/unchecked";
 
 export interface PublishWindowProps {
   board: Board;
@@ -102,6 +104,7 @@ export interface PublishWindowProps {
 
 /** What a refusal says, by the press it answers. */
 function failureOf(failure: PublishFailure, board: Board): string {
+  if (failure.error.kind === "appUnverified") return uncheckedText();
   if (failure.on === "takeDown") return strings.list.deleteFailed;
   if (failure.on === "update" && failure.error.kind === "notFound") return strings.new.listGone;
   if (failure.on === "update" && failure.error.kind === "sourceChanged") {
@@ -495,7 +498,12 @@ export function PublishWindow({
     <>
       {signInNote !== null && me === null && <Alert>{signInNote}</Alert>}
       {problem !== null && <Alert>{problem}</Alert>}
-      {said !== null && <Alert>{said}</Alert>}
+      {said !== null && (
+        <Alert>
+          {said}
+          {failure?.error.kind === "appUnverified" && <ReloadButton />}
+        </Alert>
+      )}
     </>
   );
 

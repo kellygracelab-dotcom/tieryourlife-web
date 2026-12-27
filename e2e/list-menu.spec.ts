@@ -21,7 +21,7 @@ test("a list's own menu in Your lists: in the window, Play kept with its reason,
   else await list.click({ button: "right" });
   const menu = page.getByRole("menu", { name: "More for Cheeses" });
   await expect(menu).toBeVisible();
-  await expect(menu).toContainText("0 cards · nothing placed yet · private");
+  await expect(menu).toContainText("0 cards · private");
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
   // Within the window, whichever side of the pointer it had to open on.
   const box = (await menu.boundingBox())!;

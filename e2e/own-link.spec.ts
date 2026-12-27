@@ -928,3 +928,58 @@ test("Edit on one's own link opens the copy from the account, and the link follo
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ method: "PUT", body: { rows: [[], [1]] } });
 });
+
+test("a browser the server could not check is told to reload, and Share opens again after it", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  let refused = true;
+  const sent = await rankings(page);
+  await page.route("**/api/rank", (route) =>
+    refused ? route.fulfill({ status: 401, json: { code: "APP_UNVERIFIED" } }) : route.fallback(),
+  );
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  await expect(window_(page)).toContainText("Reload the page");
+  const reload = window_(page).getByRole("button", { name: "Reload", exact: true });
+  await expect(reload).toBeVisible();
+  await shot(page, `unchecked-${test.info().project.name}`);
+  refused = false;
+  await reload.click();
+  // The arrangement is as it was, the window is open again, and the link is made now.
+  await expect(copyLink(page)).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+  await copyLink(page).click();
+  await expect(address(page)).toHaveValue(new RegExp(`/r/${CODE}$`));
+  expect(sent[0]!.body!.rows[0]).toContain(1);
+  // Once: the next visit does not open it by itself.
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(window_(page)).toHaveCount(0);
+});
+
+test("refused again after the reload, Share says what can be done and offers no more reloads", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await rankings(page);
+  await page.route("**/api/rank", (route) =>
+    route.fulfill({ status: 401, json: { code: "APP_UNVERIFIED" } }),
+  );
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  const reload = window_(page).getByRole("button", { name: "Reload", exact: true });
+  await reload.click();
+  await expect(reload).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
+  await copyLink(page).click();
+  await expect(window_(page)).toContainText("you can save the picture and send it");
+  await expect(reload).toHaveCount(0);
+  await expect(window_(page).locator(".share-ranking__image")).toBeVisible();
+});

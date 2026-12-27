@@ -147,8 +147,8 @@ describe("RankingPage", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("1 card left");
     expect(load).toHaveBeenCalledWith("abcdefgh", false);
 
-    await userEvent.click(screen.getByRole("button", { name: "Their ranking" }));
-    expect(screen.getByRole("region", { name: "Their ranking" })).toHaveTextContent("Climax");
+    await userEvent.click(screen.getByRole("button", { name: "danylo’s ranking" }));
+    expect(screen.getByRole("region", { name: "danylo’s ranking" })).toHaveTextContent("Climax");
     expect(screen.getByRole("link", { name: "Rank this list" })).toHaveAttribute(
       "href",
       "/l/wMRMFDxo8UejcAi2VVMW",
@@ -243,8 +243,8 @@ describe("RankingPage", () => {
       "aria-pressed",
       "true",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Their ranking" }));
-    expect(screen.getByRole("region", { name: "Their ranking" })).toHaveTextContent("Climax");
+    await userEvent.click(screen.getByRole("button", { name: "danylo’s ranking" }));
+    expect(screen.getByRole("region", { name: "danylo’s ranking" })).toHaveTextContent("Climax");
   });
 
   it("does not call an account's ranking yours once that account signed out of this browser", async () => {
@@ -271,7 +271,7 @@ describe("RankingPage", () => {
     expect(document.querySelector(".list-head__meta")).toHaveTextContent(/^ranked by a visitor$/);
     // A template was never arranged by anybody, and the page does not say so of nobody.
     expect(screen.queryByText(/hasn’t arranged this list/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Their ranking" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(danylo|Author)’s ranking$/ })).toBeNull();
   });
 
   it("has no author's version when the snapshot never carried one", async () => {
@@ -279,7 +279,7 @@ describe("RankingPage", () => {
     load.mockResolvedValue({ ...ranking, snapshot: { ...ranking.snapshot, items } });
     open();
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("button", { name: "Their ranking" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(danylo|Author)’s ranking$/ })).toBeNull();
     expect(screen.getByText("danylo hasn’t arranged this list.")).toBeInTheDocument();
   });
 

@@ -53,19 +53,11 @@ export function labelOf(
 }
 
 /**
- * How far along it is, as the phone's artboard 9 says it: "25 cards · 12
- * placed", or "1 card · nothing placed yet" (audit E2: no pool, no ranked).
+ * How far along it is, in one short piece (27.12.2026): "22 cards" while none
+ * is placed, then "14 of 22 placed", the words of the list's own head.
  */
 export function metaOf(board: Board): string {
-  return metaPartsOf(board).join(" · ");
-}
-
-/** The count and how far along, apart: a narrow tile breaks the line between them, not inside them (QA 19.11). */
-export function metaPartsOf(board: Board): [string, string] {
-  const placed = rankedCount(board);
-  const cards = plural(strings.boards.cards, placed + poolCount(board));
-  return [
-    cards,
-    placed === 0 ? strings.boards.nothingRanked : plural(strings.boards.ranked, placed),
-  ];
+  const n = rankedCount(board);
+  const total = n + poolCount(board);
+  return n === 0 ? plural(strings.boards.cards, total) : fill(strings.rank.placed, { n, total });
 }

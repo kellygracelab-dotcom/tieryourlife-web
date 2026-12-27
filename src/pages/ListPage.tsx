@@ -148,6 +148,10 @@ import { ListPageLoading, ListPageTrouble } from "./ListPageStates";
 import "./ListPage.css";
 import { siteOrigin } from "../lib/links";
 import { boardMade, listFinished, listOpened } from "../lib/usageEvents";
+import { noticeOf } from "../ui/unchecked";
+
+/** Between two pieces of the head's line; where the second begins a line, out of sight. */
+const Dot = () => <span className="list-head__dot">· </span>;
 
 type View = "theirs" | "mine";
 
@@ -1055,7 +1059,10 @@ function OpenList({
         );
       return true;
     } catch (reason) {
-      if (action.isCurrent()) setNotice({ text: rankingFailureText(errorOf(reason)) });
+      if (action.isCurrent()) {
+        const error = errorOf(reason);
+        setNotice(noticeOf(error, { text: rankingFailureText(error) }));
+      }
       return false;
     } finally {
       setShowing(false);
@@ -1209,25 +1216,32 @@ function OpenList({
                 : "list-head__meta list-head__count"
             }
           >
-            {[
-              ...(section === null ? [] : [section]),
-              plural(strings.card.items, list.itemCount),
-            ].join(" · ")}
-            {rankingsEntry !== null && rankingsEntry.count > 0 && (
-              <>
-                {" · "}
-                <button
-                  type="button"
-                  className="list-head__rankings"
-                  aria-haspopup="dialog"
-                  onClick={rankingsEntry.open}
-                >
-                  {fill(strings.list.rankingsLink, {
-                    rankings: plural(strings.card.rankings, rankingsEntry.count),
-                  })}
-                </button>
-              </>
-            )}
+            <span className="list-head__pieces">
+              {section !== null && <span className="list-head__piece">{section}</span>}
+              {section !== null && " "}
+              <span className="list-head__piece">
+                {section !== null && <Dot />}
+                {plural(strings.card.items, list.itemCount)}
+              </span>
+              {rankingsEntry !== null && rankingsEntry.count > 0 && (
+                <>
+                  {" "}
+                  <span className="list-head__piece">
+                    <Dot />
+                    <button
+                      type="button"
+                      className="list-head__rankings"
+                      aria-haspopup="dialog"
+                      onClick={rankingsEntry.open}
+                    >
+                      {fill(strings.list.rankingsLink, {
+                        rankings: plural(strings.card.rankings, rankingsEntry.count),
+                      })}
+                    </button>
+                  </span>
+                </>
+              )}
+            </span>
           </p>
           {/* One's own anonymous list says it is one's own, and that nobody else sees so. */}
           {own && list.anonymous === true && (

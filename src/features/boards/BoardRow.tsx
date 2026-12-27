@@ -5,8 +5,8 @@ import { Icon } from "../../ui/Icon";
 import { ListArt } from "../../ui/ListArt";
 import { shownOwner } from "./owners";
 import { publishedCollageOf } from "./boardCollage";
-import { ListLabel, MetaParts, MoreButton } from "./BoardTile";
-import { fromOf, labelOf, spokenTitleOf, titleOf } from "./boardText";
+import { ListLabel, MoreButton } from "./BoardTile";
+import { metaOf, fromOf, labelOf, spokenTitleOf, titleOf } from "./boardText";
 import { useSending } from "./publicationRuns";
 import { RenameField } from "./RenameField";
 import {
@@ -122,9 +122,7 @@ export const BoardRow = memo(function BoardRow({
           {label !== null && (
             <ListLabel text={label} id={`${id}-label`} className="board-card__label" />
           )}
-          <span id={`${id}-meta`}>
-            <MetaParts board={board} />
-          </span>
+          <span id={`${id}-meta`}>{metaOf(board)}</span>
         </span>
         {ranked > 0 ? (
           <TierRibbon board={board} />

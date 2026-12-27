@@ -242,6 +242,7 @@ describe("likes", () => {
     [new ApiFailure({ kind: "likeLimit", retryAt: 9 }), { kind: "limit", retryAt: 9 }],
     [new ApiFailure({ kind: "likeLimit" }), { kind: "limit", retryAt: null }],
     [new ApiFailure({ kind: "offline" }), { kind: "failed" }],
+    [new ApiFailure({ kind: "appUnverified" }), { kind: "unchecked" }],
     [new ApiFailure({ kind: "cannotLike" }), null],
   ])("takes the like back when it is refused: %s", async (failure, trouble) => {
     const like = vi.fn(async () => Promise.reject(failure));
