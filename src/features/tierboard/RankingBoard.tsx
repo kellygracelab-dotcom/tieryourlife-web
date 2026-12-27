@@ -1764,8 +1764,8 @@ export function RankingBoard({
           <Button
             icon="undo"
             className="ranking__undo"
-            // One's own head shows its arrow alone from 840 to 1023 px (boards.css).
-            title={inHead && edit?.owner !== undefined ? strings.rank.undo : undefined}
+            // The head shows its arrow alone from 840 to 1023 px (boards.css, ListPage.css).
+            title={inHead ? strings.rank.undo : undefined}
             onClick={() => undo(canUndo(state))}
             disabled={!undoOffered}
           >

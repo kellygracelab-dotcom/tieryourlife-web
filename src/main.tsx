@@ -5,6 +5,7 @@ import { SIGN_IN_TAB_PATH } from "./lib/redirectPage";
 import { recover } from "./lib/freshChunk";
 import { markSamsung } from "./lib/samsung";
 import { askHomeFirst } from "./lib/homeFirst";
+import { reloadAfresh } from "./lib/reloadAfresh";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
 import { installTranslatorGuard } from "./lib/translator";
 import {
@@ -23,6 +24,7 @@ import "@fontsource/roboto/500.css";
 import "./index.css";
 // The error page's look, here for the screen boot.ts draws when the app itself did not come.
 import "./app/RouteError.css";
+import "./sharedStyles";
 
 markSamsung(document.documentElement, navigator.userAgent);
 // Before React draws anything a translator could take out of its hands.
@@ -48,17 +50,20 @@ firebase.catch(() => undefined);
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no #root");
-const reload = () => window.location.reload();
+const reload = () => void reloadAfresh();
 // The page came after index.html's reload past the caches: the address goes back as it was.
 const unmarked = withoutFreshMark(window.location.href);
 if (unmarked !== null) window.history.replaceState(window.history.state, "", unmarked);
 // A file a page's piece leans on, gone with a deploy: the same question to the
 // site, asked once with the piece's own. The import goes on meanwhile: a module
-// that is gone too fails there, and is answered by what is found here.
-window.addEventListener("vite:preloadError", (event) => {
-  event.preventDefault();
-  void recover();
-});
+// that is gone too fails there, and is answered by what is found here. Not
+// before the site has started: boot() answers for its own files, and the two
+// of them reloaded the page twice for one failure.
+const answerForPieces = () =>
+  window.addEventListener("vite:preloadError", (event) => {
+    event.preventDefault();
+    void recover();
+  });
 
 void boot({
   // The language first, the app after it. Several modules copy their texts when
@@ -115,4 +120,6 @@ void boot({
   store: sessionStorageStore,
   // In the person's language if the dictionary got here, in English if it did not.
   showFailure: () => drawFailure(root, strings.boot, reload),
+}).then((outcome) => {
+  if (outcome === "started") answerForPieces();
 });

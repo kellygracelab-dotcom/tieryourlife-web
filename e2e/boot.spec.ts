@@ -1,5 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { list, mockBackend } from "./fixtures";
+
+/** The app's own piece: a file of the build, or the module as the development server hands it. */
+const APP = /\/(assets\/App-[\w-]+\.js|src\/App\.tsx)/;
+
+/** How many times the page itself was asked for. */
+function loadsOf(page: Page): () => number {
+  let loads = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) loads += 1;
+  });
+  return () => loads;
+}
 
 // The app is imported after the dictionary, as a piece of its own. When that
 // piece does not arrive there used to be a blank page and not a word.
@@ -7,15 +19,15 @@ test("a part of the site that fails to arrive once is fetched again, and nobody 
   page,
 }) => {
   await mockBackend(page);
-  let asked = 0;
-  await page.route("**/src/App.tsx*", (route) => {
-    asked += 1;
-    return asked === 1 ? route.abort("connectionreset") : route.continue();
-  });
+  const loads = loadsOf(page);
+  // Not in the first load at all: the build asks for it twice there, ahead of its turn and at it.
+  await page.route(APP, (route) =>
+    loads() === 1 ? route.abort("connectionreset") : route.continue(),
+  );
 
   await page.goto(`/l/${list.id}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(list.title);
-  expect(asked).toBeGreaterThanOrEqual(2);
+  expect(loads()).toBe(2);
   await expect(page.getByRole("alert")).toHaveCount(0);
   // The note that a reload was tried does not outlive the start that worked.
   expect(await page.evaluate(() => sessionStorage.getItem("tyl:boot-retry"))).toBeNull();
@@ -24,11 +36,8 @@ test("a part of the site that fails to arrive once is fetched again, and nobody 
 test("says so, with a way out, when the site cannot start at all", async ({ page }) => {
   await mockBackend(page);
   let down = true;
-  let asked = 0;
-  await page.route("**/src/App.tsx*", (route) => {
-    asked += 1;
-    return down ? route.abort("connectionreset") : route.continue();
-  });
+  const loads = loadsOf(page);
+  await page.route(APP, (route) => (down ? route.abort("connectionreset") : route.continue()));
 
   await page.goto(`/l/${list.id}`);
   const trouble = page.getByRole("alert");
@@ -39,7 +48,7 @@ test("says so, with a way out, when the site cannot start at all", async ({ page
   await expect(trouble).toHaveCSS("display", "flex");
   await expect(trouble.locator(".reload-notice__loose")).toBeVisible();
   // One quiet reload and no more: it must not go round for ever.
-  expect(asked).toBe(2);
+  expect(loads()).toBe(2);
 
   down = false;
   await trouble.getByRole("button", { name: "Reload" }).click();
@@ -57,7 +66,7 @@ test("a page left while it is still loading goes where the person went", async (
     await new Promise((later) => setTimeout(later, 700));
     await route.continue();
   });
-  await page.route("**/src/App.tsx*", async (route) => {
+  await page.route(APP, async (route) => {
     if (held++ > 0) return route.continue();
     await new Promise((later) => setTimeout(later, 3_000));
     await route.continue().catch(() => undefined);
