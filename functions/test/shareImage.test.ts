@@ -2,13 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Response as ExpressResponse } from "express";
 import sharp from "sharp";
-import {
-  largestTile,
-  SHARE_HEIGHT,
-  SHARE_WIDTH,
-  type ShareList,
-  type ShareRanking,
-} from "../src/share";
+import { SHARE_HEIGHT, SHARE_WIDTH, type ShareList, type ShareRanking } from "../src/share";
 import { cutFor, lookAt } from "../src/linkPicture";
 import { resetAssetsForTests } from "../src/shareFonts";
 import {
@@ -346,13 +340,6 @@ const plain = (width: number, height: number, alpha = 1) =>
     create: { width, height, channels: 4, background: { r: 200, g: 40, b: 40, alpha } },
   });
 
-describe("largestTile", () => {
-  it("is the tile each kind of card draws its pictures in", () => {
-    const items = list.items.map((item) => ({ ...item, tierIndex: 0 }));
-    assert.deepEqual(largestTile({ ...list, items }), { width: 134, height: 188 });
-  });
-});
-
 describe("pictureForTile", () => {
   const box = { width: 96, height: 140 };
 
@@ -462,7 +449,8 @@ describe("renderShareImage", () => {
       return new Response(new Uint8Array(poster), { headers: { "content-type": "image/jpeg" } });
     };
     const pictures = await fetchPictures(card, fetchImpl);
-    assert.equal(pictures.size, 45);
+    // Every tile's: seven in S, eight in each of the four in pairs.
+    assert.equal(pictures.size, 39);
     assert.ok(most <= 24, `${most} at once`);
     const file = await renderShareImage(card, pictures, fetchImpl);
     assert.equal((await sharp(file).metadata()).format, "jpeg");

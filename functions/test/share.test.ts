@@ -7,16 +7,17 @@ import { LINK_TILES, textWidth } from "../src/linkGrid";
 import {
   askText,
   authorTop,
-  BAND_FLOOR,
-  bandLabel,
+  cellLabel,
+  rankingTiles,
+  NARROWEST,
   LINK_LOOK,
   RANKING_LOOK,
   picturesWanted,
   rankedCount,
-  ROW_TILES,
-  rowTile,
+  rankingPictures,
+  rankingPlan,
+  rankingShape,
   SHARE_TIERS,
-  SHARE_WIDTH,
   shareCardOf,
   shareImageFolder,
   shareImagePath,
@@ -87,8 +88,8 @@ describe("picturesWanted", () => {
     assert.ok(forList.every((url) => url.startsWith("https://")));
 
     const forRanking = picturesWanted(ranking);
-    // Nine of the twelve in S, both in A, none in B, one in C, three in D; E and F are not drawn.
-    const drawn = [0, 1, 3, 4, 6, 7, 12, 13, 15, 16].map((i) => items[i]!.imageUrl);
+    // Seven of the twelve in S, then A, C, D and E whole: B is empty, and F is past five tiers.
+    const drawn = [0, 1, 3, 4, 6, 12, 13, 15, 16, 18].map((i) => items[i]!.imageUrl);
     assert.deepEqual(
       forRanking,
       drawn.filter((url) => url !== null),
@@ -109,8 +110,12 @@ describe("picturesWanted", () => {
       })),
       rows: [0, 1, 2, 3, 4].map((t) => Array.from({ length: 12 }, (_, i) => t * 12 + i)),
     };
-    // A link with 31 cards had seven of them drawn as words (27.12.2026).
-    assert.equal(picturesWanted(many).length, SHARE_TIERS * ROW_TILES);
+    // A link with 31 cards had seven of them drawn as words (27.12.2026): one for every tile.
+    const tiles = rankingPlan(many, NARROWEST).flat();
+    assert.equal(
+      picturesWanted(many).length,
+      tiles.reduce((sum, strip) => sum + strip.shown, 0),
+    );
   });
 });
 
@@ -191,11 +196,14 @@ describe("shareCardOf", () => {
     );
     // "’احمدs list" came of one run of text: the name now stands apart from the English.
     assert.match(text, /placed · {2}\| Danylo \| ’s list/);
-    assert.match(text, /\+3/);
-    assert.match(text, /and 2 more tiers/);
-    // Nine tiles in S: six with a picture, three named.
+    // Seven of S's twelve, the last counting itself with the five behind it.
+    assert.match(text, /\+6/);
+    // Six tiers have cards; the empty one is not counted, nor drawn.
+    assert.match(text, /and 1 more tier( |$)/);
+    assert.ok(!text.includes(" | B | "));
     assert.equal(count(tree, "img"), 10);
     assert.ok(text.includes("Film 2"));
+    assert.match(text, /My S tier\. What’s yours\?/);
   });
 
   it("draws a ranking with nothing in it, its cards having been somebody's own and gone", async () => {
@@ -244,51 +252,136 @@ describe("shareCardOf", () => {
 
     const ranked = textOf(shareCardOf({ ...ranking, editorial: true, locale: "ru" }, new Map()));
     assert.match(ranked.join(""), /разложил посетитель · Разложено 20 из 30/);
-    assert.match(ranked.join(" | "), /и ещё 2 уровня/);
-  });
-
-  it("keeps to the tier and tile ceilings", () => {
-    assert.equal(SHARE_TIERS, 5);
-    assert.equal(ROW_TILES, 9);
-  });
-
-  it("draws fewer tiers larger, a full row still inside the card", () => {
-    const heights = [1, 2, 3, 4, 5].map((rows) => rowTile(rows).height);
-    assert.deepEqual(heights, [132, 132, 114, 84, 64]);
-    heights.forEach((height, at) => {
-      // The tier, nine cards and the count of the rest, 8 between them, between the margins.
-      assert.ok(height + 10 * (rowTile(at + 1).width + 8) <= SHARE_WIDTH - 96);
-      assert.ok((height + 6) * (at + 1) - 6 <= 354);
-    });
+    assert.match(ranked.join(" | "), /и ещё 1 уровень/);
   });
 });
 
-describe("bandLabel", () => {
-  it("keeps a letter at the band's own size", () => {
-    assert.deepEqual(bandLabel("S", null, 64), { size: 28, lines: 1 });
-  });
-
-  it("sets a tier's name whole, smaller and between words, never its first three letters", () => {
-    const fit = bandLabel("Good stuff", null, 64);
-    assert.ok(fit.size < 28 && fit.size > BAND_FLOOR, `size ${fit.size}`);
-    // Each word fits the square's 56 px whole, at 0.6 of the size a letter.
-    assert.ok(5 * 0.6 * fit.size <= 56);
-    assert.ok(fit.lines >= 2);
-  });
-
-  it("leaves the caption room under the name", () => {
-    assert.ok(
-      bandLabel("Good stuff", "Watch again", 56).size <= bandLabel("Good stuff", null, 56).size,
-    );
-  });
-
-  it("puts a ranking's whole tier name on its band", () => {
-    const named: ShareRanking = {
+describe("a ranking's strips", () => {
+  /** A ranking with this many cards in each tier. */
+  const placed = (counts: number[], title = "Films") => {
+    let next = 0;
+    const rows = counts.map((n) => Array.from({ length: n }, () => next++));
+    const card: ShareRanking = {
       ...ranking,
-      tiers: [{ label: "Good stuff", caption: "A caption that is long", colorLight: "#b03a32" }],
+      title,
+      rows,
+      items: Array.from({ length: next }, (_, i) => ({
+        title: `${i}`,
+        imageUrl: `https://a/${i}.jpg`,
+      })),
     };
-    const text = textOf(shareCardOf(named, new Map())).join(" | ");
-    assert.match(text, /Good stuff \| A caption that is long/);
+    return card;
+  };
+  const LONG = "Every single film by one studio, from the very first to the last, ranked";
+  const tiersOf = (card: ShareRanking, shape: number) =>
+    rankingPlan(card, shape).map((row) => row.map((strip) => strip.tier));
+
+  it("fill the card's width and stay inside it at any count of tiers and cards, any shape", () => {
+    const cases = [
+      [5, 8, 8, 5, 3],
+      [4, 8, 9, 6, 3],
+      [2, 6, 9, 5, 4, 7, 1],
+      [1, 1, 1, 1, 1],
+      [12, 10, 7],
+      [4, 9],
+      [2, 3],
+      [3],
+      [40],
+      [0, 3, 0, 9],
+      [200, 200, 200, 200, 200, 200, 200],
+    ];
+    for (const counts of cases) {
+      for (const title of ["Films", LONG]) {
+        for (const shape of [NARROWEST, 0.8, 0.9, 1]) {
+          const card = placed(counts, title);
+          const plan = rankingPlan(card, shape);
+          const at = `${counts} ${title.length} ${shape}`;
+          for (const row of plan) {
+            const width = row.reduce((sum, strip) => sum + strip.width, 10 * (row.length - 1));
+            assert.equal(width, 1096, at);
+            for (const { tile, shown, more, tier, label, ...strip } of row) {
+              assert.ok(shown >= 1 && shown + more === counts[tier], at);
+              const tiles = label + 20 + shown * (tile.width + 8) - 8;
+              assert.ok(tiles <= strip.width, `${at}: ${tiles} in ${strip.width}`);
+              assert.equal(tile.height, strip.height - 20, at);
+              assert.ok(tile.height >= 40, at);
+            }
+          }
+          const high = plan.reduce((sum, row) => sum + row[0]!.height, 10 * (plan.length - 1));
+          assert.ok(high <= (title === LONG ? 332 : 385), `${at}: ${high}`);
+          const boxes = rankingTiles(card);
+          for (const { tile, tier } of plan.flat()) {
+            const box = boxes.get(tier)!;
+            assert.ok(tile.width <= box.width && tile.height <= box.height, at);
+          }
+        }
+      }
+    }
+  });
+
+  it("put the next tier beside a short first one, and the rest whole or in pairs", () => {
+    assert.deepEqual(tiersOf(placed([5, 8, 8, 5, 3]), 1), [[0], [1, 2], [3, 4]]);
+    assert.deepEqual(tiersOf(placed([4, 8, 9, 6, 3]), NARROWEST), [[0, 1], [2, 3], [4]]);
+    assert.deepEqual(tiersOf(placed([12, 10, 7]), 1), [[0], [1], [2]]);
+    assert.deepEqual(tiersOf(placed([2, 3]), NARROWEST), [[0, 1]]);
+    assert.deepEqual(tiersOf(placed([4, 9]), 1), [[0], [1]]);
+    assert.deepEqual(tiersOf(placed([0, 3, 0, 9, 1]), NARROWEST)[0]![0], 1);
+    assert.deepEqual(rankingPlan(placed([]), 1), []);
+    assert.equal(tiersOf(placed([1, 1, 1, 1, 1, 1, 1]), 1).flat().length, SHARE_TIERS);
+  });
+
+  it("ask for what wider tiles draw besides, once the first pictures have said their shape", () => {
+    // With posters A stands beside S and shows few; with squares it has a row of its own.
+    const card = placed([4, 12, 3, 3, 3]);
+    const first = picturesWanted(card);
+    const came = (shape: number) => new Map(first.map((url) => [url, { src: "data:,", shape }]));
+    assert.deepEqual([...rankingPictures(card, came(2 / 3))], first);
+    const square = [...rankingPictures(card, came(1))];
+    assert.ok(square.some((url) => !first.includes(url)));
+    const tree = shareCardOf(
+      card,
+      new Map(square.map((url) => [url, { src: "data:,", shape: 1 }])),
+    );
+    assert.equal(count(tree, "img"), square.length);
+  });
+
+  it("are square where no card has a picture, so the names have room", () => {
+    const card = placed([5, 8, 8, 5, 3]);
+    const bare = { ...card, items: card.items.map((item) => ({ ...item, imageUrl: null })) };
+    assert.equal(rankingShape(bare, new Map()), 1);
+    assert.equal(rankingShape(card, new Map()), NARROWEST);
+  });
+
+  it("write a tier's name between words, never in the middle of one", () => {
+    for (const [label, width] of [
+      ["Шедевр на все часи", 92],
+      ["Дуже смачно", 72],
+      ["Можна", 72],
+      ["Обязательно", 92],
+    ] as const) {
+      const { size } = cellLabel(label, width, 88, 34, 1.15);
+      const longest = Math.max(...label.split(" ").map((word) => [...word].length));
+      assert.ok(longest * 0.6 * 1.15 * size <= width - 12, `${label} at ${size}`);
+    }
+    // The author's own list keeps the size it had, and so its copies.
+    assert.equal(cellLabel("Можна", 92, 188, 64).size, 26);
+  });
+
+  it("are drawn inside the card with a long title, names, Arabic words, or no pictures at all", async () => {
+    const offline = () => Promise.reject(new Error("offline"));
+    const words = placed([5, 8, 8, 5, 3, 2, 1], LONG);
+    for (const card of [
+      words,
+      { ...words, authorName: "A very long name of a person who made this list ".repeat(3) },
+      { ...words, title: "مائدة رأس السنة الأوكرانية", authorName: "أحمد", locale: "ar" },
+      {
+        ...words,
+        tiers: tiers.map((tier) => ({ ...tier, label: "Absolutely incredible things" })),
+      },
+    ]) {
+      const svg = await renderShareSvg(card, new Map(), offline);
+      assert.match(svg, /^<svg width="1200" height="630"/);
+    }
   });
 });
 
