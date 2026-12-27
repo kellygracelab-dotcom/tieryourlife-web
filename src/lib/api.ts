@@ -284,12 +284,15 @@ const askQuietly: (url: string, init: RequestInit) => Promise<unknown> =
 /**
  * Asks once for a new list's picture for links, without waiting: the first
  * ask draws it (some 4 s, QA 19.11) and keeps it, so the first chat a link
- * goes to gets it at once. A ranking has no picture of its own.
+ * goes to gets it at once. A ranking has no picture of its own. [mark] makes
+ * the address a new one: the edge and the browser keep an answer for a day, so
+ * an Update asked for at the same address had nothing drawn. The server draws
+ * the list as it stands, whatever the mark.
  */
-export function warmShareImage(answer: Published, ask = askQuietly): void {
+export function warmShareImage(answer: Published, ask = askQuietly, mark = Date.now()): void {
   if (answer.ranking === true) return;
   try {
-    void ask(`/og/l/${encodeURIComponent(answer.id)}.png`, { priority: "low" }).catch(
+    void ask(`/og/l/${encodeURIComponent(answer.id)}.png?drawn=${mark}`, { priority: "low" }).catch(
       () => undefined,
     );
   } catch {

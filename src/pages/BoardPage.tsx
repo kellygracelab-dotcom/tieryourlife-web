@@ -580,12 +580,12 @@ function OpenBoard({
   );
   const [sharingRanking, setSharingRanking] = useState<HTMLElement | null>(null);
   // Loaded again for the browser's check on a press in the Share window: it opens by itself.
-  const sharesRanking =
-    house === null && own !== null && own.takenFrom !== null && own.publishedId === null;
+  const sharesOf =
+    house === null && own !== null && own.publishedId === null ? own.takenFrom : null;
   useEffect(() => {
-    if (sharesRanking && takeShareAgain())
+    if (sharesOf !== null && takeShareAgain(sharesOf))
       setSharingRanking(document.querySelector<HTMLElement>(".list-head [data-share]"));
-  }, [sharesRanking]);
+  }, [sharesOf]);
   const [, setLinkRound] = useState(0);
   const linkChanged = useCallback(() => setLinkRound((round) => round + 1), []);
   // Its link says what is changed here afterwards, without a press.

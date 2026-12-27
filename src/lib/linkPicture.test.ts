@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { drawLinkPicture, forgetLinkPicturesForTests } from "./linkPicture";
+import { drawLinkPicture, drawRankingPicture, forgetLinkPicturesForTests } from "./linkPicture";
 
 const page = (image: string) =>
   new Response(`<head><meta property="og:image" content="${image}" /></head>`);
@@ -46,5 +46,32 @@ describe("drawLinkPicture", () => {
     expect(gone).toHaveBeenCalledOnce();
     const offline = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("offline"));
     await expect(drawLinkPicture("/l/abc", offline)).resolves.toBeUndefined();
+  });
+});
+
+describe("drawRankingPicture", () => {
+  const asked = (ask: ReturnType<typeof asking>) => ask.mock.calls.map(([to]) => to);
+
+  it("asks for the picture itself, in English and in the person's language, under a new address", async () => {
+    const ask = asking(() => page(picture));
+    await drawRankingPicture("abcdefgh", "uk", ask, 1);
+    await drawRankingPicture("abcdefgh", "uk", ask, 2);
+    expect(asked(ask)).toEqual([
+      "/og/r/abcdefgh.png?drawn=1&hl=en",
+      "/og/r/abcdefgh.png?drawn=1&hl=uk",
+      "/og/r/abcdefgh.png?drawn=2&hl=en",
+      "/og/r/abcdefgh.png?drawn=2&hl=uk",
+    ]);
+  });
+
+  it("asks once in English", async () => {
+    const ask = asking(() => page(picture));
+    await drawRankingPicture("abcdefgh", "en", ask, 1);
+    expect(asked(ask)).toEqual(["/og/r/abcdefgh.png?drawn=1&hl=en"]);
+  });
+
+  it("is quiet when nothing answers", async () => {
+    const offline = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("offline"));
+    await expect(drawRankingPicture("abcdefgh", "uk", offline)).resolves.toBeUndefined();
   });
 });

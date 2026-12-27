@@ -334,10 +334,14 @@ describe("api", () => {
 describe("a published list's picture for links", () => {
   it("is asked for once, quietly, so a chat finds it drawn already", async () => {
     const ask = vi.fn(async () => new Response(""));
-    warmShareImage({ id: "abc/1" }, ask);
-    expect(ask).toHaveBeenCalledWith("/og/l/abc%2F1.png", { priority: "low" });
+    warmShareImage({ id: "abc/1" }, ask, 1);
+    // An Update has another picture at a new address: the first one's answer is kept for a day.
+    warmShareImage({ id: "abc/1" }, ask, 2);
     warmShareImage({ id: "r1", ranking: true }, ask);
-    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls).toEqual([
+      ["/og/l/abc%2F1.png?drawn=1", { priority: "low" }],
+      ["/og/l/abc%2F1.png?drawn=2", { priority: "low" }],
+    ]);
     // A failed ask is nobody's business.
     expect(() =>
       warmShareImage({ id: "x" }, async () => {

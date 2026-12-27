@@ -96,9 +96,9 @@ export function ShareButton({
   // Loaded again for the browser's check on a press in this window: it opens by itself.
   const head = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (inTray || ranking === null || !takeShareAgain() || head.current === null) return;
+    if (inTray || ranking === null || !takeShareAgain(list.id) || head.current === null) return;
     setSharing({ ranking, button: head.current });
-  }, [inTray, ranking]);
+  }, [inTray, ranking, list.id]);
   const copyLink = () => {
     copy().then(
       () => notify({ text: strings.list.linkCopied }),

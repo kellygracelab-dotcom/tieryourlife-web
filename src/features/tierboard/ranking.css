@@ -1545,9 +1545,10 @@ body:has(> .tip) .pool__hint {
    * list of names say their names beside the field, outlined, and the line
    * that repeated what the field is for goes. A narrower dock and the column
    * keep the icons, their names in the tooltip and for a screen reader. Up to
-   * 1439 the words left the hint and the switch no room in the row (D26, 27.12.2026).
+   * 1535 the words left the hint and the switch no room in the row (D26 and Q16,
+   * 27.12.2026): in Russian, with 127 cards left, they need 1500.
    */
-  @media (min-width: 1440px) {
+  @media (min-width: 1536px) {
     .ranking--under .pool__tools {
       flex: 1 1 auto;
     }
@@ -1590,7 +1591,7 @@ body:has(> .tip) .pool__hint {
   }
 
   /* With icons for the two, the field takes whatever the row has left. */
-  @media (max-width: 1439px) {
+  @media (max-width: 1535px) {
     .ranking--under .pool__tools {
       flex: 1 1 260px;
     }

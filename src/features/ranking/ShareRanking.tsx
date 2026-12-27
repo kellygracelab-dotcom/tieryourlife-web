@@ -3,10 +3,10 @@ import { createPortal } from "react-dom";
 import type { PublishedList } from "../../api/types";
 import { errorOf } from "../../api/errors";
 import { copyText } from "../../lib/copyText";
-import { drawLinkPicture } from "../../lib/linkPicture";
+import { drawRankingPicture } from "../../lib/linkPicture";
 import { localStorageStore, type KeyValueStore } from "../../lib/storage";
 import { shared } from "../../lib/usageEvents";
-import { fill, strings } from "../../strings";
+import { currentLocale, fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Skeleton } from "../../ui/Skeleton";
@@ -28,7 +28,7 @@ import type { VersionHere } from "./version";
 import "./sharing.css";
 import { ReloadButton } from "../../ui/ReloadButton";
 import { uncheckedText } from "../../ui/unchecked";
-import { reloadedToShare, reloadToShare } from "../../lib/shareAgain";
+import { leavingToShare, reloadedToShare, reloadToShare } from "../../lib/shareAgain";
 
 /** One's own arrangement of a list, as it stands on the board. */
 export interface OwnRanking {
@@ -125,6 +125,9 @@ type LinkState =
 function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, store: KeyValueStore) {
   const [made, setMade] = useState(() => linkMadeFor(store, listId, owner));
   const [state, setState] = useState<LinkState>({ status: "idle" });
+  // The page takes up to three seconds to go (reloadAfresh.ts): a link made
+  // meanwhile would be gone from sight with it.
+  const [leaving, setLeaving] = useState(leavingToShare);
   const [plan, setPlan] = useState<Arranged | NoLink | null>(null);
   const reading = useRef<Promise<[Arranged | NoLink, boolean]> | null>(null);
   // Its link shows another version now, and the press would change that.
@@ -153,7 +156,7 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
   useEffect(() => void read().catch(() => undefined), [read]);
 
   const copy = () => {
-    if (state.status === "making") return;
+    if (state.status === "making" || leaving) return;
     setState({ status: "making" });
     const told = plan !== null;
     const saving = read().then(async ([now, other]) => {
@@ -164,7 +167,7 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
       setAnother(false);
       onChange();
       const address = rankingAddress(code);
-      void drawLinkPicture(address);
+      void drawRankingPicture(code, currentLocale());
       return { address, bare: unseen > 0 };
     });
     const copying = copyText(saving.then(({ address }) => address)).then(
@@ -205,16 +208,22 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
     setState({ status: "idle" });
     onChange();
   };
-  return { made, state, plan, another, copy, off };
+  const reload = () => {
+    setLeaving(true);
+    reloadToShare(listId);
+  };
+  return { made, state, plan, another, leaving, copy, off, reload };
 }
 
 /** Turns the link off, asked once more in the same place: its address never comes back. */
 function TurnOff({
   off,
   onOff,
+  onReload,
   guest,
 }: {
   off: () => Promise<void>;
+  onReload: () => void;
   onOff: () => void;
   /** Theirs to turn off in this browser alone, which is said beside the button. */
   guest: boolean;
@@ -237,7 +246,7 @@ function TurnOff({
     return (
       <p className="share-ranking__note share-ranking__note--failed" role="alert">
         {uncheckedText()}
-        <ReloadButton onClick={() => reloadToShare()} />
+        <ReloadButton onClick={onReload} />
       </p>
     );
   return (
@@ -471,7 +480,7 @@ export function ShareRanking({
               variant="filled"
               icon="link"
               className="share-ranking__main"
-              aria-disabled={blocked || state.status === "making"}
+              aria-disabled={blocked || own.leaving || state.status === "making"}
               onClick={() => {
                 if (!blocked) own.copy();
               }}
@@ -506,7 +515,7 @@ export function ShareRanking({
         {state.status === "unchecked" && (
           <p className="share-ranking__note share-ranking__note--failed" role="alert">
             {uncheckedText()}
-            <ReloadButton onClick={() => reloadToShare()} />
+            <ReloadButton onClick={own.reload} />
           </p>
         )}
         {state.status === "made" && (
@@ -555,6 +564,7 @@ export function ShareRanking({
           <TurnOff
             guest={link.owner === null}
             off={own.off}
+            onReload={own.reload}
             onOff={() => {
               onClose();
               onSaid(strings.share.turnedOff);

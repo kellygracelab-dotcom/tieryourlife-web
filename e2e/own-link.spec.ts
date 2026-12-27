@@ -984,3 +984,37 @@ test("refused again after the reload, Share says what can be done and offers no 
   await expect(reload).toHaveCount(0);
   await expect(window_(page).locator(".share-ranking__image")).toBeVisible();
 });
+
+test("one's own link, refused at its address: Share opens again after the reload, and the next refusal ends it", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await rankings(page);
+  let refused = false;
+  await page.route("**/api/rank**", (route) =>
+    refused ? route.fulfill({ status: 401, json: { code: "APP_UNVERIFIED" } }) : route.fallback(),
+  );
+  await page.route("**/api/rank/**", (route) =>
+    refused && route.request().method() !== "GET"
+      ? route.fulfill({ status: 401, json: { code: "APP_UNVERIFIED" } })
+      : route.fallback(),
+  );
+  await page.goto(`/l/${LIST_ID}`);
+  await place(page, "The Witch", "1");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  await expect(address(page)).toHaveValue(new RegExp(`/r/${CODE}$`));
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(new RegExp(`/r/${CODE}$`));
+  refused = true;
+  await place(page, "The Witch", "2");
+  await shareButton(page).click();
+  await copyLink(page).click();
+  const reload = window_(page).getByRole("button", { name: "Reload", exact: true });
+  await reload.click();
+  await expect(reload).toHaveCount(0);
+  await expect(copyLink(page)).toBeVisible();
+  await copyLink(page).click();
+  await expect(window_(page)).toContainText("you can save the picture and send it");
+  await expect(reload).toHaveCount(0);
+});

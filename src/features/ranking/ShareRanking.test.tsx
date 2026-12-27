@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiFailure } from "../../api/errors";
 import type { PublishedList } from "../../api/types";
 import type { Arranged, NoLink } from "./link";
 import { ShareRanking } from "./ShareRanking";
@@ -13,9 +14,17 @@ const mocks = vi.hoisted(() => ({
   off: vi.fn(),
   made: vi.fn(),
   another: vi.fn(),
+  picture: vi.fn(),
+  reload: vi.fn(),
+  leaving: vi.fn(() => false),
 }));
 vi.mock("./share", () => ({ drawRanking: mocks.draw, handRanking: mocks.hand }));
-vi.mock("../../lib/linkPicture", () => ({ drawLinkPicture: vi.fn() }));
+vi.mock("../../lib/linkPicture", () => ({ drawRankingPicture: mocks.picture }));
+vi.mock("../../lib/shareAgain", () => ({
+  reloadedToShare: () => false,
+  leavingToShare: () => mocks.leaving(),
+  reloadToShare: mocks.reload,
+}));
 vi.mock("./link", async (original) => ({
   ...(await original<typeof import("./link")>()),
   saveLinkAsFar: mocks.save,
@@ -108,6 +117,7 @@ function clipboard(write: (items: unknown[]) => Promise<void>) {
 
 beforeEach(() => {
   mocks.save.mockReset().mockResolvedValue({ code: "abcdefgh", unseen: 0 });
+  mocks.picture.mockReset();
   mocks.off.mockReset().mockResolvedValue(undefined);
   mocks.made.mockReset().mockReturnValue(null);
   mocks.another.mockReset().mockResolvedValue(false);
@@ -265,6 +275,8 @@ describe("ShareRanking", () => {
     expect(mocks.save).not.toHaveBeenCalled();
     await userEvent.click(copyMine());
     expect(await screen.findByText("Link copied")).toBeVisible();
+    // Its picture is drawn while the person picks whom to send it to.
+    expect(mocks.picture.mock.calls).toEqual([["abcdefgh", "en"]]);
     expect(mocks.save).toHaveBeenCalledWith(
       { ...arranged, from: "draft:one" },
       null,
@@ -374,6 +386,25 @@ describe("ShareRanking", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not make the link");
     await userEvent.click(copyMine());
     expect(await screen.findByRole("textbox")).toBeVisible();
+  });
+
+  it("makes no link while the page is on its way to be loaded again", async () => {
+    mocks.save.mockRejectedValue(new ApiFailure({ kind: "appUnverified" }));
+    await openWindow();
+    await userEvent.click(copyMine());
+    await userEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    expect(mocks.reload).toHaveBeenCalledExactlyOnceWith("abc");
+    expect(copyMine()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(copyMine());
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes on waiting in a window opened again before the page has gone", async () => {
+    mocks.leaving.mockReturnValueOnce(true);
+    await openWindow();
+    expect(copyMine()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(copyMine());
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 
   it.each([null, "me"])("turns the link off once it is asked again: %s", async (owner) => {
