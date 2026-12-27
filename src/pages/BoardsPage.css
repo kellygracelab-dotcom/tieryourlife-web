@@ -467,9 +467,13 @@
   color: var(--ink-dim);
 }
 
-/* The five ways to start in one row, or three and two: never four and "Books" alone (QA, 27.12.2026). */
-@media (min-width: 600px) and (max-width: 699px) {
-  /* The row ends after the third, however short the words: in Arabic four fitted. */
+/*
+ * The five ways to start in one row, or three and two: never four and "Books"
+ * alone (QA, 27.12.2026). The row ends after the third, however short the
+ * words, from where three stand in it in every language; Arabic's are the
+ * shortest, and four of them fitted on an iPhone.
+ */
+@media (min-width: 404px) and (max-width: 699px) {
   .boards__starts::after {
     content: "";
     order: 1;
@@ -478,6 +482,19 @@
   }
 
   .boards__starts > :nth-child(n + 4) {
+    order: 2;
+  }
+}
+
+@media (min-width: 340px) and (max-width: 403px) {
+  .boards__starts:lang(ar)::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    margin-bottom: -8px;
+  }
+
+  .boards__starts:lang(ar) > :nth-child(n + 4) {
     order: 2;
   }
 }

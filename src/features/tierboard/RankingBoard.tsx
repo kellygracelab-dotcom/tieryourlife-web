@@ -709,6 +709,9 @@ function useBoard(
   return [state, apply] as const;
 }
 
+/** The keys that place a card, as the hints say them: "1–5", and "1" for a board of one tier. */
+const tierKeysOf = (tiers: number): string => (tiers > 1 ? `1–${Math.min(tiers, 9)}` : "1");
+
 export function RankingBoard({
   arrangement,
   list,
@@ -1429,7 +1432,7 @@ export function RankingBoard({
   }, [placed]);
   // A card picked by hand ends it too: the ring would name another one.
   const placeTip =
-    placed === 0 && !locked && selected === null ? `1–${Math.min(list.tiers.length, 9)}` : null;
+    placed === 0 && !locked && selected === null ? tierKeysOf(list.tiers.length) : null;
   const poolTiles = useMemo(
     () =>
       carried(shown, lifted, poolDropAt, poolLanding).map((item, index) => (
@@ -1472,6 +1475,7 @@ export function RankingBoard({
     ],
   );
   const keyboardTiers = Math.min(list.tiers.length, 9);
+  const tierKeys = tierKeysOf(list.tiers.length);
   // Back to a board left unsaved: said until its first change, in the hint's place.
   const startOver = arrangement?.startOver;
   const pickedUp = startOver !== undefined && (
@@ -1627,7 +1631,7 @@ export function RankingBoard({
             tierOf(state, selected) === null
               ? strings.rank.oneByOneKeys
               : strings.rank.oneByOneKeysPlaced,
-            { keys: keyboardTiers > 1 ? `1–${keyboardTiers}` : "1" },
+            { keys: tierKeys },
           )}
         </p>
         <p className="pool__hint pool__hint--touch">{strings.rank.hintPlaceTouch}</p>
@@ -1657,7 +1661,7 @@ export function RankingBoard({
       // three at once; the keys line stayed, the menu has its
       // right-click (walkthrough of 25.11, item 4, Danylo).
       <>
-        <KeysHint keys={`1–${keyboardTiers}`} name={selectedTitle} waiting={picked} />
+        <KeysHint keys={tierKeys} name={selectedTitle} waiting={picked} />
         {/* No card's name in the touch line: on a phone the tray is one
                           line wide and a name cut it to "Tap a tier to place Toy St…";
                           the picked card is already marked in the tray (Danylo, 25.11). */}
@@ -2104,7 +2108,7 @@ export function RankingBoard({
                       </div>
                       {!single && !noneToPlace && (
                         <PickedWays
-                          keys={`1–${keyboardTiers}`}
+                          keys={tierKeys}
                           onView={viewPicked}
                           onAhead={() => {
                             if (viewPicked !== null && selected !== null) viewAhead(selected);

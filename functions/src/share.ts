@@ -804,9 +804,10 @@ function wordWidth(word: string): number {
   if (/[\u0590-\u08ff]/.test(word)) return widthOf(word, 1);
   let ems = 0;
   for (const letter of word) {
-    if (/[ШЩ]/.test(letter)) ems += 0.97;
-    else if (/[mwMW@%…шщжюмфыЖЮМФЫДЦЪœŒ]/.test(letter)) ems += 0.9;
-    else if (/\p{Lu}/u.test(letter)) ems += 0.7;
+    if (/[№∞ЉЊ]/.test(letter)) ems += 1.09;
+    else if (/[ШЩ‰]/.test(letter)) ems += 0.97;
+    else if (/[mwMW@%…—©®½¼¾шщжюмфыљњЖЮМФЫДЦЪæœÆŒ]/.test(letter)) ems += 0.9;
+    else if (/[\p{Lu}–&#₽™]/u.test(letter)) ems += 0.7;
     else if (/[iljtfrIії.,'’-]/.test(letter)) ems += 0.35;
     else if (/[дийлнпцъ]/.test(letter)) ems += 0.59;
     else if (/[acekszvxyàáâãèéêëçąćęśźżşавгґеєзкстухьчэ]/.test(letter)) ems += 0.54;
@@ -1480,7 +1481,7 @@ export const LINK_LOOK = 10;
  * its picture. 13: a tier named in words has a wider square, and a card's name
  * is not broken in the middle of a word.
  */
-export const RANKING_LOOK = 13;
+export const RANKING_LOOK = 14;
 
 /** A combining mark, but for the variation selectors an emoji carries: those drew as before. */
 const MARK = /(?![︀-️])\p{M}/u;

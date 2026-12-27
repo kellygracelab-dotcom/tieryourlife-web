@@ -450,7 +450,16 @@ function Body({
                   onClick={() => setView("author")}
                   title={authorChip}
                 >
-                  {authorChip}
+                  {/* The name alone is cut, at its own end: in Arabic a Ukrainian one lost its start (QA, Q15). */}
+                  {authorName === ""
+                    ? authorChip
+                    : fillNodes(strings.list.authorsRanking, {
+                        name: (
+                          <span className="list-page__view-name" dir="auto">
+                            {authorName}
+                          </span>
+                        ),
+                      })}
                 </Chip>
               )}
               {canEdit !== false &&

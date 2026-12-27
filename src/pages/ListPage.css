@@ -60,9 +60,24 @@
 }
 
 .ranking--read .list-page__views .chip > span {
+  display: flex;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: start;
+  white-space: pre;
+}
+
+/* Cut after any letter, so that its least width is its own, and not that of a word in it. */
+.list-page__view-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  min-width: 2.2em;
+  overflow: hidden;
+  /* On the page's side, whichever way the name itself is written. */
+  text-align: match-parent;
+  word-break: break-all;
+  white-space: normal;
 }
 
 .list-head__meta .ranking-byline-placeholder {
@@ -878,6 +893,11 @@
     justify-content: center;
   }
 
+  /* With no room for two letters of the name, the author's chip takes a row of its own. */
+  .ranking--read .list-page__views .chip:nth-child(2) {
+    min-width: min-content;
+  }
+
   .ranking--read .list-page__edit {
     flex-basis: 100%;
     justify-content: center;
@@ -1118,6 +1138,33 @@
 
 .list-head__rankings:hover {
   text-decoration: underline;
+}
+
+/* A finger's 44 around the one line of words. The author's name and Follow, near it, stay their own. */
+@media (max-width: 599px), (pointer: coarse) {
+  .list-head__pieces {
+    clip-path: inset(-20px -12px -20px 10px);
+  }
+
+  [dir="rtl"] .list-head__pieces {
+    clip-path: inset(-20px 10px -20px -12px);
+  }
+
+  .list-head__rankings {
+    position: relative;
+  }
+
+  .list-head__rankings::after {
+    content: "";
+    position: absolute;
+    inset: -16px -8px -13px;
+  }
+
+  .list-head .byline__name,
+  .list-head .follow--chip {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 /* Somebody else's list: Play filled at every width, the head's other buttons outlined (artboards 13, 31). */
