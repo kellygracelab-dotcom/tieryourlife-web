@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { reloadToShare, takeShareAgain } from "./shareAgain";
+import { leavingToShare, reloadToShare, takeShareAgain } from "./shareAgain";
 import type { KeyValueStore } from "./storage";
 
 const memoryStore = (): KeyValueStore => {
@@ -11,14 +11,16 @@ const memoryStore = (): KeyValueStore => {
   };
 };
 
-it("opens Share again once, on the page that was loaded again for it", () => {
+it("opens Share again once, for the list the page was loaded again for", () => {
   const store = memoryStore();
   const reload = vi.fn();
-  reloadToShare(store, reload, "/l/a");
+  expect(leavingToShare()).toBe(false);
+  reloadToShare("a", store, reload);
+  expect(leavingToShare()).toBe(true);
   expect(reload).toHaveBeenCalledOnce();
-  expect(takeShareAgain(store, "/l/a")).toBe(true);
-  expect(takeShareAgain(store, "/l/a")).toBe(false);
-  reloadToShare(store, reload, "/l/a");
-  expect(takeShareAgain(store, "/l/b")).toBe(false);
-  expect(takeShareAgain(store, "/l/a")).toBe(false);
+  expect(takeShareAgain("a", store)).toBe(true);
+  expect(takeShareAgain("a", store)).toBe(false);
+  reloadToShare("a", store, reload);
+  expect(takeShareAgain("b", store)).toBe(false);
+  expect(takeShareAgain("a", store)).toBe(false);
 });

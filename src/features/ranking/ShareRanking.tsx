@@ -28,7 +28,7 @@ import type { VersionHere } from "./version";
 import "./sharing.css";
 import { ReloadButton } from "../../ui/ReloadButton";
 import { uncheckedText } from "../../ui/unchecked";
-import { reloadedToShare, reloadToShare } from "../../lib/shareAgain";
+import { leavingToShare, reloadedToShare, reloadToShare } from "../../lib/shareAgain";
 
 /** One's own arrangement of a list, as it stands on the board. */
 export interface OwnRanking {
@@ -127,7 +127,7 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
   const [state, setState] = useState<LinkState>({ status: "idle" });
   // The page takes up to three seconds to go (reloadAfresh.ts): a link made
   // meanwhile would be gone from sight with it.
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState(leavingToShare);
   const [plan, setPlan] = useState<Arranged | NoLink | null>(null);
   const reading = useRef<Promise<[Arranged | NoLink, boolean]> | null>(null);
   // Its link shows another version now, and the press would change that.
@@ -210,7 +210,7 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
   };
   const reload = () => {
     setLeaving(true);
-    reloadToShare();
+    reloadToShare(listId);
   };
   return { made, state, plan, another, leaving, copy, off, reload };
 }

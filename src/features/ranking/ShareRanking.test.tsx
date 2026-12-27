@@ -16,11 +16,13 @@ const mocks = vi.hoisted(() => ({
   another: vi.fn(),
   picture: vi.fn(),
   reload: vi.fn(),
+  leaving: vi.fn(() => false),
 }));
 vi.mock("./share", () => ({ drawRanking: mocks.draw, handRanking: mocks.hand }));
 vi.mock("../../lib/linkPicture", () => ({ drawRankingPicture: mocks.picture }));
 vi.mock("../../lib/shareAgain", () => ({
   reloadedToShare: () => false,
+  leavingToShare: () => mocks.leaving(),
   reloadToShare: mocks.reload,
 }));
 vi.mock("./link", async (original) => ({
@@ -391,10 +393,18 @@ describe("ShareRanking", () => {
     await openWindow();
     await userEvent.click(copyMine());
     await userEvent.click(await screen.findByRole("button", { name: "Reload" }));
-    expect(mocks.reload).toHaveBeenCalledTimes(1);
+    expect(mocks.reload).toHaveBeenCalledExactlyOnceWith("abc");
     expect(copyMine()).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(copyMine());
     expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes on waiting in a window opened again before the page has gone", async () => {
+    mocks.leaving.mockReturnValueOnce(true);
+    await openWindow();
+    expect(copyMine()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(copyMine());
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 
   it.each([null, "me"])("turns the link off once it is asked again: %s", async (owner) => {
