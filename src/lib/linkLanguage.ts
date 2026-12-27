@@ -1,4 +1,5 @@
-import { isLocale, LOCALE_PARAM, localeInAddress, type Locale } from "./locale";
+import { localeOfAddress } from "./homePath";
+import { isLocale, LOCALE_PARAM, type Locale } from "./locale";
 import { type KeyValueStore, sessionStorageStore } from "./storage";
 
 /*
@@ -56,7 +57,7 @@ export function forgetTabLanguage(store: KeyValueStore = sessionStorageStore): v
 export function inTabLanguage(address: string): string {
   if (asked === null) return address;
   const url = new URL(address, window.location.origin);
-  if (localeInAddress(url.search) !== null) return address;
+  if (localeOfAddress(url) !== null) return address;
   url.searchParams.set(LOCALE_PARAM, asked);
   return `${url.pathname}${url.search}${url.hash}`;
 }

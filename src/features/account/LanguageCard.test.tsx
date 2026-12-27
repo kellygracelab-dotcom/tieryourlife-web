@@ -85,4 +85,19 @@ describe("LanguageCard", () => {
       window.history.replaceState(null, "", before);
     }
   });
+
+  it("leaves the home page of another language for the plain one", () => {
+    const before = window.location.href;
+    window.history.replaceState(null, "", "/uk?x=1");
+    try {
+      const go = vi.fn();
+      keepAndReload("de", memoryStore(), go);
+      expect(go).toHaveBeenCalledExactlyOnceWith(`${window.location.origin}/?x=1`);
+      const blocked: KeyValueStore = { read: () => null, write: () => false, remove: () => {} };
+      keepAndReload("de", blocked, go);
+      expect(go).toHaveBeenLastCalledWith(`${window.location.origin}/?x=1&lang=de`);
+    } finally {
+      window.history.replaceState(null, "", before);
+    }
+  });
 });

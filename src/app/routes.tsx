@@ -9,6 +9,8 @@ import { ProfilePage } from "../pages/ProfilePage";
 import { RankingPage } from "../pages/RankingPage";
 import { SearchPage } from "../pages/SearchPage";
 import { freshChunk } from "../lib/freshChunk";
+import { localeOfHome } from "../lib/homePath";
+import { LOCALES } from "../lib/locale";
 import { PageOpening } from "./PageOpening";
 import { RouteError } from "./RouteError";
 
@@ -29,6 +31,9 @@ const later = (load: () => Promise<{ Component: ComponentType }>) => ({
   lazy: freshChunk(load),
 });
 
+/** The home page in each other language: /uk, /de (src/lib/homePath.ts). */
+const LANGUAGE_HOMES = LOCALES.filter((locale) => localeOfHome(`/${locale}`) !== null);
+
 export const routes: RouteObject[] = [
   {
     path: "/",
@@ -44,6 +49,7 @@ export const routes: RouteObject[] = [
         hydrateFallbackElement: <PageOpening />,
         children: [
           { index: true, element: <HomePage /> },
+          ...LANGUAGE_HOMES.map((path) => ({ path, caseSensitive: true, element: <HomePage /> })),
           { path: "following", element: <HomePage tab="following" /> },
           {
             path: "following/manage",

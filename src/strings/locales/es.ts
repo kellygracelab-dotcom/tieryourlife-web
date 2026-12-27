@@ -228,6 +228,7 @@ const es: Translation = {
     popular: "Populares",
     popularNote: "Abre una y empieza a arrastrar. No hace falta cuenta.",
     popularNoteSignedIn: "Abre una y empieza a arrastrar.",
+    startLists: "Para empezar",
     source: "De quién mostrar las listas",
     everyone: "Todas",
     following: "Siguiendo",

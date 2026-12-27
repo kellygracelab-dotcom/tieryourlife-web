@@ -37,9 +37,13 @@ export const withoutNoindex = (html: string): string => html.replace(NOINDEX, ""
 /**
  * A page's one address in [locale]: the plain one in English, which is also
  * what a visitor without a language gets, and `?hl=` in every other language.
+ * The home page alone has an address of its own in each, /uk: it is a file,
+ * and Hosting tells files by the path only (config/search-pages.ts).
  */
-export const addressIn = (path: string, locale: string): string =>
-  `${SITE}${path}${locale === AS_WRITTEN ? "" : `?hl=${encodeURIComponent(locale)}`}`;
+export const addressIn = (path: string, locale: string): string => {
+  if (locale === AS_WRITTEN) return `${SITE}${path}`;
+  return path === "/" ? `${SITE}/${locale}` : `${SITE}${path}?hl=${encodeURIComponent(locale)}`;
+};
 
 /** The languages a page has addresses in, English first. */
 export const everyLocale = (): string[] => [
@@ -170,7 +174,9 @@ export function listWords(locale: string, list: ListToShow): TitleAndDescription
       : colon
         ? kinds.titleHasColon
         : kinds.plain;
-  const write = (line: string, names = "") => fill(locale, line, { title, n: list.count, names });
+  // "Super Mario Bros." ends the sentence itself: one full stop is enough.
+  const write = (line: string, names = "") =>
+    fill(locale, line, { title, n: list.count, names }).replace(/(?<!\.)\.\.(?!\.)/g, ".");
   const named = [3, 2]
     .filter((count) => list.cards.length >= count)
     .map((count) => write(words.descriptionWithNames, list.cards.slice(0, count).join(comma)));

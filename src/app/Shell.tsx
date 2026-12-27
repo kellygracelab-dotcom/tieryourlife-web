@@ -26,6 +26,7 @@ import { PHONE, useMedia } from "../features/play/media";
 import { appIsLive, onApple, playUrl } from "../lib/links";
 import { IN_APP_BROWSER } from "../lib/inAppBrowser";
 import { lastSeen } from "../lib/signedInHint";
+import { sitePath } from "../lib/homePath";
 import { homeWords, pageHead } from "../lib/pageHead";
 import { storageRefused, subscribeToStorageTrouble } from "../lib/storage";
 import { currentLocale, fill, strings } from "../strings";
@@ -486,7 +487,7 @@ export function Shell() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   const titled = page !== null && page.inBar && scrolled;
-  const tabsPage = TAB_PAGES.test(location.pathname);
+  const tabsPage = TAB_PAGES.test(sitePath(location.pathname));
   const away = useAwayOnScroll(
     LIST_PAGES.test(location.pathname) ? "(max-width: 839px)" : tabsPage ? PHONE : null,
   );
@@ -496,7 +497,7 @@ export function Shell() {
   const phone = useMedia(PHONE);
   // One answer for the bar and the foot, so no width has the app twice or not at all.
   const appInBar = !phone && appIsLive() && !onApple();
-  const fab = phone && NEW_LIST_PAGES.test(location.pathname);
+  const fab = phone && NEW_LIST_PAGES.test(sitePath(location.pathname));
   // Who the bar's end is for: a face (signed in now or last time), a phone's
   // person icon on the tabs' pages, or Sign in with Settings beside it.
   const face = account?.kind === "signedIn" || (account === null && seen !== null);
@@ -506,11 +507,14 @@ export function Shell() {
   // app landed on alone: any other page has the site's own (audit WB29).
   const [head] = useState(() => pageHead());
   const landed = location.pathname === landedOn;
-  const atHome = location.pathname === "/";
+  const atHome = sitePath(location.pathname) === "/";
   useEffect(
     () =>
-      head.show(landed, atHome ? { locale: currentLocale(), search: location.search } : undefined),
-    [head, landed, atHome, location.pathname, location.search],
+      head.show(
+        landed,
+        atHome ? { locale: currentLocale(), pathname: location.pathname } : undefined,
+      ),
+    [head, landed, atHome, location.pathname],
   );
   useEffect(() => {
     document.title =
@@ -547,7 +551,7 @@ export function Shell() {
   // goes without there; on the search page the box shows the words asked.
   const [params] = useSearchParams();
   // Both of the home page's tabs carry its large box.
-  const home = location.pathname === "/" || location.pathname === "/following";
+  const home = atHome || location.pathname === "/following";
   const asked = location.pathname === "/search" ? (params.get("q") ?? "") : "";
 
   // The browser would not keep something written: lists made now would be lost on the spot.
@@ -589,7 +593,7 @@ export function Shell() {
       {/* A guest's /following is on its way to the community page: its strip from the first bar. */}
       {phone && (
         <AppStrip
-          pathname={location.pathname === "/following" && !face ? "/" : location.pathname}
+          pathname={location.pathname === "/following" && !face ? "/" : sitePath(location.pathname)}
         />
       )}
       <header
@@ -617,7 +621,7 @@ export function Shell() {
             {page?.title}
           </span>
         )}
-        <SiteTabs className="top__tabs" pathname={location.pathname} />
+        <SiteTabs className="top__tabs" pathname={sitePath(location.pathname)} />
         {!home && <BarSearch asked={asked} scope={scope} />}
         {/* Not a second navigation: what is here acts rather than leads somewhere. */}
         <div className="top__actions">

@@ -22,8 +22,8 @@ const AT_ONCE = 10_000;
 /** So many releases back the last receipt is looked for. */
 const RUNS_BACK = 20;
 
-/** Home, About, sections, topics and lists: a person's page or a ranking is none of these. */
-const OPEN = /^\/(?:about|l\/[\w-]+|s\/[\w-]+(?:\/t\/[\w-]+)?)?$/;
+/** Home in each language, About, sections, topics and lists: a person's page or a ranking is none of these. */
+const OPEN = /^\/(?:about|[a-z]{2}(?:-[A-Z]{2})?|l\/[\w-]+|s\/[\w-]+(?:\/t\/[\w-]+)?)?$/;
 
 /** Every address of the sitemap [xml], and when each list on it last changed. */
 export function readSitemap(xml) {

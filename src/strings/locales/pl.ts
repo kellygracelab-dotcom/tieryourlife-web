@@ -240,6 +240,7 @@ const pl: Translation = {
     popular: "Popularne",
     popularNote: "Otwórz jedną i zacznij przeciągać. Konto nie jest potrzebne.",
     popularNoteSignedIn: "Otwórz jedną i zacznij przeciągać.",
+    startLists: "Na początek",
     source: "Czyje listy pokazywać",
     everyone: "Wszystkie",
     following: "Obserwowani",

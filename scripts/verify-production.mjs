@@ -8,6 +8,8 @@ const origin = "https://tieryourlife.com";
 const moved = "https://tieryourlife.web.app";
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const html = await readFile(new URL("../dist/index.html", import.meta.url));
+// The home page in another language: a file Hosting gives by a rule of its own (firebase.json).
+const german = await readFile(new URL("../dist/de.html", import.meta.url));
 const entry = html.toString().match(/<script\b[^>]*\bsrc="(\/assets\/index-[\w-]+\.js)"/)?.[1];
 if (!entry) throw new Error("The build has no main JavaScript entry.");
 const javascript = await readFile(new URL(`../dist${entry}`, import.meta.url));
@@ -58,6 +60,7 @@ for (let attempt = 1; ; attempt++) {
       throw Error("Public verification requested for a different revision.");
     await verifyFile("/" + markerFile + "?check=" + Date.now(), marker);
     await verifyFile("/", html);
+    await verifyFile("/de", german);
     await verifyFile(entry, javascript);
     await verifyApi("/api/rank", 405, "METHOD_NOT_ALLOWED");
     await verifyApi("/api/me/rankings", 401, "APP_UNVERIFIED");

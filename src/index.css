@@ -386,7 +386,17 @@ p {
   }
 }
 
-/* The home page's line is in English there; another language's reader waits for their own (public/app-strip.js). */
-:root[data-other-language] [data-first-paint="home"] .home__hero {
+/* The plain home page's words are in English there; another language's reader waits for their own (public/app-strip.js). */
+:root[data-other-language] [data-first-paint="home"] .home {
   visibility: hidden;
+}
+
+/* Somebody signed in has their tabs over the sections: what stands lower would move down with the app. */
+:root[data-signed-in] [data-first-paint="home"] .home > :not(.home__intro) {
+  display: none;
+}
+
+/* An iPhone is not offered the app, in the first paint as in the app. */
+:root[data-apple] [data-first-paint="about"] .about__play {
+  display: none;
 }

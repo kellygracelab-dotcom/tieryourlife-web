@@ -1,5 +1,5 @@
 import { HOME_WORDS } from "../../functions/src/homeWords";
-import { LINK_LOCALE_PARAM } from "./locale";
+import { localeOfHome } from "./homePath";
 
 /**
  * The words in the page's <head> that describe one page to a chat or a
@@ -29,17 +29,12 @@ const PAGE_TAGS = [
 export const homeWords = (locale: string) => HOME_WORDS[locale] ?? HOME_WORDS.en!;
 
 /**
- * The home page's own address: with the language when the address names one
- * the site has it in, as functions/src/searchEngines.ts canonicalLink says it
- * for the pages the server draws. This page is a file, the same at every
- * `?hl=`, so the site says it.
+ * The home page's own address, the one its file names too
+ * (config/search-pages.ts): /uk its own, and the plain one whatever else the
+ * address says, an old link's `?hl=` included.
  */
-export function homeAddress(search: string): string {
-  const asked = new URLSearchParams(search).get(LINK_LOCALE_PARAM);
-  return asked !== null && asked !== "en" && Object.hasOwn(HOME_WORDS, asked)
-    ? `https://tieryourlife.com/?hl=${asked}`
-    : "https://tieryourlife.com/";
-}
+export const homeAddress = (pathname: string): string =>
+  `https://tieryourlife.com/${localeOfHome(pathname) ?? ""}`;
 
 export interface PageHead {
   /**
@@ -48,7 +43,7 @@ export interface PageHead {
    */
   title: string | null;
   /** The head of the page the app landed on ([landed]), the home page's in [home], or the site's own. */
-  show(landed: boolean, home?: { locale: string; search: string }): void;
+  show(landed: boolean, home?: { locale: string; pathname: string }): void;
 }
 
 /** Kept as the page came, before the app changes anything. */
@@ -73,9 +68,11 @@ export function pageHead(doc: Document = document): PageHead {
       }
       if (landed) doc.head.append(...came.tags.map((tag) => tag.cloneNode(true)));
       if (home !== undefined) {
+        // The file's own, where the app landed on it, is not said twice.
+        doc.head.querySelector('link[rel="canonical"]')?.remove();
         const canonical = doc.createElement("link");
         canonical.rel = "canonical";
-        canonical.href = homeAddress(home.search);
+        canonical.href = homeAddress(home.pathname);
         doc.head.append(canonical);
       }
     },

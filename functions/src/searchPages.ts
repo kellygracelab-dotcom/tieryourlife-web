@@ -1,6 +1,7 @@
 import type { Firestore, Timestamp } from "firebase-admin/firestore";
 import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
+import { aboutPaint } from "./aboutPaint";
 import { inDemoEmulator } from "./appCheck";
 import { EDITORIAL_UIDS, isHouseList } from "./editorial";
 import { withFirstPaint } from "./firstPaint";
@@ -420,7 +421,7 @@ export async function sectionPage(
   );
 }
 
-/** /about: the site's own page with its words in the page's language. */
+/** /about: the site's own page, its words in the page itself, in the page's language. */
 export async function aboutPage(
   request: Request,
   response: Response,
@@ -431,7 +432,7 @@ export async function aboutPage(
   send(
     response,
     forSearchEngines(
-      html,
+      withFirstPaint(html, aboutPaint(language.locale)),
       {
         path: "/about",
         words: searchWordsFor(language.locale).about,

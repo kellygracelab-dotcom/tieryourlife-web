@@ -235,6 +235,7 @@ const uk: Translation = {
     popular: "Популярні",
     popularNote: "Відкрийте будь-який і починайте перетягувати. Акаунт не потрібен.",
     popularNoteSignedIn: "Відкрийте будь-який і починайте перетягувати.",
+    startLists: "З чого почати",
     source: "Чиї списки показувати",
     everyone: "Усі",
     following: "Підписки",

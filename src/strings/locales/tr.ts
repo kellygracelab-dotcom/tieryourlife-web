@@ -225,6 +225,7 @@ const tr: Translation = {
     popular: "Popüler",
     popularNote: "Birini açın ve sürüklemeye başlayın. Hesap gerekmez.",
     popularNoteSignedIn: "Birini açın ve sürüklemeye başlayın.",
+    startLists: "Başlangıç için",
     source: "Kimin listeleri gösterilsin",
     everyone: "Tümü",
     following: "Takip",
