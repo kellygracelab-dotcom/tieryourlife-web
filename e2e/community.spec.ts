@@ -201,13 +201,18 @@ test("a section's topics are low tiles, two rows at most, then the lists under t
   // Tiles at least 170 px wide besides the gaps, and never fewer than two in a row:
   // two on a phone, six across a 1280 window's page (its 1216 column since the
   // one page width, Danylo's walk 25.11; five in the old 1016), as the app counts.
-  const { columns, width } = await grid.evaluate((element) => ({
-    columns: getComputedStyle(element).gridTemplateColumns.split(" ").length,
-    width: element.clientWidth,
-  }));
-  expect(columns).toBe(Math.max(2, Math.floor((width + 12) / 182)));
   const phone = testInfo.project.name === "phone" || testInfo.project.name === "iphone";
-  expect(columns).toBe(phone ? 2 : 6);
+  const columns = phone ? 2 : 6;
+  // Asked until the row stands: it could be taken off the page, drawn anew, between
+  // being found and being measured, and had one column and no width then.
+  await expect(async () => {
+    const { drawn, width } = await grid.evaluate((element) => ({
+      drawn: getComputedStyle(element).gridTemplateColumns.split(" ").length,
+      width: element.clientWidth,
+    }));
+    expect(drawn).toBe(Math.max(2, Math.floor((width + 12) / 182)));
+    expect(drawn).toBe(columns);
+  }).toPass({ timeout: 5_000 });
   // Lower than a list's card, so a topic reads as a way in (section layout, 14.11).
   const tile = await grid.getByRole("link").first().boundingBox();
   if (tile === null) throw new Error("no tile");

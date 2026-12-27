@@ -53,16 +53,19 @@ test("a list's pictures settle on their sizes, and Your lists leaves the list", 
   await expect
     .poll(() => page.evaluate(() => [...document.images].filter((image) => image.complete).length))
     .toBeGreaterThanOrEqual(3);
-  // Settled: in a second, fewer loads than pictures (it was 6,000 before).
-  const loads = await page.evaluate(async () => {
-    let count = 0;
-    const count1 = () => count++;
-    document.addEventListener("load", count1, true);
-    await new Promise((done) => setTimeout(done, 1000));
-    document.removeEventListener("load", count1, true);
-    return count;
-  });
-  expect(loads).toBeLessThan(items.length);
+  // Settled: a whole second comes with no load at all (it was 6,000 before, and no
+  // end to them). The first loads were counted too, and on a slow machine they
+  // alone were more than the pictures: each comes once more at its own size.
+  const loadsInASecond = () =>
+    page.evaluate(async () => {
+      let count = 0;
+      const count1 = () => count++;
+      document.addEventListener("load", count1, true);
+      await new Promise((done) => setTimeout(done, 1000));
+      document.removeEventListener("load", count1, true);
+      return count;
+    });
+  await expect.poll(loadsInASecond, { timeout: 10_000 }).toBe(0);
 
   // On a phone a list's page has no tabs: the site's name is the way out there.
   const tab = page.getByRole("link", { name: "Your lists" });
