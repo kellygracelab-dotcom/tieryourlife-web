@@ -337,9 +337,9 @@ describe("the direction of a person's own words", () => {
     }
     // The strip's names start with a Latin one: left to right, as written.
     assert.equal(nodeWith(tree, "Hades, لعبة أخرى")?.props.style?.direction, undefined);
-    // A caption is written on a ranking's bands, a card's name on a list's own tile.
+    // A tier's name is written on a ranking's strips too, a card's name on a list's own tile.
     const ranked = shareCardOf({ ...arabicRanking, tiers: card.tiers, locale: "en" }, new Map());
-    assert.equal(nodeWith(ranked, "تحفة")?.props.style?.direction, "rtl");
+    assert.equal(nodeWith(ranked, "الأفضل")?.props.style?.direction, "rtl");
     const house = shareCardOf({ ...card, editorial: true }, new Map());
     assert.equal(nodeWith(house, "لعبة رائعة")?.props.style?.direction, "rtl");
   });
