@@ -1,5 +1,6 @@
 import type { Response } from "express";
 import type { Firestore } from "firebase-admin/firestore";
+import { LISTS_ALIKE } from "./listsAlike";
 import { LIST_TEXTS } from "./listTexts";
 import { AS_WRITTEN } from "./previewWords";
 import { shownPages, type HouseCard, type HouseList, type Shown } from "./shown";
@@ -37,17 +38,22 @@ const after = (round: readonly HouseList[], id: string): HouseList[] => {
 };
 
 /**
- * Lists like [id]: those of its topic, then those of its section. The one
+ * Lists like [id]: those chosen by hand, where there are any and they are
+ * still shown, then those of its topic, then those of its section. The one
  * after it in the section's round is always among those every screen shows, so
  * that from any list of a section its links lead round to all of them.
  */
-export function similarTo(lists: readonly HouseList[], id: string): HouseList[] {
+export function similarTo(
+  lists: readonly HouseList[],
+  id: string,
+  alike: Readonly<Record<string, readonly string[]>> = LISTS_ALIKE,
+): HouseList[] {
   const self = lists.find((list) => list.id === id);
   if (self === undefined) return [];
   const section = lists.filter((list) => list.category === self.category).sort(inRound);
   const others = after(section, id);
   const next = others[0];
-  if (next === undefined) return [];
+  const byHand = (alike[id] ?? []).flatMap((one) => lists.find((list) => list.id === one) ?? []);
   const near =
     self.topicId === null
       ? []
@@ -55,8 +61,8 @@ export function similarTo(lists: readonly HouseList[], id: string): HouseList[] 
           section.filter((list) => list.topicId === self.topicId),
           id,
         );
-  const chosen = [...new Set([...near, ...others])];
-  if (chosen.indexOf(next) >= SHOWN_EVERYWHERE) {
+  const chosen = [...new Set([...byHand, ...near, ...others])];
+  if (next !== undefined && chosen.indexOf(next) >= SHOWN_EVERYWHERE) {
     chosen.splice(chosen.indexOf(next), 1);
     chosen.splice(SHOWN_EVERYWHERE - 1, 0, next);
   }

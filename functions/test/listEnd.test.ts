@@ -7,6 +7,7 @@ import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { listEnd, similarTo } from "../src/listEnd";
 import { listEndPaint, SIMILAR_HEADING } from "../src/listEndPaint";
+import { LISTS_ALIKE } from "../src/listsAlike";
 import { LIST_TEXTS } from "../src/listTexts";
 import { listPage, listPageHtml, resetShellForTests } from "../src/pages";
 import { AS_WRITTEN, PREVIEW_LOCALES } from "../src/previewWords";
@@ -51,6 +52,38 @@ describe("lists like a house list", () => {
     assert.deepEqual(idsOf(similarTo([...lists].reverse(), "t03")), read);
   });
 
+  it("begin with those chosen by hand, of any section, and go on round, each once", () => {
+    const lists = [...many(3, "a"), ...many(9, "t", "topic"), house("song", "music")];
+    const alike = { t03: ["song", "t06", "a01", "t01"], song: ["a00"] };
+    assert.deepEqual(idsOf(similarTo(lists, "t03", alike)), [
+      ...["song", "t06", "a01", "t01"],
+      ...["t04", "t05", "t07", "t08"],
+    ]);
+    // Alone in its section, it still has those.
+    assert.deepEqual(idsOf(similarTo(lists, "song", alike)), ["a00"]);
+    // No other list is touched by them.
+    assert.deepEqual(similarTo(lists, "t04", alike), similarTo(lists, "t04", {}));
+  });
+
+  it("pass over one chosen by hand that is not shown: the next takes its place", () => {
+    const lists = [...many(3, "a"), ...many(9, "t", "topic")];
+    const alike = { t03: ["gone", "t06", "a01", "hidden"] };
+    assert.deepEqual(idsOf(similarTo(lists, "t03", alike)), [
+      ...["t06", "a01"],
+      ...["t04", "t05", "t07", "t08", "t00", "t01"],
+    ]);
+  });
+
+  it("are chosen by hand for every list with words of its own: four, and never itself", () => {
+    assert.deepEqual(Object.keys(LISTS_ALIKE).sort(), Object.keys(LIST_TEXTS).sort());
+    assert.equal(Object.keys(LISTS_ALIKE).length, 20);
+    for (const [id, four] of Object.entries(LISTS_ALIKE)) {
+      assert.equal(four.length, 4, id);
+      assert.equal(new Set([id, ...four]).size, 5, id);
+      for (const one of four) assert.match(one, /^[A-Za-z0-9]{20}$/);
+    }
+  });
+
   it("lead from any list of a section to every other, by the six a phone shows", () => {
     const lists = [
       ...many(5, "a"),
@@ -58,12 +91,20 @@ describe("lists like a house list", () => {
       ...many(9, "u", "second"),
       ...many(1, "v", "alone"),
     ];
-    for (const start of lists) {
-      const reached = new Set([start.id]);
-      for (const id of reached)
-        for (const next of similarTo(lists, id).slice(0, 6)) reached.add(next.id);
-      assert.equal(reached.size, lists.length, start.id);
-    }
+    // Chosen by hand, four of one topic for each: the round still goes on past them.
+    const four = ["t00", "t01", "t02", "t03", "t04"];
+    const alike = Object.fromEntries(
+      lists.map(({ id }) => [id, four.filter((one) => one !== id).slice(0, 4)]),
+    );
+    for (const byHand of [{}, alike])
+      for (const start of lists) {
+        const reached = new Set([start.id]);
+        for (const id of reached) {
+          const six = idsOf(similarTo(lists, id, byHand)).slice(0, 6);
+          six.forEach((one) => reached.add(one));
+        }
+        assert.equal(reached.size, lists.length, start.id);
+      }
   });
 });
 
