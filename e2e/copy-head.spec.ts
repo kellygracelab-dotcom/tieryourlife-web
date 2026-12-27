@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { LIST_ID, list } from "./fixtures";
+import { LIST_ID, list, mockBackend } from "./fixtures";
 import { signIn } from "./signedIn";
 
 /*
@@ -65,6 +65,38 @@ async function sent(page: Page, sentAt: number): Promise<void> {
   expect(kept).toBe(1);
   await page.reload();
 }
+
+const WIDE = [600, 700, 840, 1024, 1280, 1366];
+
+/** The rows a head wider than a phone's takes, and how far short of its end the worst of them stops. */
+const wideHead = (page: Page) =>
+  page.locator(".list-head").evaluate((head) => {
+    const style = getComputedStyle(head);
+    const rtl = style.direction === "rtl";
+    const box = head.getBoundingClientRect();
+    const rows: { top: number; bottom: number; gap: number }[] = [];
+    const parts = head.querySelectorAll<HTMLElement>(
+      ".list-head__back, .list-head__text, .list-head__tools > *, .ranking__bar--head > *",
+    );
+    for (const part of parts) {
+      const { left, right, top, bottom, width } = part.getBoundingClientRect();
+      if (width < 2) continue;
+      const gap = rtl
+        ? left - box.left - parseFloat(style.paddingLeft)
+        : box.right - parseFloat(style.paddingRight) - right;
+      const middle = (top + bottom) / 2;
+      const row = rows.find((one) => middle > one.top && middle < one.bottom);
+      if (row === undefined) rows.push({ top, bottom, gap });
+      else row.gap = Math.min(row.gap, gap);
+    }
+    const share = head.querySelector<HTMLElement>(".share-button");
+    return {
+      rows: rows.length,
+      end: Math.max(...rows.map((row) => row.gap)),
+      over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      share: [share?.offsetWidth ?? 0, share?.offsetHeight ?? 0],
+    };
+  });
 
 for (const locale of ["en", "uk", "fr", "de", "ar"] as const) {
   test(`a copy's head is Back, Share, Play and ⋮, with Update when there is one: ${locale}`, async ({
@@ -178,56 +210,89 @@ for (const locale of ["en", "uk", "fr", "de", "ar"] as const) {
         }
         await page.evaluate(() => window.scrollTo(0, 0));
       }
-      // Wide, its buttons end where the head does, however many rows they take.
-      for (const width of [840, 1000, 1100, 1200, 1280, 1366]) {
+      // Wider: one row from 840 px, and whatever breaks ends where the head does.
+      for (const width of WIDE) {
         await page.setViewportSize({ width, height: 700 });
-        await expect(tools.locator("> .menu").first()).toBeVisible();
-        const { rows, end, over } = await tools.evaluate((tools) => {
-          const rtl = getComputedStyle(tools).direction === "rtl";
-          const head = tools.closest<HTMLElement>(".list-head")!;
-          const inside = head.getBoundingClientRect();
-          const style = getComputedStyle(head);
-          const ends = new Map<number, number>();
-          for (const one of head.querySelectorAll<HTMLElement>(
-            ".list-head__text, .list-head__tools > *, .ranking__bar--head > *",
-          )) {
-            const { left, right, top, height, width } = one.getBoundingClientRect();
-            if (width < 2) continue;
-            const row = Math.round((top + height / 2) / 30);
-            const gap = rtl
-              ? left - inside.left - parseFloat(style.paddingLeft)
-              : inside.right - parseFloat(style.paddingRight) - right;
-            ends.set(row, Math.min(ends.get(row) ?? Infinity, gap));
-          }
-          return {
-            rows: ends.size,
-            end: Math.max(...ends.values()),
-            over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          };
-        });
         const at = `${state} at ${width}`;
-        expect(end, at).toBeLessThanOrEqual(1);
-        expect(rows, at).toBeLessThanOrEqual(width >= 1280 ? 1 : 2);
-        expect(over, at).toBe(0);
+        // Up to 1365 Show in Rankings is in ⋮ and Share is its circle; then both are words.
+        const narrow = width < 1366;
+        // The page lays itself out anew a moment after the window's size changes.
+        await expect(async () => {
+          const { rows, end, over, share } = await wideHead(page);
+          expect(end, at).toBeLessThanOrEqual(1);
+          if (width >= 840) expect(rows, at).toBe(1);
+          expect(over, at).toBe(0);
+          if (narrow) expect(share, at).toEqual([40, 40]);
+          else expect(share[0], at).toBeGreaterThan(60);
+        }).toPass({ timeout: 5_000 });
+        if (state === "update") await expect(publish, at).toBeVisible();
+        else if (state === "rank") await expect(publish, at).toBeVisible({ visible: !narrow });
         if (shots)
           await page.screenshot({
             path: `${shots}/copy-wide-${info.project.name}-${locale}-${state}-${width}.png`,
-            clip: { x: 0, y: 0, width, height: 220 },
+            clip: { x: 0, y: 0, width, height: 260 },
           });
       }
       if (state !== "rank") continue;
-      await page.setViewportSize({ width: 599, height: 340 });
-      // ⋮'s first item does what the button does from 600 px on.
-      await tools.locator("> .menu:last-child > summary").click();
+      // ⋮'s first item does what the button does from 1366 px on.
       const first = tools.locator("> .menu:last-child li").first();
-      await expect(first).toBeVisible();
-      if (shots)
-        await page.screenshot({ path: `${shots}/copy-menu-${info.project.name}-${locale}.png` });
-      await first.getByRole("button").click();
-      await expect(page.getByRole("dialog")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await page.setViewportSize({ width: 700, height: 340 });
-      await expect(publish).toBeVisible();
+      for (const width of [599, 1024]) {
+        await page.setViewportSize({ width, height: 700 });
+        await tools.locator("> .menu:last-child > summary").click();
+        await expect(first.locator(".view-menu__icon")).toHaveText("leaderboard");
+        if (shots)
+          await page.screenshot({
+            path: `${shots}/copy-menu-${info.project.name}-${locale}-${width}.png`,
+          });
+        await first.getByRole("button").click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      }
+    }
+  });
+}
+
+/*
+ * The same in the heads that keep all their words: one's own list, before it
+ * is out and with something to send, and somebody's list. A button with no
+ * room in the first row stood alone at the other end of the second.
+ */
+for (const locale of ["en", "uk", "de"] as const) {
+  test(`a wide head's buttons keep to its end on every row: ${locale}`, async ({ page }, info) => {
+    test.slow();
+    await mockBackend(page);
+    await page.route(`**/lists/${LIST_ID}`, (route) => route.fulfill({ json: list }));
+    const own = { ...copy, takenFrom: null, origin: undefined, deletedAt: null };
+    const out = { ...own, uid: "out", publishedId: "pub1", publishedEditedAt: 2_000_000 };
+    await page.addInitScript(
+      ({ locale, boards }) => {
+        localStorage.setItem("tyl:locale", locale);
+        localStorage.setItem("tyl.tips", '{"off":true,"seen":[]}');
+        for (const board of boards)
+          localStorage.setItem(`tyl:board:${board.uid}`, JSON.stringify(board));
+      },
+      { locale, boards: [{ ...own, uid: "own" }, out] },
+    );
+    for (const path of ["/b/own", "/b/out", `/l/${LIST_ID}`]) {
+      await page.setViewportSize({ width: 1366, height: 700 });
+      await page.goto(path);
+      await expect(page.locator(".list-head .play-button")).toBeVisible({ timeout: 20_000 });
+      for (const width of WIDE) {
+        await page.setViewportSize({ width, height: 700 });
+        const at = `${path} at ${width}`;
+        await expect(async () => {
+          const { end, over } = await wideHead(page);
+          expect(end, at).toBeLessThanOrEqual(1);
+          expect(over, at).toBe(0);
+        }).toPass({ timeout: 5_000 });
+        const shots = process.env.E2E_SHOTS_DIR;
+        if (shots && info.project.name === "desktop")
+          await page.screenshot({
+            path: `${shots}/wide${path.replaceAll("/", "-")}-${locale}-${width}.png`,
+            clip: { x: 0, y: 0, width, height: 260 },
+          });
+      }
     }
   });
 }

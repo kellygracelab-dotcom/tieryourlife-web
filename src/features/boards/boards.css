@@ -1058,21 +1058,38 @@ body:has(.fab) .boards__local-only {
   }
 }
 
+/* ⋮'s own way to Rankings, on a copy: up to 1365, where the head has no room for its button. */
+.menu__copy-rank {
+  display: none;
+}
+
 /*
- * A copy's head has the most in it, and between 840 and 1365 its last buttons
- * went under Back, at the other end of the head (27.12.2026). Share is its
- * circle there, the name gives way sooner, and a row that does break ends
- * where the first one does.
+ * A copy's head has the most in it: from 600 to 1365 its last buttons went to
+ * a row of their own under Back, at the other end (27.12.2026). Show in
+ * Rankings is ⋮'s first item there as on a phone, Share is its circle, and
+ * under 1024 Undo is its arrow and the count its numbers; Update keeps its word.
  */
-@media (min-width: 840px) and (max-width: 1365px) {
-  .board-page .list-head--copy {
-    justify-content: flex-end;
+@media (max-width: 1365px) {
+  .menu__copy-rank {
+    display: block;
   }
 
+  li.menu__divider.menu__copy-rank {
+    display: list-item;
+  }
+
+  .board-page .list-head--copy .list-head__tools > .btn.publish-button--share {
+    display: none;
+  }
+}
+
+@media (min-width: 840px) and (max-width: 1365px) {
   .board-page .list-head--copy > .list-head__text {
     flex-basis: 200px;
   }
+}
 
+@media (min-width: 600px) and (max-width: 1365px) {
   .board-page .list-head--copy .btn.share-button {
     justify-content: center;
     width: 40px;
@@ -1089,6 +1106,36 @@ body:has(.fab) .boards__local-only {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1023px) {
+  .board-page .list-head--copy .ranking__undo > span:not(.btn__icon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* The last words to give way for one row beside Update: the count is its numbers, whole for a screen reader. */
+@media (min-width: 840px) and (max-width: 1023px) {
+  .board-page .list-head--copy > .list-head__text {
+    flex-basis: 160px;
+  }
+
+  .board-page .list-head--copy .ranking__count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .board-page .list-head--copy .ranking__count-short {
+    display: inline;
   }
 }
 
@@ -1353,10 +1400,6 @@ body:has(.fab) .boards__local-only {
    * free space, then Update when there is something to send, Share, Play and
    * ⋮. Update alone gives way, by its word; Show in Rankings is ⋮'s first item.
    */
-  .board-page .list-head--copy .list-head__tools > .btn.publish-button--share {
-    display: none;
-  }
-
   .board-page .list-head--copy .list-head__tools > .btn.publish-button {
     min-width: 0;
     margin-inline-end: 4px;
