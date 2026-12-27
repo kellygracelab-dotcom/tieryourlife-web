@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { memoryStore } from "../../lib/storage";
-import { unsavedBoardKey, unsavedGameKey } from "../../lib/unsavedKeys";
 import { newBoard } from "./model";
-import { forgetOpenListForTests, listOpen } from "./openVersion";
 import { boardOwners } from "./owners";
 import { boardKey } from "./repository";
 import { backUpKey, BACKUP_KEY, syncKey, syncRecords } from "./syncRecords";
@@ -53,23 +51,6 @@ describe("boardOwners", () => {
     expect(owners.question()).toBeNull();
     expect(titles(owners.boards.all())).toEqual(["Films", "Old"]);
     expect(owners.of(null).all()).toEqual([]);
-  });
-
-  it("moves a guest's unsaved versions with them, but for the list on the page, and none over the account's own", () => {
-    const { store, owners } = settled();
-    for (const id of ["a", "b", "open"])
-      store.write(unsavedBoardKey(id, null), `{"at":1,"${id}":1}`);
-    store.write(unsavedGameKey("a", null), '{"at":1}');
-    store.write(unsavedBoardKey("b", "guest"), '{"at":2}');
-    const leave = listOpen("open");
-    owners.arrived({ owner: "guest", guestUid: null });
-    leave();
-    forgetOpenListForTests();
-    expect(store.read(unsavedBoardKey("a", "guest"))).toBe('{"at":1,"a":1}');
-    expect(store.read(unsavedGameKey("a", "guest"))).toBe('{"at":1}');
-    expect(store.read(unsavedBoardKey("a", null))).toBeNull();
-    expect(store.read(unsavedBoardKey("b", "guest"))).toBe('{"at":2}');
-    expect(store.read(unsavedBoardKey("open", null))).not.toBeNull();
   });
 
   it("asks a new account that a later guest became, when the boards are an earlier guest's", () => {

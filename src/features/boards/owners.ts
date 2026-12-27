@@ -1,9 +1,8 @@
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
-import { openListId } from "./openVersion";
 import { BOARD_PREFIX, boardsRepository, type BoardsRepository } from "./repository";
 import { BACKUP_KEY, backUpKey, SYNC_PREFIX, syncKey } from "./syncRecords";
 import { forgetStartedOf, moveStartedIn, settleStartedOwners } from "../../lib/startedKeys";
-import { forgetUnsavedOf, moveUnsavedIn } from "../../lib/unsavedKeys";
+import { forgetUnsavedOf } from "../../lib/unsavedKeys";
 
 /**
  * Whose boards this browser shows, the way the phone has done since its
@@ -175,7 +174,6 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
     of(to).reread();
     // The lists begun with them go too: one person's work, boards and begun lists alike (audit WB03).
     moveStartedIn(store, to);
-    moveUnsavedIn(store, to, openListId());
     ask(null);
   };
 

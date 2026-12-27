@@ -6,7 +6,7 @@ import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { forgetHomeFirstForTests } from "../src/homeFirst";
-import { listPageHtml, resetShellForTests } from "../src/pages";
+import { listPage, listPageHtml, resetShellForTests } from "../src/pages";
 import { PREVIEW_LOCALES } from "../src/previewWords";
 import { SEARCH_OPEN } from "../src/searchOpen";
 import {
@@ -357,6 +357,8 @@ function refusing(): Firestore {
 }
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 const GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+/** Googlebot as Firebase Hosting hands it on. */
+const BY_HOSTING = "Mozilla/5.0 (compatible; Google-Firebase/2.1; +http://www.google.com/bot.html)";
 
 describe("nobody opening a section waits for the list of what may be shown", () => {
   it("gives a fresh instance's first visitors the plain page at once, kept nowhere", async () => {
@@ -464,8 +466,46 @@ describe("nobody opening a section waits for the list of what may be shown", () 
     assert.equal(person.headers["Cache-Control"], "no-store");
   });
 
+  it("asks Googlebot, by the name Hosting gives it, to come again for a section, a topic and a list", async () => {
+    const down = refusing();
+    const listOf = async (agent?: string) => {
+      const { response, answer } = answering();
+      // No app was made here, so Firestore answers nothing.
+      await listPage(requestOf("/l/house0001", {}, undefined, agent), response, "house0001");
+      return answer;
+    };
+    const pages: ((agent?: string) => Promise<Answer>)[] = [
+      (agent) => section("games", null, { db: down, agent, warm: false }),
+      (agent) => section("games", "classic", { db: down, agent, warm: false }),
+      listOf,
+    ];
+    for (const page of pages) {
+      const engine = await page(BY_HOSTING);
+      assert.equal(engine.status, 503);
+      assert.equal(engine.headers["Retry-After"], "120");
+      assert.equal(engine.headers["Cache-Control"], "no-store");
+      assert.equal((await page()).status, 200);
+    }
+  });
+
+  it("shows whoever calls themselves a search engine what everybody sees, and no more", async () => {
+    for (const [id, topic] of [
+      ["games", null],
+      ["games", "classic"],
+      ["nothing", null],
+    ] as const) {
+      const person = await section(id, topic);
+      assert.deepEqual(await section(id, topic, { agent: BY_HOSTING }), person, `${id} ${topic}`);
+    }
+  });
+
   it("knows the search engines, and no chat's preview bot or browser among them", () => {
-    for (const agent of [GOOGLE, "Mozilla/5.0 (compatible; bingbot/2.0)", "YandexBot/3.0"]) {
+    for (const agent of [
+      GOOGLE,
+      BY_HOSTING,
+      "Mozilla/5.0 (compatible; bingbot/2.0)",
+      "YandexBot/3.0",
+    ]) {
       assert.ok(isSearchEngine(agent), agent);
     }
     for (const agent of [

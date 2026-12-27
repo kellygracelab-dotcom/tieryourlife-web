@@ -38,9 +38,6 @@ export function listOpen(listId: string): () => void {
   };
 }
 
-/** The list on the page now, or null. */
-export const openListId = (): string | null => open?.listId ?? null;
-
 /** A test is a visit. */
 export function forgetOpenListForTests(): void {
   open = null;

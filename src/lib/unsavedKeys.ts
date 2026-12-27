@@ -4,9 +4,9 @@ import type { KeyValueStore } from "./storage";
  * Where one's own version of somebody else's list waits until it is saved
  * (item 13 of the review of 23.12.2026): the board, and a game begun over it,
  * for this device, this account (a guest apart) and this list. These never go
- * to the account, so the keys keep clear of `tyl:draft`, `play:` and
- * `tyl:board`, which Continue's sync and the boards' read. The list's own page
- * shows them, and In progress in Your lists leads back to it (27.12.2026).
+ * to the account and are shown nowhere but on the list's own page, so the keys
+ * keep clear of `tyl:draft`, `play:` and `tyl:board`, which Continue, its sync
+ * and Your lists read.
  */
 const BOARD = "tyl:unsaved";
 const GAME = "tyl:unsaved-game";
@@ -50,28 +50,6 @@ function keptLists(store: KeyValueStore): Kept[] {
     lists.set(id, list);
   }
   return [...lists.values()].sort((a, b) => a.at - b.at);
-}
-
-/** The lists `owner` has a version of kept here, with when each was touched, the latest first. */
-export function unsavedListsOf(
-  store: KeyValueStore,
-  owner: string | null,
-): { listId: string; at: number }[] {
-  const prefix = unsavedBoardKey("", owner);
-  return (store.keys?.() ?? [])
-    .filter((key) => key.startsWith(prefix))
-    .map((key) => ({ listId: key.slice(prefix.length), at: touchedAt(store.read(key) ?? "") }))
-    .sort((a, b) => b.at - a.at);
-}
-
-/** When the version kept here was last touched, or null when there is none. */
-export function unsavedAt(
-  store: KeyValueStore,
-  listId: string,
-  owner: string | null,
-): number | null {
-  const text = store.read(unsavedBoardKey(listId, owner));
-  return text === null ? null : touchedAt(text);
 }
 
 const drop = (store: KeyValueStore, list: Kept) => list.keys.forEach((key) => store.remove(key));
@@ -135,17 +113,6 @@ export function adoptUnsaved(store: KeyValueStore, listId: string, owner: string
     if (text === null || store.read(to) !== null) continue;
     store.remove(from);
     writeUnsaved(store, to, text);
-  }
-}
-
-/**
- * A guest became the account, or moved their lists into it: their versions go
- * along, as their boards do. The list on the page now (`but`) goes by itself,
- * with its Undo (openVersion.ts).
- */
-export function moveUnsavedIn(store: KeyValueStore, owner: string, but: string | null): void {
-  for (const { listId } of unsavedListsOf(store, null)) {
-    if (listId !== but) adoptUnsaved(store, listId, owner);
   }
 }
 

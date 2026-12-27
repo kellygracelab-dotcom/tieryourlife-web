@@ -486,11 +486,9 @@ function OpenList({
   const [changedShown, setChangedShown] = useState(
     () =>
       outdated !== null &&
-      // One's own version not saved is what one came for, not that draft.
-      (((found?.trial.board ?? null) === null &&
-        (wantsContinue(location.state) ||
-          wantsResume(location.state) ||
-          wantsSave(location.state))) ||
+      (wantsContinue(location.state) ||
+        wantsResume(location.state) ||
+        wantsSave(location.state) ||
         !changedNoted(localStorageStore, list.id, {
           updatedAt: outdated.updatedAt,
           itemCount: outdated.total,

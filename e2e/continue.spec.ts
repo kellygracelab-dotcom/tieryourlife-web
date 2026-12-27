@@ -178,11 +178,7 @@ test("a list begun on the phone continues here, and Discard and Undo reach the a
   });
   await page.goto("/b");
   const block = page.getByRole("region", { name: "In progress" });
-  // Alone on a narrow window it has no room for the section (Designer, 27.12).
-  const narrow = (page.viewportSize()?.width ?? 0) < 720;
-  await expect(
-    block.getByText(narrow ? "4 of 45 placed" : "Film & TV · 4 of 45 placed", { exact: true }),
-  ).toBeVisible();
+  await expect(block.getByText("Film & TV · 4 of 45 placed")).toBeVisible();
   await expect(block.getByRole("link", { name: "Resume game" })).toBeVisible();
   await block.getByRole("button", { name: "More for Game of Thrones characters" }).click();
   await page.getByRole("menuitem", { name: /Discard your version/ }).click();
