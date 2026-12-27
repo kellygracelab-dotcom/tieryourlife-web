@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
@@ -57,12 +56,8 @@ import { drawLinkPicture } from "../lib/linkPicture";
 import { loadFeed, unpublish as unpublishList } from "../lib/api";
 import { copyByHand } from "../ui/copyByHand";
 import { TIP_CARDS } from "../ui/tipMemory";
-import {
-  startedLists,
-  startedVersion,
-  subscribeStarted,
-  TRY_MINE,
-} from "../features/started/started";
+import { TRY_MINE } from "../features/started/started";
+import { useStartedLists } from "../features/started/useStartedLists";
 import { MIN_CARDS } from "../features/play/chosen";
 import { PHONE, useMedia } from "../features/play/media";
 import { titleIn } from "../lib/translated";
@@ -450,9 +445,8 @@ export function BoardsPage({
   const phone = useMedia(PHONE);
   // Lists kept only in this browser: a guest's, until they sign in.
   const guest = account?.kind === "guest" && !signedIn;
-  // Drawn again when a begun list is discarded or put back, as Continue is.
-  useSyncExternalStore(subscribeStarted, startedVersion, startedVersion);
-  const begun = startedLists(store, new Set()).length > 0;
+  // The same rows In progress shows: with none of them there, the page is not begun.
+  const begun = useStartedLists(store, repository).length > 0;
   const filters = few ? { show: "all" as const, query: "" } : { show, query };
   const viewNow: BoardsView = few ? "grid" : view;
   const arranged = arrangeBoards(kept, sort, filters);

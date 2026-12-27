@@ -96,7 +96,11 @@ test("a guest's version is there on the way back; Start over and Undo take it aw
   await page.goto("/b");
   await expect(page.getByRole("heading", { level: 1, name: "Your lists" })).toBeVisible();
   await expect(page.locator(".board-card")).toHaveCount(0);
-  await expect(page.getByText(list.title)).toHaveCount(0);
+  // It is In progress alone (QA, 27.12.2026).
+  await expect(page.getByText(list.title)).toHaveCount(1);
+  await expect(
+    page.getByRole("region", { name: "In progress" }).getByText(list.title),
+  ).toBeVisible();
 
   await open(page);
   await page.getByRole("button", { name: "Start over", exact: true }).click();

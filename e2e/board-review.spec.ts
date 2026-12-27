@@ -252,10 +252,14 @@ test.describe("Your lists for a guest (Codex review 22.12, 3)", () => {
     const progress = page.getByRole("region", { name: "In progress" });
     const row = progress.locator("li[data-started]");
     await expect(row).toHaveCount(1);
-    await expect(row).toContainText("Film & TV · 1 of 229 placed");
+    const wide = (await page.evaluate(() => window.innerWidth)) >= 720;
+    // Alone on a narrow window it has no room for its section (Designer, 27.12).
+    await expect(row.locator(".started__meta")).toHaveText(
+      wide ? "Film & TV · 1 of 229 placed" : "1 of 229 placed",
+    );
     const go = row.getByRole("link", { name: /^Continue/ });
     const name = row.locator(".started__name");
-    if ((await page.evaluate(() => window.innerWidth)) >= 720) {
+    if (wide) {
       // A compact row of its own: the name and Continue side by side, the row the list's width.
       const [g, n, r] = [await box(go), await box(name), await box(row)];
       expect(Math.abs(g.y + g.height / 2 - (n.y + n.height / 2))).toBeLessThan(24);
