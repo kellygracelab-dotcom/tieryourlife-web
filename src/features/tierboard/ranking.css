@@ -3204,8 +3204,8 @@ body:has(> .tip) .pool__hint {
     }
   }
 
-  /* No room for the words in the dock's row: they have the next one, from its start (D26, 27.12.2026). */
-  @media (max-width: 1099px) {
+  /* No room for the words in the dock's row: they have the next one, from its start (D26 and D31, 27.12.2026). */
+  @media (max-width: 1159px) {
     .ranking--under .pool__head {
       row-gap: 6px;
     }
@@ -3233,6 +3233,28 @@ body:has(> .tip) .pool__hint {
 
     .ranking--under .pool__say :is(.pool__hint, .pool__picked-up) {
       margin-inline-start: 0;
+    }
+
+    /*
+     * Every card placed and nothing said: only View picture may come, and its
+     * room is in the one row, before the switch, not an empty row of its own (D30).
+     */
+    .ranking--under .pool__head--empty:not(:has(.pool__says > *)) .pool__say {
+      order: 3;
+      flex: none;
+      margin-inline-start: auto;
+      padding-inline: 0;
+    }
+
+    .ranking--under .pool__head--empty:not(:has(.pool__says > *)):has(.pool__say) .dock {
+      order: 4;
+      margin-inline-start: 0;
+    }
+
+    .ranking--under
+      .pool__head--empty:not(:has(.pool__says > *))
+      :is(.picked-ways__keys, .picked-ways__touch) {
+      display: none;
     }
   }
 
