@@ -5,7 +5,7 @@
  */
 
 import { SITE_LOGO_SRC } from "./siteLogo";
-import { categoryLabel, SITE_NAME } from "./og";
+import { categoryLabel } from "./og";
 import { COUNT_LINE, GRID_GAP, LINK_TILES, linkGrid, textWidth, TITLE_LINE } from "./linkGrid";
 import type { Focus } from "./collage";
 import { AS_WRITTEN, around, directionOf, fill, say, wordsFor } from "./previewWords";
@@ -13,33 +13,17 @@ import { AS_WRITTEN, around, directionOf, fill, say, wordsFor } from "./previewW
 export const SHARE_WIDTH = 1200;
 export const SHARE_HEIGHT = 630;
 
-/** Tiers drawn on a ranking card; the rest are counted. */
+/** Tiers drawn on a ranking card, of those with a card in them; the rest are counted. */
 export const SHARE_TIERS = 5;
-/** Pictures per tier row on a ranking card. */
-export const ROW_TILES = 9;
-/** The tile of a ranking's rows, five of them: fewer are drawn larger (rowTile). */
-const ROW_TILE = { width: 43, height: 64 } as const;
-/** The largest it gets: a full row, its tier and its count then fill the card's width. */
-const ROW_MOST = 132;
-const ROW_GAP = 6;
-/** The height the rows have under a title of two lines. */
-const ROWS_ROOM = 354;
 /**
  * Pictures on their way at once. Every one a card draws is fetched: past 24
  * they were tiles with a name, which looked like a fault (27.12.2026).
  */
 export const PICTURES_AT_ONCE = 24;
 
-const PAPER = "#e9e7e2";
-
 /** B's old light colour is drawn as the new gold, as the site and the app draw it (artboard 54, 18.11.2026). */
 const shownLight = (hex: string): string =>
   hex.trim().toLowerCase() === "#a98b1f" ? "#B88A00" : hex;
-const SURFACE = "#ffffff";
-const INK = "#1a1a1a";
-const INK_DIM = "#5d5c66";
-const INK_FAINT = "#8a8a99";
-const POOL = "#dad7e0";
 const FONT = "Roboto";
 
 export interface ShareTier {
@@ -143,9 +127,8 @@ export function picturesWanted(card: ShareCard): string[] {
       .slice(0, LINK_TILES)
       .forEach(take);
   } else {
-    for (const row of card.rows.slice(0, SHARE_TIERS)) {
-      row.slice(0, ROW_TILES).forEach((index) => take(card.items[index]));
-    }
+    // The narrowest tile has the most of them in a strip.
+    drawnIn(card, NARROWEST).forEach(take);
   }
   return wanted;
 }
@@ -161,57 +144,19 @@ export const isLinkCard = (card: ShareCard): card is ShareList =>
  * tile: each picture is cut for its place (linkPlan).
  */
 export function largestTile(card: ShareCard): { width: number; height: number } {
-  return card.kind === "ranking"
-    ? rowTile(Math.min(card.tiers.length, SHARE_TIERS))
-    : { width: TOP.width, height: TOP.height };
-}
-
-/** The tile of a ranking card of [rows] tiers: as tall as they have room for. */
-export function rowTile(rows: number): { width: number; height: number } {
-  const room = Math.floor((ROWS_ROOM - ROW_GAP * (rows - 1)) / Math.max(1, rows));
-  if (rows >= SHARE_TIERS) return ROW_TILE;
-  const height = Math.min(ROW_MOST, room);
-  return { width: Math.round((height * ROW_TILE.width) / ROW_TILE.height), height };
+  if (card.kind === "list") return { width: TOP.width, height: TOP.height };
+  // Before the pictures come their shape is not known: big enough at either end of it.
+  const tiles = [NARROWEST, 1].flatMap((shape) =>
+    rankingPlan(card, shape).flatMap((row) => row.map((strip) => strip.tile)),
+  );
+  return {
+    width: Math.max(1, ...tiles.map((tile) => tile.width)),
+    height: Math.max(1, ...tiles.map((tile) => tile.height)),
+  };
 }
 
 /** The catalogue's smaller size is plenty for a tile; a full poster is slow to fetch. */
 export const tileSizeOf = (url: string): string => url.replace("/t/p/w500/", "/t/p/w185/");
-
-const tile = (item: ShareItem, pictures: Pictures, width: number, height: number): Node => {
-  const src = pictureOf(item, pictures);
-  if (src !== undefined) {
-    return el("img", { width, height, borderRadius: 6, objectFit: "cover" }, undefined, { src });
-  }
-  return el(
-    "div",
-    {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      width,
-      height,
-      padding: 4,
-      borderRadius: 6,
-      background: POOL,
-      color: INK_DIM,
-      overflow: "hidden",
-    },
-    el(
-      "div",
-      {
-        display: "block",
-        fontSize: Math.round(height / 6.5),
-        lineHeight: 1.2,
-        textAlign: "center",
-        // One long word is wider than a tile and used to lose its last letters.
-        wordBreak: "break-word",
-        lineClamp: height > 100 ? 4 : 3,
-        ...authored(item.title, "center"),
-      },
-      item.title.slice(0, 40),
-    ),
-  );
-};
 
 /** Roboto's letters are some 0.6 of the size wide: with nothing here to measure, a guess that errs wide. */
 const widthOf = (text: string, size: number): number => Array.from(text).length * size * 0.6;
@@ -234,96 +179,9 @@ function lineCount(text: string, room: number, size: number): number {
   return lines + (line.length > 0 ? 1 : 0);
 }
 
-/** The smallest a band's name goes; the name's line; a caption's type, at most two lines. */
+/** The smallest a tier's name goes, and the name's line. */
 export const BAND_FLOOR = 9;
 const LABEL_LINE = 1.1;
-const CAPTION = { size: 9, line: 11, lines: 2, gap: 2 } as const;
-
-/**
- * A tier's name on its square, as the site's board sets it: the largest
- * size, from the letter's own down to the floor, at which every word fits
- * the square whole and the lines fit above the caption; and how many lines
- * the square holds at that size. Only a name too long even at the floor
- * ends in an ellipsis.
- */
-export function bandLabel(
-  label: string,
-  caption: string | null,
-  size: number,
-): { size: number; lines: number } {
-  const room = size - 8;
-  const captionLines =
-    caption === null ? 0 : Math.min(CAPTION.lines, lineCount(caption, room, CAPTION.size));
-  const height = room - (captionLines === 0 ? 0 : captionLines * CAPTION.line + CAPTION.gap);
-  const most = (at: number) => Math.max(1, Math.floor(height / (at * LABEL_LINE)));
-  for (let at = Math.round(size * 0.44); at > BAND_FLOOR; at--) {
-    if (wordsOf(label).some((word) => widthOf(word, at) > room)) continue;
-    if (lineCount(label, room, at) <= most(at)) return { size: at, lines: most(at) };
-  }
-  return { size: BAND_FLOOR, lines: most(BAND_FLOOR) };
-}
-
-const band = (tier: ShareTier, size: number): Node => {
-  const caption = tier.caption?.trim() ? tier.caption.trim() : null;
-  const fit = bandLabel(tier.label, caption, size);
-  return el(
-    "div",
-    {
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      // The padding is inside, as bandLabel counts it: outside, the bands met.
-      boxSizing: "border-box",
-      width: size,
-      height: size,
-      padding: 4,
-      borderRadius: 10,
-      background: shownLight(tier.colorLight),
-      color: SURFACE,
-      flexShrink: 0,
-      overflow: "hidden",
-    },
-    [
-      el(
-        "div",
-        {
-          display: "block",
-          maxWidth: "100%",
-          fontSize: fit.size,
-          fontWeight: 500,
-          lineHeight: LABEL_LINE,
-          textAlign: "center",
-          // Only a word wider than the square even at the floor is broken.
-          wordBreak: "break-word",
-          lineClamp: fit.lines,
-          ...authored(tier.label, "center"),
-        },
-        tier.label,
-      ),
-      ...(caption !== null
-        ? [
-            el(
-              "div",
-              {
-                display: "block",
-                maxWidth: "100%",
-                fontSize: CAPTION.size,
-                lineHeight: `${CAPTION.line}px`,
-                marginTop: CAPTION.gap,
-                opacity: 0.85,
-                textAlign: "center",
-                wordBreak: "break-word",
-                lineClamp: CAPTION.lines,
-                ...authored(caption, "center"),
-              },
-              caption,
-            ),
-          ]
-        : []),
-    ],
-  );
-};
 
 /**
  * The line under the title, with the author's name laid out on its own. In
@@ -459,71 +317,9 @@ function lineIn(
 const numberIn = (locale: string | undefined, n: number): string =>
   new Intl.NumberFormat(locale ?? AS_WRITTEN).format(n);
 
-const heading = (card: ShareCard, line: Byline): Node => {
-  const title = card.title.trim() || wordsFor(card.locale ?? AS_WRITTEN).untitled;
-  return el("div", { display: "flex", flexDirection: "column", gap: 8 }, [
-    el(
-      "div",
-      {
-        fontSize: 44,
-        fontWeight: 500,
-        lineHeight: 1.15,
-        color: INK,
-        lineClamp: 2,
-        ...authored(title),
-      },
-      title,
-    ),
-    line.name === null
-      ? directionOf(card.locale ?? AS_WRITTEN) === "rtl"
-        ? lineIn(card.locale, { fontSize: 22, color: INK_DIM }, [line.before + line.after])
-        : el("div", { fontSize: 22, color: INK_DIM, lineClamp: 1 }, line.before + line.after)
-      : lineIn(card.locale, { fontSize: 22, color: INK_DIM }, [
-          ...(line.before === "" ? [] : [line.before]),
-          el(
-            "div",
-            {
-              flexShrink: 1,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              ...authored(line.name),
-            },
-            line.name,
-          ),
-          ...(line.after === "" ? [] : [line.after]),
-        ]),
-  ]);
-};
-
 /** The site's own icon (public/favicon.svg) at the size of a line of text. */
 const mark = (size: number): Node =>
   el("img", { width: size, height: size, flexShrink: 0 }, undefined, { src: SITE_LOGO_SRC });
-
-const brand = (): Node =>
-  el("div", { display: "flex", alignItems: "center", gap: 10, color: INK_FAINT, fontSize: 18 }, [
-    mark(28),
-    SITE_NAME,
-  ]);
-
-const frame = (children: (Node | string)[]): Node =>
-  el(
-    "div",
-    {
-      display: "flex",
-      flexDirection: "column",
-      justifyContent: "space-between",
-      // Satori adds padding outside the box by default: the card came out
-      // 1296×710 and was cut to 1200×630, footer and all.
-      boxSizing: "border-box",
-      width: SHARE_WIDTH,
-      height: SHARE_HEIGHT,
-      padding: "44px 48px 36px",
-      background: PAPER,
-      fontFamily: FONT,
-    },
-    children,
-  );
 
 /*
  * A person's list (Designer, 23.11.2026): the author's own top row on the
@@ -635,9 +431,13 @@ function inkOn(hex: string): string {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? NIGHT : NIGHT_INK;
 }
 
-/** The largest size, down to the floor, at which a tier's name fits its cell whole. */
-export function cellLabel(label: string, width: number, height: number, most: number) {
-  const room = width - 12;
+/**
+ * The largest size, down to the floor, at which a tier's name fits its cell
+ * whole. [spare] counts its letters wider still: bold Cyrillic is wider than
+ * widthOf's guess, and "Шедевр" was broken in two.
+ */
+export function cellLabel(label: string, width: number, height: number, most: number, spare = 1) {
+  const room = (width - 12) / spare;
   for (let at = most; at > BAND_FLOOR; at--) {
     // widthOf errs wide enough for the bold letters as well.
     if (wordsOf(label).some((word) => widthOf(word, at) > room)) continue;
@@ -647,9 +447,15 @@ export function cellLabel(label: string, width: number, height: number, most: nu
   return { size: BAND_FLOOR, lines: Math.max(1, Math.floor((height - 8) / (BAND_FLOOR * 1.1))) };
 }
 
-const tierCell = (tier: ShareTier, width: number, height: number, most: number): Node => {
+const tierCell = (
+  tier: ShareTier,
+  width: number,
+  height: number,
+  most: number,
+  spare?: number,
+): Node => {
   const colour = nightColour(tier);
-  const fit = cellLabel(tier.label, width, height, most);
+  const fit = cellLabel(tier.label, width, height, most, spare);
   return el(
     "div",
     {
@@ -979,15 +785,27 @@ export function linkPlan(card: ShareList, pictures: Pictures) {
   };
 }
 
-const linkTile = (
+/** How a tile with no picture says its card's name, and the last one how many it stands for. */
+interface TileLook {
+  radius: number;
+  padding: number;
+  /** The name's type, its weight and line, and its most lines. */
+  name: { size: number; weight: number; line: number; most: number };
+  /** The largest the "+33" goes. */
+  count: number;
+}
+
+const pictureTile = (
   item: ShareItem,
   pictures: Pictures,
   { width, height }: { width: number; height: number },
   more: number,
   locale: string,
+  { radius, padding, name, count }: TileLook,
 ): Node => {
   const src = pictureOf(item, pictures);
   const fill = { display: "flex", alignItems: "center", justifyContent: "center" } as const;
+  const rest = `+${numberIn(locale, more)}`;
   return el(
     "div",
     {
@@ -996,7 +814,7 @@ const linkTile = (
       boxSizing: "border-box",
       width,
       height,
-      borderRadius: 12,
+      borderRadius: radius,
       background: NIGHT_CELL,
       overflow: "hidden",
       flexShrink: 0,
@@ -1011,13 +829,16 @@ const linkTile = (
                 "div",
                 {
                   display: "block",
-                  padding: 14,
-                  fontSize: width > 200 ? 28 : 23,
-                  fontWeight: 500,
+                  padding,
+                  fontSize: name.size,
+                  fontWeight: name.weight,
                   lineHeight: 1.2,
                   textAlign: "center",
                   wordBreak: "break-word",
-                  lineClamp: Math.max(1, Math.min(5, Math.floor((height - 28) / 34))),
+                  lineClamp: Math.max(
+                    1,
+                    Math.min(name.most, Math.floor((height - 2 * padding) / name.line)),
+                  ),
                   color: NIGHT_INK,
                   ...authored(item.title, "center"),
                 },
@@ -1037,16 +858,23 @@ const linkTile = (
                 height,
                 background: "rgba(14, 16, 22, 0.72)",
                 color: NIGHT_INK,
-                fontSize: height > 200 ? 52 : 38,
+                fontSize: Math.min(count, Math.floor((width - 6) / textWidth(rest, 1))),
                 fontWeight: 700,
               },
-              `+${numberIn(locale, more)}`,
+              rest,
             ),
           ]
         : []),
     ],
   );
 };
+
+const linkLook = ({ width, height }: { width: number; height: number }): TileLook => ({
+  radius: 12,
+  padding: 14,
+  name: { size: width > 200 ? 28 : 23, weight: 500, line: 34, most: 5 },
+  count: height > 200 ? 52 : 38,
+});
 
 /**
  * «What's your S tier?», or «Rank it yourself» for a first tier with a long
@@ -1156,12 +984,13 @@ function linkCard(card: ShareList, pictures: Pictures): Node {
           "div",
           { display: "flex", gap: GRID_GAP },
           row.map((item, column) =>
-            linkTile(
+            pictureTile(
               item,
               pictures,
               plan.tile,
               at * plan.columns + column === plan.columns * plan.rows - 1 ? plan.more : 0,
               locale,
+              linkLook(plan.tile),
             ),
           ),
         ),
@@ -1200,6 +1029,157 @@ function linkCard(card: ShareList, pictures: Pictures): Node {
   ]);
 }
 
+/*
+ * Somebody's ranking (Designer, 27.12.2026): the first tier large, the next
+ * ones smaller and two in a row, so the card is full at any count of tiers.
+ */
+
+const RANKING = {
+  title: 46,
+  /** Between the strips, and round the tiles in one. */
+  gap: 10,
+  tileGap: 8,
+  /** A tier's own square in a high strip and in a low one. */
+  label: 92,
+  small: 72,
+  room: 1096,
+} as const;
+/** The narrowest tile, a poster's; the widest is square. */
+export const NARROWEST = 0.7;
+
+/** One tier's strip: its size, its tiles' and how many cards it draws; `more` are left out. */
+export interface RankingStrip {
+  tier: number;
+  width: number;
+  height: number;
+  label: number;
+  tile: { width: number; height: number };
+  shown: number;
+  more: number;
+}
+
+/** A ranking's title, how many lines it takes and how high they stand. */
+function rankingTitle(card: ShareRanking) {
+  const text = card.title.trim() || wordsFor(card.locale ?? AS_WRITTEN).untitled;
+  const lines = textWidth(text, RANKING.title) <= RANKING.room ? 1 : 2;
+  return { text, lines, height: Math.round(lines * RANKING.title * TITLE_LINE) };
+}
+
+/** What the title, the line under it, the question and the spaces between leave to the strips. */
+const rankingArea = (card: ShareRanking): number =>
+  560 - rankingTitle(card).height - 38 - 20 - 46 - 18;
+
+/**
+ * The strips of a ranking's card, row by row, for tiles of this [shape]
+ * (width / height). A tier with no card in it takes no room.
+ */
+export function rankingPlan(card: ShareRanking, shape: number): RankingStrip[][] {
+  const { gap, tileGap, room } = RANKING;
+  const area = rankingArea(card);
+  const countOf = (tier: number) => (card.rows[tier] ?? []).length;
+  const filled = card.tiers
+    .map((_, tier) => tier)
+    .filter((tier) => countOf(tier) > 0)
+    .slice(0, SHARE_TIERS);
+  const tileOf = (height: number) => ({
+    width: Math.round((height - 2 * gap) * shape),
+    height: height - 2 * gap,
+  });
+  const strip = (tier: number, width: number, height: number): RankingStrip => {
+    const label = height > 120 ? RANKING.label : RANKING.small;
+    const tile = tileOf(height);
+    const fits = Math.floor((width - label - 2 * gap + tileGap) / (tile.width + tileGap));
+    const shown = Math.min(countOf(tier), fits);
+    return { tier, width, height, label, tile, shown, more: countOf(tier) - shown };
+  };
+  const [first, second] = filled;
+  if (first === undefined) return [];
+  // A high strip with this many tiles, and the height at which [cards] in [strips] of them fill a row.
+  const around = RANKING.label + 2 * gap;
+  const wide = (cards: number, height: number) =>
+    around + cards * (tileOf(height).width + tileGap) - tileGap;
+  const filling = (cards: number, strips: number) =>
+    Math.floor(
+      (room - (strips - 1) * gap - strips * around - (cards - strips) * tileGap) / cards / shape +
+        2 * gap,
+    );
+  const large = Math.floor(area * 0.49);
+  if (second === undefined) {
+    return [[strip(first, room, Math.min(area, Math.max(large, filling(countOf(first), 1))))]];
+  }
+  // The top tier is as wide as its cards, and the next one takes what is left, from two tiles on.
+  const beside = (height: number): RankingStrip[] | null => {
+    const width = wide(countOf(first), height);
+    const left = room - gap - width;
+    return left < wide(Math.min(2, countOf(second)), height)
+      ? null
+      : [strip(first, width, height), strip(second, left, height)];
+  };
+  if (filled.length === 2) {
+    const both = filling(countOf(first) + countOf(second), 2);
+    const row = both >= large ? beside(Math.min(area, both)) : null;
+    const half = Math.floor((area - gap) / 2);
+    return row !== null ? [row] : filled.map((tier) => [strip(tier, room, half)]);
+  }
+  const top = beside(large) ?? [strip(first, room, large)];
+  const rest = filled.slice(top.length);
+  // One or two tiers left take a whole row each; three or four go in pairs.
+  const rows =
+    rest.length <= 2
+      ? rest.map((tier) => [tier])
+      : [rest.slice(0, 2), rest.slice(2)].filter((row) => row.length > 0);
+  const low = Math.floor((area - large - rows.length * gap) / rows.length);
+  return [
+    top,
+    ...rows.map((row) =>
+      row.map((tier) => strip(tier, row.length === 1 ? room : (room - gap) / 2, low)),
+    ),
+  ];
+}
+
+/** The cards a ranking draws in tiles of this shape, strip by strip. */
+const drawnIn = (card: ShareRanking, shape: number): (ShareItem | undefined)[] =>
+  rankingPlan(card, shape).flatMap((row) =>
+    row.flatMap((strip) =>
+      (card.rows[strip.tier] ?? []).slice(0, strip.shown).map((position) => card.items[position]),
+    ),
+  );
+
+/**
+ * The shape of a ranking's tiles: that of the middle one of the pictures
+ * asked for first (picturesWanted), so it stays as it is while more come.
+ */
+export function rankingShape(card: ShareRanking, pictures: Pictures): number {
+  const wanted = picturesWanted(card);
+  // Names alone read best on the widest.
+  if (wanted.length === 0) return 1;
+  const shapes = wanted
+    .flatMap((url) => {
+      const found = pictures.get(url);
+      return typeof found === "object" ? [found.shape] : [];
+    })
+    .sort((one, other) => one - other);
+  return Math.min(1, Math.max(NARROWEST, shapes[shapes.length >> 1] ?? NARROWEST));
+}
+
+/**
+ * The pictures a ranking draws once the first ones have come and said their
+ * shape: wider tiles can send the second tier to a row of its own, with room
+ * for more of its cards than were asked for.
+ */
+export const rankingPictures = (card: ShareRanking, pictures: Pictures): Set<string> =>
+  new Set(drawnIn(card, rankingShape(card, pictures)).flatMap((item) => item?.imageUrl ?? []));
+
+const stripLook = ({ height }: { height: number }): TileLook => ({
+  radius: 8,
+  padding: 5,
+  name:
+    height > 120
+      ? { size: 18, weight: 400, line: 21.6, most: 6 }
+      : { size: 12, weight: 400, line: 14.4, most: 4 },
+  count: height > 120 ? 34 : 21,
+});
+
 function rankingCard(card: ShareRanking, pictures: Pictures): Node {
   const locale = card.locale ?? AS_WRITTEN;
   const words = wordsFor(locale);
@@ -1207,54 +1187,120 @@ function rankingCard(card: ShareRanking, pictures: Pictures): Node {
   const placed = card.rows.reduce((sum, row) => sum + row.length, 0);
   const head = say(locale, words.rankedHead, card.items.length, { placed });
   const whose = around(words.listOf);
-  const line: Byline =
-    card.editorial === true
-      ? { before: head, name: null, after: "" }
-      : { before: `${head} · ${whose.before}`, name: author, after: whose.after };
-  const { width, height } = largestTile(card);
-  const rows = card.tiers.slice(0, SHARE_TIERS).map((tier, index) => {
-    const row = card.rows[index] ?? [];
-    const items = row
-      .slice(0, ROW_TILES)
-      .map((position) => card.items[position])
-      .filter((item): item is ShareItem => item !== undefined);
-    const more = row.length - items.length;
-    return el("div", { display: "flex", alignItems: "center", gap: 8, height }, [
-      band(tier, height),
-      ...items.map((item) => tile(item, pictures, width, height)),
-      ...(more > 0
-        ? [
+  const title = rankingTitle(card);
+  const plan = rankingPlan(card, rankingShape(card, pictures));
+  const top = plan[0]?.[0] === undefined ? undefined : card.tiers[plan[0][0].tier];
+  const hidden = card.rows.filter((row) => row.length > 0).length - plan.flat().length;
+  const stripOf = (strip: RankingStrip): Node =>
+    el(
+      "div",
+      {
+        display: "flex",
+        alignItems: "center",
+        width: strip.width,
+        height: strip.height,
+        borderRadius: 14,
+        background: NIGHT_PANEL,
+        overflow: "hidden",
+      },
+      [
+        tierCell(
+          card.tiers[strip.tier] as ShareTier,
+          strip.label,
+          strip.height,
+          strip.height > 120 ? 64 : 34,
+          1.15,
+        ),
+        el(
+          "div",
+          { display: "flex", gap: RANKING.tileGap, paddingLeft: RANKING.gap },
+          (card.rows[strip.tier] ?? []).slice(0, strip.shown).flatMap((position, at) => {
+            const item = card.items[position];
+            // The last tile counts itself with the rest it stands for.
+            const more = at === strip.shown - 1 && strip.more > 0 ? strip.more + 1 : 0;
+            return item === undefined
+              ? []
+              : [pictureTile(item, pictures, strip.tile, more, locale, stripLook(strip.tile))];
+          }),
+        ),
+      ],
+    );
+  return el("div", NIGHT_CARD, [
+    el(
+      "div",
+      {
+        fontSize: RANKING.title,
+        fontWeight: 800,
+        lineHeight: TITLE_LINE,
+        height: title.height,
+        lineClamp: title.lines,
+        ...authored(title.text),
+      },
+      title.text,
+    ),
+    lineIn(
+      locale,
+      { marginTop: 10, height: 28, fontSize: 24, color: NIGHT_DIM },
+      card.editorial === true
+        ? [head]
+        : [
+            `${head} · ${whose.before}`,
             el(
               "div",
               {
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width,
-                height,
-                borderRadius: 6,
-                background: POOL,
-                color: INK_DIM,
-                fontSize: Math.round((height * 14) / ROW_TILE.height),
+                flexShrink: 1,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontWeight: 700,
+                color: NIGHT_INK,
+                ...authored(author),
               },
-              `+${numberIn(locale, more)}`,
+              author,
             ),
-          ]
-        : []),
-    ]);
-  });
-  const hidden = card.tiers.length - SHARE_TIERS;
-  return frame([
-    heading(card, line),
-    el("div", { display: "flex", flexDirection: "column", gap: ROW_GAP }, rows),
-    el("div", { display: "flex", justifyContent: "space-between", alignItems: "center" }, [
-      lineIn(
-        locale,
-        { fontSize: 16, color: INK_FAINT },
-        hidden > 0 ? [say(locale, words.moreTiers, hidden)] : [""],
-      ),
-      brand(),
-    ]),
+            ...(whose.after === "" ? [] : [whose.after]),
+          ],
+    ),
+    el(
+      "div",
+      { display: "flex", flexDirection: "column", gap: RANKING.gap, marginTop: 20 },
+      plan.map((row) => el("div", { display: "flex", gap: RANKING.gap }, row.map(stripOf))),
+    ),
+    el(
+      "div",
+      {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginTop: "auto",
+      },
+      [
+        el("div", { display: "flex", alignItems: "center", gap: 18 }, [
+          lineIn(
+            locale,
+            {
+              alignItems: "center",
+              height: 46,
+              padding: "0 22px",
+              borderRadius: 23,
+              background: PILL,
+              color: PILL_INK,
+              fontSize: 21,
+              fontWeight: 500,
+            },
+            [top === undefined ? words.rankIt : pillText(top, locale)],
+          ),
+          ...(hidden > 0
+            ? [
+                lineIn(locale, { fontSize: 20, color: NIGHT_DIM }, [
+                  say(locale, words.moreTiers, hidden),
+                ]),
+              ]
+            : []),
+        ]),
+        address(),
+      ],
+    ),
   ]);
 }
 
@@ -1276,7 +1322,7 @@ export function shareCardOf(card: ShareCard, pictures: Pictures): Node {
  * its own name, a house list's card in its reader's language, and a tier's
  * whole name on its band, smaller and between words, not its first three
  * letters. 7: a person's list as their own top row on the app's dark page.
- * The next look of every card is 12 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
+ * The next look of every card is 13 (see [MARKED_LOOK], [LINK_LOOK] and [RANKING_LOOK]).
  */
 export const SHARE_LOOK = 7;
 
@@ -1299,10 +1345,11 @@ export const MARKED_LOOK = 8;
 export const LINK_LOOK = 10;
 
 /**
- * 11, only for a visitor's ranking: every card in it has its picture, and
- * fewer than five tiers are drawn larger (27.12.2026).
+ * 12, only for a visitor's ranking: the dark page, its first tier large and
+ * the others in pairs (27.12.2026). 11, the same morning: every card in it had
+ * its picture.
  */
-export const RANKING_LOOK = 11;
+export const RANKING_LOOK = 12;
 
 /** A combining mark, but for the variation selectors an emoji carries: those drew as before. */
 const MARK = /(?![︀-️])\p{M}/u;

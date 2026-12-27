@@ -348,6 +348,7 @@ const plain = (width: number, height: number, alpha = 1) =>
 
 describe("largestTile", () => {
   it("is the tile each kind of card draws its pictures in", () => {
+    // A ranking's are in strips of their own: share.test.ts.
     const items = list.items.map((item) => ({ ...item, tierIndex: 0 }));
     assert.deepEqual(largestTile({ ...list, items }), { width: 134, height: 188 });
   });
@@ -462,7 +463,8 @@ describe("renderShareImage", () => {
       return new Response(new Uint8Array(poster), { headers: { "content-type": "image/jpeg" } });
     };
     const pictures = await fetchPictures(card, fetchImpl);
-    assert.equal(pictures.size, 45);
+    // Every tile's: seven in S, eight in each of the four in pairs.
+    assert.equal(pictures.size, 39);
     assert.ok(most <= 24, `${most} at once`);
     const file = await renderShareImage(card, pictures, fetchImpl);
     assert.equal((await sharp(file).metadata()).format, "jpeg");

@@ -21,6 +21,7 @@ import {
   linkPlan,
   PICTURES_AT_ONCE,
   picturesWanted,
+  rankingPictures,
   shareCardOf,
   shareImageFolder,
   shareImagePath,
@@ -33,6 +34,7 @@ import {
   type ShapedPicture,
   type ShareCard,
   type ShareList,
+  type ShareRanking,
 } from "./share";
 import { cutFor, lookAt, PICTURE_PIXEL_LIMIT, type Looked, type Tile } from "./linkPicture";
 import { readCapped } from "./capped";
@@ -332,6 +334,8 @@ const pictureFetch = pinnedFetch();
 export interface FetchedPicture {
   type: string;
   bytes: Buffer;
+  /** Its width / height as it is looked at, once it has been opened. */
+  shape?: number;
 }
 
 /**
@@ -419,11 +423,13 @@ export async function pictureForTile(
         fit: "outside",
         withoutEnlargement: true,
       });
-      const { hasAlpha } = await small.metadata();
+      const { hasAlpha, autoOrient } = await small.metadata();
+      const shape = autoOrient.width / autoOrient.height;
       return hasAlpha
-        ? { type: "image/png", bytes: await small.png().toBuffer() }
+        ? { type: "image/png", shape, bytes: await small.png().toBuffer() }
         : {
             type: "image/jpeg",
+            shape,
             bytes: await small.jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer(),
           };
     } catch {
@@ -513,12 +519,50 @@ async function fetchLinkPictures(
   return pictures;
 }
 
+/**
+ * A visitor's ranking's pictures, each made small as it comes. Those asked for
+ * first say the shape of the tiles; what is then drawn besides is asked for,
+ * and what is not keeps its shape alone.
+ */
+async function fetchRankingPictures(
+  card: ShareRanking,
+  fetchImpl: Fetcher,
+  resolve: Resolver,
+  readPublic?: PictureDeps["read"],
+): Promise<Pictures> {
+  const tile = largestTile(card);
+  // The catalogue's smaller size is 185 px wide: one or two tiers' tiles are larger.
+  const sized = tile.width > 185 ? (url: string) => url : tileSizeOf;
+  const pictures = new Map<string, string | ShapedPicture>();
+  const bring = (urls: readonly string[]) =>
+    Promise.all(
+      urls.map((url) =>
+        fetching(async () => {
+          const found = await fetchPictureBytes(url, fetchImpl, resolve, readPublic, sized);
+          const small = found === null ? null : await pictureForTile(found, tile);
+          if (small === null) return;
+          const src = dataUri(small);
+          pictures.set(url, small.shape === undefined ? src : { src, shape: small.shape });
+        }),
+      ),
+    );
+  const first = picturesWanted(card);
+  await bring(first);
+  const drawn = rankingPictures(card, pictures);
+  for (const [url, one] of pictures) {
+    if (!drawn.has(url) && typeof one === "object") pictures.set(url, { ...one, src: "" });
+  }
+  await bring([...drawn].filter((url) => !first.includes(url)));
+  return pictures;
+}
+
 export async function fetchPictures(
   card: ShareCard,
   fetchImpl: Fetcher = pictureFetch,
   resolve: Resolver = resolveHost,
   readPublic?: PictureDeps["read"],
 ): Promise<Pictures> {
+  if (card.kind === "ranking") return fetchRankingPictures(card, fetchImpl, resolve, readPublic);
   if (isLinkCard(card)) return fetchLinkPictures(card, fetchImpl, resolve, readPublic);
   const wanted = picturesWanted(card);
   const tile = largestTile(card);
