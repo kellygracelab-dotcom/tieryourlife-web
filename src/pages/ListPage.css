@@ -159,6 +159,13 @@
   gap: 10px 18px;
 }
 
+/* Buttons that a row has no room for go under the ones before them, not to the other end (27.12.2026). */
+@media (min-width: 840px) {
+  .list-head {
+    justify-content: flex-end;
+  }
+}
+
 .list-head__text {
   flex: 1 1 320px;
   min-width: 0;

@@ -1750,7 +1750,7 @@ function OpenBoard({
               {/* A copy's head on a phone is Share, Play and ⋮ (Designer, 26.12): its Rankings are here. */}
               {publishKind === "share" && (
                 <>
-                  <li className="view-menu__phone">
+                  <li className="menu__copy-rank">
                     <button
                       type="button"
                       className="menu__action view-menu__item"
@@ -1760,10 +1760,10 @@ function OpenBoard({
                       {strings.rankings.progressShare}
                     </button>
                   </li>
-                  <li className="menu__divider view-menu__phone" role="separator" />
+                  <li className="menu__divider menu__copy-rank" role="separator" />
                 </>
               )}
-              {/* On a phone the header has no room for the view's button: its choices are here (artboard 18). */}
+              {/* On a phone, and from 840 to 1199, the header has no room for the view's button: its choices are here (artboard 18). */}
               <ViewItems
                 mode={board.displayMode}
                 onMode={(mode) => keep(setDisplayMode(latest(), mode, now()))}

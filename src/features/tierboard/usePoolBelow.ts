@@ -29,7 +29,9 @@ export function usePoolBelow(
       : (box?.querySelector<HTMLElement>(`button[data-item="${first}"]`) ?? firstCardIn(box));
     if (card === null || typeof IntersectionObserver === "undefined") return;
     // Told at once on observing, and again whenever the card crosses the window's edge.
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver((entries) => {
+      // Several come oldest first: the last is how it is now.
+      const entry = entries.at(-1);
       if (entry === undefined) return;
       const bottom = entry.rootBounds?.bottom ?? window.innerHeight;
       setSeenBelow(!entry.isIntersecting && entry.boundingClientRect.top >= bottom);

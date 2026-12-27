@@ -68,7 +68,9 @@ export function useInSight(
     watched.current = null;
     if (element === null || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
+      (entries) => {
+        // A window resized and scrolled at once tells of both together, oldest first: the last is how it is now.
+        const entry = entries.at(-1);
         if (entry !== undefined)
           setSight({ element, seen: entry.isIntersecting && entry.intersectionRatio >= 0.5 });
       },

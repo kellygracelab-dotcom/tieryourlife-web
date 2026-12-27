@@ -1058,6 +1058,122 @@ body:has(.fab) .boards__local-only {
   }
 }
 
+/* ⋮'s own way to Rankings, on a copy: up to 1365, where the head has no room for its button. */
+.menu__copy-rank {
+  display: none;
+}
+
+/*
+ * One's own list and a copy, 600 to 1365 (the Designer, 27.12.2026): the last
+ * buttons went to a row of their own under Back, at the other end. Share is
+ * its circle there; a copy's Show in Rankings is ⋮'s first item, as on a
+ * phone; up to 1199 so are the view's choices, and up to 1023 Undo is its
+ * arrow and the count its numbers. Publish and Update keep their words. From
+ * 840 px it is one row, a long list's too, whose head has the letter of the
+ * tier read and + Add as well: + Add is its icon there.
+ */
+@media (max-width: 1365px) {
+  .menu__copy-rank {
+    display: block;
+  }
+
+  li.menu__divider.menu__copy-rank {
+    display: list-item;
+  }
+
+  .board-page .list-head--copy .list-head__tools > .btn.publish-button--share {
+    display: none;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1365px) {
+  .board-page .list-head__tools .btn.share-button {
+    justify-content: center;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .board-page .list-head__tools .btn.share-button .btn__icon {
+    margin: 0;
+  }
+
+  /* Its word stays for a screen reader. */
+  .board-page .list-head__tools .share-button__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 840px) and (max-width: 1365px) {
+  .board-page .list-head > .list-head__text {
+    flex-basis: 180px;
+  }
+
+  .board-page .list-head .ranking__add {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .board-page .list-head .ranking__add > span:not(.btn__icon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 840px) and (max-width: 1199px) {
+  .board-page .list-head > .list-head__tools > .menu:has(> .view-button) {
+    display: none;
+  }
+}
+
+@media (min-width: 840px) and (max-width: 1023px) {
+  /* What the name keeps with everything beside it: cards left to place, Update and + Add. */
+  .board-page .list-head > .list-head__text {
+    flex-basis: 140px;
+  }
+
+  .board-page .list-head .ranking__undo > span:not(.btn__icon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .board-page .list-head .ranking__count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .board-page .list-head .ranking__count-short {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  /* The way down to the pool says all its words, in two lines. */
+  .board-page .list-head .ranking__to-pool > span:first-child {
+    max-width: 96px;
+    text-align: start;
+    white-space: normal;
+  }
+}
+
 /* About the cover picture on a house board: the editor's own credit for it. */
 .board-settings__credit {
   display: flex;
@@ -1143,7 +1259,7 @@ body:has(.fab) .boards__local-only {
   display: none;
 }
 
-@media (max-width: 599px) {
+@media (max-width: 599px), (min-width: 840px) and (max-width: 1199px) {
   .view-menu__phone {
     display: block;
   }
@@ -1151,7 +1267,9 @@ body:has(.fab) .boards__local-only {
   li.menu__divider.view-menu__phone {
     display: list-item;
   }
+}
 
+@media (max-width: 599px) {
   /*
    * Artboard 38: back, Publish, Play and ⋮ in the first row, the name whole
    * under them, then the count with Undo. The head stays at the top; once the
@@ -1319,10 +1437,6 @@ body:has(.fab) .boards__local-only {
    * free space, then Update when there is something to send, Share, Play and
    * ⋮. Update alone gives way, by its word; Show in Rankings is ⋮'s first item.
    */
-  .board-page .list-head--copy .list-head__tools > .btn.publish-button--share {
-    display: none;
-  }
-
   .board-page .list-head--copy .list-head__tools > .btn.publish-button {
     min-width: 0;
     margin-inline-end: 4px;
