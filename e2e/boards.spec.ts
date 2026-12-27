@@ -166,7 +166,7 @@ test("New list opens a new board, where the list is made", async ({ page, hasTou
     // repeated what the field says is gone (Codex review 22.12, 6).
     const tools = page.locator(".pool .pool__tools");
     await expect(tools.getByRole("button", { name: "Upload images" })).toHaveText(/Upload images/);
-    await expect(add).toHaveAttribute("placeholder", /paste a picture link/);
+    await expect(add).toHaveAttribute("aria-description", /paste a picture link/);
     await expect(
       page.getByText(
         "Add cards by name or from the catalogue, or paste a picture link into the field.",

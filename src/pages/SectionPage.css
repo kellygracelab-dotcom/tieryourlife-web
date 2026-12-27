@@ -208,6 +208,30 @@
   color: #ffffff;
 }
 
+/* A low window, as a phone on its side: the picture took half of it (27.12.2026). */
+@media (max-height: 500px) {
+  .section-head {
+    min-height: 128px;
+  }
+
+  .section-head__text {
+    flex-flow: row wrap;
+    align-content: flex-end;
+    align-items: center;
+    padding-top: 48px;
+    column-gap: 16px;
+  }
+
+  .section-head__over {
+    flex: 0 0 100%;
+  }
+
+  .section-head__name {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
 /* The header folded into a bar once the page has scrolled past it. It lies
    over the page rather than in it: a bar in the flow pushed everything under
    it 64px down as it came, and back up as it went. Its content lines up with

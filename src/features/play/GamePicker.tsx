@@ -222,15 +222,18 @@ export function GamePicker({
       actions={
         <>
           <SheetCancel />
-          <Button
-            variant={second ? "outlined" : "filled"}
-            className={second ? "play-start play-start--new" : "play-start play-main"}
-            onClick={onStart}
-            disabled={!fits}
-            aria-describedby={!fits || warning !== null ? `${id}-note` : undefined}
-          >
-            {start}
-          </Button>
+          {/* A row of its own in a low narrow window, where it alone stays in sight (play.css). */}
+          <div className="play-go">
+            <Button
+              variant={second ? "outlined" : "filled"}
+              className={second ? "play-start play-start--new" : "play-start play-main"}
+              onClick={onStart}
+              disabled={!fits}
+              aria-describedby={!fits || warning !== null ? `${id}-note` : undefined}
+            >
+              {start}
+            </Button>
+          </div>
         </>
       }
     >

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import type { SectionProposal, SectionStats, Withdrawal } from "../api/sections";
 import { useSession } from "../app/session";
 import { SignInDialog } from "../features/community/SignInDialog";
-import { OTHER, sectionName, type Section } from "../features/sections/model";
+import { evenRows, OTHER, sectionName, type Section } from "../features/sections/model";
 import { myWaiting, PENDING_MAX } from "../features/sections/proposal";
 import { ProposalNotices } from "../features/sections/ProposalNotices";
 import type { EditorDeps } from "../features/sections/editorDeps";
@@ -159,6 +159,7 @@ export function SectionsPage({
       )}
       <nav
         className="all-sections__grid"
+        style={evenRows(shown.length)}
         aria-label={strings.sections.all}
         aria-busy={known ? undefined : true}
       >

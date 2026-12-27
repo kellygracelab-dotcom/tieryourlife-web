@@ -144,12 +144,12 @@ test("the first add screen names the paste of names and says where a picture lin
     await expect(page.getByRole("dialog").getByText(HINT)).toHaveCount(0);
   } else {
     // A wide dock with room names Paste a list of names beside the field, and the field
-    // says where a link goes: the empty pool's line that repeated it is gone (Codex review 22.12, 6).
+    // says where a link goes to a screen reader (its words were cut short, 27.12): the empty pool's line that repeated it is gone (Codex review 22.12, 6).
     await expect(page.getByRole("button", { name: "Paste a list of names" })).toHaveText(
       /Paste a list of names/,
     );
     await expect(page.getByRole("textbox", { name: "Add a card" })).toHaveAttribute(
-      "placeholder",
+      "aria-description",
       /paste a picture link/,
     );
     await expect(

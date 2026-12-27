@@ -37,13 +37,8 @@ interface TopicTilesProps {
 export function TopicTiles({ section, approved, waiting, onOpenWaiting }: TopicTilesProps) {
   const grid = useRef<HTMLElement>(null);
   const columns = useColumns(grid);
-  // Two rows while folded, whatever the columns (section layout, 14.11): the
-  // lists stay near the top however many topics a section has.
-  const [open, setOpen] = useState(false);
   const total = approved.length + waiting.length;
-  const fold = columns * 2;
-  const folds = total > fold;
-  const shown = (index: number) => open || !folds || index < fold;
+  const { fold, shown, more } = useFold(total, columns);
   return (
     <>
       <nav ref={grid} className="topic-tiles" aria-label={strings.sections.topics}>
@@ -67,18 +62,33 @@ export function TopicTiles({ section, approved, waiting, onOpenWaiting }: TopicT
           />
         ))}
       </nav>
-      {folds && (
-        <button
-          type="button"
-          className="btn btn--text topic-tiles__more"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? strings.sections.showFewer : plural(strings.sections.showAllTopics, total)}
-        </button>
-      )}
+      {more}
     </>
   );
+}
+
+/**
+ * Two rows while folded, whatever the columns (section layout, 14.11): the
+ * lists stay near the top however many topics there are.
+ */
+function useFold(total: number, columns: number) {
+  const [open, setOpen] = useState(false);
+  const fold = columns * 2;
+  const folds = total > fold;
+  return {
+    fold,
+    shown: (index: number) => open || !folds || index < fold,
+    more: folds && (
+      <button
+        type="button"
+        className="btn btn--text topic-tiles__more"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? strings.sections.showFewer : plural(strings.sections.showAllTopics, total)}
+      </button>
+    ),
+  };
 }
 
 /** How many columns the grid draws at its width now: two before it is laid out. */
@@ -117,7 +127,8 @@ export function TopicsTrouble({ retry }: { retry: () => void }) {
 
 /**
  * Topics a search found, from any section (the app's FoundTopicTiles): each
- * over its own section's art, the way a section's page draws its own.
+ * over its own section's art, the way a section's page draws its own, two rows
+ * of them: a short word finds sixty, and the lists came after them all.
  */
 export function FoundTopicTiles({
   topics,
@@ -131,12 +142,23 @@ export function FoundTopicTiles({
     // One the sections do not hold yet still leads to its own page, in Other's colours.
     return sections.find((one) => one.id === id) ?? { ...builtInSection(OTHER), id };
   };
+  const grid = useRef<HTMLElement>(null);
+  const { fold, shown, more } = useFold(topics.length, useColumns(grid));
   return (
-    <nav className="topic-tiles" aria-label={strings.sections.topics}>
-      {topics.map((topic) => (
-        <TopicTile key={topic.id} section={sectionOf(topic)} topic={topic} />
-      ))}
-    </nav>
+    <>
+      <nav ref={grid} className="topic-tiles" aria-label={strings.sections.topics}>
+        {topics.map((topic, index) => (
+          <TopicTile
+            key={topic.id}
+            section={sectionOf(topic)}
+            topic={topic}
+            hidden={!shown(index)}
+            eager={index < fold}
+          />
+        ))}
+      </nav>
+      {more}
+    </>
   );
 }
 

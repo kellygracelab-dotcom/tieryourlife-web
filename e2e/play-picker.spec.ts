@@ -75,7 +75,7 @@ test.describe("shortPickerShowsFirstModeBeforeStart", () => {
   test.use({ locale: "ru-RU", viewport: { width: 360, height: 480 } });
 
   for (const saved of [false, true]) {
-    test(`${saved ? "the saved game comes first and" : "the first game is whole and the next ones show,"} Start follows all four`, async ({
+    test(`${saved ? "the saved game comes first and" : "the first game is whole and the next ones show,"} Start ${saved ? "follows all four" : "stays in sight"}`, async ({
       page,
     }) => {
       await openBoard(page);
@@ -109,9 +109,14 @@ test.describe("shortPickerShowsFirstModeBeforeStart", () => {
         // The next one shows under it: there is more to see.
         expect(second.y).toBeLessThan(480);
       }
-      // Start comes after all four games, not before the others are seen.
-      expect(start.y).toBeGreaterThanOrEqual(last.y + last.height);
-      expect(start.y).toBeGreaterThanOrEqual(480);
+      if (saved) {
+        // Start comes after all four games: Continue is the main action here.
+        expect(start.y).toBeGreaterThanOrEqual(last.y + last.height);
+        expect(start.y).toBeGreaterThanOrEqual(480);
+      } else {
+        // Start stays at the window's foot: nobody has to look for it (27.12.2026).
+        expect(start.y + start.height).toBeLessThanOrEqual(480);
+      }
 
       // The last game is reached by scrolling, and Start starts the one chosen.
       await tiles.nth(3).scrollIntoViewIfNeeded();

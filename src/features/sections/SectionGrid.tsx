@@ -1,7 +1,6 @@
 import { useWidthClass, type WidthClass } from "../../lib/useWidthClass";
 import { strings } from "../../strings";
-import type { CSSProperties } from "react";
-import { approvedOnly, evenColumns, homeSlots, type Section } from "./model";
+import { approvedOnly, evenRows, homeSlots, type Section } from "./model";
 import { AllSectionsTile, SectionTile } from "./SectionTile";
 import "./sections.css";
 
@@ -22,11 +21,7 @@ export function SectionGrid({ sections, width, known = true }: SectionGridProps)
   const slots = homeSlots(shown, width ?? measured);
   // How many a row keeps the rows even at each width's most (HomePage.css; Danylo's walk, 25.11).
   const count = slots.tiles.length + (slots.allTile ? 1 : 0);
-  const columns = {
-    "--cols-5": evenColumns(count, 5),
-    "--cols-6": evenColumns(count, 6),
-    "--cols-12": evenColumns(count, 12),
-  } as CSSProperties;
+  const columns = evenRows(count);
   if (!known) {
     // The nine's places, nothing in them: drawn as art and then replaced by
     // the backend's pictures in its own order, the tiles flashed and jumped.

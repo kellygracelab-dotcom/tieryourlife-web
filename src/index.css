@@ -43,6 +43,12 @@ img[src="/favicon.svg"] {
   outline-offset: 2px;
 }
 
+/* Roboto comes in 400 and 500: a browser drew any bolder one itself, smeared (27.12.2026). */
+strong,
+b {
+  font-weight: 500;
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -65,7 +71,7 @@ p {
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url("/fonts/material-symbols-outlined.woff2?v=8de0aa40d3") format("woff2");
+  src: url("/fonts/material-symbols-outlined.woff2?v=80538f1403") format("woff2");
 }
 
 .ms {
