@@ -163,6 +163,12 @@ test.describe("at a set size", () => {
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0);
 
+      await page.evaluate(() => {
+        const about = document.querySelector(".list-end__about")!;
+        window.scrollBy(0, about.getBoundingClientRect().top - 240);
+      });
+      await shot(page, `list-end-${width}`);
+
       // Scrolled to the end, the last card stands clear of the tray.
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const last = (await block(page).locator("li").last().boundingBox())!;
@@ -171,7 +177,6 @@ test.describe("at a set size", () => {
         [last.x + last.width / 2, Math.min(last.y + last.height - 4, 795)],
       );
       expect(covered).toBe(false);
-      await shot(page, `list-end-${width}`);
     });
   }
 
