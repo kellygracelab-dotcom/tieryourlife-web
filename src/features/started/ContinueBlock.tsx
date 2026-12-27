@@ -31,8 +31,8 @@ import {
 } from "./started";
 import "./started.css";
 
-/** A window one begun list is a row of its own on (started.css): no room there for its section. */
-const ROW = "(min-width: 720px)";
+/** Narrower than this one begun list has no room for its section: a letter of it was left (Designer, 27.12.2026). */
+const NARROW = "(max-width: 719px)";
 
 /** How far one begun list is: "Anime · 4 of 25 placed", the section left out when unknown; or not saved. */
 function progressText(one: Started, section: string | null): string {
@@ -85,7 +85,7 @@ export function ContinueBlock({
   // A begun list's menu (artboard 39): as a list's in Your lists, shorter.
   const [menu, setMenu] = useState<{ listId: string; at: ScreenPoint } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
-  const oneRow = useMedia(ROW) && started.length === 1;
+  const noSection = useMedia(NARROW) && started.length === 1;
   const triggers = useMenuTriggers((target, at) => {
     const listId = target.closest<HTMLElement>("[data-started]")?.dataset.started;
     if (listId === undefined) return false;
@@ -133,7 +133,7 @@ export function ContinueBlock({
           <StartedCard
             key={one.listId}
             one={one}
-            section={one.category === null || oneRow ? null : sectionOf(one.category)}
+            section={one.category === null || noSection ? null : sectionOf(one.category)}
             onDiscard={() => discard(one)}
           />
         ))}

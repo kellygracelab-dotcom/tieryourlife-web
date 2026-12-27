@@ -40,7 +40,11 @@ test("a guest finds an unsaved version in Your lists, half placed and all of it"
   await place(page, cards[0]!, 0);
   await page.goto("/b");
   const block = page.getByRole("region", { name: "In progress" });
-  await expect(block).toContainText(`1 of ${cards.length} placed`);
+  const narrow = (page.viewportSize()?.width ?? 0) < 720;
+  const progress = `1 of ${cards.length} placed`;
+  await expect(block.locator(".started__meta")).toHaveText(
+    narrow ? progress : `Film & TV · ${progress}`,
+  );
   await expect(page.getByText("No lists yet")).toHaveCount(0);
   await shot(page, `progress-half-${info.project.name}`);
   await block.getByRole("link", { name: /^Continue/ }).click();
