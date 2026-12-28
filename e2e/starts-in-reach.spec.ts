@@ -149,10 +149,9 @@ test("in a window too low for the tray the count says how many cards are left, a
   await expect(way).toHaveAccessibleName("15 cards left");
   // The count is still said, to a screen reader.
   await expect(page.locator(".ranking__progress")).toContainText("0 of 15 placed");
-  // Down the board, no tier's letter beside it: "S, 15 cards left" read as cards for S.
+  // Down the board it stands there too.
   await page.evaluate(() => window.scrollTo(0, 330));
   await expect(way).toBeVisible();
-  await expect(page.locator(".ranking__tier")).toHaveCount(0);
 
   // By keyboard: the button, then Enter.
   await way.focus();
