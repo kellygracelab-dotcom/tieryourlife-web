@@ -107,7 +107,7 @@ test.describe("the count on a long board (Codex review 22.12, 2)", () => {
       // A wide window keeps its bar: the count is in the list's sticky head under it.
       const head = page.locator(".list-head");
       expect(top(await head.boundingBox())).toBe(await headerFoot(page));
-      await expect(bar).toBeInViewport();
+      await expect(bar.locator(".ranking__progress")).toBeInViewport();
     }
   });
 
