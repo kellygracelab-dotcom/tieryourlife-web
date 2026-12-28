@@ -96,37 +96,11 @@ html:has(.top--away:not(:focus-within)) .ranking__bar {
   }
 }
 
-/*
- * The tier read under the bar when its letter is out of sight: a chip in the
- * tier's colour (the scheme's, as the band wears it) with the letter in the
- * band's small words, readable on a light colour of one's own too.
- */
 .ranking__progress {
   display: flex;
   align-items: center;
-  gap: 10px;
   min-width: 0;
   margin: 0;
-}
-
-.ranking__tier {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 32px;
-  max-width: 96px;
-  height: 32px;
-  padding: 0 8px;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--band);
-  box-shadow: var(--band-fill);
-  color: var(--band-words);
-  font: 500 16px/20px var(--font);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ranking__count {

@@ -54,7 +54,6 @@ import { flyIn } from "./flight";
 import { carried, DOUBLE_TAP_MS, type DragState } from "./drag";
 import { draftKey, loadDraft, loadPoolOrder, saveDraft, scopeOf } from "./draft";
 import { subscribeStarted } from "../../lib/startedChanges";
-import { letterKept } from "../../lib/translator";
 import { useMedia } from "../../lib/useMedia";
 import {
   canUndo,
@@ -78,7 +77,7 @@ import { bringsPicture, incomingOf, usePastedPictures, type Incoming } from "../
 import { useDock } from "./useDock";
 import { useHeadHeight } from "./useHeadHeight";
 import { usePoolBelow } from "./usePoolBelow";
-import { barOffersAdd, useInSight, useTierWithoutLetter } from "./stickyBar";
+import { barOffersAdd, useInSight } from "./stickyBar";
 import { useFixedDock } from "./useFixedDock";
 import { TrayLine } from "./TrayLine";
 import { useFoldSaid, useTrayFocus, useTrayMotion } from "./trayFold";
@@ -1700,12 +1699,9 @@ export function RankingBoard({
       </>
     );
 
-  // The bar on a long board (Codex review 22.12, 2): the tier read under it
-  // when its letter is out of sight, and + Add when the pool's own is.
+  // The bar on a long board (Codex review 22.12, 2): + Add when the pool's own is out of sight.
   const barBox = useRef<HTMLDivElement>(null);
   const hasBar = !(seeded || (noCards && !wide));
-  const letterless = useTierWithoutLetter(boardBox, barBox, poolBox, hasBar && !strip);
-  const readTier = letterless === null ? undefined : list.tiers[letterless];
   const addInSight = useInSight(
     poolBox,
     tools === undefined
@@ -1746,25 +1742,6 @@ export function RankingBoard({
     >
       {inHead && edit?.owner?.status}
       <p className="ranking__progress">
-        {/* The tier read under the bar, its letter as the band's small words take it (tierColour).
-            Not beside the way down to the pool: together they read as "a card for S" (Danylo, 26.12). */}
-        {readTier !== undefined && !toPool.below && (
-          <span
-            className="ranking__tier band"
-            {...letterKept(readTier.label)}
-            aria-hidden="true"
-            title={readTier.label}
-            style={
-              {
-                "--band-light": shownLight(readTier.colorLight),
-                "--band-dark": readTier.colorDark,
-                ...smallWordsOn(readTier.colorLight, readTier.colorDark),
-              } as CSSProperties
-            }
-          >
-            {readTier.label}
-          </span>
-        )}
         {/* The count stays for a screen reader while the way to the pool stands in its place. */}
         <span aria-live="polite" className={toPool.below ? "visually-hidden" : "ranking__count"}>
           {placedText}

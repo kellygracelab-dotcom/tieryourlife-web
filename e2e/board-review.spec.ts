@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { list, mockBackend } from "./fixtures";
+import { shot } from "./signedIn";
 
 /*
  * Codex's review of 22.12, as the Designer ruled it: the count's bar on a
@@ -17,7 +18,6 @@ async function openLongVersion(page: Page) {
   await page.route("**/lists/sections", (r) => r.fulfill({ json: { sections: [] } }));
   const tiers = [
     { label: "S", caption: null, colorLight: "#b03a32", colorDark: "#f1948c" },
-    // A light colour of one's own: the chip's letter must still read on it.
     { label: "B", caption: null, colorLight: "#f6e27a", colorDark: "#f6e27a" },
     { label: "C", caption: null, colorLight: "#3d8b5a", colorDark: "#86d0a0" },
     { label: "D", caption: null, colorLight: "#3a64b0", colorDark: "#9bb8f0" },
@@ -87,16 +87,13 @@ async function deepIntoB(page: Page) {
 }
 
 test.describe("the count on a long board (Codex review 22.12, 2)", () => {
-  test("sticks at the site bar's lower edge, or the window's top when it is away, with the tier read beside it", async ({
+  test("sticks at the site bar's lower edge, or the window's top when it is away", async ({
     page,
   }) => {
     await openLongVersion(page);
     const bar = page.locator(".ranking__bar");
     const narrow = await page.evaluate(() => window.innerWidth < 840);
-    // Deep into B, the longest tier: its letter is far above.
     const deep = await deepIntoB(page);
-    const chip = bar.locator(".ranking__tier");
-    await expect(chip).toHaveText("B");
     if (narrow) {
       // Down: the site bar is away, and the count is at the window's top, no gap above it.
       await expect.poll(() => headerFoot(page)).toBe(0);
@@ -110,27 +107,45 @@ test.describe("the count on a long board (Codex review 22.12, 2)", () => {
       // A wide window keeps its bar: the count is in the list's sticky head under it.
       const head = page.locator(".list-head");
       expect(top(await head.boundingBox())).toBe(await headerFoot(page));
-      await expect(chip).toBeInViewport();
+      await expect(bar).toBeInViewport();
     }
-    // The letter reads on the light colour: the band's small words, dark on yellow.
-    const contrast = await chip.evaluate((element) => {
-      const style = getComputedStyle(element);
-      const lum = (color: string) => {
-        const [r = 0, g = 0, b = 0] = (color.match(/\d+(\.\d+)?/g) ?? []).map(Number).map((c) => {
-          const v = c / 255;
-          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const a = lum(style.color);
-      const b = lum(style.backgroundColor);
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    });
-    expect(contrast).toBeGreaterThanOrEqual(4.5);
-    // Back at the top the tier's letter shows: no chip.
-    await scrollTo(page, 0);
-    await expect(chip).toHaveCount(0);
   });
+
+  // A letter of the tier read came beside the count as the page scrolled, and
+  // only flickered there (Danylo, 28.12).
+  for (const width of [412, 1366])
+    test(`says the count alone at ${width} px, with a tier's letter above the window, and the count keeps its place`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openLongVersion(page);
+      const progress = page.locator(".ranking__bar .ranking__progress");
+      const whole = `${TOTAL} of ${TOTAL} placed`;
+      // What the eye sees there, and where its first word begins in the bar.
+      const read = () =>
+        progress.evaluate((element) => {
+          const seen = [...element.children].filter((child) => {
+            const box = child.getBoundingClientRect();
+            return box.width > 1 && box.height > 1;
+          });
+          const bar = element.closest(".ranking__bar")!.getBoundingClientRect();
+          return {
+            words: seen.map((child) => child.textContent),
+            left: Math.round((seen[0]?.getBoundingClientRect().left ?? Number.NaN) - bar.left),
+          };
+        });
+      const atTop = await read();
+      expect(atTop.words).toHaveLength(1);
+      await deepIntoB(page);
+      const letter = page.locator(".board > [data-drop='tier:1'] .tier__label");
+      expect(bottom(await letter.boundingBox())).toBeLessThan(0);
+      await expect(progress).toBeInViewport();
+      const deep = await read();
+      expect(deep.words).toHaveLength(1);
+      expect([whole, `${TOTAL}/${TOTAL}`]).toContain(deep.words[0]);
+      expect(deep.left).toBe(atTop.left);
+      await shot(page, `bar-count-${width}-${test.info().project.name}`);
+    });
 
   test("offers + Add beside Undo in a window too low for the tray, and the page stays where it was after Add", async ({
     page,
