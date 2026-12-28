@@ -679,6 +679,9 @@ test("a ranking sent with the list's cards as one's own offers to be put right",
 test("a ranking sent so is offered to be put right on its board, which did not change since", async ({
   page,
 }) => {
+  // Sent before the fix, as the board has it: from 28.12.2026 on the site
+  // rightly asks no more (FIXED_AT, MisfiledRanking.tsx).
+  await page.clock.setFixedTime(Date.UTC(2026, 11, 27, 12));
   const listed = Array.from({ length: 27 }, (_, at) => ({
     title: `Film ${at + 1}`,
     tierIndex: null,
