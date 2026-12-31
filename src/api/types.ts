@@ -169,6 +169,8 @@ export interface PublishedList extends ListSummary {
   items: PublishedItem[];
   /** A house list's words by locale, from the text as written to the text in that language. */
   translations?: Partial<Record<string, Partial<Record<string, string>>>>;
+  /** The language its author wrote it in, a base tag ("fa"); absent where the backend does not know it. */
+  language?: string;
   /**
    * The lists a copy took pictures from. The backend keeps each such picture
    * in this list's folder as `{that list's id}-{name}`, and takes it down

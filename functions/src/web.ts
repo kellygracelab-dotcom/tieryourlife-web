@@ -485,9 +485,7 @@ async function readRanking(
     return linkOff(response, listAvailable ? ranking.listId : undefined);
   }
   // A list that stands without an author gives no name to its rankings either.
-  const standing = list.exists
-    ? { authorUid: list.get("authorUid") as unknown, anonymous: list.get("anonymous") as unknown }
-    : null;
+  const standing = standingOf(list);
   // A ranking kept before its list's author was stored beside it learns them
   // on a read while the list stands, so that author's account deletion finds
   // it too. A failed write only waits for the next read.

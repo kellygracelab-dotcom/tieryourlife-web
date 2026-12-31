@@ -16,6 +16,8 @@ export interface RankingSnapshot {
   /** A house list's words in other languages, kept with the ranking; absent on older ones. */
   translations?: PublishedList["translations"];
   names?: PublishedList["names"];
+  /** The language the list was written in; absent where it is not known. */
+  language?: string;
 }
 
 /**

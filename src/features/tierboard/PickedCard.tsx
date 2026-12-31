@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import type { PublishedItem } from "../../api/types";
 import { cardLabel } from "../../lib/cardText";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
@@ -37,6 +38,7 @@ export function PickedCard({
   onAhead: () => void;
   onMore: () => void;
 }) {
+  const said = useSaid();
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const url = broken ? null : card.imageUrl;
   return (
@@ -51,7 +53,9 @@ export function PickedCard({
         />
       )}
       <p className="picked-card__words">
-        <bdi className="picked-card__name">{cardLabel(card.title)}</bdi>
+        <bdi className="picked-card__name" {...said(card.title)}>
+          {cardLabel(card.title)}
+        </bdi>
         <span className="picked-card__hint">{strings.rank.hintPlaceTouch}</span>
       </p>
       {url !== null && <ViewPictureButton onView={onView} onAhead={onAhead} />}

@@ -1926,6 +1926,46 @@ describe("the pages a link opens", () => {
     assert.ok(varies(answer));
   });
 
+  it("says a ranking in its list's own words to a reader of the author's language", async () => {
+    const { deps, table } = setup();
+    const link = ranking("guest", true);
+    const translations = { en: { Kept: "Kept (en)" } };
+    table("rankings").set("abcdefgh", { ...link, snapshot: { ...link.snapshot, translations } });
+    const titleFor = async (acceptLanguage: string) =>
+      metaOf(
+        htmlOf(
+          await withHosting(true, () =>
+            call(deps, "GET", "/r/abcdefgh", undefined, { "Accept-Language": acceptLanguage }),
+          ),
+        ),
+        "og:title",
+      );
+    const languageSaid = async () =>
+      (
+        (await call(deps, "GET", "/api/rank/abcdefgh")).body as {
+          snapshot: { language?: string };
+        }
+      ).snapshot.language;
+    assert.equal(await titleFor("fa-IR"), "Kept (en)");
+    assert.equal(await languageSaid(), undefined);
+    // Kept before the list said its language: the list says it while it stands.
+    table("publishedLists").set(LIST_ID, { ...LIST, language: "fa" });
+    assert.equal(await titleFor("fa-IR"), "Kept");
+    assert.equal(await titleFor("en"), "Kept (en)");
+    assert.equal(await languageSaid(), "fa");
+    table("publishedLists").delete(LIST_ID);
+    assert.equal(await titleFor("fa-IR"), "Kept (en)");
+  });
+
+  it("keeps the list's language with a new ranking", async () => {
+    const { deps, table } = setup();
+    table("publishedLists").set(LIST_ID, { ...LIST, language: "fa" });
+    const answer = await call(deps, "POST", "/api/rank", { listId: LIST_ID, rows: [[1], [0]] });
+    const { code } = answer.body as { code: string };
+    const kept = table("rankings").get(code)?.snapshot as Data | undefined;
+    assert.equal(kept?.language, "fa");
+  });
+
   it("draws one's own cards into the link's page, and nothing of a link turned off", async () => {
     const { deps, table } = setup();
     const id = `${LIST_ID}_person`;

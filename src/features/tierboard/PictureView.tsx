@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import {
   useCallback,
   useEffect,
@@ -51,6 +52,7 @@ const isRtl = (node: Element | null) => node !== null && getComputedStyle(node).
  * is placed here: the board waits as it was, and hears no key meanwhile.
  */
 export function PictureView({ cards, start, tileOf, over = false, onClose }: PictureViewProps) {
+  const marked = useSaid();
   const [item, setItem] = useState(start);
   const [about, setAbout] = useState(false);
   const [gone, setGone] = useState<number | null>(null);
@@ -217,6 +219,7 @@ export function PictureView({ cards, start, tileOf, over = false, onClose }: Pic
             ) : (
               <bdi
                 className="picture-view__tier band"
+                {...marked(where)}
                 style={
                   {
                     "--band-light": forWhiteLetter(shownLight(card.tier.colorLight)),
@@ -227,7 +230,11 @@ export function PictureView({ cards, start, tileOf, over = false, onClose }: Pic
                 {where}
               </bdi>
             )}
-            {isNamed(card.title) && <bdi className="picture-view__name">{card.title}</bdi>}
+            {isNamed(card.title) && (
+              <bdi className="picture-view__name" {...marked(card.title)}>
+                {card.title}
+              </bdi>
+            )}
           </p>
           {hasAbout(card.facts) && (
             <button type="button" className="picture-view__about" onClick={() => setAbout(true)}>

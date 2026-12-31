@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import { useLayoutEffect, useRef, useState } from "react";
 import { MediaImage } from "../../ui/MediaImage";
 import type { PlayCard } from "./board";
@@ -42,9 +43,10 @@ export function CardFace({
 /** A card without a picture: its name inside, as large as five lines allow. */
 function FittedName({ name }: { name: string }) {
   const text = useRef<HTMLSpanElement>(null);
+  const said = useSaid();
   useFitText(text, name);
   return (
-    <span ref={text} className="duel-card__text" dir="auto">
+    <span ref={text} className="duel-card__text" {...said(name)}>
       {name}
     </span>
   );

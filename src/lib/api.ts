@@ -91,7 +91,7 @@ import { orServed } from "./servedPage";
 import { rememberedSearch } from "./searchMemory";
 import { limitedSearch } from "./searchLimit";
 import { limitedLink } from "./linkPictures";
-import { listIn } from "./translated";
+import { listIn, wordsLocale } from "./translated";
 import { usageHeaders } from "./usageSwitch";
 
 /**
@@ -138,7 +138,7 @@ export const listAtHand = (id: string, asAccount = false): PublishedList | undef
   if (preloaded === null || (asAccount && preloaded.anonymous === true)) return undefined;
   const locale = currentLocale();
   if (handed === null || handed.from !== preloaded || handed.locale !== locale) {
-    handed = { from: preloaded, locale, list: listIn(lists.publishedListOf(preloaded), locale) };
+    handed = { from: preloaded, locale, list: inReadersWords(lists.publishedListOf(preloaded)) };
   }
   return handed.list;
 };
@@ -156,7 +156,8 @@ export const loadStarterList = (id: string): Promise<PublishedList> =>
   lists.loadStarterList(api, id);
 
 /**
- * A list as its reader sees it: a house list comes in the reader's language.
+ * A list as its reader sees it: a house list comes in the reader's language,
+ * one written in a language of theirs the site does not speak as written.
  * One asked as the account always comes from the proxy; the page copy stays
  * drawn meanwhile when it names its author (listAtHand). `from`: opened from
  * New or Featured, said to the proxy when it is asked.
@@ -167,7 +168,9 @@ export const loadList = async (
   from: ListOpenedFrom | null = null,
 ): Promise<PublishedList> =>
   (asAccount ? undefined : listAtHand(id)) ??
-  listIn(await orServed(lists.loadList(api, id, from)), currentLocale());
+  inReadersWords(await orServed(lists.loadList(api, id, from)));
+
+const inReadersWords = (list: PublishedList): PublishedList => listIn(list, wordsLocale(list));
 
 /** More of a feed, a search and what one follows are not in the server's page: only a feed's first page is. */
 export const loadFeed = (query: FeedQuery): Promise<FeedPage> => {

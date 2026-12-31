@@ -6,6 +6,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isEditorialList } from "./editorial";
+import { baseLanguage } from "./previewWords";
 
 /** No 0/O, 1/l/I: a code is read off a stream and typed by hand. */
 export const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
@@ -105,6 +106,8 @@ export interface Snapshot {
   translations?: Record<string, Record<string, string>>;
   /** A house list's title by language, when the list has one. */
   names?: Record<string, string>;
+  /** The language its author wrote it in; absent where unknown, and on rankings kept before it was. */
+  language?: string;
 }
 
 export interface Refusal {
@@ -304,8 +307,15 @@ export function snapshotOf(list: Record<string, unknown>): Snapshot {
     ...snapshot,
     ...(translations === null ? {} : { translations }),
     ...(names === null ? {} : { names }),
+    ...languageField(list.language),
   };
 }
+
+/** The language a list was written in, by its base tag; nothing where it is not known. */
+export const languageField = (value: unknown): { language?: string } => {
+  const language = baseLanguage(value);
+  return language === null ? {} : { language };
+};
 
 /** A map of words to words, only the strings; null when nothing is left. */
 function wordsOf(value: unknown, wanted?: ReadonlySet<string>): Record<string, string> | null {
@@ -391,11 +401,15 @@ export function withTierLabels(snapshot: Snapshot, labels: (string | null)[] | n
  * unpublished, taken down for good or erased with its author's account,
  * which promises to take away everything they published. Either way the
  * name stays out of the answer; the visitor's own board stays.
+ *
+ * One kept before the list's language was takes it from the list while it stands.
  */
 export function shownSnapshot(
-  snapshot: Snapshot,
-  list: { authorUid?: unknown; anonymous?: unknown } | null,
+  kept: Snapshot,
+  list: { authorUid?: unknown; anonymous?: unknown; language?: unknown } | null,
 ): Snapshot {
+  const said = kept.language === undefined ? languageField(list?.language) : {};
+  const snapshot = said.language === undefined ? kept : { ...kept, ...said };
   if (snapshot.editorial !== true && list !== null && !isEditorialList(list)) return snapshot;
   return { ...snapshot, editorial: true, authorName: "", authorPhotoUrl: null };
 }

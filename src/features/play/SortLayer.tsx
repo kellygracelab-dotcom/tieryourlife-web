@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import { letterKept } from "../../lib/translator";
 import {
   useEffect,
@@ -61,6 +62,7 @@ export function SortLayer({
   onQuit,
   paused = false,
 }: SortLayerProps) {
+  const said = useSaid();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -195,7 +197,7 @@ export function SortLayer({
         />
       </div>
       {/* The name's lines are kept for a card without them too, so what is under it stays put. */}
-      <p className="duel-card__name sort__name" aria-hidden="true" dir="auto">
+      <p className="duel-card__name sort__name" aria-hidden="true" {...said(card.name)}>
         {card.imageUrl !== null && isNamed(card.name) ? card.name : ""}
       </p>
     </div>
@@ -378,6 +380,7 @@ const TIER_SMALLEST = 10;
  * and shown on hover all the same.
  */
 function TierName({ label }: { label: string }) {
+  const said = useSaid();
   const text = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const span = text.current;
@@ -403,7 +406,7 @@ function TierName({ label }: { label: string }) {
     return () => observer.disconnect();
   }, [label]);
   return (
-    <span ref={text} className="sort__label" dir="auto" {...letterKept(label)}>
+    <span ref={text} className="sort__label" {...said(label)} {...letterKept(label)}>
       {label}
     </span>
   );

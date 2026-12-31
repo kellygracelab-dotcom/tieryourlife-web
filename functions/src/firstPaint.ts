@@ -14,6 +14,7 @@
  */
 
 import { escapeHtml } from "./og";
+import { saidIn } from "./previewWords";
 import {
   PICTURES_ORIGIN,
   onPicturesSite,
@@ -117,7 +118,18 @@ export interface FirstPaintWords {
   title: (title: string) => string;
   /** A tier's or a card's words, likewise. */
   word: (text: string) => string;
+  /** The author's language where these are the author's words under a page in another. */
+  language?: string;
 }
+
+/** The words' language and direction, as an element's attributes (previewWords.ts saidIn). */
+const said = (language: string | undefined, text: string): string => {
+  const { lang, dir } = saidIn(language, text);
+  return `${lang === undefined ? "" : ` lang="${attr(lang)}"`} dir="${dir}"`;
+};
+/** The same on a <bdi>, whose direction is its own words' already. */
+const saidApart = (language: string | undefined, text: string): string =>
+  language === undefined ? "" : said(language, text);
 
 const tierOf = (raw: unknown, word: (text: string) => string): ShownTier => {
   const tier = (raw ?? {}) as Record<string, unknown>;
@@ -192,14 +204,15 @@ function picture(url: string, eager: boolean, origin: string): string {
   ].join("");
 }
 
-function tile(card: ShownCard, eager: boolean, origin: string): string {
+function tile(card: ShownCard, eager: boolean, origin: string, language?: string): string {
   const name = escapeHtml(card.title);
+  const marks = said(language, card.title);
   if (card.imageUrl === null) {
-    return `<li><span class="tile tile--name"><span class="tile__name" dir="auto">${name}</span></span></li>`;
+    return `<li><span class="tile tile--name"><span class="tile__name"${marks}>${name}</span></span></li>`;
   }
   return (
     `<li><span class="tile"><span class="focused-picture">${picture(card.imageUrl, eager, origin)}</span>` +
-    `<span class="tile__caption" dir="auto">${name}</span></span></li>`
+    `<span class="tile__caption"${marks}>${name}</span></span></li>`
   );
 }
 
@@ -241,13 +254,14 @@ export function listFirstPaint(
   const tiers = list.tiers.map((tier) => tierOf(tier, words.word));
   const cards = list.items.map((item) => cardOf(item, words.word));
   const { rows, pool } = arranged(list.items, tiers.length);
+  const title = words.title(list.title);
   let room = FIRST_PAINT_CARDS;
   let drawn = 0;
   const take = (positions: readonly number[]): string => {
     const shown = positions.slice(0, Math.max(0, room));
     room -= shown.length;
     return shown
-      .map((position) => tile(cards[position]!, drawn++ < PRELOADED_CARDS, origin))
+      .map((position) => tile(cards[position]!, drawn++ < PRELOADED_CARDS, origin, words.language))
       .join("");
   };
 
@@ -257,10 +271,10 @@ export function listFirstPaint(
     if (room <= 0) break;
     bands.push(
       `<div class="tier band" style="${attr(bandStyle(tier))}">` +
-        `<div class="tier__band"><span class="tier__label" dir="auto">${escapeHtml(tier.label)}</span>` +
+        `<div class="tier__band"><span class="tier__label"${said(words.language, tier.label)}>${escapeHtml(tier.label)}</span>` +
         (tier.caption.trim() === ""
           ? ""
-          : `<bdi class="tier__caption">${escapeHtml(tier.caption)}</bdi>`) +
+          : `<bdi class="tier__caption"${saidApart(words.language, tier.caption)}>${escapeHtml(tier.caption)}</bdi>`) +
         `</div><ul class="tier__items" aria-label="${attr(tier.label)}">${take(rows[at] ?? [])}</ul></div>`,
     );
   }
@@ -283,7 +297,7 @@ export function listFirstPaint(
   const source = list.listSource !== undefined ? held("p", "list-head__based-on") : "";
   const head =
     `<header class="list-head list-head--visitor"><div class="list-head__text">` +
-    `<h1 class="list-head__title"><bdi>${escapeHtml(words.title(list.title))}</bdi></h1>` +
+    `<h1 class="list-head__title"><bdi${saidApart(words.language, title)}>${escapeHtml(title)}</bdi></h1>` +
     held(
       "p",
       editorial

@@ -124,6 +124,23 @@ export function pickLocale(
   return DEFAULT_LOCALE;
 }
 
+/** The base of a language's tag, "fa" of "fa-IR"; null for what is no such tag. */
+export function baseLanguage(tag: unknown): string | null {
+  if (typeof tag !== "string") return null;
+  return /^([a-z]{2,3})(?:[-_]|$)/.exec(tag.trim().toLowerCase())?.[1] ?? null;
+}
+
+/**
+ * The browser's first language by its base tag, when the site does not speak
+ * it and nobody chose another, in Settings or by the address; null otherwise.
+ * As the page's server reads it (functions/src/previewWords.ts pageLanguage).
+ */
+export function unspokenLanguage(chosen: Locale | null, wanted: readonly string[]): string | null {
+  const first = wanted[0];
+  if (chosen !== null || first === undefined || localeOfTag(first) !== null) return null;
+  return baseLanguage(first);
+}
+
 /**
  * The tag dates, times and numbers are written in: the browser's own for the
  * language the page is in, with its region and digits, so "en-GB" writes the

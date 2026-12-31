@@ -8,7 +8,10 @@ import {
   PREVIEW_LOCALES,
   say,
   translatorFor,
+  authorsLanguage,
+  saidIn,
   wordsFor,
+  wordsLocale,
 } from "../src/previewWords";
 
 describe("pageLanguage", () => {
@@ -26,7 +29,8 @@ describe("pageLanguage", () => {
   });
 
   it("falls back to English for no language, none the site speaks, and refused ones", () => {
-    for (const acceptLanguage of [undefined, "", "*", "ru;q=0", "zh-CN", "ru;q=0, *;q=0.1"]) {
+    assert.equal(pick({ acceptLanguage: "zh-CN" }).locale, "en");
+    for (const acceptLanguage of [undefined, "", "*", "ru;q=0", "ru;q=0, *;q=0.1"]) {
       assert.deepEqual(
         pick({ acceptLanguage }),
         { locale: "en", named: false },
@@ -49,6 +53,50 @@ describe("pageLanguage", () => {
     assert.deepEqual(pick({ hl: "xx", lang: "fr" }), { locale: "fr", named: true });
     assert.deepEqual(pick({ hl: ["ru"], acceptLanguage: "en" }), { locale: "en", named: false });
     assert.deepEqual(pick({ hl: "", lang: 5 }), { locale: "en", named: false });
+  });
+});
+
+// A Persian reader was shown a Persian list in English (Coordinator, 31.12.2026).
+describe("wordsLocale", () => {
+  const read = (asked: Parameters<typeof pageLanguage>[0], language: unknown) =>
+    wordsLocale(pageLanguage(asked), language);
+
+  it("gives the author's words to a reader of their language the site does not speak", () => {
+    for (const acceptLanguage of ["fa-IR", "fa", "FA-ir,fa;q=0.9,en-US;q=0.8", "en;q=0.5,fa"])
+      assert.equal(read({ acceptLanguage }, "fa"), "", acceptLanguage);
+    // The site's own words stay in the page's language.
+    assert.equal(pageLanguage({ acceptLanguage: "fa-IR,ru;q=0.5" }).locale, "ru");
+    assert.equal(translatorFor({ en: { خوب: "Good" } }, { en: "Films" }, "").word("خوب"), "خوب");
+    assert.equal(translatorFor(null, { en: "Films" }, "").title("فیلم‌ها"), "فیلم‌ها");
+  });
+
+  it("gives everybody else the page's language, as before", () => {
+    assert.equal(read({ acceptLanguage: "en-US,fa;q=0.9" }, "fa"), "en");
+    assert.equal(read({ acceptLanguage: "ru" }, "fa"), "ru");
+    assert.equal(read({ acceptLanguage: "ar-EG" }, "fa"), "ar");
+    assert.equal(read({ acceptLanguage: "it-IT" }, "fa"), "en");
+    assert.equal(read({}, "fa"), "en");
+    // The address named a language: the person's own is not asked.
+    assert.equal(read({ hl: "en", acceptLanguage: "fa-IR" }, "fa"), "en");
+    assert.equal(read({ lang: "uk", acceptLanguage: "fa-IR" }, "fa"), "uk");
+    // The site speaks it, or the list says no language it can be told by.
+    assert.equal(read({ acceptLanguage: "uk" }, "uk"), "uk");
+    for (const language of [undefined, null, "", 5, "Persian"])
+      assert.equal(read({ acceptLanguage: "fa-IR" }, language), "en", String(language));
+  });
+});
+
+describe("saidIn", () => {
+  it("marks the author's words with their language, and their direction by their letters", () => {
+    assert.equal(authorsLanguage("", "fa-IR"), "fa");
+    assert.equal(authorsLanguage("en", "fa"), undefined);
+    assert.deepEqual(saidIn("fa", "خوب"), { lang: "fa", dir: "rtl" });
+    assert.deepEqual(saidIn("fa", "Dune (تلماسه)"), { lang: "fa", dir: "rtl" });
+    assert.deepEqual(saidIn("fa", "Dune (2021)"), { lang: "fa", dir: "auto" });
+    assert.deepEqual(saidIn("sv", "Bra"), { lang: "sv", dir: "auto" });
+    assert.deepEqual(saidIn(undefined, "خوب"), { dir: "auto" });
+    // The site's own languages go as they went.
+    assert.deepEqual(["ar", "en", "uk"].map(directionOf), ["rtl", "ltr", "ltr"]);
   });
 });
 

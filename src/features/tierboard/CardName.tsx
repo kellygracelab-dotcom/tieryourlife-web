@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import type { CSSProperties } from "react";
 import {
   canvasMeasure,
@@ -45,11 +46,12 @@ interface CardNameProps {
  * the tile's edge.
  */
 export function CardName({ title, board, onBoard = false, fit = fitShared }: CardNameProps) {
+  const said = useSaid();
   const { size, hyphenate } = fit(title, board, onBoard ? "board" : "poster");
   return (
     <span
       className="tile__name"
-      dir="auto"
+      {...said(title)}
       style={{
         fontSize: size,
         hyphens: hyphenate ? "auto" : "manual",
@@ -85,13 +87,14 @@ export function TileCaption({
   /** Type a px of room gives the longest word; measured on a canvas unless a test says otherwise. */
   fit?: (title: string) => number | null;
 }) {
+  const said = useSaid();
   if (title.trim() === "") return null;
   const type = fit(title);
   return (
     <span
       className="tile__caption"
       aria-hidden="true"
-      dir="auto"
+      {...said(title)}
       // How much of the card's width one px of type takes for the longest
       // word: board.css makes the type as large as the card lets that word be
       // whole on one line (artboard 36; "Interstell / ar", 17.11).

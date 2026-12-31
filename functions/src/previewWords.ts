@@ -562,8 +562,20 @@ export function around(template: string): { before: string; after: string } {
     : { before: template.slice(0, at), after: template.slice(at + "{name}".length) };
 }
 
-/** The site's languages written from right to left. */
-const RIGHT_TO_LEFT: ReadonlySet<string> = new Set(["ar"]);
+/** Languages written from right to left, by their base tags; of the site's own, Arabic. */
+const RIGHT_TO_LEFT: ReadonlySet<string> = new Set([
+  "ar",
+  "ckb",
+  "dv",
+  "fa",
+  "he",
+  "iw",
+  "ps",
+  "sd",
+  "ug",
+  "ur",
+  "yi",
+]);
 
 export const directionOf = (locale: string): "ltr" | "rtl" =>
   RIGHT_TO_LEFT.has(locale) ? "rtl" : "ltr";
@@ -607,17 +619,73 @@ export interface AskedLanguage {
  * words follow where it has them, a person's own words never do. `named`
  * says the address chose it, so the answer does not depend on the reader's
  * languages. The app opens a page by the same rule (src/lib/locale.ts).
+ * `unspoken` is the reader's first language when the site does not speak it.
  */
-export function pageLanguage(asked: AskedLanguage): { locale: string; named: boolean } {
+export function pageLanguage(asked: AskedLanguage): PageLanguage {
   for (const named of [asked.hl, asked.lang]) {
     const locale = typeof named === "string" ? localeOf(named) : null;
     if (locale !== null) return { locale, named: true };
   }
-  for (const tag of wantedOf(asked.acceptLanguage ?? "")) {
+  const wanted = wantedOf(asked.acceptLanguage ?? "");
+  const first = wanted[0];
+  const base = first === undefined || localeOf(first) !== null ? null : baseLanguage(first);
+  const unspoken = base === null ? {} : { unspoken: base };
+  for (const tag of wanted) {
     const locale = localeOf(tag);
-    if (locale !== null) return { locale, named: false };
+    if (locale !== null) return { locale, named: false, ...unspoken };
   }
-  return { locale: AS_WRITTEN, named: false };
+  return { locale: AS_WRITTEN, named: false, ...unspoken };
+}
+
+/** The language a page was answered in, and whether its address named it. */
+export interface PageLanguage {
+  locale: string;
+  named: boolean;
+  /** The reader's first language, by its base tag ("fa"), when the site does not speak it. */
+  unspoken?: string;
+}
+
+/** The base of a language's tag, "fa" of "fa-IR"; null for what is no such tag. */
+export function baseLanguage(tag: unknown): string | null {
+  if (typeof tag !== "string") return null;
+  return /^([a-z]{2,3})(?:[-_]|$)/.exec(tag.trim().toLowerCase())?.[1] ?? null;
+}
+
+/** For a list's words: none of its translations, each text as its author wrote it. */
+const AUTHORS_WORDS = "";
+
+/**
+ * The language a list's own words are read in: the page's, or the author's
+ * when it is the reader's own and the site does not speak it. A Persian
+ * reader was shown a Persian list in English (31.12.2026). The app reads
+ * them by the same rule (src/lib/translated.ts wordsLocale).
+ */
+export const wordsLocale = (page: PageLanguage, listLanguage: unknown): string =>
+  page.unspoken !== undefined && page.unspoken === baseLanguage(listLanguage)
+    ? AUTHORS_WORDS
+    : page.locale;
+
+/** The list's language where [wordsIn], as wordsLocale gives it, is the author's; undefined where it is the page's. */
+export const authorsLanguage = (wordsIn: string, listLanguage: unknown): string | undefined =>
+  wordsIn === AUTHORS_WORDS ? (baseLanguage(listLanguage) ?? undefined) : undefined;
+
+const ITS_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thaana}]/u;
+
+/**
+ * How an author's word is marked where the page speaks another language: with
+ * its language, and from right to left where that is written so, a name that
+ * begins in Latin letters too. A name in Latin letters alone goes its own way,
+ * or "Dune (2021)" would open with its bracket. Without a language, only the
+ * direction the word itself has.
+ * As the app marks it (src/lib/translated.ts saidIn).
+ */
+export function saidIn(
+  language: string | undefined,
+  text: string,
+): { lang?: string; dir: "auto" | "rtl" } {
+  if (language === undefined) return { dir: "auto" };
+  const rtl = RIGHT_TO_LEFT.has(language) && ITS_LETTER.test(text);
+  return { lang: language, dir: rtl ? "rtl" : "auto" };
 }
 
 const isMap = (value: unknown): value is Record<string, unknown> =>

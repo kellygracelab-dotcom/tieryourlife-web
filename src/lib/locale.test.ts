@@ -14,6 +14,7 @@ import {
   pickLocale,
   readLocale,
   type Locale,
+  unspokenLanguage,
 } from "./locale";
 import type { KeyValueStore } from "./storage";
 
@@ -112,6 +113,18 @@ describe("locale", () => {
     expect(formatLocaleFor("en", ["en_GB", "en-AU"])).toBe("en-AU");
     expect(formatLocaleFor("en", ["en_GB"])).toBe("en");
     expect(formatLocaleFor("ru", [])).toBe("ru");
+  });
+
+  it("knows the reader's first language when the site does not speak it and nobody chose another", () => {
+    expect(unspokenLanguage(null, ["fa-IR", "fa", "en-US"])).toBe("fa");
+    expect(unspokenLanguage(null, ["FA"])).toBe("fa");
+    // Chosen in Settings, or named by the address.
+    expect(unspokenLanguage("en", ["fa-IR"])).toBeNull();
+    // Not the first, or one of the site's own.
+    expect(unspokenLanguage(null, ["en-US", "fa"])).toBeNull();
+    expect(unspokenLanguage(null, ["pt-PT"])).toBeNull();
+    for (const wanted of [[], [""], ["*"], ["Persian"]])
+      expect(unspokenLanguage(null, wanted)).toBeNull();
   });
 
   it("keeps the choice on the device and shrugs at what it cannot read", () => {

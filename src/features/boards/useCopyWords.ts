@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { PublishedList } from "../../api/types";
 import { loadStarterList } from "../../lib/api";
 import { localStorageStore, type KeyValueStore } from "../../lib/storage";
+import { wordsLocale } from "../../lib/translated";
 import { currentLocale } from "../../strings";
 import { copyWordsOf, keepCopyWords, readCopyWords, type CopyWords } from "./copyWords";
 import type { Board } from "./model";
@@ -54,7 +55,7 @@ export function useCopyWords(
   const [, drawAgain] = useState(0);
   useEffect(() => {
     if (board === null || list === null || list.id !== from) return;
-    keepCopyWords(store, board.uid, locale, copyWordsOf(board, list, locale));
+    keepCopyWords(store, board.uid, locale, copyWordsOf(board, list, wordsLocale(list)));
     drawAgain((times) => times + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, from, list, locale, store]);

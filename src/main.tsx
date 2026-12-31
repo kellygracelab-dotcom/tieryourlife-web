@@ -9,11 +9,19 @@ import { watchLeavingAlways } from "./lib/leaving";
 import { reloadAfresh } from "./lib/reloadAfresh";
 import { installSidewaysWheel } from "./lib/sidewaysWheel";
 import { installTranslatorGuard } from "./lib/translator";
-import { applyLocale, choiceInAddress, LOCALE_PARAM, pickLocale, readLocale } from "./lib/locale";
+import {
+  applyLocale,
+  choiceInAddress,
+  LOCALE_PARAM,
+  pickLocale,
+  readLocale,
+  unspokenLanguage,
+} from "./lib/locale";
 import { readHomePaint } from "./lib/homePaint";
 import { localeOfAddress, sitePath } from "./lib/homePath";
 import { openedIn } from "./lib/linkLanguage";
 import { localStorageStore, sessionStorageStore } from "./lib/storage";
+import { readerSpeaks } from "./lib/translated";
 import { availableLocales, currentLocale, loadStrings, strings } from "./strings";
 // Roboto from the site itself, every script it has, each fetched only when a page needs it.
 import "@fontsource/roboto/400.css";
@@ -80,9 +88,11 @@ void boot({
       address.searchParams.delete(LOCALE_PARAM);
       window.history.replaceState(window.history.state, "", address);
     }
+    const chosen = asked ?? readLocale(localStorageStore);
+    readerSpeaks(unspokenLanguage(chosen, navigator.languages));
     // The browser's languages lend dates and numbers their region (audit WB25).
     await loadStrings(
-      pickLocale(asked ?? readLocale(localStorageStore), navigator.languages, availableLocales()),
+      pickLocale(chosen, navigator.languages, availableLocales()),
       navigator.languages,
     );
     // What actually loaded: a dictionary that would not come leaves the page in English.

@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import { letterKept } from "../../lib/translator";
 import { useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -61,6 +62,7 @@ export function MoveSheet({
   onRemove,
   onClose,
 }: MoveSheetProps) {
+  const said = useSaid();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
 
@@ -184,11 +186,17 @@ export function MoveSheet({
                   disabled={index === current}
                   onClick={() => onPlace(index)}
                 >
-                  <bdi className="move-sheet__label" {...letterKept(tier.label)}>
+                  <bdi
+                    className="move-sheet__label"
+                    {...said(tier.label)}
+                    {...letterKept(tier.label)}
+                  >
                     {tier.label}
                   </bdi>
                   {hasCaption(tier.caption) && (
-                    <bdi className="move-sheet__caption">{tier.caption}</bdi>
+                    <bdi className="move-sheet__caption" {...said(tier.caption ?? "")}>
+                      {tier.caption}
+                    </bdi>
                   )}
                   {index === current && (
                     <span className="visually-hidden">{strings.boards.currentTier}</span>

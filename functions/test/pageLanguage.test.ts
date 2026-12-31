@@ -62,7 +62,7 @@ const metaOf = (html: string, attr: string, name: string) =>
   new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`).exec(html)?.[1];
 const titleOf = (html: string) => /<title>([^<]*)<\/title>/.exec(html)?.[1];
 const h1Of = (html: string) =>
-  /<h1 class="list-head__title"><bdi>([^<]*)<\/bdi><\/h1>/.exec(html)?.[1];
+  /<h1 class="list-head__title"><bdi[^>]*>([^<]*)<\/bdi><\/h1>/.exec(html)?.[1];
 
 /** Every string inside a card's tree, in order. */
 function textOf(node: Node | string): string[] {
@@ -131,6 +131,39 @@ describe("a list's page in one language", () => {
     assert.equal(h1Of(de), "Eurovision winners since 2000");
     assert.equal(metaOf(de, "property", "og:description"), "3 Karten zum Einstufen · Anime");
     assert.equal(metaOf(de, "property", "og:locale"), "de_DE");
+  });
+
+  it("says a list in its author's words to one who speaks their language, the site not", () => {
+    const persian = {
+      ...person,
+      title: "شخصیت‌ها",
+      translations: { en: { شخصیت‌ها: "Characters", Fern: "Fern (en)", Masterpiece: "Excellent" } },
+      language: "fa",
+    };
+    const inFa = { acceptLanguage: "fa-IR,fa;q=0.9,en;q=0.5" };
+    const fa = listPageHtml(SHELL, "abc12345", persian, inFa, null, "");
+    assert.ok(fa.includes('<html lang="en" dir="ltr">'));
+    assert.equal(h1Of(fa), "شخصیت‌ها");
+    assert.equal(titleOf(fa), "شخصیت‌ها · TierYourLife");
+    // Told apart from the page's own language, and read from right to left where it is written so.
+    assert.match(fa, /<h1[^>]*><bdi lang="fa" dir="rtl">/);
+    assert.match(fa, /<bdi class="tier__caption" lang="fa" dir="auto">Masterpiece</);
+    assert.match(fa, /class="tile__(?:name|caption)" lang="fa" dir="auto">Fern</);
+    assert.ok(!fa.includes(">Excellent<"));
+    // The app reads them by the same rule: the page tells it the list's language.
+    assert.match(fa, /"language":"fa"/);
+
+    for (const asked of [{ acceptLanguage: "en" }, {}, { hl: "en", ...inFa }]) {
+      const en = listPageHtml(SHELL, "abc12345", persian, asked, null, "");
+      assert.equal(h1Of(en), "Characters");
+      assert.ok(en.includes(">Excellent<"));
+      assert.ok(!en.includes('lang="fa"'));
+    }
+    // A list nobody marked is read as before.
+    const { language: _none, ...unmarked } = persian;
+    const before = listPageHtml(SHELL, "abc12345", unmarked, inFa, null, "");
+    assert.equal(h1Of(before), "Characters");
+    assert.ok(!before.includes('"language":'));
   });
 
   it("takes ?lang= as the app's word for ?hl=, and ?hl= first", () => {
