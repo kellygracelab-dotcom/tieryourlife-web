@@ -32,6 +32,7 @@ import {
 } from "./publicMedia";
 import {
   AS_WRITTEN,
+  authorsLanguage,
   directionOf,
   pageLanguage,
   PREVIEW_LOCALES,
@@ -653,7 +654,7 @@ export function listPageHtml(
     shell,
     listFirstPaint(
       list,
-      words,
+      { ...words, language: authorsLanguage(wordsIn, data.language) },
       isEditorialList(data),
       origin,
       listEndPaint(end, locale === AS_WRITTEN ? "" : `?hl=${encodeURIComponent(locale)}`),

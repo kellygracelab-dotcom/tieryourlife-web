@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import { letterKept } from "../../lib/translator";
 import type { CSSProperties, MouseEvent } from "react";
 import type { PublishedItem, PublishedTier } from "../../api/types";
@@ -74,6 +75,7 @@ export function OneByOne({
   onView,
   onAhead,
 }: OneByOneProps) {
+  const said = useSaid();
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const pictured = card.imageUrl !== null && !broken;
   const before = pictureBefore(card.imageUrl);
@@ -115,7 +117,7 @@ export function OneByOne({
         <div className="one__head">
           <p className="one__name" aria-live="polite">
             {isNamed(card.title) ? (
-              <bdi>{card.title}</bdi>
+              <bdi {...said(card.title)}>{card.title}</bdi>
             ) : (
               // A card with only a picture shows no name; a screen reader still hears one.
               <span className="visually-hidden">{cardLabel(card.title)}</span>
@@ -161,7 +163,7 @@ export function OneByOne({
                 disabled={locked}
                 onClick={pressed(() => onPlace(index))}
               >
-                <bdi className="one__tier-label" {...letterKept(tier.label)}>
+                <bdi className="one__tier-label" {...said(tier.label)} {...letterKept(tier.label)}>
                   {tier.label}
                 </bdi>
               </button>

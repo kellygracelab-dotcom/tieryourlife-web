@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import { letterKept } from "../../lib/translator";
 import { estimateMeasure, type Measure } from "../../lib/textFit";
 import { BAND_TYPE, fitLabel, LABEL_LINE } from "./bandFit";
@@ -32,12 +33,13 @@ export function TierLabel({
   className = "tier__label",
   measure = measureShared,
 }: TierLabelProps) {
+  const said = useSaid();
   const type = BAND_TYPE[band];
   const { size, broken } = fitLabel(label, caption, type, measure);
   return (
     <span
       className={className}
-      dir="auto"
+      {...said(label)}
       {...letterKept(label)}
       style={
         size === type.start && !broken
@@ -75,6 +77,7 @@ export function TierCaption({
   /** The tier editor's preview dresses it as its own. */
   className?: string;
 }) {
+  const said = useSaid();
   const type = BAND_TYPE[band];
   const start = type.caption.size;
   const words = caption.split(/\s+/).filter((word) => word !== "");
@@ -87,6 +90,7 @@ export function TierCaption({
   return (
     <bdi
       className={className}
+      {...said(caption)}
       style={
         size === start
           ? undefined

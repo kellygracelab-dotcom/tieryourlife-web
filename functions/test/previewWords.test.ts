@@ -8,6 +8,8 @@ import {
   PREVIEW_LOCALES,
   say,
   translatorFor,
+  authorsLanguage,
+  saidIn,
   wordsFor,
   wordsLocale,
 } from "../src/previewWords";
@@ -81,6 +83,20 @@ describe("wordsLocale", () => {
     assert.equal(read({ acceptLanguage: "uk" }, "uk"), "uk");
     for (const language of [undefined, null, "", 5, "Persian"])
       assert.equal(read({ acceptLanguage: "fa-IR" }, language), "en", String(language));
+  });
+});
+
+describe("saidIn", () => {
+  it("marks the author's words with their language, and their direction by their letters", () => {
+    assert.equal(authorsLanguage("", "fa-IR"), "fa");
+    assert.equal(authorsLanguage("en", "fa"), undefined);
+    assert.deepEqual(saidIn("fa", "خوب"), { lang: "fa", dir: "rtl" });
+    assert.deepEqual(saidIn("fa", "Dune (تلماسه)"), { lang: "fa", dir: "rtl" });
+    assert.deepEqual(saidIn("fa", "Dune (2021)"), { lang: "fa", dir: "auto" });
+    assert.deepEqual(saidIn("sv", "Bra"), { lang: "sv", dir: "auto" });
+    assert.deepEqual(saidIn(undefined, "خوب"), { dir: "auto" });
+    // The site's own languages go as they went.
+    assert.deepEqual(["ar", "en", "uk"].map(directionOf), ["rtl", "ltr", "ltr"]);
   });
 });
 

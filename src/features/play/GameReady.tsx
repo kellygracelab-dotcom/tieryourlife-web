@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { fill, plural, strings } from "../../strings";
@@ -73,6 +74,7 @@ export function GameReady({
   onClose,
   onAgain,
 }: GameReadyProps) {
+  const said = useSaid();
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
   useModal(box, onClose, ".game-ready__see");
@@ -125,7 +127,7 @@ export function GameReady({
             )}
             <span className="game-ready__winner-text">
               <span className="game-ready__winner-label">{strings.play.winner}</span>
-              <span className="game-ready__winner-name" dir="auto">
+              <span className="game-ready__winner-name" {...said(winner.name)}>
                 {cardLabel(winner.name)}
               </span>
             </span>

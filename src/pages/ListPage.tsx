@@ -45,6 +45,8 @@ import { keepingReader, placedBy, readerKeptIn, readerName } from "../features/c
 import { captureAccountAction } from "../lib/accountAction";
 import { cardLabel } from "../lib/cardText";
 import { listGameBoardKey, startedOwner } from "../lib/startedKeys";
+import { AuthorsLanguageContext, useSaid } from "../lib/authorsWords";
+import { authorsLanguage } from "../lib/translated";
 import { unsavedGameKey } from "../lib/unsavedKeys";
 import { findVersion, keepVersion, listOpen } from "../features/boards/openVersion";
 import {
@@ -388,12 +390,14 @@ export function ListPage(props: ListPageProps) {
   // A list of its own: what was chosen on another one does not carry over. A
   // newer version of it is drawn anew too, one's own cards placed on it again.
   return (
-    <OpenList
-      key={JSON.stringify([state.value.id, reader, state.value.updatedAt])}
-      list={state.value}
-      onListChanged={reread}
-      {...props}
-    />
+    <AuthorsLanguageContext value={authorsLanguage(state.value)}>
+      <OpenList
+        key={JSON.stringify([state.value.id, reader, state.value.updatedAt])}
+        list={state.value}
+        onListChanged={reread}
+        {...props}
+      />
+    </AuthorsLanguageContext>
   );
 }
 
@@ -406,6 +410,7 @@ function OpenList({
   onListChanged,
 }: ListPageProps & { list: PublishedList; onListChanged?: () => void }) {
   const { account, signIn } = useSession();
+  const said = useSaid();
   const { hidden } = useHidden();
   // The author has nobody's arrangement to compare with but their own: they
   // see the list as they published it, and the way to change it.
@@ -1218,7 +1223,7 @@ function OpenList({
         <PageTitle title={list.title} />
         <div className="list-head__text">
           <h1 className="list-head__title">
-            <bdi>{list.title}</bdi>
+            <bdi {...said(list.title)}>{list.title}</bdi>
           </h1>
           {/* Its section and how many cards it has: "Anime · 25 cards" (artboard 21),
               then how many others ranked it, a way into their rankings (artboard 36). */}

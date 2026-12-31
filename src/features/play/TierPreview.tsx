@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import { letterKept } from "../../lib/translator";
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MediaImage } from "../../ui/MediaImage";
@@ -118,6 +119,7 @@ export function TierPreview({
   left = 0,
   unsure,
 }: TierPreviewProps) {
+  const said = useSaid();
   const list = useRef<HTMLUListElement>(null);
   const [room, setRoom] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -169,6 +171,7 @@ export function TierPreview({
                   } as CSSProperties
                 }
                 title={tier.caption ?? undefined}
+                {...said(tier.label)}
                 {...letterKept(tier.label)}
               >
                 {tier.label}
@@ -178,7 +181,7 @@ export function TierPreview({
                   <span
                     key={card.id}
                     className={`tier-preview__card${card.imageUrl === null ? " tier-preview__card--name" : ""}${dashed.has(card.id) ? " tier-preview__card--dashed" : ""}`}
-                    dir="auto"
+                    {...said(card.name)}
                   >
                     {card.imageUrl !== null ? (
                       <MediaImage src={card.imageUrl} alt={cardLabel(card.name)} />

@@ -1,3 +1,4 @@
+import { useSaid } from "../../lib/authorsWords";
 import { letterKept } from "../../lib/translator";
 import { useEffect, useId, useRef, type CSSProperties } from "react";
 import { fill, plural, strings } from "../../strings";
@@ -33,6 +34,7 @@ export function PlaceIntoRow({
   onLeaveRest,
   focused = false,
 }: PlaceInto) {
+  const said = useSaid();
   const id = useId();
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -93,7 +95,7 @@ export function PlaceIntoRow({
                 title={caption === "" ? tier.label : `${tier.label} · ${caption}`}
                 onClick={() => onPress(at)}
               >
-                <span dir="auto" {...letterKept(tier.label)}>
+                <span {...said(tier.label)} {...letterKept(tier.label)}>
                   {tier.label}
                 </span>
               </button>

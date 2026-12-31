@@ -26,7 +26,8 @@ import {
   reportSubject as sendSubjectReport,
 } from "../lib/api";
 import { type KeyValueStore, localStorageStore, memoryStore } from "../lib/storage";
-import { listIn, wordsLocale } from "../lib/translated";
+import { AuthorsLanguageContext, useSaid } from "../lib/authorsWords";
+import { authorsLanguage, listIn, wordsLocale } from "../lib/translated";
 import { useResource } from "../lib/useResource";
 import { currentLocale, fill, strings } from "../strings";
 import { fillNodes } from "../strings/fillNodes";
@@ -293,6 +294,7 @@ function Body({
   const [hasPlaced, setHasPlaced] = useState(ranking.rows.some((row) => row.length > 0));
   useBackCloses(false, () => undefined);
   const { snapshot } = ranking;
+  const said = useSaid();
   const author = arrange(snapshot);
   const pending = viewer === "pending";
   // Drawn with no room kept for Edit: on a phone it then comes under the board, and nothing moves.
@@ -328,10 +330,10 @@ function Body({
           <h1 className="list-head__title">
             {ranking.listAvailable ? (
               <Link to={`/l/${encodeURIComponent(ranking.listId)}`}>
-                <bdi>{snapshot.title}</bdi>
+                <bdi {...said(snapshot.title)}>{snapshot.title}</bdi>
               </Link>
             ) : (
-              <bdi>{snapshot.title}</bdi>
+              <bdi {...said(snapshot.title)}>{snapshot.title}</bdi>
             )}
           </h1>
           <p className="list-head__meta">
@@ -630,34 +632,36 @@ function OpenRanking({
         ? "soon"
         : false;
   return (
-    <article
-      className={
-        boardDock === null
-          ? "list-page board-frame"
-          : `list-page board-frame list-page--${boardDock}`
-      }
-    >
-      <Body
-        ranking={shown}
-        viewer={viewer}
-        canEdit={canEdit}
-        editing={editing}
-        onEdit={() => (madeFrom === null ? setChosen(true) : void navigate(madeFrom))}
-        edit={{
-          rows: shown.rows,
-          poolOrder: shown.poolOrder,
-          save,
-          cancel: leaveEditing,
-        }}
-        store={scratch}
-        device={store}
-        savedNote={savedAt !== null}
-        share={share}
-        copy={copy}
-        frame={frame}
-        setHeadSlot={setHeadSlot}
-        reportSubject={reportSubject}
-      />
-    </article>
+    <AuthorsLanguageContext value={authorsLanguage(shown.snapshot)}>
+      <article
+        className={
+          boardDock === null
+            ? "list-page board-frame"
+            : `list-page board-frame list-page--${boardDock}`
+        }
+      >
+        <Body
+          ranking={shown}
+          viewer={viewer}
+          canEdit={canEdit}
+          editing={editing}
+          onEdit={() => (madeFrom === null ? setChosen(true) : void navigate(madeFrom))}
+          edit={{
+            rows: shown.rows,
+            poolOrder: shown.poolOrder,
+            save,
+            cancel: leaveEditing,
+          }}
+          store={scratch}
+          device={store}
+          savedNote={savedAt !== null}
+          share={share}
+          copy={copy}
+          frame={frame}
+          setHeadSlot={setHeadSlot}
+          reportSubject={reportSubject}
+        />
+      </article>
+    </AuthorsLanguageContext>
   );
 }

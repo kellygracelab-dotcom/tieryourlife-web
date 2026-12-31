@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublishedList } from "../api/types";
-import { listIn, titleIn } from "./translated";
+import { authorsLanguage, listIn, readerSpeaks, saidIn, titleIn } from "./translated";
 
 const list = {
   id: "h1",
@@ -67,4 +67,17 @@ describe("a house list in the reader's language", () => {
     const { translations: _, names: __, ...plain } = list;
     expect(listIn(plain, "ru")).toBe(plain);
   });
+});
+
+it("marks the author's words with their language, and their direction by their letters", () => {
+  const list = { language: "fa" };
+  expect(authorsLanguage(list)).toBeUndefined();
+  readerSpeaks("fa");
+  expect(authorsLanguage(list)).toBe("fa");
+  expect(authorsLanguage({ language: "tr" })).toBeUndefined();
+  readerSpeaks(null);
+  expect(saidIn("fa", "خوب")).toEqual({ lang: "fa", dir: "rtl" });
+  expect(saidIn("fa", "Dune (تلماسه)")).toEqual({ lang: "fa", dir: "rtl" });
+  expect(saidIn("fa", "Dune (2021)")).toEqual({ lang: "fa", dir: "auto" });
+  expect(saidIn(undefined, "خوب")).toEqual({ dir: "auto" });
 });

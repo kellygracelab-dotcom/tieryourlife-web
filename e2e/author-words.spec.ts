@@ -100,6 +100,13 @@ async function reads(page: Page, title: string, tier: string, card: string) {
   await expect(page.getByRole("button", { name: card, exact: true }).first()).toBeVisible();
 }
 
+async function expectMarked(page: Page) {
+  for (const words of ["h1 bdi", ".tier__label", ".tile__name"]) {
+    await expect(page.locator(words).first()).toHaveAttribute("lang", "fa");
+    await expect(page.locator(words).first()).toHaveAttribute("dir", "rtl");
+  }
+}
+
 test.describe("a reader whose browser speaks the author's language", () => {
   test.use({ locale: "fa-IR" });
 
@@ -111,6 +118,8 @@ test.describe("a reader whose browser speaks the author's language", () => {
     await reads(page, TITLE, TIERS[0]!, CARDS[0]!);
     expect((await headings(page)).filter((one) => one !== "")).toEqual([TITLE]);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    // A screen reader is told whose words they are, and which way they go.
+    await expectMarked(page);
     await expect(page.getByText(/Excellent|A Separation|Iranian films/)).toHaveCount(0);
     await shot(page, `author-words-${test.info().project.name}`);
   });
@@ -119,6 +128,7 @@ test.describe("a reader whose browser speaks the author's language", () => {
     await serve(page, "fa-IR");
     await page.goto(`/r/${CODE}`);
     await reads(page, TITLE, TIERS[0]!, CARDS[0]!);
+    await expectMarked(page);
     await expect(page.getByText(/Excellent|A Separation|Iranian films/)).toHaveCount(0);
   });
 
@@ -149,6 +159,7 @@ for (const [locale, title, tier] of [
       await serve(page, locale);
       await page.goto(`/l/${LIST_ID}`);
       await reads(page, title, tier, "A Separation");
+      await expect(page.locator("[lang=fa]")).toHaveCount(0);
       await page.goto(`/r/${CODE}`);
       await reads(page, title, tier, "A Separation");
     });

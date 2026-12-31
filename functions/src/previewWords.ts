@@ -562,8 +562,20 @@ export function around(template: string): { before: string; after: string } {
     : { before: template.slice(0, at), after: template.slice(at + "{name}".length) };
 }
 
-/** The site's languages written from right to left. */
-const RIGHT_TO_LEFT: ReadonlySet<string> = new Set(["ar"]);
+/** Languages written from right to left, by their base tags; of the site's own, Arabic. */
+const RIGHT_TO_LEFT: ReadonlySet<string> = new Set([
+  "ar",
+  "ckb",
+  "dv",
+  "fa",
+  "he",
+  "iw",
+  "ps",
+  "sd",
+  "ug",
+  "ur",
+  "yi",
+]);
 
 export const directionOf = (locale: string): "ltr" | "rtl" =>
   RIGHT_TO_LEFT.has(locale) ? "rtl" : "ltr";
@@ -652,6 +664,29 @@ export const wordsLocale = (page: PageLanguage, listLanguage: unknown): string =
   page.unspoken !== undefined && page.unspoken === baseLanguage(listLanguage)
     ? AUTHORS_WORDS
     : page.locale;
+
+/** The list's language where [wordsIn], as wordsLocale gives it, is the author's; undefined where it is the page's. */
+export const authorsLanguage = (wordsIn: string, listLanguage: unknown): string | undefined =>
+  wordsIn === AUTHORS_WORDS ? (baseLanguage(listLanguage) ?? undefined) : undefined;
+
+const ITS_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thaana}]/u;
+
+/**
+ * How an author's word is marked where the page speaks another language: with
+ * its language, and from right to left where that is written so, a name that
+ * begins in Latin letters too. A name in Latin letters alone goes its own way,
+ * or "Dune (2021)" would open with its bracket. Without a language, only the
+ * direction the word itself has.
+ * As the app marks it (src/lib/translated.ts saidIn).
+ */
+export function saidIn(
+  language: string | undefined,
+  text: string,
+): { lang?: string; dir: "auto" | "rtl" } {
+  if (language === undefined) return { dir: "auto" };
+  const rtl = RIGHT_TO_LEFT.has(language) && ITS_LETTER.test(text);
+  return { lang: language, dir: rtl ? "rtl" : "auto" };
+}
 
 const isMap = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
