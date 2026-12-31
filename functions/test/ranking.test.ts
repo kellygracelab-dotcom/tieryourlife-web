@@ -150,6 +150,19 @@ describe("snapshotOf", () => {
     assert.equal(snapshotOf({ authorUid: "u1", authorName: "x", anonymous: true }).editorial, true);
   });
 
+  it("keeps the language the list was written in, and takes it from the list for one kept before", () => {
+    const list = { title: "x", authorUid: "u1", language: "fa" };
+    const kept = snapshotOf(list);
+    assert.equal(kept.language, "fa");
+    assert.equal(shownSnapshot(kept, null).language, "fa");
+    assert.equal("language" in snapshotOf({ title: "x" }), false);
+    assert.equal("language" in snapshotOf({ title: "x", language: 5 }), false);
+
+    const before = snapshotOf({ title: "x", authorUid: "u1" });
+    assert.deepEqual(shownSnapshot(before, list), { ...before, language: "fa" });
+    assert.equal("language" in shownSnapshot(before, null), false);
+  });
+
   it("shows a ranking kept earlier without the name once its list is editorial or gone", () => {
     const kept = snapshotOf({ title: "Pixar", authorUid: "u1", authorName: "danylo" });
     assert.equal(shownSnapshot(kept, { authorUid: "u1" }), kept);

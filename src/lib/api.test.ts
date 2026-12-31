@@ -31,7 +31,16 @@ vi.mock("./preload", () => ({
                 },
               },
             }
-          : null,
+          : id === "persian"
+            ? {
+                id: "persian",
+                title: "فیلم‌ها",
+                tiers: [{ label: "خوب", caption: null }],
+                items: [],
+                translations: { en: { فیلم‌ها: "Films", خوب: "Good" } },
+                language: "fa",
+              }
+            : null,
   preloadedRanking: (code: string) => (code === "embedded" ? { code: "embedded" } : null),
   preloadedNoRanking: (code: string) =>
     code === "off"
@@ -79,6 +88,7 @@ import {
 } from "./api";
 import { working } from "./work";
 import { setStrings } from "../strings";
+import { readerSpeaks } from "./translated";
 import { ApiFailure } from "../api/errors";
 import { onListChanged } from "./listChanges";
 
@@ -142,6 +152,26 @@ describe("api", () => {
     expect(house.tiers.map((tier) => tier.caption)).toEqual(["Шедевр"]);
     expect(house.items.map((item) => item.title)).toEqual(["Прибытие"]);
     expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it("says a list as its author wrote it to a reader of their language, carried or asked for", async () => {
+    const persian = {
+      id: "asked",
+      title: "فیلم‌ها",
+      tiers: [],
+      items: [],
+      names: { en: "Films" },
+      language: "fa",
+    };
+    readerSpeaks("fa");
+    mocks.request.mockResolvedValueOnce(persian);
+    expect((await loadList("asked")).title).toBe("فیلم‌ها");
+    const carried = await loadList("persian");
+    expect(carried.title).toBe("فیلم‌ها");
+    expect(carried.tiers[0]?.label).toBe("خوب");
+    readerSpeaks(null);
+    mocks.request.mockResolvedValueOnce(persian);
+    expect((await loadList("asked")).title).toBe("Films");
   });
 
   it("asks the network for a list without its author's name only when an account may own it", async () => {

@@ -26,7 +26,7 @@ import {
   reportSubject as sendSubjectReport,
 } from "../lib/api";
 import { type KeyValueStore, localStorageStore, memoryStore } from "../lib/storage";
-import { listIn } from "../lib/translated";
+import { listIn, wordsLocale } from "../lib/translated";
 import { useResource } from "../lib/useResource";
 import { currentLocale, fill, strings } from "../strings";
 import { fillNodes } from "../strings/fillNodes";
@@ -96,6 +96,7 @@ const listOf = (ranking: Ranking): PublishedList => ({
   items: ranking.snapshot.items,
   translations: ranking.snapshot.translations,
   names: ranking.snapshot.names,
+  language: ranking.snapshot.language,
 });
 
 /**
@@ -103,7 +104,8 @@ const listOf = (ranking: Ranking): PublishedList => ({
  * a moment before; any other, and one kept before its words were, as kept.
  */
 const inReadersLanguage = (ranking: Ranking): Ranking => {
-  const list = listIn(listOf(ranking), currentLocale());
+  const written = listOf(ranking);
+  const list = listIn(written, wordsLocale(written));
   return {
     ...ranking,
     snapshot: { ...ranking.snapshot, title: list.title, tiers: list.tiers, items: list.items },

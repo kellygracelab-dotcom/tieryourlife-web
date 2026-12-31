@@ -37,7 +37,9 @@ import {
   PREVIEW_LOCALES,
   translatorFor,
   wordsFor,
+  wordsLocale,
   type AskedLanguage,
+  type PageLanguage,
 } from "./previewWords";
 import { listEnd, type ListEnd } from "./listEnd";
 import { listEndPaint } from "./listEndPaint";
@@ -47,6 +49,7 @@ import { cardsOf, isTurnedOff, shownRanking } from "./ownLink";
 import {
   fromStoredRows,
   isCode,
+  languageField,
   placedCount,
   shownSnapshot,
   type Snapshot,
@@ -216,12 +219,6 @@ function guardFrames(response: Response): void {
   response.setHeader("Cross-Origin-Opener-Policy", PAGE_OPENER_POLICY);
 }
 
-/** The language a page was answered in, and whether its address named it. */
-export interface PageLanguage {
-  locale: string;
-  named: boolean;
-}
-
 /**
  * A page in a language the reader's languages chose says so to the caches
  * between, so each language is kept apart; one whose address named it (`?hl=`)
@@ -357,6 +354,8 @@ interface StoredList {
   translations?: Record<string, Record<string, string>>;
   /** A house list's title by language, where it has one. */
   names?: Record<string, string>;
+  /** The language the author wrote it in, a base tag ("fa"), where the proxy knows it. */
+  language?: unknown;
   basedOn?: unknown;
   /** Where a house list's cards came from, `{label, url}`, as the proxy keeps it. */
   listSource?: unknown;
@@ -424,6 +423,8 @@ export function listPayload(id: string, data: StoredList) {
     // Without them a reader in another language got a house list as written,
     // and a copy lost its 'Based on' on every visit by its link.
     translations: data.translations ?? {},
+    // In it the author's own words are read by those who speak it (lib/translated.ts).
+    ...languageField(data.language),
     basedOn: creditOf(data.basedOn),
     // "Source: …" on a house list opened by its link, as the proxy answers it.
     ...sourceOf(data.listSource),
@@ -500,7 +501,7 @@ const shownAuthor = (list: { authorName: string; authorNameMissing?: true }): st
 /**
  * The words a chat shows for a list's link, in [locale], the page's language:
  * a house list's title translated where it has one, a person's as written.
- * [section] as its document names it.
+ * [section] as its document names it, [wordsIn] as wordsLocale gives it.
  */
 export function listMeta(
   host: string,
@@ -509,9 +510,10 @@ export function listMeta(
   locale: string,
   section: SectionNames | null,
   named = false,
+  wordsIn = locale,
 ): PageMeta {
   const list = listPayload(id, data);
-  const words = translatorFor(data.translations, data.names, locale);
+  const words = translatorFor(data.translations, data.names, wordsIn);
   const title = words.title(list.title);
   return {
     title,
@@ -642,9 +644,11 @@ export function listPageHtml(
   end: ListEnd | null = null,
 ): string {
   const list = listPayload(id, data);
-  const { locale, named } = pageLanguage(asked);
-  const meta = listMeta(SITE_HOST, id, data, locale, section, named);
-  const words = translatorFor(data.translations, data.names, locale);
+  const language = pageLanguage(asked);
+  const { locale, named } = language;
+  const wordsIn = wordsLocale(language, data.language);
+  const meta = listMeta(SITE_HOST, id, data, locale, section, named, wordsIn);
+  const words = translatorFor(data.translations, data.names, wordsIn);
   const page = withFirstPaint(
     shell,
     listFirstPaint(
@@ -838,8 +842,14 @@ export async function listShareImage(response: Response, id: string, hl?: unknow
 /** What the list says of itself today, for telling an editorial one; nothing when it is gone. */
 export const standingOf = (
   list: FirebaseFirestore.DocumentSnapshot,
-): { authorUid?: unknown; anonymous?: unknown } | null =>
-  list.exists ? { authorUid: list.get("authorUid"), anonymous: list.get("anonymous") } : null;
+): { authorUid?: unknown; anonymous?: unknown; language?: unknown } | null =>
+  list.exists
+    ? {
+        authorUid: list.get("authorUid"),
+        anonymous: list.get("anonymous"),
+        language: list.get("language"),
+      }
+    : null;
 
 /**
  * The audit lines that keep a deleted list's rankings hidden for good: a
@@ -982,8 +992,9 @@ export function rankingMeta(
   locale: string,
   section: SectionNames | null,
   named = false,
+  wordsIn = locale,
 ): PageMeta {
-  const words = translatorFor(stored.snapshot.translations, stored.snapshot.names, locale);
+  const words = translatorFor(stored.snapshot.translations, stored.snapshot.names, wordsIn);
   return {
     title: words.title(stored.snapshot.title),
     description: describeRanking({
@@ -1067,6 +1078,17 @@ export async function rankingPage(
   };
   const { locale, named } = language;
   const section = await sectionNames(stored.snapshot.category);
-  const meta = rankingMeta(host, code, stored, snapshot, changedAt(list), locale, section, named);
+  const wordsIn = wordsLocale(language, snapshot.language);
+  const meta = rankingMeta(
+    host,
+    code,
+    stored,
+    snapshot,
+    changedAt(list),
+    locale,
+    section,
+    named,
+    wordsIn,
+  );
   send(response, renderPage(html, meta, { kind: "ranking", ranking }), language);
 }

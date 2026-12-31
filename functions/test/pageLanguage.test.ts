@@ -133,6 +133,35 @@ describe("a list's page in one language", () => {
     assert.equal(metaOf(de, "property", "og:locale"), "de_DE");
   });
 
+  it("says a list in its author's words to one who speaks their language, the site not", () => {
+    const persian = {
+      ...person,
+      title: "شخصیت‌ها",
+      translations: { en: { شخصیت‌ها: "Characters", Fern: "Fern (en)", Masterpiece: "Excellent" } },
+      language: "fa",
+    };
+    const inFa = { acceptLanguage: "fa-IR,fa;q=0.9,en;q=0.5" };
+    const fa = listPageHtml(SHELL, "abc12345", persian, inFa, null, "");
+    assert.ok(fa.includes('<html lang="en" dir="ltr">'));
+    assert.equal(h1Of(fa), "شخصیت‌ها");
+    assert.equal(titleOf(fa), "شخصیت‌ها · TierYourLife");
+    assert.ok(fa.includes(">Fern<") && fa.includes(">Masterpiece<"));
+    assert.ok(!fa.includes(">Excellent<"));
+    // The app reads them by the same rule: the page tells it the list's language.
+    assert.match(fa, /"language":"fa"/);
+
+    for (const asked of [{ acceptLanguage: "en" }, {}, { hl: "en", ...inFa }]) {
+      const en = listPageHtml(SHELL, "abc12345", persian, asked, null, "");
+      assert.equal(h1Of(en), "Characters");
+      assert.ok(en.includes(">Excellent<"));
+    }
+    // A list nobody marked is read as before.
+    const { language: _none, ...unmarked } = persian;
+    const before = listPageHtml(SHELL, "abc12345", unmarked, inFa, null, "");
+    assert.equal(h1Of(before), "Characters");
+    assert.ok(!before.includes('"language":'));
+  });
+
   it("takes ?lang= as the app's word for ?hl=, and ?hl= first", () => {
     const viaLang = listPageHtml(
       SHELL,

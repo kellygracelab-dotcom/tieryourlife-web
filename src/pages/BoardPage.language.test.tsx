@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { PublishedList } from "../api/types";
 import { boardFromList } from "../features/boards/publish";
 import { boardsRepository } from "../features/boards/repository";
-import { listIn } from "../lib/translated";
+import { listIn, readerSpeaks } from "../lib/translated";
 import { memoryStore } from "../lib/storage";
 import { BoardPage } from "./BoardPage";
 import { BoardsPage } from "./BoardsPage";
@@ -76,6 +76,25 @@ it("reads a copy saved in another language in one's own, and keeps what was save
   expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Dog breeds");
   await userEvent.keyboard("{Enter}");
   expect(repository.get(uid)).toBe(before);
+});
+
+it("keeps the author's words in a copy for a reader of their language", async () => {
+  readerSpeaks("fa");
+  mocks.loadStarterList.mockResolvedValue({
+    ...list,
+    names: { en: "Dogs in English" },
+    translations: { en: { Husky: "Husky (en)", Pug: "Pug (en)", Fine: "Good" } },
+    language: "fa",
+  });
+  let n = 0;
+  const board = boardFromList(list, [[0]], 100, () => `own${n++}`);
+  repository.save(board);
+  open(`/b/${board.uid}`);
+  await screen.findByRole("heading", { level: 1, name: "Dog breeds" });
+  await waitFor(() => expect(mocks.loadStarterList).toHaveBeenCalled());
+  expect(screen.getByRole("list", { name: "Fine" })).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/in English|\(en\)/);
+  readerSpeaks(null);
 });
 
 it("keeps a name the person gives", async () => {
