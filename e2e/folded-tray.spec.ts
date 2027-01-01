@@ -315,7 +315,7 @@ test.describe("on a phone", () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await trayShare(page).click();
     const sheet = page.getByRole("dialog", { name: "Share your ranking" });
-    await expect(sheet.locator(".share-window__picture")).toHaveAccessibleName(
+    await expect(sheet.locator(".share-window__full")).toHaveAccessibleName(
       "View picture: My ranking · Pizza styles",
     );
     await page.keyboard.press("Escape");

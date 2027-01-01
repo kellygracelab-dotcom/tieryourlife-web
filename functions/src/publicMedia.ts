@@ -134,6 +134,14 @@ const readablePoster = (url: string): string =>
   url.startsWith(TMDB_SITE) && !url.includes("?") ? `${url}?cors=1` : url;
 
 /**
+ * An address, or a srcset, as it is asked for plainly: a poster's readable
+ * address is never asked for so, or the copy kept under it for a year would
+ * be one that may not be read.
+ */
+export const plainAddress = (addresses: string): string =>
+  addresses.replace(/(https:\/\/image\.tmdb\.org\/t\/p\/[^\s,?]+)\?cors=1(?=[\s,]|$)/g, "$1");
+
+/**
  * The address a page asks for a picture by, the same wherever it is asked
  * from: one the site serves at the pictures' own site, a poster of TMDB's at
  * its readable address, any other as it is.

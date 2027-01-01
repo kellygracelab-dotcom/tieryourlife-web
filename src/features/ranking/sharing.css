@@ -7,10 +7,14 @@
  */
 .share-window {
   --pad: 24px;
+  /* The button that opens the picture over the whole window, and the gap to it. */
+  --beside: 48px;
+  /* The widest the picture may be: 400, or what the buttons' column leaves it. */
+  --room: min(400px, 100vw - 32px - 2 * var(--pad) - 24px - 304px - var(--beside));
 
   display: flex;
   flex-direction: column;
-  width: min(776px, 100%);
+  width: min(824px, 100%);
   max-height: 100%;
   border-radius: 28px;
   background: var(--surface);
@@ -79,43 +83,37 @@ body:has(.share-window) .snackbar {
 
 /*
  * The picture's place, the same for both kinds of it, so that nothing moves
- * as one gives way to the other or the covers come; the picture stands whole
- * in its middle.
+ * as one gives way to the other or the covers come: as tall as the wider of
+ * the two can stand in the room there is. The button to see it whole is
+ * beside it, at the row's end and level with its top: on the picture it hid
+ * the name of a long list (Designer, 01.01.2027).
  */
 .share-window__place {
   position: sticky;
   top: 0;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 400px;
-  height: clamp(200px, 100dvh - 132px, 490px);
+  flex: 0 1 calc(var(--room) + var(--beside));
+  width: calc(var(--room) + var(--beside));
+  height: min(clamp(200px, 100dvh - 132px, 490px), var(--room) / var(--widest));
   container-type: size;
 }
 
 .share-window__picture {
+  --wide: min(100cqw - var(--beside), 100cqh * var(--picture));
+
   position: relative;
-  display: block;
   box-sizing: border-box;
-  width: min(100cqw, 100cqh * var(--picture));
+  width: var(--wide);
+  margin-inline-start: calc((100cqw - var(--beside) - var(--wide)) / 2);
   aspect-ratio: var(--picture);
-  padding: 0;
-  border: 0;
   border-radius: 12px;
   /* The picture's own paper: it is dark in either theme. */
   background: #12151c;
   box-shadow: 0 0 0 1px var(--line);
   overflow: hidden;
+}
+
+.share-window__picture[data-ready] {
   cursor: zoom-in;
-}
-
-.share-window__picture[aria-disabled="true"] {
-  cursor: default;
-}
-
-.share-window__picture:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .share-window__canvas,
@@ -125,19 +123,39 @@ body:has(.share-window) .snackbar {
   height: 100%;
 }
 
-/* The corner the picture is pressed at, on the right in any language: the picture is not mirrored. */
+/* A circle of 40 in a finger's 48: the edge around it is pressed and not seen. */
 .share-window__full {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: -4px;
+  inset-inline-end: -4px;
+  box-sizing: border-box;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 4px solid transparent;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  font-size: 20px;
+  background-clip: padding-box;
+  background-color: var(--surface-container);
+  color: var(--ink-dim);
+  cursor: zoom-in;
+}
+
+.share-window__full .ms {
+  font-size: 24px;
+}
+
+.share-window__full:hover {
+  color: var(--ink);
+}
+
+.share-window__full[aria-disabled="true"] {
+  cursor: default;
+}
+
+.share-window__full[aria-disabled="true"] .ms {
+  opacity: 0.38;
 }
 
 .share-window__progress {
@@ -156,7 +174,7 @@ body:has(.share-window) .snackbar {
 
 .share-window__side {
   display: flex;
-  flex: 1;
+  flex: 1 0 304px;
   flex-direction: column;
   min-width: 0;
 }
@@ -410,6 +428,8 @@ body:has(.share-window) .snackbar {
 /* One under another: the picture takes the height the buttons leave it. */
 @media (max-width: 799px) and (min-height: 600px), (max-width: 599px) {
   .share-window {
+    --room: calc(min(560px, 100vw - 32px) - 2 * var(--pad) - var(--beside));
+
     width: min(560px, 100%);
   }
 
@@ -424,12 +444,17 @@ body:has(.share-window) .snackbar {
   }
 
   .share-window__place {
-    position: static;
-    flex: 0 1 min(490px, (min(560px, 100vw - 32px) - 2 * var(--pad)) / var(--tallest));
+    position: relative;
+    flex: 0 1 min(490px, var(--room) / var(--widest));
     width: 100%;
     height: auto;
     min-height: 200px;
     margin-bottom: 16px;
+  }
+
+  /* In the window's middle, or as near to it as the button leaves it. */
+  .share-window__picture {
+    margin-inline-start: min((100cqw - var(--wide)) / 2, 100cqw - var(--beside) - var(--wide));
   }
 
   /* Side by side where their words let them, the picture's own at the row's end or on top. */
@@ -457,6 +482,8 @@ body:has(.share-window) .snackbar {
   }
 
   .share-window {
+    --room: calc(100vw - 2 * var(--pad) - var(--beside));
+
     width: 100%;
     max-height: 92vh;
     max-height: 92dvh;
@@ -468,7 +495,7 @@ body:has(.share-window) .snackbar {
   }
 
   .share-window__place {
-    flex-basis: min(360px, (100vw - 2 * var(--pad)) / var(--tallest));
+    flex-basis: min(360px, var(--room) / var(--widest));
   }
 }
 
@@ -480,8 +507,12 @@ body:has(.share-window) .snackbar {
 
 /* Too low for one under another: beside each other at any width, the picture's side as wide as it. */
 @media (min-width: 600px) and (max-height: 599px) {
-  .share-window__place {
-    width: min(400px, clamp(200px, 100dvh - 132px, 490px) * var(--tallest));
+  .share-window {
+    --room: min(
+      400px,
+      100vw - 32px - 2 * var(--pad) - 24px - 304px - var(--beside),
+      clamp(200px, 100dvh - 132px, 490px) * var(--widest)
+    );
   }
 }
 

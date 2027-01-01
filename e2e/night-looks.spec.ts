@@ -90,7 +90,7 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
         const window = page.locator(".share-window");
         await expect(window).toBeVisible();
         // Come to rest, whatever the browser says of its animations.
-        await expect(page.locator(".share-window__full")).toBeVisible();
+        await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
         await expect(async () => {
           const before = await box(page, ".share-window");
           await page.waitForTimeout(80);

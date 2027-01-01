@@ -102,13 +102,18 @@ describe("a picture a canvas may read", () => {
   it.each([tmdb, site])("comes plainly when it may not be read, and only then fails: %s", (src) => {
     const failed = vi.fn();
     const ref = { current: null as HTMLImageElement | null };
-    const { container } = render(<MediaImage ref={ref} src={src} alt="" onError={failed} />);
+    const { container } = render(
+      <MediaImage ref={ref} src={src} srcSet={`${src} 1x, ${src} 2x`} alt="" onError={failed} />,
+    );
     const first = image(container);
     act(() => void first.dispatchEvent(new Event("error")));
     const second = image(container);
     expect(second).not.toBe(first);
     expect(second).not.toHaveAttribute("crossorigin");
-    expect(second.src).toBe(first.src);
+    // At its ordinary address: the readable one never keeps a copy that may not be read.
+    const ordinary = src.replace("https://tieryourlife.com", "");
+    expect(second).toHaveAttribute("src", ordinary);
+    expect(second).toHaveAttribute("srcset", `${src} 1x, ${src} 2x`);
     expect(ref.current).toBe(second);
     expect(failed).not.toHaveBeenCalled();
     act(() => void second.dispatchEvent(new Event("error")));

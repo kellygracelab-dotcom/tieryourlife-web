@@ -16,8 +16,6 @@ const ALLOWED = new Set([
   "src/features/tierboard/ranking.css|right: 0;",
   // A tip's arrow sits over its element's middle, measured on the screen.
   "src/ui/Tips.css|left: calc(var(--tip-arrow, 24px) - 7px);",
-  // A corner of the shared picture, which is the same picture in any language (Designer, 01.01.2027).
-  "src/features/ranking/sharing.css|right: 8px;",
 ]);
 
 function stylesheets(dir: string): string[] {

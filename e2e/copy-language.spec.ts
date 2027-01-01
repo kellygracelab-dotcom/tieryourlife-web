@@ -108,7 +108,7 @@ test("a copy saved in Ukrainian is read in English, everywhere the same", async 
 
   // The picture to share says the same words.
   await page.locator("[data-share]:visible").first().click();
-  await expect(page.locator(".share-window__full")).toBeVisible();
+  await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
   const words = await page.evaluate(() =>
     (window as unknown as { drawn: string[] }).drawn.join(" "),
   );

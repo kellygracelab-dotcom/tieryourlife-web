@@ -111,7 +111,7 @@ const taken = (page: Page) => page.evaluate(() => (window as unknown as { taken:
 const share = (page: Page) => page.locator(".list-head__share");
 const sheetOf = (page: Page) => page.getByRole("dialog", { name: "Share your ranking" });
 /** The picture, drawn to its last cover: it can be opened large only then. */
-const picture = (page: Page) => page.locator(".share-window__picture:has(.share-window__full)");
+const picture = (page: Page) => page.locator(".share-window__full:not([aria-disabled])");
 const canvas = (page: Page) => page.locator(".share-window__canvas canvas");
 
 /** The card still in the deck goes to the first tier: the board is one's own from here on. */

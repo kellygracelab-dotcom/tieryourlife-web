@@ -245,7 +245,7 @@ for (const locale of ["en", "uk"]) {
     await expect(
       box.getByRole("button", { name: locale === "en" ? "Sign in" : "Увійти" }),
     ).toBeVisible();
-    await expect(page.locator(".share-window__full")).toBeVisible();
+    await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
     await shot(page, `copy-${locale}`);
     await copied(page);
     // The card taken away is said, the guest's own is not.

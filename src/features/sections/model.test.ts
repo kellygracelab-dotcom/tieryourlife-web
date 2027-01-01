@@ -220,13 +220,10 @@ describe("sections", () => {
       stored("proposals%2Fx%2Fp"),
       stored("sections%2F..%2Fp"),
       "https://upload.wikimedia.org/a.jpg",
+      "https://image.tmdb.org/t/p/w342/a.jpg",
     ]) {
       expect(servedPicture(other)).toBe(other);
     }
-    // TMDB's by its one readable address, as everywhere.
-    expect(servedPicture("https://image.tmdb.org/t/p/w342/a.jpg")).toBe(
-      "https://image.tmdb.org/t/p/w342/a.jpg?cors=1",
-    );
     const look = sectionOf(stats("film_tv", { pictureUrl: stored("sections%2Ffilm_tv%2Fp1") }));
     expect(sectionStyle(look)).toMatchObject({
       "--section-picture": 'url("/img/480/sections/film_tv/p1")',

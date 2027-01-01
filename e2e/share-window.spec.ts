@@ -81,7 +81,7 @@ test("Publish and get a link goes by the ordinary window, and the link is there 
   await page.goto("/b/mine");
   await share(page).click();
   await expect(sheet(page)).toContainText("Everyone will be able to see this list and your name.");
-  await expect(page.locator(".share-window__full")).toBeVisible();
+  await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
   await shot(page, "share-unpublished");
   await sheet(page).getByRole("button", { name: "Publish and get a link" }).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -109,7 +109,7 @@ test("the whole list or the short picture from 41 cards: nothing moves between t
   await mockBackend(page);
   await openBoard(page, boardOf(40));
   await share(page).click();
-  await expect(page.locator(".share-window__full")).toBeVisible();
+  await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
   await expect(sheet(page).getByRole("radio")).toHaveCount(0);
 
   await page.evaluate(
@@ -118,11 +118,13 @@ test("the whole list or the short picture from 41 cards: nothing moves between t
   );
   await page.reload();
   await share(page).click();
-  await expect(page.locator(".share-window__full")).toBeVisible();
+  await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
   const before = await sheet(page).boundingBox();
+  const button = await page.locator(".share-window__full").boundingBox();
   await sheet(page).getByRole("radio", { name: "Short" }).click();
-  await expect(page.locator(".share-window__full")).toBeVisible();
+  await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
   expect(await sheet(page).boundingBox()).toEqual(before);
+  expect(await page.locator(".share-window__full").boundingBox()).toEqual(button);
   expect(
     await page
       .locator(".share-window__canvas canvas")
@@ -178,7 +180,7 @@ for (const locale of ["en", "ru", "de", "ar"]) {
         await more.click();
         await page.locator(".list-head__tools > .menu:last-child .menu__action").first().click();
       } else await share(page).click();
-      await expect(page.locator(".share-window__full")).toBeVisible();
+      await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
       await shot(page, `share-own-${locale}-${width}x${height}`);
       const seen = await sheet(page).evaluate((element) => {
         const window = element.getBoundingClientRect();
@@ -246,7 +248,7 @@ test("the buttons stand where they stood while they say what they did", async ({
   for (const width of [700, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await share(page).click();
-    await expect(page.locator(".share-window__full")).toBeVisible();
+    await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
     const before = await stand();
     if (!hasTouch) {
       await page.locator(".share-window__copy").click();
@@ -263,3 +265,73 @@ test("the buttons stand where they stood while they say what they did", async ({
     await expect(sheet(page)).toHaveCount(0);
   }
 });
+
+for (const cards of [267, 30]) {
+  test(`the button that opens the picture stands beside it: ${cards} cards`, async ({
+    page,
+    hasTouch,
+  }) => {
+    test.setTimeout(90_000);
+    await mockBackend(page);
+    for (const locale of ["en", "ar"]) {
+      await openBoard(page, boardOf(cards), locale);
+      for (const [width, height] of [
+        [320, 640],
+        [390, 844],
+        ...(hasTouch
+          ? []
+          : [
+              [600, 400],
+              [700, 900],
+              [740, 400],
+              [800, 900],
+              [820, 1180],
+              [1440, 900],
+            ]),
+      ] as [number, number][]) {
+        const at = `${cards} ${locale} ${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        await share(page).click();
+        const full = page.locator(".share-window__full:not([aria-disabled])");
+        await expect(full).toBeVisible();
+        for (const kind of await sheet(page)
+          .getByRole("radio")
+          .all()
+          .then((all) => (all.length > 0 ? all : [null]))) {
+          await kind?.click();
+          await expect(full).toBeVisible();
+          const seen = await page.locator(".share-window__place").evaluate((place) => {
+            const rtl = document.documentElement.dir === "rtl";
+            const picture = place.querySelector(".share-window__picture")!.getBoundingClientRect();
+            // The circle that is seen, without the edge that is only pressed.
+            const whole = place.querySelector(".share-window__full")!.getBoundingClientRect();
+            const button = new DOMRect(whole.x + 4, whole.y + 4, whole.width - 8, whole.height - 8);
+            const box = place.getBoundingClientRect();
+            return {
+              gap: Math.round(rtl ? picture.left - button.right : button.left - picture.right),
+              level: Math.round(button.top - picture.top),
+              end: Math.round(rtl ? button.left - box.left : box.right - button.right),
+              start: Math.round(rtl ? box.right - picture.right : picture.left - box.left),
+              below: Math.round(picture.bottom - box.bottom),
+              round: [Math.round(button.width), Math.round(button.height)],
+              side:
+                innerWidth >= 600 && (innerWidth >= 800 || innerHeight < 600)
+                  ? Math.round(
+                      document.querySelector(".share-window__side")!.getBoundingClientRect().width,
+                    )
+                  : null,
+            };
+          });
+          expect(seen.gap, at).toBeGreaterThanOrEqual(8);
+          expect(seen.start, at).toBeGreaterThanOrEqual(0);
+          expect(seen.below, at).toBeLessThanOrEqual(0);
+          expect([seen.level, seen.end, ...seen.round], at).toEqual([0, 0, 40, 40]);
+          if (seen.side !== null) expect(seen.side, at).toBeGreaterThanOrEqual(303);
+        }
+        await shot(page, `share-beside-${cards}-${locale}-${width}x${height}`);
+        await page.keyboard.press("Escape");
+        await expect(sheet(page)).toHaveCount(0);
+      }
+    }
+  });
+}

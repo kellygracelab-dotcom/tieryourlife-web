@@ -117,7 +117,7 @@ test("posters kept from before the site asked to read them are shown, and Share 
 
     asked.length = 0;
     await page.locator(".list-head [data-share]").click();
-    await expect(page.locator(".share-window__full")).toBeVisible();
+    await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
     expect(asked).toEqual([]);
     // And they are on the picture: most of a tile is the poster's colour.
     const covered = await page.locator(".share-window__canvas canvas").evaluate((element) => {

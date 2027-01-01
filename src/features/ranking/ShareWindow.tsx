@@ -215,6 +215,7 @@ export function ShareWindow({
 }: ShareWindowProps) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
+  const full = useRef<HTMLButtonElement>(null);
   const counts = ranking.rows.map((row) => row.length);
   const kinds = kindsFor(placedIn(ranking.rows));
   const [kind, setKind] = useState<PictureKind>(kinds[0]);
@@ -284,7 +285,11 @@ export function ShareWindow({
       setBusy(null);
     }
   };
+  const ready = now?.status === "done";
   const look = () => {
+    // What opens over the window hands the focus back to it, from a press on the picture too.
+    full.current?.focus();
+    if (!ready) return;
     void Promise.all([picture(), import("./HeldPicture")]).then(
       ([{ jpeg }, { showPicture }]) => {
         if (open.current) return showPicture(jpeg, name, { toHold: inAnotherApp() });
@@ -294,8 +299,8 @@ export function ShareWindow({
   };
 
   const height = now?.height ?? pictureHeight(kind, counts);
-  const tallest = Math.max(height, ...kinds.map((one) => pictureHeight(one, counts)));
-  const ready = now?.status === "done";
+  // The place is for the widest of the two, and stays as it is when a name takes two lines.
+  const lowest = Math.min(...kinds.map((one) => pictureHeight(one, counts)));
   const linkButton =
     link === null ? null : (
       <Act
@@ -380,7 +385,7 @@ export function ShareWindow({
         style={
           {
             "--picture": PICTURE_WIDTH / height,
-            "--tallest": PICTURE_WIDTH / tallest,
+            "--widest": PICTURE_WIDTH / lowest,
           } as CSSProperties
         }
         onClick={(event) => event.stopPropagation()}
@@ -401,16 +406,8 @@ export function ShareWindow({
           </div>
           <div className="share-window__body">
             <div className="share-window__place">
-              <button
-                type="button"
-                className="share-window__picture"
-                aria-label={`${strings.look.view}: ${name}`}
-                aria-disabled={!ready || undefined}
-                onClick={(event) => {
-                  event.currentTarget.focus();
-                  if (ready) look();
-                }}
-              >
+              {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- for the mouse and the finger; the keyboard has the button beside it */}
+              <div className="share-window__picture" data-ready={ready || undefined} onClick={look}>
                 {now !== undefined && (
                   <span
                     key={kind}
@@ -418,7 +415,6 @@ export function ShareWindow({
                     ref={(node) => node?.replaceChildren(now.canvas)}
                   />
                 )}
-                {ready && <Icon name="fullscreen" className="share-window__full" />}
                 {now?.status === "drawing" && (
                   <span
                     className="share-window__progress"
@@ -431,6 +427,16 @@ export function ShareWindow({
                     <span style={{ width: `${now.progress * 100}%` }} />
                   </span>
                 )}
+              </div>
+              <button
+                ref={full}
+                type="button"
+                className="share-window__full"
+                aria-label={`${strings.look.view}: ${name}`}
+                aria-disabled={!ready || undefined}
+                onClick={look}
+              >
+                <Icon name="fullscreen" />
               </button>
             </div>
             <div className="share-window__side">

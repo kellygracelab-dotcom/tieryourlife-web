@@ -248,11 +248,20 @@ function AddressChip({
  */
 function Handout({ ranking, share, mine }: { ranking: Ranking; share: Share; mine: boolean }) {
   const [image, setImage] = useState<"idle" | "busy" | "failed">("idle");
-  const address = `${siteHost()}/r/${ranking.code}`;
+  // Another reader's rows send whoever sees the picture to the list, while it is up, and name
+  // nobody: "by" on a picture is the list's author, whose rows these are not (Designer, 01.01.2027).
+  const toList = !mine && ranking.listAvailable;
+  const address = `${siteHost()}${toList ? `/l/${ranking.listId}` : `/r/${ranking.code}`}`;
 
   const onDownload = () => {
     setImage("busy");
-    share({ list: listOf(ranking), rows: ranking.rows, address, mine }).then(
+    const list = listOf(ranking);
+    share({
+      list: mine ? list : { ...list, authorName: "" },
+      rows: ranking.rows,
+      address,
+      mine,
+    }).then(
       () => setImage("idle"),
       () => setImage("failed"),
     );

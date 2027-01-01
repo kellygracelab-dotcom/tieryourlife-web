@@ -7,7 +7,12 @@ import {
   useState,
   type ComponentProps,
 } from "react";
-import { isReadable, mediaSrc, srcSetOnPicturesSite } from "../../functions/src/publicMedia";
+import {
+  isReadable,
+  mediaSrc,
+  plainAddress,
+  srcSetOnPicturesSite,
+} from "../../functions/src/publicMedia";
 import { useCoverSizes } from "./coverSizes";
 import { isTurnOpen, PictureTurn, screenPictureAsked } from "./pictureTurn";
 import { PrivatePictureOwner } from "./privatePictureOwner";
@@ -187,16 +192,18 @@ export function MediaImage({ src, onLoad, onError, ...props }: ImageProps) {
   };
   if (path)
     return <PrivateImage key={path} {...props} onLoad={came} onError={failed} path={path} />;
+  const plainly = asked !== undefined && asked === plain;
+  const srcSet = props.srcSet === undefined ? undefined : srcSetOnPicturesSite(props.srcSet);
   return (
     <PublicImage
       // A new element for the plain try: a changed crossorigin on the old one may not fetch again.
-      key={asked !== undefined && asked === plain ? "plain" : "readable"}
+      key={plainly ? "plain" : "readable"}
       {...props}
       {...(readable && { crossOrigin: "anonymous" })}
       onLoad={came}
       onError={failed}
-      src={asked}
-      srcSet={props.srcSet === undefined ? undefined : srcSetOnPicturesSite(props.srcSet)}
+      src={plainly ? plainAddress(asked) : asked}
+      srcSet={plainly && srcSet !== undefined ? plainAddress(srcSet) : srcSet}
     />
   );
 }

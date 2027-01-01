@@ -24,13 +24,10 @@ async function acceptRules(page: Page) {
     .click();
 }
 
-/** The publishing settings of a list out publicly: from Share's card, where Published stood. */
+/** The publishing settings of a list out publicly: in ⋮. */
 async function openSettings(page: Page) {
-  await page.locator(".list-head .share-button").click();
-  await page
-    .getByRole("dialog", { name: "Share" })
-    .getByRole("button", { name: "Publishing settings" })
-    .click();
+  await page.getByLabel("More about this list").click();
+  await page.getByRole("button", { name: "Publishing settings" }).click();
 }
 
 /** Out and up to date: Share, and no Publish or Update beside it. */

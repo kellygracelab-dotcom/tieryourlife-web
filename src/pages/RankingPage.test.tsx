@@ -189,9 +189,11 @@ describe("RankingPage", () => {
       list: expect.objectContaining({
         id: "wMRMFDxo8UejcAi2VVMW",
         title: "Every A24 film, ranked",
+        // Nor that the list's author put them so.
+        authorName: "",
       }),
       rows: ranking.rows,
-      address: `${window.location.host}/r/abcdefgh`,
+      address: `${window.location.host}/l/wMRMFDxo8UejcAi2VVMW`,
       // Not this browser's own: the picture does not say "My ranking".
       mine: false,
     });
@@ -319,6 +321,11 @@ describe("RankingPage", () => {
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByRole("link", { name: "Rank this list" })).toBeNull();
     expect(screen.getByText(/The list this ranking was made from/)).toBeInTheDocument();
+    // An address that opens nothing is not on the picture either.
+    await userEvent.click(screen.getByRole("button", { name: "Download image" }));
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ address: `${window.location.host}/r/abcdefgh`, mine: false }),
+    );
   });
 
   it("says a link was turned off, with the list to open, or Community once that is gone", async () => {
