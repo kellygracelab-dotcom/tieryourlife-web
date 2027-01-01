@@ -341,6 +341,23 @@ describe("drawPicture", () => {
     expect(toBlob.mock.calls[1]![1]).toBe("image/png");
   });
 
+  it("writes the file at once where the browser puts it off", async () => {
+    vi.useFakeTimers();
+    try {
+      const { canvas, toBlob } = canvasOf(recorder().paint);
+      toBlob.mockImplementation(() => undefined);
+      const toDataURL = vi.fn((type: string) => `data:${type};base64,${btoa("written")}`);
+      Object.assign(canvas, { toDataURL });
+      const making = drawPicture(canvas, data, "whole", undefined, undefined, async () => null);
+      await vi.advanceTimersByTimeAsync(3_000);
+      const { jpeg } = await making;
+      expect(toDataURL).toHaveBeenCalledWith("image/jpeg", 0.92);
+      expect([jpeg.type, jpeg.size]).toEqual(["image/jpeg", 7]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("makes no file once the window is gone", async () => {
     const { canvas, toBlob } = canvasOf(recorder().paint);
     const gone = new AbortController();

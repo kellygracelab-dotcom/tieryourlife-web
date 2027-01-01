@@ -335,3 +335,22 @@ for (const cards of [267, 30]) {
     }
   });
 }
+
+// Chrome writes a canvas to a file when the page is idle, and may put it off for seconds: on CI
+// the whole picture stood there and its buttons waited for the file (01.01.2027).
+test("the picture is ready although the browser puts writing its file off", async ({ page }) => {
+  await mockBackend(page);
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.toBlob = () => undefined;
+  });
+  await openBoard(page, boardOf(267));
+  await share(page).click();
+  await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
+  const saved = page.waitForEvent("download");
+  await sheet(page).getByRole("button", { name: "Save picture" }).click();
+  const file = await (await saved).path();
+  const { readFile } = await import("node:fs/promises");
+  const bytes = await readFile(file);
+  expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  expect(bytes.length).toBeGreaterThan(50_000);
+});

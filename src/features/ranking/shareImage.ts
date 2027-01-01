@@ -641,10 +641,32 @@ function layShort(paint: Paint, data: PictureData): Laid {
 export const layPicture = (paint: Paint, data: PictureData, kind: PictureKind): Laid =>
   (kind === "whole" ? layWhole(paint, data) : null) ?? layShort(paint, data);
 
+/** A file asked for is here in 20 to 150 ms; past this the browser is only putting it off. */
+const FILE_WAIT_MS = 500;
+
+/**
+ * The canvas as a file. Chrome writes it in the page's idle time, and when it
+ * finds none it waits: a picture all drawn stood without its buttons for 7.5 s
+ * on a slow processor, and over 5 s on CI (01.01.2027). The writing itself
+ * takes 16 ms, so what is late is written at once instead.
+ */
 const blobOf = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob>((resolve, reject) => {
+    const late = setTimeout(() => {
+      try {
+        const [, written = ""] = canvas.toDataURL(type, quality).split(",");
+        if (written === "") throw new Error("no image");
+        resolve(new Blob([Uint8Array.from(atob(written), (one) => one.charCodeAt(0))], { type }));
+      } catch (reason) {
+        reject(reason as Error);
+      }
+    }, FILE_WAIT_MS);
     canvas.toBlob(
-      (blob) => (blob === null ? reject(new Error("no image")) : resolve(blob)),
+      (blob) => {
+        clearTimeout(late);
+        if (blob === null) reject(new Error("no image"));
+        else resolve(blob);
+      },
       type,
       quality,
     );
