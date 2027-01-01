@@ -26,3 +26,9 @@ import "./pages/AboutPage.css";
 import "./ui/ListCard.css";
 import "./features/feed/feed.css";
 import "./pages/ListPageEnd.css";
+// IGDB's line comes in the pages' own HTML (functions/src/igdbCredit.ts), and under the feed and the boards.
+import "./ui/IgdbCredit.css";
+// One's lists, the Share window and the way to reload are on the app's own pages and on the pages that come later.
+import "./ui/ReloadButton.css";
+import "./features/ranking/sharing.css";
+import "./features/boards/boards.css";
