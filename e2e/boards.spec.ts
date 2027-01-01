@@ -285,11 +285,15 @@ test("keeps a new board, and its settings say why a guest cannot publish it", as
   await cover.getByRole("button", { name: "Done" }).click();
   await expect(cover).toBeHidden();
 
-  // Share as image is in the board's menu, and draws a file.
-  await page.getByLabel("More about this list").click();
+  // The board is not out: its picture is there to share all the same, and a way to a link.
+  await page.locator(".list-head [data-share]").click();
+  const share = page.getByRole("dialog", { name: "Share your ranking" });
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Share as image" }).click();
-  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+  await share.getByRole("button", { name: "Save picture" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.jpg$/);
+  await press(share.getByRole("button", { name: "Publish and get a link" }), hasTouch);
+  await expect(share).toHaveCount(0);
+  await expect(window).toBeVisible();
 });
 
 test("changes the tiers on the board: a tap opens one, its band carries it, one more goes under", async ({

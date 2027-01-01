@@ -219,6 +219,7 @@ describe("sections", () => {
     for (const other of [
       stored("proposals%2Fx%2Fp"),
       stored("sections%2F..%2Fp"),
+      "https://upload.wikimedia.org/a.jpg",
       "https://image.tmdb.org/t/p/w342/a.jpg",
     ]) {
       expect(servedPicture(other)).toBe(other);

@@ -39,11 +39,19 @@ export function listFinished(cards: number, unplaced: number): void {
   if (cards >= FULL_LIST_CARDS && unplaced === 0) usage.step("full_list");
 }
 
-/** An image or a link handed on: the share sheet, a saved picture, the clipboard. */
-export function shared(kind: "image" | "link"): void {
+/**
+ * An image or a link handed on: the share sheet, a saved picture, the
+ * clipboard. `unpublished`: the picture is of one's own list that is not
+ * out, which is counted beside it (Danylo, 01.01.2027).
+ */
+export function shared(kind: "image" | "link", unpublished = false): void {
   usage.step("shared");
   usage.count(kind === "image" ? "share.image" : "share.link");
+  if (kind === "image" && unpublished) usage.count("share.image.unpublished");
 }
+
+/** "Publish and get a link" pressed in the Share window; what comes of it is the publish's to say. */
+export const publishForLink = (): void => usage.count("share.publish");
 
 export const gameStarted = (game: SiteGame): void => usage.count(`game.${GAME_MODES[game]}.start`);
 

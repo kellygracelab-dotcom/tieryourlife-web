@@ -21,7 +21,7 @@ import { AboutPicture, hasAbout } from "./AboutPicture";
 import type { ViewedCard } from "./cardViewing";
 import { bring } from "./pictureAhead";
 import { pictureOnTile, pixelsWide } from "./pictureFit";
-import { followHands } from "./pictureGestures";
+import { followHands } from "../../ui/pictureGestures";
 import { WholePicture } from "./WholePicture";
 import "./picture.css";
 

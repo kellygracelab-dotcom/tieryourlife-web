@@ -695,11 +695,12 @@ const tr: Translation = {
   },
   shareCard: {
     mine: "Sıralamam",
-    placed: { one: "{n} sıralandı", other: "{n} sıralandı" },
-    notPlaced: {
-      one: "{n} kart daha henüz sıralanmadı",
-      other: "{n} kart daha henüz sıralanmadı",
+    ranked: { one: "{n} kart sıralandı", other: "{n} kart sıralandı" },
+    seeAll: {
+      one: "{n} kartın hepsi için listeyi açın",
+      other: "{n} kartın hepsi için listeyi açın",
     },
+    nothingYet: "henüz boş",
     rankIt: "Kendiniz sıralayın",
   },
   keep: {
@@ -1978,8 +1979,6 @@ const tr: Translation = {
       other: "Başka sitelerden {n} görsel eklenemedi. Yeniden denemek için tekrar yayımlayın.",
     },
     unpublished: "Yayından kaldırıldı. Bağlantı artık çalışmıyor.",
-    shareImage: "Görsel olarak paylaş",
-    shareImageSub: "Bu listenin görseli ve siteye bağlantı",
     cover: "Kapak",
     coverNone: "Yok",
     coverChosen: "Seçildi",
@@ -2474,7 +2473,7 @@ const tr: Translation = {
     ownSeen: "Bağlantıya sahip olan herkes kendi kartlarınızı ve üzerlerindeki fotoğrafları görür",
     signInOwn: "Kendi kartlarınızı içeren bir bağlantı paylaşmak için oturum açın",
     ownLater:
-      "Sonradan eklediğiniz kendi kartınız, “Bağlantıyı kopyala”ya yeniden bastığınızda orada görünür.",
+      "Sonradan eklediğiniz kendi kartınız, “{button}” düğmesine yeniden bastığınızda orada görünür.",
     noLinkEmpty: "Bağlantı için listenin en az bir kartı bir seviyede olmalı.",
     noLinkGone:
       "Asıl liste artık kullanılamıyor, bu yüzden bağlantı yok. Bunun yerine resmi paylaşın.",
@@ -2489,6 +2488,16 @@ const tr: Translation = {
       "Bu tarayıcı doğrulamayı geçemedi, bu yüzden şimdilik bağlantı oluşturulamıyor. Sıralamanız bu cihazda kayıtlı; resmi kaydedip gönderebilirsiniz.",
     linkLimit:
       "Şu anda yeni bağlantı oluşturulamıyor. Daha sonra yeniden deneyin ya da resmi paylaşın.",
+    whole: "Tüm liste",
+    short: "Kısa",
+    publishForLink: "Yayımla ve bağlantı al",
+    publishSeen: "Bu listeyi ve adınızı herkes görebilecek.",
+    linkBehind: "Yayımlanan listeyi son değişiklikleriniz olmadan açar",
+    turnOffNote: "Bu adres artık sıralamanızı açmayacak.",
+    shareImage: "Görseli paylaş",
+    shareLink: "Bağlantıyı paylaş",
+    listLinkNote: "Başkalarının sıralaması için listeyi açar",
+    rankingsNote: "Adınız ve seviyeleriniz, özgün listenin yanında",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

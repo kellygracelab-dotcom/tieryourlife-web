@@ -740,12 +740,13 @@ const fr: Translation = {
   },
   shareCard: {
     mine: "Mon classement",
-    placed: { one: "{n} classée", many: "{n} classées", other: "{n} classées" },
-    notPlaced: {
-      one: "Encore {n} carte à classer",
-      many: "Encore {n} cartes à classer",
-      other: "Encore {n} cartes à classer",
+    ranked: { one: "{n} carte classée", many: "{n} cartes classées", other: "{n} cartes classées" },
+    seeAll: {
+      one: "Ouvrez la liste pour voir les {n}",
+      many: "Ouvrez la liste pour voir les {n}",
+      other: "Ouvrez la liste pour voir les {n}",
     },
+    nothingYet: "rien pour l’instant",
     rankIt: "Classez-la vous-même",
   },
   keep: {
@@ -2179,8 +2180,6 @@ const fr: Translation = {
         "{n} images d’autres sites n’ont pas pu être ajoutées. Publiez à nouveau pour réessayer.",
     },
     unpublished: "Dépubliée. Le lien ne fonctionne plus.",
-    shareImage: "Partager en image",
-    shareImageSub: "Une image de cette liste, avec un lien vers le site",
     cover: "Couverture",
     coverNone: "Aucune",
     coverChosen: "Choisie",
@@ -2691,7 +2690,7 @@ const fr: Translation = {
     ownSeen: "Toute personne ayant le lien verra vos propres cartes et leurs photos",
     signInOwn: "Connectez-vous pour partager un lien avec vos propres cartes",
     ownLater:
-      "Une carte à vous ajoutée plus tard y apparaîtra quand vous appuierez de nouveau sur « Copier le lien ».",
+      "Une carte à vous ajoutée plus tard y apparaîtra quand vous appuierez de nouveau sur « {button} ».",
     noLinkEmpty: "Il faut au moins une carte de la liste dans un niveau pour créer un lien.",
     noLinkGone:
       "La liste d’origine n’est plus disponible, il n’y a donc pas de lien. Partagez plutôt l’image.",
@@ -2707,6 +2706,16 @@ const fr: Translation = {
       "Ce navigateur n’a pas passé la vérification : impossible de créer un lien pour le moment. Votre classement est conservé sur cet appareil, et vous pouvez enregistrer l’image et l’envoyer.",
     linkLimit:
       "Impossible de créer d’autres liens pour le moment. Réessayez plus tard ou partagez l’image.",
+    whole: "Complète",
+    short: "Abrégée",
+    publishForLink: "Publier et obtenir un lien",
+    publishSeen: "Tout le monde pourra voir cette liste et votre nom.",
+    linkBehind: "Ouvre la liste publiée, sans vos dernières modifications",
+    turnOffNote: "Cette adresse n’ouvrira plus votre classement.",
+    shareImage: "Partager l’image",
+    shareLink: "Partager le lien",
+    listLinkNote: "Ouvre la liste pour que d’autres la classent",
+    rankingsNote: "Votre nom et vos rangs, à côté de l’original",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

@@ -735,18 +735,19 @@ const pl: Translation = {
   },
   shareCard: {
     mine: "Mój ranking",
-    placed: {
-      one: "{n} ułożona",
-      few: "{n} ułożone",
-      many: "{n} ułożonych",
-      other: "{n} ułożonej",
+    ranked: {
+      one: "{n} karta w rankingu",
+      few: "{n} karty w rankingu",
+      many: "{n} kart w rankingu",
+      other: "{n} karty w rankingu",
     },
-    notPlaced: {
-      one: "Jeszcze {n} karta czeka na miejsce",
-      few: "Jeszcze {n} karty czekają na miejsce",
-      many: "Jeszcze {n} kart czeka na miejsce",
-      other: "Jeszcze {n} karty czeka na miejsce",
+    seeAll: {
+      one: "Otwórz listę, aby zobaczyć wszystkie {n}",
+      few: "Otwórz listę, aby zobaczyć wszystkie {n}",
+      many: "Otwórz listę, aby zobaczyć wszystkie {n}",
+      other: "Otwórz listę, aby zobaczyć wszystkie {n}",
     },
+    nothingYet: "na razie pusto",
     rankIt: "Oceń po swojemu",
   },
   keep: {
@@ -2280,8 +2281,6 @@ const pl: Translation = {
         "Nie udało się dodać {n} obrazka z innych stron. Opublikuj ponownie, by spróbować jeszcze raz.",
     },
     unpublished: "Wycofano z publikacji. Link już nie działa.",
-    shareImage: "Udostępnij jako obraz",
-    shareImageSub: "Obraz tej listy z linkiem do strony",
     cover: "Okładka",
     coverNone: "Brak",
     coverChosen: "Wybrana",
@@ -2835,7 +2834,7 @@ const pl: Translation = {
     ownUnseen: "Twoich własnych kart ({n}) jeszcze nie widać pod tym linkiem. Są na obrazku.",
     ownSeen: "Każdy, kto ma link, zobaczy Twoje własne karty i zdjęcia na nich",
     signInOwn: "Zaloguj się, aby udostępnić link z własnymi kartami",
-    ownLater: "Własna karta dodana później pojawi się tam, gdy ponownie naciśniesz „Kopiuj link”.",
+    ownLater: "Własna karta dodana później pojawi się tam, gdy ponownie naciśniesz „{button}”.",
     noLinkEmpty: "Do linku potrzebna jest co najmniej jedna karta listy na poziomie.",
     noLinkGone: "Pierwotna lista nie jest już dostępna, więc nie ma linku. Udostępnij obraz.",
     turnOff: "Wyłącz link",
@@ -2848,6 +2847,16 @@ const pl: Translation = {
     linkUnchecked:
       "Ta przeglądarka nie przeszła weryfikacji, więc na razie nie można utworzyć linku. Twój ranking jest zapisany na tym urządzeniu, a obrazek możesz zapisać i wysłać.",
     linkLimit: "Teraz nie można utworzyć więcej linków. Spróbuj później albo udostępnij obrazek.",
+    whole: "Cała lista",
+    short: "Skrócona",
+    publishForLink: "Opublikuj i uzyskaj link",
+    publishSeen: "Wszyscy będą mogli zobaczyć tę listę i Twoje imię.",
+    linkBehind: "Otwiera opublikowaną listę bez Twoich ostatnich zmian",
+    turnOffNote: "Ten adres przestanie otwierać Twój ranking.",
+    shareImage: "Udostępnij obraz",
+    shareLink: "Udostępnij link",
+    listLinkNote: "Otwiera listę, by inni ułożyli ją po swojemu",
+    rankingsNote: "Twoja nazwa i poziomy obok oryginału",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

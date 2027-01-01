@@ -5,11 +5,18 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { addToPool, arrangeItems, liveItems, newBoard, type Board } from "../features/boards/model";
 import { boardsRepository, type BoardsRepository } from "../features/boards/repository";
 import { LONG_PRESS_MS } from "../features/boards/listMenuTriggers";
-import type { Share } from "../features/ranking/share";
+import type { Shared } from "../features/ranking/share";
 import { memoryStore } from "../lib/storage";
 import { usage } from "../lib/usage";
 import { BoardsPage } from "./BoardsPage";
 
+const drawOn = vi.hoisted(() =>
+  vi.fn((_canvas: unknown, _ranking: Shared) => new Promise<never>(() => undefined)),
+);
+vi.mock("../features/ranking/share", async (original) => ({
+  ...(await original<typeof import("../features/ranking/share")>()),
+  drawOn,
+}));
 vi.mock("../lib/api", async () => (await import("../test/apiMock")).apiStubs());
 vi.mock("../lib/pictures", () => ({ uploadPicture: vi.fn() }));
 
@@ -37,10 +44,7 @@ function BoardStub() {
   return <h1>board page {JSON.stringify(location.state)}</h1>;
 }
 
-const open = (
-  repository: BoardsRepository,
-  { share = vi.fn<Share>(async () => "saved"), copy = vi.fn(async () => undefined) } = {},
-) => {
+const open = (repository: BoardsRepository, { copy = vi.fn(async () => undefined) } = {}) => {
   const router = createMemoryRouter(
     [
       {
@@ -51,7 +55,6 @@ const open = (
             now={() => 5000}
             store={memoryStore()}
             shelfStore={memoryStore()}
-            share={share}
             copy={copy}
           />
         ),
@@ -61,7 +64,7 @@ const open = (
     { initialEntries: ["/b"] },
   );
   render(<RouterProvider router={router} />);
-  return { router, share, copy };
+  return { router, copy };
 };
 
 const listLink = (name: string) => screen.getByRole("link", { name: `Open ${name}` });
@@ -90,7 +93,7 @@ describe("a list's menu in Your lists (artboard 39)", () => {
       "RenameF2",
       "Add to favourites",
       "Publish…",
-      "Share as image",
+      "Share",
       "DeleteDel",
     ]);
     // The first item has the focus; the separator stands before Delete.
@@ -161,7 +164,7 @@ describe("a list's menu in Your lists (artboard 39)", () => {
     const user = userEvent.setup();
     const repository = boardsRepository(memoryStore());
     repository.saveAll([list("a", "Films")]);
-    const { share } = open(repository);
+    open(repository);
     fireEvent.contextMenu(listLink("Films"));
     await user.click(screen.getByRole("menuitem", { name: "Add to favourites" }));
     expect(repository.get("a")?.favouritedAt).toBe(5000);
@@ -176,9 +179,18 @@ describe("a list's menu in Your lists (artboard 39)", () => {
     expect(screen.queryByRole("textbox", { name: "List name" })).toBeNull();
 
     fireEvent.contextMenu(listLink("Best films"));
-    await user.click(screen.getByRole("menuitem", { name: "Share as image" }));
-    expect(share).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText("Picture saved to your downloads")).toBeVisible();
+    await user.click(screen.getByRole("menuitem", { name: "Share" }));
+    const box = screen.getByRole("dialog", { name: "Share your ranking" });
+    expect(within(box).getByRole("button", { name: "Save picture" })).toBeVisible();
+    expect(drawOn.mock.lastCall![1]).toMatchObject({
+      list: { title: "Best films" },
+      unpublished: true,
+    });
+    // Published on its own page, for the link.
+    await user.click(within(box).getByRole("button", { name: "Publish and get a link" }));
+    expect(
+      await screen.findByRole("heading", { name: 'board page {"open":"link"}' }),
+    ).toBeVisible();
   });
 
   it("F2 renames, Escape keeps the old name, Delete sends the list to the trash and the focus to the next", async () => {

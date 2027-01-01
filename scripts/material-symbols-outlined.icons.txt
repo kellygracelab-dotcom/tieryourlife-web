@@ -22,6 +22,7 @@ close
 cloud_off
 cloud_upload
 computer
+content_copy
 content_paste
 crown
 dashboard
@@ -40,7 +41,9 @@ expand_more
 filter_list
 flag
 flight
+format_list_bulleted
 format_quote
+fullscreen
 grid_view
 group
 headphones
@@ -52,6 +55,7 @@ install_mobile
 label
 leaderboard
 link
+link_off
 local_cafe
 lock
 logout

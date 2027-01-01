@@ -747,8 +747,10 @@ export const en = {
   shareCard: {
     // One's own arrangement, before the count: "My ranking · 22 cards" (UX review of 23.12, item 3; Marketing).
     mine: "My ranking",
-    placed: { one: "{n} placed", other: "{n} placed" },
-    notPlaced: { one: "{n} more card not placed yet", other: "{n} more cards not placed yet" },
+    // On the picture, the app's words (share_*).
+    ranked: { one: "{n} card ranked", other: "{n} cards ranked" },
+    seeAll: { one: "Open the list to see all {n}", other: "Open the list to see all {n}" },
+    nothingYet: "nothing here yet",
     rankIt: "Rank it yourself",
   },
   keep: {
@@ -2037,8 +2039,6 @@ export const en = {
       other: "{n} pictures from other sites could not be added. Publish again to try them again.",
     },
     unpublished: "Unpublished. The link no longer works.",
-    shareImage: "Share as image",
-    shareImageSub: "A picture of this list, with a link to the site",
     cover: "Cover",
     coverNone: "None",
     coverChosen: "Chosen",
@@ -2600,7 +2600,8 @@ export const en = {
     ownUnseen: "Your own cards ({n}) can’t be seen by this link yet. They are in the picture.",
     ownSeen: "Anyone with the link will see your own cards and the photos on them",
     signInOwn: "Sign in to share a link with your own cards",
-    ownLater: "A card of your own you add later shows there once you press Copy link again.",
+    // {button}: Copy link, or Share link where a phone sends it.
+    ownLater: "A card of your own you add later shows there once you press {button} again.",
     noLinkEmpty: "A link needs at least one of the list’s cards in a tier.",
     noLinkGone:
       "The original list isn’t available anymore, so there is no link. Share the picture instead.",
@@ -2615,6 +2616,17 @@ export const en = {
     linkUnchecked:
       "This browser did not pass the check, so a link can’t be made for now. Your ranking is kept on this device, and you can save the picture and send it.",
     linkLimit: "No more links can be made right now. Try again later, or share the picture.",
+    // The one window for every list (Danylo, 01.01.2027; Marketing, WORDS.md).
+    whole: "Whole list",
+    short: "Short",
+    publishForLink: "Publish and get a link",
+    publishSeen: "Everyone will be able to see this list and your name.",
+    linkBehind: "Opens the published list, without your latest changes",
+    turnOffNote: "The address will stop opening your ranking.",
+    shareImage: "Share image",
+    shareLink: "Share link",
+    listLinkNote: "Opens the list for others to rank",
+    rankingsNote: "Your name and rows, next to the original",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

@@ -82,7 +82,7 @@ describe("sizedFor", () => {
       src: "https://firebasestorage.googleapis.com/x.png",
     });
     expect(sizedFor("https://image.tmdb.org/t/p/original", 64)).toEqual({
-      src: "https://image.tmdb.org/t/p/original",
+      src: "https://image.tmdb.org/t/p/original?cors=1",
     });
   });
 });

@@ -18,8 +18,33 @@ interface Kept {
   tierLabels?: (string | null)[];
 }
 
+/** The page's own clipboard, which writes down what it was given; no share sheet, so that every browser copies. */
+function ownClipboard() {
+  const copied: string[] = [];
+  Object.assign(window, { copied });
+  class Item {
+    data: Record<string, Promise<Blob>>;
+    constructor(data: Record<string, Promise<Blob>>) {
+      this.data = data;
+    }
+  }
+  Object.defineProperty(window, "ClipboardItem", { value: Item, configurable: true });
+  Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: async (text: string) => void copied.push(text),
+      write: async ([item]: Item[]) => {
+        const text = await item!.data["text/plain"]!;
+        copied.push(await text.text());
+      },
+    },
+  });
+}
+
 /** The site's own rankings, kept for the test: what a friend then opens is what was sent. */
 async function rankings(page: Page, owner = false) {
+  await page.addInitScript(ownClipboard);
   const sent: { method: string; body: Kept | null }[] = [];
   let kept: Kept | null = null;
   const note = (method: string, body: Kept | null) => {
@@ -60,10 +85,21 @@ async function rankings(page: Page, owner = false) {
   return sent;
 }
 
-const window_ = (page: Page) => page.locator(".share-ranking");
+const window_ = (page: Page) => page.locator(".share-window");
 const shareButton = (page: Page) => page.locator("[data-share]:visible").first();
-const copyLink = (page: Page) => window_(page).locator(".share-ranking__main");
-const address = (page: Page) => window_(page).locator(".share-ranking__address input");
+const copyLink = (page: Page) => window_(page).locator(".share-window__link");
+const address = (page: Page) => window_(page).locator(".share-window__address input");
+/** Copy link pressed, and the link to one's own ranking on the clipboard. */
+async function copied(page: Page) {
+  const all = () => page.evaluate(() => (window as unknown as { copied: string[] }).copied);
+  const before = (await all()).length;
+  await copyLink(page).click();
+  await expect
+    .poll(async () => (await all()).slice(before))
+    .toEqual([`${new URL(page.url()).origin}/r/${CODE}`]);
+  // The browser took it: no address to be copied by hand.
+  await expect(address(page)).toHaveCount(0);
+}
 const path = (page: Page) => page.evaluate(() => location.pathname + location.search);
 
 /** A card to the tier by its number key, as from any keyboard. */
@@ -83,15 +119,14 @@ test("a guest's link opens their ranking, is one for the list, and stands in the
   await place(page, "The Witch", "1");
   await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
   await shareButton(page).click();
-  await expect(copyLink(page)).toBeFocused();
+  await expect(window_(page).locator(".share-window__act").first()).toBeFocused();
   await expect(window_(page)).toContainText("Opens your ranking");
   await page.waitForTimeout(300);
   // Nothing leaves the browser before the press, and the bar has the page's own address.
   expect(sent).toEqual([]);
   expect(await path(page)).toBe(`/l/${LIST_ID}`);
 
-  await copyLink(page).click();
-  await expect(address(page)).toHaveValue(`${new URL(baseURL!).origin}/r/${CODE}`);
+  await copied(page);
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ method: "POST", body: { listId: LIST_ID } });
   const first = sent[0]!.body!.rows;
@@ -107,15 +142,13 @@ test("a guest's link opens their ranking, is one for the list, and stands in the
 
   // The same again asks nothing; a changed one changes the same link.
   await shareButton(page).click();
-  await copyLink(page).click();
-  await expect(address(page)).toBeVisible();
+  await copied(page);
   expect(sent).toHaveLength(1);
   await page.keyboard.press("Escape");
   await expect(window_(page)).toHaveCount(0);
   await place(page, "The Witch", "2");
   await shareButton(page).click();
-  await copyLink(page).click();
-  await expect(address(page)).toHaveValue(new RegExp(`/r/${CODE}$`));
+  await copied(page);
   expect(sent.map((one) => one.method)).toEqual(["POST", "PUT"]);
   expect(sent[1]!.body!.rows[1]).toContain(1);
   await page.keyboard.press("Escape");
@@ -212,10 +245,9 @@ for (const locale of ["en", "uk"]) {
     await expect(
       box.getByRole("button", { name: locale === "en" ? "Sign in" : "Увійти" }),
     ).toBeVisible();
-    await expect(page.locator(".share-ranking__picture")).toBeVisible();
+    await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
     await shot(page, `copy-${locale}`);
-    await copyLink(page).click();
-    await expect(address(page)).toBeVisible();
+    await copied(page);
     // The card taken away is said, the guest's own is not.
     expect(sent[0]!.body).toMatchObject({ poolOrder: [2], removed: [0] });
     expect(sent[0]!.body).not.toHaveProperty("ownCards");
@@ -269,8 +301,7 @@ test("an account's link has its own cards, and says what is moved afterwards", a
   await expect(window_(page)).toContainText("Anyone with the link will see your own cards");
   await shot(page, "own-cards");
   expect(cards).toEqual([]);
-  await copyLink(page).click();
-  await expect(address(page)).toBeVisible();
+  await copied(page);
   expect(cards).toHaveLength(1);
   await expect(window_(page)).toContainText("A card of your own you add later");
   await shot(page, "own-made");
@@ -309,8 +340,7 @@ for (const [who, locale] of [
     await page.goto(`/l/${LIST_ID}`);
     await place(page, "The Witch", "1");
     await shareButton(page).click();
-    await copyLink(page).click();
-    await expect(address(page)).toBeVisible();
+    await copied(page);
     const box = window_(page);
     await expect(box).toContainText(
       locale === "en" ? "only turn this link off in this browser" : "nur in diesem Browser",
@@ -320,7 +350,7 @@ for (const [who, locale] of [
     expect(seen.y).toBeGreaterThanOrEqual(0);
     expect(seen.y + seen.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
     await shot(page, `guest-${locale}`);
-    await box.locator(".share-ranking__off").click();
+    await box.locator(".share-window__row").last().click();
     await box
       .getByRole("button", { name: locale === "en" ? "Turn off the link" : "Link abschalten" })
       .click();
@@ -423,10 +453,9 @@ test("an account turns its link off, and the bar has the page's own address agai
   await page.goto(`/l/${LIST_ID}`);
   await place(page, "The Witch", "1");
   await shareButton(page).click();
-  await copyLink(page).click();
-  await expect(address(page)).toBeVisible();
+  await copied(page);
   await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
-  const off = window_(page).getByRole("button", { name: "Turn off the link" });
+  const off = window_(page).getByRole("button", { name: /^Turn off the link/ });
   await off.click();
   await expect(window_(page)).toContainText("The address will stop opening your ranking");
   await shot(page, "turn-off");
@@ -520,9 +549,9 @@ test("a day with no more links says so and leaves the picture", async ({ page })
   await expect(window_(page).getByRole("alert")).toContainText(
     "No more links can be made right now. Try again later, or share the picture.",
   );
-  await expect(window_(page).locator(".share-ranking__image")).toHaveAttribute(
+  await expect(window_(page).locator(".share-window__save")).not.toHaveAttribute(
     "aria-disabled",
-    "false",
+    "true",
   );
 });
 
@@ -600,8 +629,7 @@ for (const who of ["guest", "account"] as const) {
     await place(page, "Climax", "2");
     await shareButton(page).click();
     await expect(copyLink(page)).not.toHaveAttribute("aria-disabled", "true");
-    await copyLink(page).click();
-    await expect(address(page)).toHaveValue(new RegExp(`/r/${CODE}$`));
+    await copied(page);
     // The board was begun from the page's data, and the link from the backend's answer.
     expect(answered).toBeGreaterThan(0);
     expect(sent).toHaveLength(1);
@@ -851,8 +879,7 @@ for (const before of [false, true]) {
     await page.goto(`/b/${copy.uid}`);
     await shareButton(page).click();
     await expect(window_(page)).not.toContainText("another version");
-    await copyLink(page).click();
-    await expect(address(page)).toBeVisible();
+    await copied(page);
     await page.keyboard.press("Escape");
     await expect.poll(() => path(page)).toBe(`/r/${CODE}`);
     expect(sent).toHaveLength(1);
@@ -876,8 +903,7 @@ for (const before of [false, true]) {
     await shareButton(page).click();
     await expect(window_(page)).toContainText("shows another version of your ranking");
     await shot(page, "another-version");
-    await copyLink(page).click();
-    await expect(address(page)).toBeVisible();
+    await copied(page);
     await expect(window_(page)).not.toContainText("another version");
     await page.keyboard.press("Escape");
     expect(sent.map((one) => one.method)).toEqual(["POST", "PUT"]);
@@ -955,8 +981,7 @@ test("a browser the server could not check is told to reload, and Share opens ag
   // The arrangement is as it was, the window is open again, and the link is made now.
   await expect(copyLink(page)).toBeVisible();
   await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
-  await copyLink(page).click();
-  await expect(address(page)).toHaveValue(new RegExp(`/r/${CODE}$`));
+  await copied(page);
   expect(sent[0]!.body!.rows[0]).toContain(1);
   // Once: the next visit does not open it by itself.
   await page.keyboard.press("Escape");
@@ -985,7 +1010,7 @@ test("refused again after the reload, Share says what can be done and offers no 
   await copyLink(page).click();
   await expect(window_(page)).toContainText("you can save the picture and send it");
   await expect(reload).toHaveCount(0);
-  await expect(window_(page).locator(".share-ranking__image")).toBeVisible();
+  await expect(window_(page).locator(".share-window__save")).toBeVisible();
 });
 
 test("one's own link, refused at its address: Share opens again after the reload, and the next refusal ends it", async ({
@@ -1005,8 +1030,7 @@ test("one's own link, refused at its address: Share opens again after the reload
   await page.goto(`/l/${LIST_ID}`);
   await place(page, "The Witch", "1");
   await shareButton(page).click();
-  await copyLink(page).click();
-  await expect(address(page)).toHaveValue(new RegExp(`/r/${CODE}$`));
+  await copied(page);
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(new RegExp(`/r/${CODE}$`));
   refused = true;

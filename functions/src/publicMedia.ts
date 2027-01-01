@@ -119,12 +119,50 @@ const SITE_PICTURES = [
   "https://www.tieryourlife.com/img/",
 ];
 
-/** A picture the site serves, at the pictures' own site; any other address as it is. */
+const TMDB_SITE = "https://image.tmdb.org/t/p/";
+const IGDB_SITE = "https://images.igdb.com/";
+
+/**
+ * TMDB lets a page read a poster only when asked with its origin, does not say
+ * so (no Vary), and has it kept a year: a browser that once took a poster
+ * plainly, as the site showed them until 01.01.2027, answers the page that
+ * asks to read it with the copy that may not be read, and nothing is shown
+ * (Coordinator, 01.01.2027). Asked readable, a poster has an address of its
+ * own; TMDB's CDN keeps both as one.
+ */
+const readablePoster = (url: string): string =>
+  url.startsWith(TMDB_SITE) && !url.includes("?") ? `${url}?cors=1` : url;
+
+/**
+ * An address, or a srcset, as it is asked for plainly: a poster's readable
+ * address is never asked for so, or the copy kept under it for a year would
+ * be one that may not be read.
+ */
+export const plainAddress = (addresses: string): string =>
+  addresses.replace(/(https:\/\/image\.tmdb\.org\/t\/p\/[^\s,?]+)\?cors=1(?=[\s,]|$)/g, "$1");
+
+/**
+ * The address a page asks for a picture by, the same wherever it is asked
+ * from: one the site serves at the pictures' own site, a poster of TMDB's at
+ * its readable address, any other as it is.
+ */
 export function onPicturesSite(url: string, origin = PICTURES_ORIGIN): string {
-  if (origin === "") return url;
+  if (origin === "") return readablePoster(url);
   const prefix = SITE_PICTURES.find((one) => url.startsWith(one));
-  return prefix === undefined ? url : `${origin}/img/${url.slice(prefix.length)}`;
+  return prefix === undefined ? readablePoster(url) : `${origin}/img/${url.slice(prefix.length)}`;
 }
+
+/**
+ * Whether a picture is asked for so that a canvas may read it (crossorigin),
+ * by the address of onPicturesSite: where its site is known to allow it.
+ * What Share draws is then the very copy on the screen. Shown plainly, Safari
+ * asked for all of them a second time (267 covers, 2.5 MB; Danylo,
+ * 01.01.2027: nothing is downloaded again). The site's own have been sent with
+ * that leave since they have their own site (#311); IGDB's answers say they
+ * differ by origin, so a plain copy is not taken for a readable one.
+ */
+export const isReadable = (src: string): boolean =>
+  ["/img/", `${PICTURES_SITE}/img/`, TMDB_SITE, IGDB_SITE].some((site) => src.startsWith(site));
 
 /** Every address of a srcset at the pictures' own site. */
 export function srcSetOnPicturesSite(srcSet: string, origin = PICTURES_ORIGIN): string {

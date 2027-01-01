@@ -17,6 +17,7 @@ import { escapeHtml } from "./og";
 import { saidIn } from "./previewWords";
 import {
   PICTURES_ORIGIN,
+  isReadable,
   onPicturesSite,
   sizedFor,
   srcSetOnPicturesSite,
@@ -196,7 +197,7 @@ function picture(url: string, eager: boolean, origin: string): string {
   const srcSet = sized.srcSet === undefined ? null : srcSetOnPicturesSite(sized.srcSet, origin);
   const sizes = published ? PRELOAD_SIZES : (sized.sizes ?? null);
   return [
-    `<img alt="" src="${attr(src)}"`,
+    `<img alt=""${isReadable(src) ? ` crossorigin="anonymous"` : ""} src="${attr(src)}"`,
     srcSet === null ? "" : ` srcset="${attr(srcSet)}"`,
     sizes === null ? "" : ` sizes="${attr(sizes)}"`,
     eager ? "" : ` loading="lazy"`,

@@ -1,5 +1,10 @@
 import type { CSSProperties } from "react";
-import { mediaSrc, onPicturesSite, storedPublicMedia } from "../../../functions/src/publicMedia";
+import {
+  mediaSrc,
+  onPicturesSite,
+  plainAddress,
+  storedPublicMedia,
+} from "../../../functions/src/publicMedia";
 import type { SectionStats, SectionStatus, ThemePair } from "../../api/sections";
 import { focusOf, type CoverFocus } from "../../lib/coverFocus";
 import { CATEGORIES, isCategory, type Category } from "../../api/types";
@@ -412,7 +417,8 @@ export function servedPicture(url: string, width: PictureWidth = 480): string {
   const stored = storedPublicMedia(url);
   return stored !== null && RESIZABLE.test(stored)
     ? onPicturesSite(`/img/${width}/${stored}`)
-    : mediaSrc(url);
+    : // A background of CSS asks plainly; an image asks for it readable by itself (MediaImage.tsx).
+      plainAddress(mediaSrc(url));
 }
 
 /**

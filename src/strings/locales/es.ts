@@ -722,12 +722,17 @@ const es: Translation = {
   },
   shareCard: {
     mine: "Mi clasificación",
-    placed: { one: "{n} clasificada", many: "{n} clasificadas", other: "{n} clasificadas" },
-    notPlaced: {
-      one: "{n} tarjeta más aún sin clasificar",
-      many: "{n} tarjetas más aún sin clasificar",
-      other: "{n} tarjetas más aún sin clasificar",
+    ranked: {
+      one: "{n} tarjeta clasificada",
+      many: "{n} tarjetas clasificadas",
+      other: "{n} tarjetas clasificadas",
     },
+    seeAll: {
+      one: "Abre la lista para ver las {n}",
+      many: "Abre la lista para ver las {n}",
+      other: "Abre la lista para ver las {n}",
+    },
+    nothingYet: "aún no hay nada",
     rankIt: "Clasifícala tú",
   },
   keep: {
@@ -2160,8 +2165,6 @@ const es: Translation = {
         "No se pudieron añadir {n} imágenes de otros sitios. Vuelve a publicar para intentarlo de nuevo.",
     },
     unpublished: "Ya no está publicada. El enlace dejó de funcionar.",
-    shareImage: "Compartir como imagen",
-    shareImageSub: "Una imagen de esta lista, con enlace al sitio",
     cover: "Portada",
     coverNone: "Ninguna",
     coverChosen: "Elegida",
@@ -2675,7 +2678,7 @@ const es: Translation = {
     ownSeen: "Cualquiera que tenga el enlace verá tus propias tarjetas y sus fotos",
     signInOwn: "Inicia sesión para compartir un enlace con tus propias tarjetas",
     ownLater:
-      "Una tarjeta propia que añadas después aparecerá ahí cuando vuelvas a pulsar «Copiar enlace».",
+      "Una tarjeta propia que añadas después aparecerá ahí cuando vuelvas a pulsar «{button}».",
     noLinkEmpty: "El enlace necesita al menos una tarjeta de la lista en un nivel.",
     noLinkGone:
       "La lista original ya no está disponible, así que no hay enlace. Comparte la imagen.",
@@ -2691,6 +2694,16 @@ const es: Translation = {
       "Este navegador no superó la verificación, así que por ahora no se puede crear un enlace. Tu clasificación está guardada en este dispositivo, y puedes guardar la imagen y enviarla.",
     linkLimit:
       "Ahora mismo no se pueden crear más enlaces. Inténtalo más tarde o comparte la imagen.",
+    whole: "Completa",
+    short: "Resumida",
+    publishForLink: "Publicar y obtener enlace",
+    publishSeen: "Todos podrán ver esta lista y tu nombre.",
+    linkBehind: "Abre la lista publicada, sin tus últimos cambios",
+    turnOffNote: "Esta dirección dejará de abrir tu clasificación.",
+    shareImage: "Compartir imagen",
+    shareLink: "Compartir enlace",
+    listLinkNote: "Abre la lista para que otros la clasifiquen",
+    rankingsNote: "Tu nombre y tus niveles, junto al original",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

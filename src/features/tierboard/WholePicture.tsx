@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { isReadable, mediaSrc } from "../../../functions/src/publicMedia";
 import type { Size } from "../../lib/framing";
 import { largeCopy } from "../../lib/pictureSize";
 import { hasCome, pictureCame, sizeCame } from "../../lib/picturesCome";
@@ -91,7 +92,13 @@ export function WholePicture({ url, alt, small, frame, onCame, onGone }: WholePi
       >
         {under !== null && (
           // The very address the tile shows, so it is there at once.
-          <img className="whole__picture" src={under} alt="" draggable={false} />
+          <img
+            className="whole__picture"
+            src={mediaSrc(under)}
+            alt=""
+            draggable={false}
+            crossOrigin={isReadable(mediaSrc(under)) ? "anonymous" : undefined}
+          />
         )}
         {src !== null && box !== null && (
           <MediaImage

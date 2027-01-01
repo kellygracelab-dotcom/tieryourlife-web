@@ -4,7 +4,7 @@ import { CODE, LIST_ID, list, mockBackend } from "./fixtures";
 /*
  * Share on somebody else's list (UX review of 23.12, items 2 and 3): one
  * press for the link while the board shows the author's ranking; with one's
- * own on it, a window with the ranking's picture first and the link under it.
+ * own on it, the window every list has: the ranking's picture and the link to it.
  * And the picture itself: photos keep their proportions in the upright cards.
  */
 
@@ -110,7 +110,9 @@ async function openList(
 const taken = (page: Page) => page.evaluate(() => (window as unknown as { taken: Taken }).taken);
 const share = (page: Page) => page.locator(".list-head__share");
 const sheetOf = (page: Page) => page.getByRole("dialog", { name: "Share your ranking" });
-const picture = (page: Page) => page.locator(".share-ranking__picture");
+/** The picture, drawn to its last cover: it can be opened large only then. */
+const picture = (page: Page) => page.locator(".share-window__full:not([aria-disabled])");
+const canvas = (page: Page) => page.locator(".share-window__canvas canvas");
 
 /** The card still in the deck goes to the first tier: the board is one's own from here on. */
 async function placeTall(page: Page) {
@@ -122,6 +124,7 @@ async function placeTall(page: Page) {
 test("the author's ranking is a link in one press; one's own opens the window with its picture", async ({
   page,
   baseURL,
+  hasTouch,
 }) => {
   await openList(page, baseURL);
   const link = `${new URL(baseURL!).origin}/l/${LIST_ID}`;
@@ -134,32 +137,35 @@ test("the author's ranking is a link in one press; one's own opens the window wi
   await share(page).click();
   const sheet = sheetOf(page);
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Copy link" })).toBeFocused();
-  // The frame holds the picture's room from the start: nothing moves when it comes.
-  const frame = await page.locator(".share-ranking__frame").boundingBox();
+  await expect(sheet.locator(".share-window__act").first()).toBeFocused();
+  // The place holds the picture's room from the start: nothing moves when it comes.
+  const before = await sheet.boundingBox();
   await expect(picture(page)).toBeVisible();
-  expect(await page.locator(".share-ranking__frame").boundingBox()).toEqual(frame);
-  await expect(picture(page)).toHaveAttribute("alt", "My ranking · Pizza styles");
+  expect(await sheet.boundingBox()).toEqual(before);
+  await expect(picture(page)).toHaveAccessibleName("View picture: My ranking · Pizza styles");
 
   const download = page.waitForEvent("download");
   await sheet.getByRole("button", { name: "Save picture" }).click();
-  expect((await download).suggestedFilename()).toBe("pizza-styles-tieryourlife.png");
-  await expect(sheet).toHaveCount(0);
+  expect((await download).suggestedFilename()).toBe("pizza-styles-tieryourlife.jpg");
   await expect(page.locator(".snackbar")).toContainText("Picture saved to your downloads");
-  await expect(share(page)).toBeFocused();
+  // It stays: the link may be wanted too.
+  await expect(sheet).toBeVisible();
 
-  await share(page).click();
-  await sheet.getByRole("button", { name: "Copy picture" }).click();
-  await expect(page.locator(".snackbar")).toContainText("Picture copied");
-  await expect(sheet).toHaveCount(0);
-  const [copied] = (await taken(page)).pictures;
-  expect(copied?.type).toBe("image/png");
-  expect(copied?.size).toBeGreaterThan(1000);
+  if (!hasTouch) {
+    await sheet.getByRole("button", { name: "Copy picture" }).click();
+    await expect(sheet.getByRole("button", { name: "Picture copied" })).toBeVisible();
+    const [copied] = (await taken(page)).pictures;
+    expect(copied?.type).toBe("image/png");
+    expect(copied?.size).toBeGreaterThan(1000);
+    await expect(sheet.getByRole("button", { name: "Copy picture" })).toBeVisible();
+  }
 
-  await share(page).click();
   await sheet.getByRole("button", { name: /Link to the list/ }).click();
   await expect(page.locator(".snackbar")).toContainText("Link copied");
   expect((await taken(page)).links).toEqual([link, link]);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(share(page)).toBeFocused();
 
   // The author's tab: the board shows their ranking, and Share is the link again.
   await page.getByRole("tab", { name: "Author’s ranking" }).click();
@@ -251,12 +257,13 @@ test("a phone hands the picture to its share sheet, with the list's link beside 
   const sheet = sheetOf(page);
   await expect(picture(page)).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Copy picture" })).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Share as image" }).click();
-  await expect(sheet).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Share image" }).click();
+  await expect.poll(async () => (await taken(page)).sent.length).toBe(1);
+  await expect(sheet).toBeVisible();
   const { sent } = await taken(page);
   expect(sent).toEqual([
     {
-      files: ["pizza-styles-tieryourlife.png"],
+      files: ["pizza-styles-tieryourlife.jpg"],
       text: `Pizza styles\n${new URL(baseURL!).origin}/l/${LIST_ID}`,
     },
   ]);
@@ -383,7 +390,7 @@ test("a picture that could not be made says so, and the next press makes it", as
   const download = page.waitForEvent("download");
   await sheet.getByRole("button", { name: "Save picture" }).click();
   await download;
-  await expect(sheet).toHaveCount(0);
+  await expect(sheet.getByRole("alert")).toHaveCount(0);
 });
 
 test("round stays round in the picture: a square, a wide and a tall photo", async ({
@@ -395,22 +402,22 @@ test("round stays round in the picture: a square, a wide and a tall photo", asyn
   await share(page).click();
   await expect(picture(page)).toBeVisible();
   const read = () =>
-    picture(page).evaluate(async (element) => {
-      const image = element as HTMLImageElement;
-      await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d")!;
-      context.drawImage(image, 0, 0);
-      // The first tier's first three cards (SHARE in shareImage.ts): 96 × 136, 106 apart.
+    canvas(page).evaluate((element) => {
+      const drawn = element as HTMLCanvasElement;
+      const copy = document.createElement("canvas");
+      copy.width = drawn.width;
+      copy.height = drawn.height;
+      const context = copy.getContext("2d")!;
+      context.drawImage(drawn, 0, 0);
+      // The first tier's first three cards (WHOLE in picturePlan.ts): 150 wide, 5 apart.
       return [0, 1, 2].map((at) => {
-        const { data } = context.getImageData(178 + at * 106, 190, 96, 136);
+        const [width, height] = [150, 218];
+        const { data } = context.getImageData(124 + at * 155, 188, width, height);
         const xs: number[] = [];
         const ys: number[] = [];
-        for (let y = 0; y < 136; y++) {
-          for (let x = 0; x < 96; x++) {
-            const i = (y * 96 + x) * 4;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const i = (y * width + x) * 4;
             if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! > 200) {
               xs.push(x);
               ys.push(y);
@@ -453,7 +460,7 @@ for (const locale of Object.keys(TITLE)) {
   }) => {
     await openList(page, baseURL, { locale });
     await placeAny(page);
-    for (const width of hasTouch ? [320, 360, 390] : [320, 360, 390, 800, 1280]) {
+    for (const width of hasTouch ? [320, 360, 390] : [320, 360, 390, 640, 800, 1280]) {
       await page.setViewportSize({ width, height: 700 });
       await share(page).click();
       const sheet = page.getByRole("dialog", { name: TITLE[locale]! });
@@ -472,12 +479,9 @@ for (const locale of Object.keys(TITLE)) {
       );
       expect(spill, at).toEqual([]);
       if (width >= 600) {
-        // Under its button, its end at the button's end.
-        const button = (await share(page).boundingBox())!;
-        expect(box.y, at).toBeGreaterThanOrEqual(button.y + button.height);
-        const off =
-          locale === "ar" ? box.x - button.x : box.x + box.width - (button.x + button.width);
-        expect(Math.abs(off), at).toBeLessThanOrEqual(1);
+        // In the middle of the screen.
+        expect(Math.abs(box.x + box.width / 2 - width / 2), at).toBeLessThanOrEqual(1);
+        expect(Math.abs(box.y + box.height / 2 - 350), at).toBeLessThanOrEqual(1);
       } else {
         expect(box.y + box.height, at).toBe(700);
         expect(box.width, at).toBe(width);

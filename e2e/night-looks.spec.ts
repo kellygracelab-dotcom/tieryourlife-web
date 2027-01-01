@@ -87,38 +87,37 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
         const at = `${width}x${height}`;
         await page.setViewportSize({ width, height });
         await page.locator("[data-share]:visible").first().click();
-        const window = page.locator(".share-ranking");
+        const window = page.locator(".share-window");
         await expect(window).toBeVisible();
-        await expect(page.locator(".share-ranking__frame")).toBeVisible();
         // Come to rest, whatever the browser says of its animations.
+        await expect(page.locator(".share-window__full:not([aria-disabled])")).toBeVisible();
         await expect(async () => {
-          const before = await box(page, ".share-ranking__main");
+          const before = await box(page, ".share-window");
           await page.waitForTimeout(80);
-          expect(await box(page, ".share-ranking__main")).toEqual(before);
+          expect(await box(page, ".share-window")).toEqual(before);
         }).toPass({ timeout: 5_000 });
-        const main = await box(page, ".share-ranking__main");
-        const frame = await box(page, ".share-ranking__frame");
-        const image = await box(page, ".share-ranking__image");
-        // A browser that copies no pictures has the one button.
-        const copies = (await page.locator(".share-ranking__copy").count()) > 0;
-        const last = copies ? await box(page, ".share-ranking__copy") : image;
+        const main = await box(page, ".share-window__act.btn--filled");
+        const link = await box(page, ".share-window__link");
+        const place = await box(page, ".share-window__place");
         await shot(page, `D18-${locale}-${at}`);
         expect(main.height, at).toBeLessThanOrEqual(50);
-        if (copies) expect(last.y, at).toBeGreaterThanOrEqual(image.y + image.height);
-        if (width < 600) {
-          expect(main.width, at).toBeGreaterThan(width - 60);
-          expect([frame.width, frame.height]).toEqual([120, 150]);
-          expect(frame.y, at).toBeGreaterThanOrEqual(main.y + main.height);
-          const buttons = (image.y + last.y + last.height) / 2;
-          expect(Math.abs(buttons - middle(frame)), at).toBeLessThan(3);
-          expect(image.height, at).toBeGreaterThanOrEqual(48);
-        } else {
-          expect([frame.width, frame.height]).toEqual([140, 175]);
+        // The picture and both buttons are in sight at once.
+        expect(place.y, at).toBeGreaterThanOrEqual(0);
+        for (const act of [main, link]) {
+          expect(act.y, at).toBeGreaterThanOrEqual(0);
+          expect(act.y + act.height, at).toBeLessThanOrEqual(height);
         }
-        const hidden = await window.evaluate(
-          (element) => element.scrollHeight - element.clientHeight,
-        );
-        expect(hidden, at).toBeLessThanOrEqual(0);
+        if (width < 600) {
+          expect(place.height, at).toBeGreaterThanOrEqual(200);
+          expect(main.y, at).toBeGreaterThanOrEqual(place.y + place.height);
+        } else {
+          expect(Math.abs(place.y - main.y), at).toBeLessThan(place.height);
+        }
+        const hidden = await page
+          .locator(".share-window__scroll")
+          .evaluate((element) => element.scrollHeight - element.clientHeight);
+        // Only the rows under the buttons may be scrolled to.
+        if (height > 700) expect(hidden, at).toBeLessThanOrEqual(0);
         await expectNoOverflow(page, at);
         await page.keyboard.press("Escape");
         await expect(window).toHaveCount(0);
@@ -409,10 +408,8 @@ for (const locale of ["uk-UA", "ru-RU", "de-DE", "fr-FR", "ar"]) {
       await page.keyboard.press("1");
       await expect(page.locator(".board [data-item]", { hasText: "The Witch" })).toBeVisible();
       await page.locator("[data-share]:visible").first().click();
-      await page.locator(".share-ranking__main").click();
-      await expect(page.locator(".share-ranking__address input")).toHaveValue(
-        new RegExp(`/r/${CODE}$`),
-      );
+      await page.locator(".share-window__link").click();
+      await expect.poll(() => page.evaluate(() => location.pathname)).toBe(`/r/${CODE}`);
       const draft = await page.evaluate(() => JSON.stringify(localStorage));
 
       const edit = page.locator(".list-page__edit");

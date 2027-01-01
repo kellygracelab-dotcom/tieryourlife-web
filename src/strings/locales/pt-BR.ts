@@ -725,12 +725,17 @@ const ptBR: Translation = {
   },
   shareCard: {
     mine: "Minha classificação",
-    placed: { one: "{n} classificado", many: "{n} classificados", other: "{n} classificados" },
-    notPlaced: {
-      one: "Mais {n} cartão ainda sem classificar",
-      many: "Mais {n} cartões ainda sem classificar",
-      other: "Mais {n} cartões ainda sem classificar",
+    ranked: {
+      one: "{n} cartão classificado",
+      many: "{n} cartões classificados",
+      other: "{n} cartões classificados",
     },
+    seeAll: {
+      one: "Abra a lista para ver todos os {n}",
+      many: "Abra a lista para ver todos os {n}",
+      other: "Abra a lista para ver todos os {n}",
+    },
+    nothingYet: "nada aqui ainda",
     rankIt: "Classifique você",
   },
   keep: {
@@ -2151,8 +2156,6 @@ const ptBR: Translation = {
         "{n} imagens de outros sites não puderam ser adicionadas. Publique de novo para tentar outra vez.",
     },
     unpublished: "Despublicada. O link não funciona mais.",
-    shareImage: "Compartilhar como imagem",
-    shareImageSub: "Uma imagem desta lista, com link para o site",
     cover: "Capa",
     coverNone: "Nenhuma",
     coverChosen: "Escolhida",
@@ -2658,8 +2661,7 @@ const ptBR: Translation = {
       "Os seus próprios cartões ({n}) ainda não aparecem neste link. Na imagem eles aparecem.",
     ownSeen: "Qualquer pessoa com o link verá os seus próprios cartões e as fotos deles",
     signInOwn: "Entre para compartilhar um link com os seus próprios cartões",
-    ownLater:
-      "Um cartão seu adicionado depois aparece lá quando você tocar de novo em “Copiar link”.",
+    ownLater: "Um cartão seu adicionado depois aparece lá quando você tocar de novo em “{button}”.",
     noLinkEmpty: "O link precisa de pelo menos um cartão da lista em um nível.",
     noLinkGone:
       "A lista original não está mais disponível, por isso não há link. Compartilhe a imagem.",
@@ -2674,6 +2676,16 @@ const ptBR: Translation = {
     linkUnchecked:
       "Este navegador não passou na verificação, então por enquanto não dá para criar um link. Seu ranking está salvo neste dispositivo, e você pode salvar a imagem e enviá-la.",
     linkLimit: "Não é possível criar mais links agora. Tente mais tarde ou compartilhe a imagem.",
+    whole: "Completa",
+    short: "Resumida",
+    publishForLink: "Publicar e obter link",
+    publishSeen: "Todos poderão ver esta lista e o seu nome.",
+    linkBehind: "Abre a lista publicada, sem as suas últimas alterações",
+    turnOffNote: "Este endereço vai parar de abrir a sua classificação.",
+    shareImage: "Compartilhar imagem",
+    shareLink: "Compartilhar link",
+    listLinkNote: "Abre a lista para outras pessoas classificarem",
+    rankingsNote: "Seu nome e seus níveis, ao lado do original",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

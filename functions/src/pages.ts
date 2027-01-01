@@ -725,7 +725,7 @@ export function cardPreloads(
     .slice(0, PRELOADED_CARDS)
     .map(
       (path) =>
-        `<link rel="preload" as="image" imagesrcset="${escapeHtml(srcSetOnPicturesSite(publishedSrcSet(path), origin))}" imagesizes="${PRELOAD_SIZES}" />`,
+        `<link rel="preload" as="image" imagesrcset="${escapeHtml(srcSetOnPicturesSite(publishedSrcSet(path), origin))}" imagesizes="${PRELOAD_SIZES}" crossorigin="anonymous" />`,
     );
 }
 

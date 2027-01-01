@@ -477,7 +477,8 @@ test("the large picture is asked for before its view opens, and never for a card
     await route
       .fulfill({
         contentType: "image/svg+xml",
-        headers: { "cache-control": "max-age=600" },
+        // TMDB lets any page read its posters, and the page asks for them so.
+        headers: { "cache-control": "max-age=600", "access-control-allow-origin": "*" },
         body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#497bcb"/></svg>`,
       })
       .catch(() => undefined);
@@ -502,6 +503,7 @@ test("the large picture is asked for before its view opens, and never for a card
   // Come whole, however slow the machine is; the same address again is the one already here.
   await page.evaluate((src) => {
     const image = new Image();
+    image.crossOrigin = "anonymous";
     image.src = src;
     return image.decode();
   }, asked[0]!);

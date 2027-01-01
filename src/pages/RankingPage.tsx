@@ -16,7 +16,7 @@ import { boards as site } from "../features/boards/owners";
 import { editAddress, followHere } from "../features/boards/rankingVersion";
 import type { BoardsRepository } from "../features/boards/repository";
 import { keptBy, readKept, writeKept } from "../features/ranking/kept";
-import { downloadShare, type Share } from "../features/ranking/share";
+import { downloadPicture, type Share } from "../features/ranking/share";
 import { copyText } from "../lib/copyText";
 import {
   embeddedRanking,
@@ -248,11 +248,20 @@ function AddressChip({
  */
 function Handout({ ranking, share, mine }: { ranking: Ranking; share: Share; mine: boolean }) {
   const [image, setImage] = useState<"idle" | "busy" | "failed">("idle");
-  const address = `${siteHost()}/r/${ranking.code}`;
+  // Another reader's rows send whoever sees the picture to the list, while it is up, and name
+  // nobody: "by" on a picture is the list's author, whose rows these are not (Designer, 01.01.2027).
+  const toList = !mine && ranking.listAvailable;
+  const address = `${siteHost()}${toList ? `/l/${ranking.listId}` : `/r/${ranking.code}`}`;
 
   const onDownload = () => {
     setImage("busy");
-    share(listOf(ranking), ranking.rows, address, mine).then(
+    const list = listOf(ranking);
+    share({
+      list: mine ? list : { ...list, authorName: "" },
+      rows: ranking.rows,
+      address,
+      mine,
+    }).then(
       () => setImage("idle"),
       () => setImage("failed"),
     );
@@ -522,7 +531,7 @@ function OpenRanking({
   store = localStorageStore,
   boards = site,
   rearrange = rearrangeRanking,
-  share = downloadShare,
+  share = downloadPicture,
   copy = copyText,
   reportSubject = sendSubjectReport,
 }: RankingPageProps & { code: string }) {

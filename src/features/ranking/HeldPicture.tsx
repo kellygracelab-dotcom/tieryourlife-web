@@ -1,32 +1,50 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
+import { followHands } from "../../ui/pictureGestures";
 import { useModal } from "../../ui/useModal";
 import "./held.css";
 
 interface HeldPictureProps {
   url: string;
   title: string;
+  /** To be held and saved by hand; otherwise to be looked at, and come closer to. */
+  toHold: boolean;
   onClose: () => void;
 }
 
 /**
- * The drawn picture over the whole window, to be held and saved by hand, or
- * taken as a screenshot: for a browser inside another app (Threads,
- * Instagram), which downloads nothing and does not say so (Coordinator,
- * 26.12.2026). The cross, Escape and Back close it.
+ * The drawn picture over the whole window. To be looked at, two fingers, a
+ * double tap or a double click come closer and a swipe down closes it. To be
+ * held and saved by hand, or taken as a screenshot, for a browser inside
+ * another app (Threads, Instagram), which downloads nothing and does not say
+ * so (Coordinator, 26.12.2026), it says how, and leaves the finger to the
+ * browser. The cross, Escape and Back close it.
  */
-export function HeldPicture({ url, title, onClose }: HeldPictureProps) {
+export function HeldPicture({ url, title, toHold, onClose }: HeldPictureProps) {
   const box = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const picture = useRef<HTMLImageElement>(null);
+  const close = useRef(onClose);
   useModal(box, onClose);
+  useEffect(() => {
+    if (toHold || stage.current === null) return;
+    return followHands({
+      stage: stage.current,
+      picture: () => picture.current,
+      onSwipe: (way) => {
+        if (way === "down") close.current();
+      },
+    });
+  }, [toHold]);
   return (
     <div
       ref={box}
-      className="held-picture"
+      className={toHold ? "held-picture" : "held-picture held-picture--look"}
       role="dialog"
       aria-modal="true"
-      aria-label={strings.share.savePicture}
+      aria-label={toHold ? strings.share.savePicture : strings.look.view}
       onKeyDown={(event) => {
         // Tab goes round inside, by useModal; no other key is for the page underneath.
         if (event.key === "Tab") return;
@@ -42,10 +60,16 @@ export function HeldPicture({ url, title, onClose }: HeldPictureProps) {
       >
         <Icon name="close" />
       </button>
-      <div className="held-picture__stage">
-        <img className="held-picture__picture" src={url} alt={title} />
+      <div ref={stage} className="held-picture__stage">
+        <img
+          ref={picture}
+          className="held-picture__picture"
+          src={url}
+          alt={title}
+          draggable={toHold}
+        />
       </div>
-      <p className="held-picture__hint">{strings.share.holdToSave}</p>
+      {toHold && <p className="held-picture__hint">{strings.share.holdToSave}</p>}
     </div>
   );
 }
@@ -59,8 +83,12 @@ const dataUrl = (blob: Blob): Promise<string> =>
     reader.readAsDataURL(blob);
   });
 
-/** Opened from the code that draws the picture, over whichever page asked for it. */
-export async function showHeldPicture(blob: Blob, title: string): Promise<void> {
+/** Opened from the code that has the picture, over whichever page asked for it. */
+export async function showPicture(
+  blob: Blob,
+  title: string,
+  { toHold }: { toHold: boolean },
+): Promise<void> {
   const url = await dataUrl(blob);
   const place = document.createElement("div");
   document.body.append(place);
@@ -69,5 +97,5 @@ export async function showHeldPicture(blob: Blob, title: string): Promise<void> 
     root.unmount();
     place.remove();
   };
-  root.render(<HeldPicture url={url} title={title} onClose={close} />);
+  root.render(<HeldPicture url={url} title={title} toHold={toHold} onClose={close} />);
 }

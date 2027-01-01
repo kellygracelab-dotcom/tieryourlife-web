@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { mediaSrc } from "../../../functions/src/publicMedia";
+import { isReadable, mediaSrc } from "../../../functions/src/publicMedia";
 import { longerSide, sizedFor, type Box } from "../../lib/pictureSize";
 import { privatePicturePath } from "../../lib/privatePictureRef";
 import { cardOf, type PlayBoard } from "./board";
@@ -26,6 +26,16 @@ export function duelPictureUrl(url: string, box: Box, density: number): string {
   const needed = offers[0]?.unit === "w" ? Math.ceil(longerSide(box)) * density : density;
   const fits = [...offers].sort((a, b) => a.value - b.value);
   return (fits.find((offer) => offer.value >= needed - 1e-9) ?? fits.at(-1))?.src ?? sized.src;
+}
+
+/** A card's picture on its way, asked for as the card itself asks (MediaImage.tsx): otherwise Safari asks twice. */
+function askedAhead(src: string): HTMLImageElement {
+  const image = new Image();
+  const address = mediaSrc(src);
+  if (isReadable(address)) image.crossOrigin = "anonymous";
+  image.decoding = "async";
+  image.src = address;
+  return image;
 }
 
 /** How many answers ahead the next cards' pictures are fetched, and how many cards at most. */
@@ -127,9 +137,7 @@ export function usePicturesAhead(
         if (src === null) continue;
         wanted.add(src);
         if (kept.current.has(src)) continue;
-        const image = new Image();
-        image.decoding = "async";
-        image.src = mediaSrc(src);
+        const image = askedAhead(src);
         void image.decode().catch(() => undefined);
         kept.current.set(src, image);
       }
@@ -139,12 +147,8 @@ export function usePicturesAhead(
     const came = onScreen.map((src) => {
       const ahead = kept.current.get(src);
       if (ahead !== undefined && ahead.complete) return Promise.resolve();
-      const image = ahead ?? new Image();
-      if (ahead === undefined) {
-        image.decoding = "async";
-        image.src = mediaSrc(src);
-        kept.current.set(src, image);
-      }
+      const image = ahead ?? askedAhead(src);
+      kept.current.set(src, image);
       return image.decode().catch(() => undefined);
     });
     const timer = setTimeout(fetchAhead, PAIR_FIRST_MS);
