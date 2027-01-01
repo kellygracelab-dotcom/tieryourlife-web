@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CODE, LIST_ID, list, mockBackend } from "./fixtures";
 import { withPreload } from "../functions/src/sectionPaint";
 import { apiPicture, pagePicture } from "../src/test/addresses";
@@ -99,6 +99,12 @@ async function copied(page: Page) {
     .toEqual([`${new URL(page.url()).origin}/r/${CODE}`]);
   // The browser took it: no address to be copied by hand.
   await expect(address(page)).toHaveCount(0);
+}
+/** Reload pressed and the new page here: the old one answers, window and all, until it comes. */
+async function reloaded(page: Page, button: Locator) {
+  const come = page.waitForEvent("domcontentloaded");
+  await button.click();
+  await come;
 }
 const path = (page: Page) => page.evaluate(() => location.pathname + location.search);
 
@@ -977,7 +983,7 @@ test("a browser the server could not check is told to reload, and Share opens ag
   await expect(reload).toBeVisible();
   await shot(page, `unchecked-${test.info().project.name}`);
   refused = false;
-  await reload.click();
+  await reloaded(page, reload);
   // The arrangement is as it was, the window is open again, and the link is made now.
   await expect(copyLink(page)).toBeVisible();
   await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
@@ -1004,7 +1010,7 @@ test("refused again after the reload, Share says what can be done and offers no 
   await shareButton(page).click();
   await copyLink(page).click();
   const reload = window_(page).getByRole("button", { name: "Reload", exact: true });
-  await reload.click();
+  await reloaded(page, reload);
   await expect(reload).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /Unsaved/ })).toBeVisible();
   await copyLink(page).click();
@@ -1038,7 +1044,7 @@ test("one's own link, refused at its address: Share opens again after the reload
   await shareButton(page).click();
   await copyLink(page).click();
   const reload = window_(page).getByRole("button", { name: "Reload", exact: true });
-  await reload.click();
+  await reloaded(page, reload);
   await expect(reload).toHaveCount(0);
   await expect(copyLink(page)).toBeVisible();
   await copyLink(page).click();
