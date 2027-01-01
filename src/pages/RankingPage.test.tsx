@@ -9,7 +9,7 @@ import { boardFromList } from "../features/boards/publish";
 import { boardsRepository } from "../features/boards/repository";
 import type { ReportSubject } from "../features/community/useReporting";
 import { writeKept } from "../features/ranking/kept";
-import type { Share } from "../features/ranking/shareImage";
+import type { Share } from "../features/ranking/share";
 import { localStorageStore } from "../lib/storage";
 import { usage } from "../lib/usage";
 import { setStrings } from "../strings";
@@ -185,13 +185,16 @@ describe("RankingPage", () => {
 
     share.mockRejectedValueOnce(new Error("no canvas"));
     await userEvent.click(screen.getByRole("button", { name: "Download image" }));
-    expect(share).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "wMRMFDxo8UejcAi2VVMW", title: "Every A24 film, ranked" }),
-      ranking.rows,
-      `${window.location.host}/r/abcdefgh`,
+    expect(share).toHaveBeenCalledWith({
+      list: expect.objectContaining({
+        id: "wMRMFDxo8UejcAi2VVMW",
+        title: "Every A24 film, ranked",
+      }),
+      rows: ranking.rows,
+      address: `${window.location.host}/r/abcdefgh`,
       // Not this browser's own: the picture does not say "My ranking".
-      false,
-    );
+      mine: false,
+    });
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not make the image");
     await userEvent.click(screen.getByRole("button", { name: "Download image" }));
     expect(share).toHaveBeenCalledTimes(2);

@@ -41,8 +41,9 @@ import { BoardTile } from "../features/boards/BoardTile";
 import { metaOf, titleOf } from "../features/boards/boardText";
 import { ListMenu, type ListMenuEntry } from "../features/boards/ListMenu";
 import { useMenuTriggers } from "../features/boards/listMenuTriggers";
+import { copyOfList } from "../features/boards/listCopies";
 import { boardView } from "../features/boards/view";
-import { shareBoard as shareBoardPicture, type Share } from "../features/ranking/share";
+import { BoardShare } from "../features/boards/BoardShare";
 import type { ScreenPoint } from "../features/tierboard/CardMenu";
 import type { BoardPageState } from "./BoardPage";
 import { keepOldDraft } from "../features/boards/ownList";
@@ -82,8 +83,6 @@ interface BoardsPageProps {
   unpublish?: UnpublishBoard;
   /** Up to how many lists the page goes without its tools; a test of the tools sets none. */
   fewLists?: number;
-  /** Share as image in a list's menu; a test hands in its own. */
-  share?: Share;
   copy?: (text: string) => Promise<void>;
   /** New here?'s list; a test hands in its own. */
   loadReady?: LoadReadyList;
@@ -361,7 +360,6 @@ export function BoardsPage({
   shelfStore = sessionStorageStore,
   unpublish = unpublishList,
   fewLists = FEW_LISTS,
-  share = shareBoardPicture,
   copy = copyText,
   loadReady = popularReady,
 }: BoardsPageProps) {
@@ -378,7 +376,7 @@ export function BoardsPage({
     forgetCopyWords(localStorageStore, new Set(keptHere.map((board) => board.uid)));
   }, [keptHere]);
   const { signedIn } = useBoardSync();
-  const { account } = useSession();
+  const { account, signIn } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   // Read once, before the first paint, so the scroll put back on the way back lands on the same lists.
@@ -597,6 +595,8 @@ export function BoardsPage({
   };
   const triggers = useMenuTriggers(openMenu);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // The Share window its page has, over this one.
+  const [sharing, setSharing] = useState<Board | null>(null);
 
   const renamed = useCallback(
     (board: Board, title: string | null) => {
@@ -623,21 +623,6 @@ export function BoardsPage({
     board.publishedId === null || board.heldForReview === true
       ? siteOrigin()
       : `${siteOrigin()}/l/${encodeURIComponent(board.publishedId)}`;
-  // As on the list's own page: said at once, since drawing waits for the pictures.
-  const shareImage = (board: Board) => {
-    const drawn = boardView(board, strings.boards.untitled);
-    const making: SnackbarNotice = { text: strings.rank.downloading };
-    setNotices([making]);
-    share(drawn.list, drawn.rows, addressOf(board)).then(
-      (how) =>
-        setNotices((queued) =>
-          how === "saved"
-            ? [{ text: strings.boards.imageSaved }]
-            : queued.filter((shownNow) => shownNow !== making),
-        ),
-      () => setNotices([{ text: strings.rank.downloadFailed }]),
-    );
-  };
   const copyLink = (board: Board) => {
     const link = addressOf(board);
     void drawLinkPicture(link);
@@ -698,10 +683,13 @@ export function BoardsPage({
             onSelect: () => copyLink(board),
           },
       {
-        key: "image",
-        icon: "photo_camera",
-        text: strings.boards.shareImage,
-        onSelect: () => shareImage(board),
+        key: "share",
+        icon: "share",
+        text: strings.share.button,
+        // Nothing to show yet, and no list out to hand on.
+        disabled:
+          board.publishedId === null && board.takenFrom === null && rankedCount(board) === 0,
+        onSelect: () => setSharing(board),
       },
       {
         key: "delete",
@@ -958,6 +946,25 @@ export function BoardsPage({
         </p>
       )}
       <Snackbar notice={notice} onDone={forget} />
+      {sharing !== null && (
+        <BoardShare
+          key={sharing.uid}
+          board={sharing}
+          drawing={boardView(sharing, strings.boards.untitled)}
+          owner={account?.kind === "signedIn" ? account.uid : null}
+          name={account?.kind === "signedIn" ? account.displayName : null}
+          copy={
+            sharing.takenFrom === null
+              ? null
+              : (copyOfList(ownBoards.all(), sharing.takenFrom)?.uid ?? null)
+          }
+          onPublish={() => openBoard(sharing, { open: "link" })}
+          notify={(said) => setNotices([said])}
+          onLink={() => undefined}
+          onSignIn={() => void signIn()}
+          onClose={() => setSharing(null)}
+        />
+      )}
       {menu !== null && menuBoards.length > 0 && (
         <ListMenu
           label={

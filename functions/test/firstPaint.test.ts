@@ -156,6 +156,9 @@ describe("listFirstPaint", () => {
     const sizes = /sizes="([^"]+)"/.exec(html)?.[1];
     const [preload] = cardPreloads([{ imageUrl: published("w-1") }], PICTURES_SITE);
     assert.ok(preload?.includes(`imagesrcset="${srcset}"`));
+    // Asked for alike, or the browser asks twice: preloaded, painted, and by the app's own tile.
+    assert.match(preload ?? "", / crossorigin="anonymous"/);
+    assert.match(html, /<img alt="" crossorigin="anonymous" src="https:/);
     assert.equal(sizes, PRELOAD_SIZES);
     assert.ok(srcset?.startsWith(`${PICTURES_SITE}/img/200/published/abc12345/w-1?v=3 200w, `));
     assert.match(html, new RegExp(`src="${PICTURES_SITE}/img/400/published/abc12345/w-1\\?v=3"`));
@@ -173,7 +176,7 @@ describe("listFirstPaint", () => {
     );
     assert.ok(
       html.includes(
-        'srcset="https://image.tmdb.org/t/p/w154/x.jpg 1x, https://image.tmdb.org/t/p/w342/x.jpg 2x, https://image.tmdb.org/t/p/w500/x.jpg 3x"',
+        'srcset="https://image.tmdb.org/t/p/w154/x.jpg?cors=1 1x, https://image.tmdb.org/t/p/w342/x.jpg?cors=1 2x, https://image.tmdb.org/t/p/w500/x.jpg?cors=1 3x"',
       ),
     );
     assert.match(html, /<span class="tile tile--name"><span class="tile__name" dir="auto">Local</);

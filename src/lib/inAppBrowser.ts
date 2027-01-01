@@ -4,7 +4,7 @@
  * WebView. Google refuses to sign anyone in there ("disallowed_useragent"),
  * and the popup fallback, a redirect, would only land on Google's error page.
  * The way out is the app's own "Open in browser". A download comes to nothing
- * there too (features/ranking/shareImage.ts keepPicture).
+ * there too (features/ranking/handing.ts keepPicture).
  */
 export const IN_APP_BROWSER = "in-app-browser";
 

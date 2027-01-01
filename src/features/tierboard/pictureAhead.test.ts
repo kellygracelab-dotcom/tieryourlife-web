@@ -3,6 +3,8 @@ import { forgetPicturesCome, sizeCame } from "../../lib/picturesCome";
 import { aheadFor, askLarge, forgetAheadForTests } from "./pictureAhead";
 
 const PUBLISHED = "https://image.tmdb.org/t/p/w342/poster.jpg";
+/** As the view knows it; asked for, it has TMDB's readable address (publicMedia.ts). */
+const LARGE = "https://image.tmdb.org/t/p/w780/poster.jpg";
 const small = { src: "small", width: 200, height: 300 };
 let asked: { src: string; onload?: () => void; onerror?: () => void }[] = [];
 
@@ -32,15 +34,15 @@ describe("a card's large picture asked for ahead", () => {
   it("is asked for once, and its size is known when it has come", () => {
     askLarge(PUBLISHED, small);
     askLarge(PUBLISHED, small);
-    expect(asked.map((one) => one.src)).toEqual(["https://image.tmdb.org/t/p/w780/poster.jpg"]);
+    expect(asked.map((one) => one.src)).toEqual([`${LARGE}?cors=1`]);
     asked[0]!.onload!();
-    expect(sizeCame(asked[0]!.src)).toEqual({ width: 780, height: 1170 });
+    expect(sizeCame(LARGE)).toEqual({ width: 780, height: 1170 });
   });
 
   it("is the one the view shows where it wants nearly the same width, and no other", () => {
     askLarge(PUBLISHED, small);
     const wide = Math.ceil((window.innerHeight - 96) * (2 / 3));
-    expect(aheadFor(PUBLISHED, wide * 1.05)).toBe(asked[0]!.src);
+    expect(aheadFor(PUBLISHED, wide * 1.05)).toBe(LARGE);
     expect(aheadFor(PUBLISHED, wide * 2)).toBeNull();
   });
 

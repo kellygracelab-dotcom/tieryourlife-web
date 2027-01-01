@@ -1,16 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
-import { copyText } from "../../lib/copyText";
-import { drawLinkPicture } from "../../lib/linkPicture";
 import { siteOrigin } from "../../lib/links";
-import { shared } from "../../lib/usageEvents";
 import { fill, strings } from "../../strings";
-import { useBackLayer } from "../../ui/backLayers";
 import { Icon } from "../../ui/Icon";
-import { wholeText } from "../../ui/wholeText";
 import { liveItems, rankedTiers, type Board } from "./model";
-import { AS_COMMUNITY } from "./ownList";
-import "./publishing.css";
 
 /** The address a published board's list is seen at. */
 export const listAddressOf = (listId: string): string =>
@@ -36,149 +27,39 @@ export function hookLine(board: Board): string {
   return strings.share.question;
 }
 
-/** A phone or a tablet with a share sheet: the sheet at once, rather than the clipboard. */
-const sharesBySheet = (): boolean =>
-  typeof navigator.share === "function" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(pointer: coarse)").matches;
-
-interface ShareButtonProps {
-  board: Board;
-  listId: string;
-  /** Filled while the list is up to date; outlined beside a filled Update. */
+/** Share on a board: one press opens the window with the picture and the link (BoardShare.tsx). */
+export function ShareButton({
+  filled,
+  open,
+  onOpen,
+  inTray = false,
+}: {
+  /** Filled while the list is out and up to date; outlined beside Publish or Update. */
   filled: boolean;
-  onShareImage: () => void;
-  onSettings: () => void;
+  open: boolean;
+  onOpen: () => void;
   /** The same Share in a phone's folded tray, there while the head's is out of sight. */
   inTray?: boolean;
-}
-
-/**
- * Share, where Published stood (the Designer, 23.11). On a phone one press
- * opens the system's share sheet with the hook line and the link; on a
- * computer it copies the link at once and a small card under it says so,
- * with the address, Share as image, Open in Community and Publishing
- * settings. Escape or a press elsewhere closes the card.
- */
-export function ShareButton({
-  board,
-  listId,
-  filled,
-  onShareImage,
-  onSettings,
-  inTray = false,
-}: ShareButtonProps) {
-  const [open, setOpen] = useState<"copied" | "refused" | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const address = listAddressOf(listId);
-  useBackLayer(open !== null, () => setOpen(null));
-
-  useEffect(() => {
-    if (open === null) return;
-    const onPress = (event: Event) => {
-      if (event.target instanceof Node && box.current?.contains(event.target) === true) return;
-      setOpen(null);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(null);
-      box.current?.querySelector<HTMLButtonElement>(".share-button")?.focus();
-    };
-    document.addEventListener("pointerdown", onPress);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPress);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const press = () => {
-    if (open !== null) {
-      setOpen(null);
-      return;
-    }
-    void drawLinkPicture(address);
-    if (sharesBySheet()) {
-      // Closing the sheet is not a failure: nothing is said.
-      void navigator.share({ text: hookLine(board), url: address }).then(
-        () => shared("link"),
-        () => undefined,
-      );
-      return;
-    }
-    copyText(address).then(
-      () => {
-        shared("link");
-        setOpen("copied");
-      },
-      () => setOpen("refused"),
-    );
-  };
-
-  const choose = (then: () => void) => () => {
-    setOpen(null);
-    then();
-  };
-
+}) {
   return (
-    <div className="share-anchor" ref={box}>
-      <button
-        type="button"
-        {...(inTray
-          ? { className: "btn btn--text share-button tray-line__icon", title: strings.share.button }
-          : {
-              className: `btn share-button ${filled ? "btn--filled" : "btn--outlined"}`,
-              "data-share": true,
-            })}
-        aria-expanded={open !== null}
-        aria-haspopup="dialog"
-        onClick={press}
-      >
-        <Icon name="share" className="btn__icon" />
-        <span className="share-button__word">{strings.share.button}</span>
-      </button>
-      {open !== null && (
-        <div className="share-card" role="dialog" aria-label={strings.share.button}>
-          <p className="share-card__said" role="status">
-            {open === "copied" ? (
-              <>
-                <Icon name="check_circle" className="share-card__ok" />
-                {strings.list.linkCopied}
-              </>
-            ) : (
-              strings.share.copyByHand
-            )}
-          </p>
-          <label className="share-card__address">
-            <Icon name="link" />
-            <input {...wholeText} value={address} aria-label={strings.share.address} />
-          </label>
-          <ul className="share-card__actions">
-            <li>
-              <button type="button" className="share-card__action" onClick={choose(onShareImage)}>
-                <Icon name="grid_view" />
-                {strings.boards.shareImage}
-              </button>
-            </li>
-            <li>
-              <Link
-                className="share-card__action"
-                to={`/l/${encodeURIComponent(listId)}`}
-                state={AS_COMMUNITY}
-              >
-                <Icon name="open_in_new" />
-                {strings.share.openInCommunity}
-              </Link>
-            </li>
-            <li>
-              <button type="button" className="share-card__action" onClick={choose(onSettings)}>
-                <Icon name="tune" />
-                {strings.share.settings}
-              </button>
-            </li>
-          </ul>
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      {...(inTray
+        ? { className: "btn btn--text share-button tray-line__icon", title: strings.share.button }
+        : {
+            className: `btn share-button ${filled ? "btn--filled" : "btn--outlined"}`,
+            "data-share": true,
+          })}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={(event) => {
+        // Safari focuses no button it presses, and the window hands the focus back to it.
+        event.currentTarget.focus();
+        onOpen();
+      }}
+    >
+      <Icon name="share" className="btn__icon" />
+      <span className="share-button__word">{strings.share.button}</span>
+    </button>
   );
 }

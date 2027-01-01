@@ -69,10 +69,9 @@ function useListLink(list: PublishedList) {
  * Share beside Play and Save (25.11.2026): the device's own share sheet where
  * there is one, the link on the clipboard where there is not. On a computer it
  * is the only link button in the head: the Copy link chip beside it did the
- * same (Designer, 25.11). With one's own ranking on the board it opens a
- * window instead, the ranking's picture first and the link under it (UX
- * review of 23.12, item 2): the link to that ranking, its picture, and the
- * list's own link under them.
+ * same (Designer, 25.11). With one's own ranking on the board it opens the
+ * window every list has (ShareRanking.tsx) instead: the ranking's picture,
+ * the link to it, and the list's own link under them.
  */
 export function ShareButton({
   list,
@@ -89,15 +88,17 @@ export function ShareButton({
 }) {
   const { link, copy, refused, canShare, share } = useListLink(list);
   // As it stood at the press: the window's picture does not change under it.
-  const [sharing, setSharing] = useState<{
-    ranking: OwnRanking & { link: RankingLink };
-    button: HTMLElement;
-  } | null>(null);
+  const [sharing, setSharing] = useState<{ ranking: OwnRanking & { link: RankingLink } } | null>(
+    null,
+  );
   // Loaded again for the browser's check on a press in this window: it opens by itself.
   const head = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (inTray || ranking === null || !takeShareAgain(list.id) || head.current === null) return;
-    setSharing({ ranking, button: head.current });
+    const button = head.current;
+    if (inTray || ranking === null || button === null || !takeShareAgain(list.id)) return;
+    // The window hands the focus back to where it was.
+    button.focus();
+    setSharing({ ranking });
   }, [inTray, ranking, list.id]);
   const copyLink = () => {
     copy().then(
@@ -120,7 +121,7 @@ export function ShareButton({
           if (ranking !== null) {
             // Safari focuses no button it presses, and the window hands the focus back to it.
             event.currentTarget.focus();
-            setSharing({ ranking, button: event.currentTarget });
+            setSharing({ ranking });
           } else if (canShare) share();
           else copyLink();
         }}
@@ -132,7 +133,6 @@ export function ShareButton({
           ranking={sharing.ranking}
           link={sharing.ranking.link}
           address={link}
-          anchor={sharing.button}
           onCopyLink={copyLink}
           onSaid={(text) => notify({ text })}
           onClose={() => setSharing(null)}

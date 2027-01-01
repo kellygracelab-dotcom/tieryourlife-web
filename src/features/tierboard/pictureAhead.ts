@@ -1,5 +1,5 @@
 import type { Size } from "../../lib/framing";
-import { mediaSrc } from "../../../functions/src/publicMedia";
+import { isReadable, mediaSrc } from "../../../functions/src/publicMedia";
 import { largeCopy } from "../../lib/pictureSize";
 import { hasCome, pictureCame } from "../../lib/picturesCome";
 import { privatePicturePath } from "../../lib/privatePictureRef";
@@ -53,6 +53,8 @@ export function askLarge(url: string | null | undefined, small: SmallPicture | n
 export function bring(src: string, priority: "high" | "auto" = "auto", onFail?: () => void): void {
   if (hasCome(src)) return;
   const image = new Image();
+  // As the view asks for it (MediaImage.tsx): asked otherwise, Safari downloads it again.
+  if (isReadable(mediaSrc(src))) image.crossOrigin = "anonymous";
   image.fetchPriority = priority;
   image.onload = () => {
     const { naturalWidth: width, naturalHeight: height } = image;

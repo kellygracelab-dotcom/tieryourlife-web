@@ -1,19 +1,18 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublishedList } from "../../api/types";
 import { errorOf } from "../../api/errors";
 import { copyText } from "../../lib/copyText";
 import { drawRankingPicture } from "../../lib/linkPicture";
+import { leavingToShare, reloadedToShare, reloadToShare } from "../../lib/shareAgain";
 import { localStorageStore, type KeyValueStore } from "../../lib/storage";
 import { shared } from "../../lib/usageEvents";
 import { currentLocale, fill, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
-import { Skeleton } from "../../ui/Skeleton";
-import { wholeText } from "../../ui/wholeText";
-import { useModal } from "../../ui/useModal";
+import { ReloadButton } from "../../ui/ReloadButton";
+import { uncheckedText } from "../../ui/unchecked";
 import { rankFailureText } from "./failureText";
-import { copiesPictures, copyPicture, onPhone, sendsPictures } from "./handing";
+import { sendLink, waysHere } from "./handing";
 import {
   linkMadeFor,
   rankingAddress,
@@ -23,12 +22,8 @@ import {
   type Arranged,
   type NoLink,
 } from "./link";
-import { drawRanking, handRanking } from "./share";
+import { ShareRow, ShareWindow, useMoment } from "./ShareWindow";
 import type { VersionHere } from "./version";
-import "./sharing.css";
-import { ReloadButton } from "../../ui/ReloadButton";
-import { uncheckedText } from "../../ui/unchecked";
-import { leavingToShare, reloadedToShare, reloadToShare } from "../../lib/shareAgain";
 
 /** One's own arrangement of a list, as it stands on the board. */
 export interface OwnRanking {
@@ -54,66 +49,27 @@ export interface RankingLink {
 interface ShareRankingProps {
   ranking: OwnRanking;
   link: RankingLink;
-  /** The list's own link: it goes with the picture to a phone's share sheet. */
+  /** The list's own link: it goes with the picture until there is one's own. */
   address: string;
-  /** The Share button the window stands under on a wide screen. */
-  anchor: HTMLElement;
   /** Copies the list's link, and says so; null where the list is no more. */
   onCopyLink: (() => void) | null;
-  /** Says what became of the picture, once the window is gone. */
+  /** On a phone, whose head has no room for it: one's rows among the list's rankings. */
+  onShowInRankings?: () => void;
+  /** Says what became of the picture, and of the link turned off. */
   onSaid: (text: string) => void;
   onClose: () => void;
-}
-
-/** The room between the button and the window, and between the window and the screen's edges. */
-const GAP = 8;
-
-/**
- * The ranking drawn as the window opens, and again when a press asks for it
- * after a failure. `picture` answers at once with the one drawn or under way:
- * a press never starts a second.
- */
-function useDrawn({ list, rows }: OwnRanking, address: string) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const current = useRef<Promise<Blob> | null>(null);
-
-  const picture = useCallback((): Promise<Blob> => {
-    if (current.current !== null) return current.current;
-    setFailed(false);
-    const drawing = drawRanking(list, rows, address);
-    current.current = drawing;
-    drawing.then(
-      (blob) => {
-        if (current.current === drawing) setUrl(URL.createObjectURL(blob));
-      },
-      () => {
-        if (current.current !== drawing) return;
-        current.current = null;
-        setFailed(true);
-      },
-    );
-    return drawing;
-  }, [list, rows, address]);
-
-  useEffect(() => {
-    void picture().catch(() => undefined);
-    return () => {
-      current.current = null;
-    };
-  }, [picture]);
-  useEffect(() => () => void (url !== null && URL.revokeObjectURL(url)), [url]);
-
-  return { url, failed, picture };
 }
 
 /** The press came before the window could say what the link leaves out: it says so now, and waits for another. */
 class ToldFirst extends Error {}
 
+/** What became of a link made: on the clipboard or sent, kept from both by the browser, or waiting for a press. */
+type Handed = "handed" | "refused" | "waiting";
+
 type LinkState =
   | { status: "idle" | "making" }
   /** In the window, to be read, and on the clipboard unless the browser refused it. */
-  | { status: "made"; address: string; copied: boolean; bare: boolean }
+  | { status: "made"; address: string; handed: Handed; bare: boolean }
   | { status: "failed"; text: string }
   /** The browser's check failed: only the page loaded again can make a link. */
   | { status: "unchecked" };
@@ -122,7 +78,12 @@ type LinkState =
  * One's own link. What it would say is read as the window opens, so the
  * window can tell what it leaves out; nothing is sent before the press.
  */
-function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, store: KeyValueStore) {
+function useOwnLink(
+  { listId, at, arranged, owner, onChange }: RankingLink,
+  title: string,
+  bySheet: boolean,
+  store: KeyValueStore,
+) {
   const [made, setMade] = useState(() => linkMadeFor(store, listId, owner));
   const [state, setState] = useState<LinkState>({ status: "idle" });
   // The page takes up to three seconds to go (reloadAfresh.ts): a link made
@@ -155,8 +116,37 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
   }, [ask, here, listId, owner, store]);
   useEffect(() => void read().catch(() => undefined), [read]);
 
-  const copy = () => {
+  const [copied, markCopied] = useMoment();
+  const handOn = async (address: string, copying: Promise<boolean> | null): Promise<Handed> => {
+    if (copying !== null) {
+      if (!(await copying)) return "refused";
+      markCopied();
+    } else {
+      const sent = await sendLink({ title, url: address });
+      if (sent === "closed") return "handed";
+      // Too long after the press for the sheet: the link is there now, and the next press opens it at once.
+      if (sent !== "sent") return sent === "late" ? "waiting" : "refused";
+    }
+    shared("link");
+    return "handed";
+  };
+  const copying = (address: string | Promise<string>) =>
+    bySheet
+      ? null
+      : copyText(address).then(
+          () => true,
+          () => false,
+        );
+  const press = () => {
     if (state.status === "making" || leaving) return;
+    // Made in this window, which nothing changes under: handed on again as it is.
+    if (state.status === "made") {
+      const { address } = state;
+      void handOn(address, copying(address)).then((handed) =>
+        setState((now) => (now.status === "made" ? { ...now, handed } : now)),
+      );
+      return;
+    }
     setState({ status: "making" });
     const told = plan !== null;
     const saving = read().then(async ([now, other]) => {
@@ -170,15 +160,15 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
       void drawRankingPicture(code, currentLocale());
       return { address, bare: unseen > 0 };
     });
-    const copying = copyText(saving.then(({ address }) => address)).then(
-      () => true,
-      () => false,
-    );
+    const onClipboard = copying(saving.then(({ address }) => address));
     saving.then(
       async ({ address, bare }) => {
-        const copied = await copying;
-        if (copied) shared("link");
-        setState({ status: "made", address, copied, bare });
+        setState({
+          status: "made",
+          address,
+          handed: await handOn(address, onClipboard),
+          bare,
+        });
       },
       (reason: unknown) => {
         if (reason instanceof ToldFirst) return setState({ status: "idle" });
@@ -212,7 +202,7 @@ function useOwnLink({ listId, at, arranged, owner, onChange }: RankingLink, stor
     setLeaving(true);
     reloadToShare(listId);
   };
-  return { made, state, plan, another, leaving, copy, off, reload };
+  return { made, state, plan, another, leaving, copied, press, off, reload };
 }
 
 /** Turns the link off, asked once more in the same place: its address never comes back. */
@@ -235,26 +225,26 @@ function TurnOff({
   }, [step]);
   if (step === "closed")
     return (
-      <>
-        <button type="button" className="share-ranking__off" onClick={() => setStep("asking")}>
-          {strings.share.turnOff}
-        </button>
-        {guest && <p className="share-ranking__note">{strings.share.turnOffGuest}</p>}
-      </>
+      <ShareRow
+        icon="link_off"
+        title={strings.share.turnOff}
+        note={guest ? strings.share.turnOffGuest : strings.share.turnOffNote}
+        onPress={() => setStep("asking")}
+      />
     );
   if (step === "unchecked")
     return (
-      <p className="share-ranking__note share-ranking__note--failed" role="alert">
+      <p className="share-window__failed" role="alert">
         {uncheckedText()}
         <ReloadButton onClick={onReload} />
       </p>
     );
   return (
-    <div className="share-ranking__asking">
-      <p className="share-ranking__note" role={step === "failed" ? "alert" : undefined}>
+    <div className="share-window__asking">
+      <p className="share-window__note" role={step === "failed" ? "alert" : undefined}>
         {step === "failed" ? strings.share.turnOffFailed : strings.share.turnOffAsk}
       </p>
-      <span className="share-ranking__answers">
+      <span className="share-window__answers">
         <Button onClick={() => setStep("closed")}>{strings.rank.cancel}</Button>
         <button
           ref={first}
@@ -307,30 +297,26 @@ function planNotes(plan: Arranged | NoLink | null, owner: string | null, bare = 
 
 /**
  * Share on somebody else's list once one's own ranking is on the board (UX
- * review of 23.12, item 2), and on one's copy of it: the link to one's own
- * arrangement first (Danylo, 26.12.2026: the link opened the original), the
- * picture of it to save, to copy, or on a phone to send; under a line the
- * list's own link, which says it opens the list without them. A small window
- * under the button, a sheet from the bottom on a phone. Escape, Back, the
- * cross and a press outside close it, and the focus goes back to Share.
+ * review of 23.12, item 2), and on one's copy of it: the window every list
+ * has (ShareWindow.tsx), its link the one to one's own arrangement (Danylo,
+ * 26.12.2026: the link opened the original), the list's own link and the way
+ * to turn one's own off in the rows under it.
  */
 export function ShareRanking({
   ranking,
   link,
   address,
-  anchor,
   onCopyLink,
+  onShowInRankings,
   onSaid,
   onClose,
 }: ShareRankingProps) {
-  const titleId = useId();
-  const box = useRef<HTMLDivElement>(null);
-  const { url, failed, picture } = useDrawn(ranking, address);
-  const [busy, setBusy] = useState(false);
-  const [sends] = useState(sendsPictures);
-  const [copies] = useState(copiesPictures);
-  const own = useOwnLink(link, localStorageStore);
+  const { title } = ranking.list;
+  const [ways] = useState(waysHere);
+  const own = useOwnLink(link, title, ways === "sheet", localStorageStore);
   const { state, plan } = own;
+  // The same object while the window is open: it is what the picture is drawn from.
+  const [drawn] = useState(() => ({ ...ranking, address, mine: true }));
   const blocked = noLinkFor(plan, link.owner) !== null;
   const notes = [
     ...(own.another && !blocked ? [strings.share.otherVersion] : []),
@@ -338,108 +324,43 @@ export function ShareRanking({
   ];
   const signsIn =
     link.owner === null && plan !== null && typeof plan !== "string" && plan.own.length > 0;
-  const [sheet] = useState(() => onPhone() && typeof navigator.share === "function");
-  const { title } = ranking.list;
-  useModal(box, onClose, ".share-ranking__main");
+  const button = ways === "sheet" ? strings.share.shareLink : strings.list.copyLink;
 
-  // Closed while the picture was drawn: nothing is saved or sent after that.
-  const open = useRef(false);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
-
-  // Under the button, its end at the button's end, and always whole in the
-  // screen; a phone's sheet pays no heed to it (sharing.css).
-  useLayoutEffect(() => {
-    const place = () => {
-      const window_ = box.current;
-      if (window_ === null) return;
-      const button = anchor.getBoundingClientRect();
-      const { clientWidth, clientHeight } = document.documentElement;
-      const { offsetWidth: width, offsetHeight: height } = window_;
-      const rtl = getComputedStyle(anchor).direction === "rtl";
-      const left = rtl ? button.left : button.right - width;
-      const within = (at: number, size: number, room: number) =>
-        Math.max(GAP, Math.min(at, room - size - GAP));
-      window_.style.left = `${within(left, width, clientWidth)}px`;
-      window_.style.top = `${within(button.bottom + GAP, height, clientHeight)}px`;
-    };
-    place();
-    window.addEventListener("resize", place);
-    // It grows with the address and the questions in it, and stays whole in the screen.
-    const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-    if (box.current !== null) grown?.observe(box.current);
-    window.addEventListener("scroll", place, { passive: true });
-    return () => {
-      grown?.disconnect();
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place);
-    };
-  }, [anchor]);
-
-  const hand = () => {
-    if (busy) return;
-    // Safari focuses no button it presses, and the picture shown over the window hands the focus back.
-    box.current?.querySelector<HTMLElement>(".share-ranking__image")?.focus();
-    setBusy(true);
-    picture()
-      .then((blob) => (open.current ? handRanking(blob, title, address) : "closed"))
-      .then(
-        (how) => {
-          if (!open.current) return;
-          setBusy(false);
-          // The share sheet closed again, or the picture over it all to be saved by
-          // hand: the window is still there to choose something else.
-          if (how === "closed" || how === "held") return;
-          onClose();
-          if (how === "saved") onSaid(strings.boards.imageSaved);
-        },
-        // The window says the picture could not be made; the next press tries again.
-        () => setBusy(false),
-      );
-  };
-  const copy = () => {
-    copyPicture(picture()).then(
-      () => {
-        if (open.current) onClose();
-        onSaid(strings.share.pictureCopied);
-      },
-      // The clipboard said no: saved instead, which the page says.
-      () => {
-        if (open.current) hand();
-      },
-    );
-  };
-
-  return createPortal(
-    <div className="scrim share-ranking-scrim" onClick={onClose}>
-      <div
-        ref={box}
-        className="share-ranking"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="share-ranking__head">
-          <h2 id={titleId} className="share-ranking__title">
-            {strings.share.rankingTitle}
-          </h2>
-          <button
-            type="button"
-            className="share-ranking__close"
-            aria-label={strings.rankings.close}
-            onClick={onClose}
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-        {/* Before the press, not after it: who will see one's own cards, or that nobody will. */}
-        {notes.length > 0 && (
-          <div className="share-ranking__first" aria-live="polite">
+  return (
+    <ShareWindow
+      ranking={drawn}
+      ways={ways}
+      name={`${strings.shareCard.mine} · ${title}`}
+      address={state.status === "made" ? state.address : address}
+      link={{
+        press: own.press,
+        busy: state.status === "making",
+        blocked: blocked || own.leaving,
+        copied: own.copied,
+        address:
+          state.status === "made" && state.handed !== "handed"
+            ? {
+                url: state.address,
+                label: strings.share.mineAddress,
+                refused: state.handed === "refused",
+              }
+            : null,
+        note: blocked ? null : strings.share.mineNote,
+        failure:
+          state.status === "failed" ? (
+            <p className="share-window__failed" role="alert">
+              {state.text}
+            </p>
+          ) : state.status === "unchecked" ? (
+            <p className="share-window__failed" role="alert">
+              {uncheckedText()}
+              <ReloadButton onClick={own.reload} />
+            </p>
+          ) : undefined,
+      }}
+      first={
+        notes.length > 0 && (
+          <div className="share-window__first" aria-live="polite">
             <Icon name="info" />
             <div>
               {notes.map((note) => (
@@ -449,7 +370,7 @@ export function ShareRanking({
                 <>
                   <p>{strings.share.signInOwn}</p>
                   <Button
-                    variant="tonal"
+                    variant="outlined"
                     onClick={() => {
                       onClose();
                       link.onSignIn();
@@ -461,134 +382,47 @@ export function ShareRanking({
               )}
             </div>
           </div>
-        )}
-        <div className="share-ranking__body">
-          {/* The frame is the picture's size from the start: nothing moves when it comes. */}
-          <div className="share-ranking__frame">
-            {url !== null ? (
-              <img
-                className="share-ranking__picture"
-                src={url}
-                alt={`${strings.shareCard.mine} · ${title}`}
-              />
-            ) : (
-              !failed && <Skeleton height="100%" />
-            )}
-          </div>
-          <div className="share-ranking__side">
-            <Button
-              variant="filled"
-              icon="link"
-              className="share-ranking__main"
-              aria-disabled={blocked || own.leaving || state.status === "making"}
-              onClick={() => {
-                if (!blocked) own.copy();
+        )
+      }
+      rows={
+        <>
+          {own.made !== null && link.owner !== null && (
+            <p className="share-window__later">{fill(strings.share.ownLater, { button })}</p>
+          )}
+          {onCopyLink !== null && plan !== "gone" && (
+            <ShareRow
+              icon="format_list_bulleted"
+              title={strings.share.listLink}
+              note={strings.share.linkNote}
+              onPress={onCopyLink}
+            />
+          )}
+          {onShowInRankings !== undefined && (
+            <ShareRow
+              icon="leaderboard"
+              title={strings.rankings.progressShare}
+              note={strings.share.rankingsNote}
+              onPress={() => {
+                onClose();
+                onShowInRankings();
               }}
-            >
-              {state.status === "making" ? strings.share.makingLink : strings.list.copyLink}
-            </Button>
-            {!blocked && <p className="share-ranking__note">{strings.share.mineNote}</p>}
-            <Button className="share-ranking__image" aria-disabled={busy} onClick={hand}>
-              {busy && url === null
-                ? strings.rank.downloading
-                : sends
-                  ? strings.boards.shareImage
-                  : strings.share.savePicture}
-            </Button>
-            {copies && (
-              <Button className="share-ranking__copy" onClick={copy}>
-                {strings.share.copyPicture}
-              </Button>
-            )}
-            {failed && (
-              <p className="share-ranking__note share-ranking__note--failed" role="alert">
-                {strings.rank.downloadFailed}
-              </p>
-            )}
-          </div>
-        </div>
-        {state.status === "failed" && (
-          <p className="share-ranking__note share-ranking__note--failed" role="alert">
-            {state.text}
-          </p>
-        )}
-        {state.status === "unchecked" && (
-          <p className="share-ranking__note share-ranking__note--failed" role="alert">
-            {uncheckedText()}
-            <ReloadButton onClick={own.reload} />
-          </p>
-        )}
-        {state.status === "made" && (
-          <div className="share-ranking__made">
-            <p className="share-ranking__said" role="status">
-              {state.copied ? (
-                <>
-                  <Icon name="check_circle" className="share-ranking__ok" />
-                  {strings.list.linkCopied}
-                </>
-              ) : (
-                strings.share.copyByHand
-              )}
-            </p>
-            <span className="share-ranking__sending">
-              <label className="share-ranking__address">
-                <Icon name="link" />
-                <input
-                  dir="ltr"
-                  value={state.address}
-                  aria-label={strings.share.mineAddress}
-                  {...wholeText}
-                />
-              </label>
-              {sheet && (
-                <Button
-                  variant="tonal"
-                  onClick={() => {
-                    // Closing the sheet is not a failure: nothing is said.
-                    void navigator.share({ title, url: state.address }).then(
-                      () => shared("link"),
-                      () => undefined,
-                    );
-                  }}
-                >
-                  {strings.list.share}
-                </Button>
-              )}
-            </span>
-          </div>
-        )}
-        {own.made !== null && link.owner !== null && (
-          <p className="share-ranking__note">{strings.share.ownLater}</p>
-        )}
-        {own.made !== null && (
-          <TurnOff
-            guest={link.owner === null}
-            off={own.off}
-            onReload={own.reload}
-            onOff={() => {
-              onClose();
-              onSaid(strings.share.turnedOff);
-            }}
-          />
-        )}
-        {onCopyLink !== null && plan !== "gone" && (
-          <button
-            type="button"
-            className="share-ranking__link"
-            onClick={() => {
-              onClose();
-              onCopyLink();
-            }}
-          >
-            <Icon name="link" />
-            <span className="share-ranking__link-text">
-              <span className="share-ranking__link-title">{strings.share.listLink}</span>
-              <span className="share-ranking__link-note">{strings.share.linkNote}</span>
-            </span>
-          </button>
-        )}
-      </div>
-    </div>,
-    document.body,
+            />
+          )}
+          {own.made !== null && (
+            <TurnOff
+              guest={link.owner === null}
+              off={own.off}
+              onReload={own.reload}
+              onOff={() => {
+                onClose();
+                onSaid(strings.share.turnedOff);
+              }}
+            />
+          )}
+        </>
+      }
+      onSaid={onSaid}
+      onClose={onClose}
+    />
   );
 }

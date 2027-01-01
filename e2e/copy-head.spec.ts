@@ -260,9 +260,20 @@ for (const locale of ["en", "uk", "fr", "de", "ar"] as const) {
           });
       }
       if (state !== "rank") continue;
-      // ⋮'s first item does what the button does from 1366 px on.
+      // Show in Rankings does what the button does from 1366 px on: ⋮'s first item, and on a
+      // phone a row of the Share window (Designer, 01.01.2027).
+      await page.setViewportSize({ width: 599, height: 700 });
+      await tools.locator("> .share-button").click();
+      await page
+        .locator(".share-window__row")
+        .filter({ has: page.locator(".ms", { hasText: "leaderboard" }) })
+        .click();
+      await expect(page.locator(".share-window")).toHaveCount(0);
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       const first = tools.locator("> .menu:last-child li").first();
-      for (const width of [599, 1024]) {
+      for (const width of [600, 1024]) {
         await page.setViewportSize({ width, height: 700 });
         await tools.locator("> .menu:last-child > summary").click();
         await expect(first.locator(".view-menu__icon")).toHaveText("leaderboard");

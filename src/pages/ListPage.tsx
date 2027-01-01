@@ -70,7 +70,7 @@ import {
 } from "../features/boards/ownCards";
 import { copyOfList, rearrangeCopy } from "../features/boards/listCopies";
 import { RankingsSheet } from "../features/community/RankingsSheet";
-import { shareBoard } from "../features/ranking/share";
+import { sharePicture } from "../features/ranking/share";
 import { useHidden } from "../features/community/useHidden";
 import { useRankings } from "../features/community/useRankings";
 import { arrangedOf } from "../features/boards/rankingLink";
@@ -746,11 +746,12 @@ function OpenList({
     games,
     notify: setNotice,
     share: () => {
-      void shareBoard(
-        drawing.list,
-        drawing.rows,
-        `${siteOrigin()}/l/${encodeURIComponent(list.id)}`,
-      ).then(
+      void sharePicture({
+        list: drawing.list,
+        rows: drawing.rows,
+        address: `${siteOrigin()}/l/${encodeURIComponent(list.id)}`,
+        mine: true,
+      }).then(
         (how) => {
           if (how === "saved") setNotice({ text: strings.boards.imageSaved });
         },

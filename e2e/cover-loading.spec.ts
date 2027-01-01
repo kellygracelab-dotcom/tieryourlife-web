@@ -350,7 +350,7 @@ test("a board's pictures on Your lists are asked for once each, at a cell's size
   // density took.
   const sharp = (await page.evaluate(() => devicePixelRatio)) > 1;
   expect(asked.toSorted()).toEqual(
-    films.map((id) => `https://image.tmdb.org/t/p/${sharp ? "w500" : "w342"}/${id}.png`),
+    films.map((id) => `https://image.tmdb.org/t/p/${sharp ? "w500" : "w342"}/${id}.png?cors=1`),
   );
 });
 

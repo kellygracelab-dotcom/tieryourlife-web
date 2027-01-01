@@ -39,7 +39,9 @@ const PICK_SOURCES = [
 export type UsageFeature =
   | "session"
   | "share.image"
+  | "share.image.unpublished"
   | "share.link"
+  | "share.publish"
   | "picture.own"
   | "picture.link"
   | "board.tier"

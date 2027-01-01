@@ -75,6 +75,16 @@ async function openOwn(page: Page) {
           return Promise.resolve();
         },
       });
+      // A phone whose sheet takes no files copies the link instead.
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            (window as unknown as { links: string[] }).links.push(text);
+            return Promise.resolve();
+          },
+        },
+      });
       localStorage.setItem(
         "tyl:board:mine",
         JSON.stringify({
@@ -305,9 +315,8 @@ test.describe("on a phone", () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await trayShare(page).click();
     const sheet = page.getByRole("dialog", { name: "Share your ranking" });
-    await expect(sheet.locator(".share-ranking__picture")).toHaveAttribute(
-      "alt",
-      "My ranking · Pizza styles",
+    await expect(sheet.locator(".share-window__picture")).toHaveAccessibleName(
+      "View picture: My ranking · Pizza styles",
     );
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
@@ -410,6 +419,7 @@ test.describe("on a phone", () => {
     await expect(trayShare(page)).toHaveCount(0);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await trayShare(page).click();
+    await page.locator(".share-window__link").click();
     await expect.poll(() => links(page)).toHaveLength(1);
 
     await page.goto("/b");

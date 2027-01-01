@@ -294,6 +294,12 @@ describe("ListArt", () => {
   // A new browser's first page wakes the site's function with every collage at
   // once, and a few may fail: each is asked for once more before the tile falls
   // back to its pictures one by one (Danylo, 27.11).
+  /** To be read by a canvas, then plainly: only then has a picture failed (MediaImage.tsx). */
+  const failTwice = (container: HTMLElement) => {
+    for (let time = 0; time < 2; time++)
+      fireEvent.error(container.querySelector(".art--collage img")!);
+  };
+
   it("asks for a collage once more before going back to the pictures one by one", () => {
     vi.useFakeTimers();
     const { container } = render(
@@ -304,14 +310,14 @@ describe("ListArt", () => {
         tierColors={[]}
       />,
     );
-    fireEvent.error(container.querySelector(".art--collage img")!);
+    failTwice(container);
     // Still the collage's tile, waiting, not the mosaic.
     expect(container.querySelector(".art--collage")).not.toBeNull();
     expect(container.querySelector(".art--mosaic")).toBeNull();
     act(() => vi.advanceTimersByTime(COLLAGE_RETRY_MS));
     const again = container.querySelector(".art--collage img")!;
     expect(again).toHaveAttribute("src", "/img/collage/list-0001.webp?v=5&render=2&again=1");
-    fireEvent.error(again);
+    failTwice(container);
     expect(container.querySelector(".art--collage")).toBeNull();
     expect(container.querySelector(".art--mosaic")).toHaveAttribute("data-count", "2");
     expect(Array.from(container.querySelectorAll("img"), (img) => img.getAttribute("src"))).toEqual(
@@ -329,7 +335,7 @@ describe("ListArt", () => {
         tierColors={[]}
       />,
     );
-    fireEvent.error(container.querySelector(".art--collage img")!);
+    failTwice(container);
     act(() => vi.advanceTimersByTime(COLLAGE_RETRY_MS));
     fireEvent.load(container.querySelector(".art--collage img")!);
     expect(container.querySelector(".art--collage")).not.toHaveClass("art--waiting");
@@ -981,7 +987,7 @@ describe("ListArt", () => {
       expect(shelf.kept.size).toBe(1);
       // A cell's copy, not the full poster, asked for so a canvas may read it.
       expect(cells.map((cell) => cell.getAttribute("src"))).toEqual(
-        ["a", "b", "c", "d"].map((id) => `https://image.tmdb.org/t/p/w342/${id}.jpg`),
+        ["a", "b", "c", "d"].map((id) => `https://image.tmdb.org/t/p/w342/${id}.jpg?cors=1`),
       );
       for (const cell of cells) expect(cell).toHaveAttribute("crossorigin", "anonymous");
     });

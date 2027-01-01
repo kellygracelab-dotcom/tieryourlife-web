@@ -480,7 +480,11 @@ describe("cardPreloads", () => {
         "https://www.tieryourlife.com/img/480/sections/s/p",
         `${PICTURES_SITE}/img/480/sections/s/p`,
       ],
-      ["https://image.tmdb.org/t/p/w500/x.jpg", "https://image.tmdb.org/t/p/w500/x.jpg"],
+      ["https://image.tmdb.org/t/p/w500/x.jpg", "https://image.tmdb.org/t/p/w500/x.jpg?cors=1"],
+      [
+        "https://image.tmdb.org/t/p/w500/x.jpg?cors=1",
+        "https://image.tmdb.org/t/p/w500/x.jpg?cors=1",
+      ],
       ["/assets/logo.svg", "/assets/logo.svg"],
     ])
       assert.equal(onPicturesSite(url!, PICTURES_SITE), moved);
@@ -498,7 +502,7 @@ describe("cardPreloads", () => {
         "/img/200/published/abc12345/w-1?v=3 200w, /img/400/published/abc12345/w-1?v=3 400w, " +
         "/img/800/published/abc12345/w-1?v=3 800w, /img/1200/published/abc12345/w-1?v=3 1200w, " +
         "/img/original/published/abc12345/w-1?v=3 2000w" +
-        '" imagesizes="(max-width: 1199px) 52px, 64px" />',
+        '" imagesizes="(max-width: 1199px) 52px, 64px" crossorigin="anonymous" />',
     );
   });
 

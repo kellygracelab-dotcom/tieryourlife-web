@@ -68,3 +68,50 @@ describe("MediaImage", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:own-1");
   });
 });
+
+describe("a picture a canvas may read", () => {
+  const tmdb = "https://image.tmdb.org/t/p/w185/poster.jpg";
+  const site = "https://tieryourlife.com/img/original/published/L1/p1";
+  const image = (container: HTMLElement) => container.querySelector("img")!;
+
+  it("is asked for so where its site allows it, and plainly anywhere else", () => {
+    const asked = (src: string) => {
+      const { container, unmount } = render(<MediaImage src={src} alt="" />);
+      const how = image(container).getAttribute("crossorigin");
+      unmount();
+      return how;
+    };
+    expect(asked("/img/200/published/L1/p1?v=3")).toBe("anonymous");
+    expect(asked(site)).toBe("anonymous");
+    expect(asked(tmdb)).toBe("anonymous");
+    expect(asked("https://images.igdb.com/igdb/image/upload/t_cover_big/a.webp")).toBe("anonymous");
+    expect(asked("https://img.test/a.jpg")).toBeNull();
+  });
+
+  it("has an address of its own at TMDB, whose plain copies kept from before may not be read", () => {
+    const { container } = render(
+      <MediaImage src={tmdb} srcSet={`${tmdb} 1x, ${tmdb.replace("w185", "w342")} 2x`} alt="" />,
+    );
+    expect(image(container)).toHaveAttribute("src", `${tmdb}?cors=1`);
+    expect(image(container)).toHaveAttribute(
+      "srcset",
+      `${tmdb}?cors=1 1x, https://image.tmdb.org/t/p/w342/poster.jpg?cors=1 2x`,
+    );
+  });
+
+  it.each([tmdb, site])("comes plainly when it may not be read, and only then fails: %s", (src) => {
+    const failed = vi.fn();
+    const ref = { current: null as HTMLImageElement | null };
+    const { container } = render(<MediaImage ref={ref} src={src} alt="" onError={failed} />);
+    const first = image(container);
+    act(() => void first.dispatchEvent(new Event("error")));
+    const second = image(container);
+    expect(second).not.toBe(first);
+    expect(second).not.toHaveAttribute("crossorigin");
+    expect(second.src).toBe(first.src);
+    expect(ref.current).toBe(second);
+    expect(failed).not.toHaveBeenCalled();
+    act(() => void second.dispatchEvent(new Event("error")));
+    expect(failed).toHaveBeenCalledTimes(1);
+  });
+});

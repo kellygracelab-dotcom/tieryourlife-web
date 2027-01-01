@@ -295,7 +295,12 @@ test("a paste with 36 reviewed pictures keeps both ends of the batch while board
   await page.route("https://image.tmdb.org/**", async (route) => {
     const review = route.request().url().includes("/w92/");
     if (!review) await larger.promise;
-    await route.fulfill({ contentType: "image/svg+xml", body: svg(review ? "red" : "lime") });
+    await route.fulfill({
+      contentType: "image/svg+xml",
+      // TMDB lets any page read its posters, and the page asks for them so.
+      headers: { "access-control-allow-origin": "*" },
+      body: svg(review ? "red" : "lime"),
+    });
   });
   try {
     await page.goto("/new?title=QA%20batch&category=film_tv");

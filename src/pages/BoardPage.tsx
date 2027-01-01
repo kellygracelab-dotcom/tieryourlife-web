@@ -54,7 +54,8 @@ import {
 } from "../features/boards/model";
 import { addEditorCard } from "../features/boards/addEditorCard";
 import { PublishButton, publishKindOf } from "../features/boards/PublishButton";
-import { CopyShare } from "../features/boards/CopyShare";
+import { useShareInMenu } from "../features/boards/shareFits";
+import { BoardShare, isCopyOfList, sharedOf } from "../features/boards/BoardShare";
 import { useBoardOnItsWay } from "../features/boards/boardOnItsWay";
 import { copyOfList } from "../features/boards/listCopies";
 import { useLinkUpkeep } from "../features/boards/useLinkUpkeep";
@@ -86,7 +87,7 @@ import { captureAccountAction } from "../lib/accountAction";
 import { noteRankingEdit } from "../features/boards/sourceRanking";
 import { RankedList } from "../features/boards/RankedList";
 import { filedUnder } from "../features/boards/sectionChoices";
-import { shareBoard as shareBoardPicture, type Share } from "../features/ranking/share";
+import { sharePicture, type Share } from "../features/ranking/share";
 import type { EditorDeps } from "../features/sections/editorDeps";
 import { OTHER, sectionName } from "../features/sections/model";
 import { myWaiting, PENDING_MAX } from "../features/sections/proposal";
@@ -196,7 +197,6 @@ import "./ListPage.css";
 import "../features/editor/owner.css";
 import "../features/editor/editor.css";
 import "./BoardPage.css";
-import { siteOrigin } from "../lib/links";
 import { cardLabel } from "../lib/cardText";
 import {
   boardMade,
@@ -211,7 +211,8 @@ import { TroublePage } from "../ui/TroublePage";
 
 /** Play or Publish… chosen in the list's menu in Your lists (artboard 39): opened as the page opens. */
 export interface BoardPageState {
-  open?: "play" | "publish";
+  /** "link": published for the link its Share window has then. */
+  open?: "play" | "publish" | "link";
   removed?: RemovedTier;
 }
 
@@ -480,6 +481,8 @@ export function BoardPage(props: BoardPageProps) {
 
 /** The board a guest pressed Publish on, till they are signed in: this tab's. */
 const PUBLISH_AFTER_SIGN_IN = "tyl:publishAfterSignIn";
+/** The board being published for its link, asked for in the Share window: this tab's, over a sign-in too. */
+const LINK_AFTER_PUBLISH = "tyl:linkAfterPublish";
 /** How long an Update goes before its hint says the person may go on (BRIEF, 2). */
 const LONG_SEND_MS = 60_000;
 
@@ -493,7 +496,7 @@ function OpenBoard({
   linkWeb = (ask) => keepLinkedPicture(ask, linkPicture),
   publishing = sitePublishing,
   topics,
-  share = shareBoardPicture,
+  share = sharePicture,
   store = sectionsStore,
   propose = proposeSection,
   proposeDeps,
@@ -529,6 +532,7 @@ function OpenBoard({
   const sync = useBoardSync();
   const { sections, homes, loaded: sectionsLoaded } = useSections(store);
   const me = account?.kind === "signedIn" ? account.uid : null;
+  const accountName = account?.kind === "signedIn" ? account.displayName : null;
   // A new board is made here and kept only once it is touched: a name, a
   // card, a star. Left as it came, it was never kept, which is what the
   // phone's cross does with an untouched board.
@@ -578,13 +582,16 @@ function OpenBoard({
       ? linkFrom(localStorageStore, own.takenFrom, account === null ? undefined : me, here)
       : null,
   );
-  const [sharingRanking, setSharingRanking] = useState<HTMLElement | null>(null);
+  // The Share window; "fresh" once the list was published from it, for its link.
+  const [sharing, setSharing] = useState<"open" | "fresh" | null>(null);
   // Loaded again for the browser's check on a press in the Share window: it opens by itself.
   const sharesOf =
     house === null && own !== null && own.publishedId === null ? own.takenFrom : null;
   useEffect(() => {
-    if (sharesOf !== null && takeShareAgain(sharesOf))
-      setSharingRanking(document.querySelector<HTMLElement>(".list-head [data-share]"));
+    if (sharesOf === null || !takeShareAgain(sharesOf)) return;
+    // The window hands the focus back to where it was.
+    document.querySelector<HTMLElement>(".list-head [data-share]")?.focus();
+    setSharing("open");
   }, [sharesOf]);
   const [, setLinkRound] = useState(0);
   const linkChanged = useCallback(() => setLinkRound((round) => round + 1), []);
@@ -611,6 +618,10 @@ function OpenBoard({
   const openPublish = (start = false) => {
     setPublishStart(start);
     setPanel("publish");
+  };
+  const publishForItsLink = () => {
+    sessionStorageStore.write(LINK_AFTER_PUBLISH, uid);
+    openPublish();
   };
   // A topic to be a section of its own: the proposal form starts with its name.
   const [sectionDraft, setSectionDraft] = useState<{
@@ -733,6 +744,16 @@ function OpenBoard({
   // A phone's one-row head carries the count and Undo under the name (artboard 18).
   const phoneHead = useMedia(PHONE);
   const tightHead = useTightHead(phoneHead);
+  const head = useRef<HTMLElement>(null);
+  const shareInMenu = useShareInMenu(
+    head,
+    phoneHead &&
+      board !== null &&
+      house === null &&
+      !isCopyOfList(board) &&
+      publishKindOf(board, false) !== null,
+    board === null ? "" : `${publishKindOf(board, false)}`,
+  );
   const frame = useMemo(
     () => ({ headSlot, report: setBoardDock, phoneHead }),
     [headSlot, phoneHead],
@@ -1041,6 +1062,7 @@ function OpenBoard({
     // Once: Back and a reload find the board as it is.
     void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     if (what.open === "play") play.open();
+    else if (what.open === "link") publishForItsLink();
     else if (what.open === "publish") openPublish();
     else if (what.removed && !board.tiers.some((tier) => tier.uid === what.removed?.tier.uid))
       announceRemoval(what.removed, board);
@@ -1082,7 +1104,7 @@ function OpenBoard({
   } // Publish, Update or Show in Rankings beside Play.
   const publishKind = publishKindOf(board, house !== null);
   // Somebody else's list as this person has it, not sent out as a list of their own.
-  const isCopy = house === null && board.takenFrom !== null && board.publishedId === null;
+  const isCopy = house === null && isCopyOfList(board);
   const publishBusy = publication.busy === "publishing" || publication.busy === "updating";
   // Out for everyone to see: not while a moderator holds it, whose link answers nobody yet.
   const outPublicly =
@@ -1124,7 +1146,14 @@ function OpenBoard({
     if (id !== null && (what === "published" || what === "updated")) {
       void drawLinkPicture(`/l/${encodeURIComponent(id)}`);
     }
+    // Published for its link: the window it was asked in is there again, with it.
+    const forLink = sessionStorageStore.read(LINK_AFTER_PUBLISH) === sentFrom;
+    if (forLink) sessionStorageStore.remove(LINK_AFTER_PUBLISH);
     if (shownUid.current !== sentFrom) return;
+    if (forLink && what === "published" && id !== null && dropped === 0) {
+      setSharing("fresh");
+      return;
+    }
     // An Update that went through is said on its button alone, Updated and
     // then Up to date; one held for staff by the line under the name as well
     // (Designer, 14.12). Pictures left out are still said.
@@ -1184,6 +1213,7 @@ function OpenBoard({
   // Update puts this board in that version's place, so neither Try again nor
   // another press here goes over it unseen (QA З1, audit WB08).
   const publishFromHeader = () => {
+    sessionStorageStore.remove(LINK_AFTER_PUBLISH);
     if (runOf(publication.key).busy !== "idle") return;
     if (publishKind !== "update" || me === null || publishProblemsOf(latest()).length > 0) {
       openPublish();
@@ -1459,21 +1489,12 @@ function OpenBoard({
     void navigate("/b", { replace: true, state: { trashed: [uid] } satisfies BoardsPageState });
   };
 
-  // The picture of the board as the phone draws it, every tier and the pool;
-  // the address under it is the published list's when there is one, the site's
-  // otherwise. A house board is tied to its list by the house's link, not by an id of its own.
-  // A list held for a moderator answers 404 to everybody: the picture names the site instead.
-  const listId = board.heldForReview === true ? null : (board.publishedId ?? houseListId);
+  // After a game, at one press: the picture the Share window has.
   // Drawing takes a moment while the pictures load: the page says so at once (designer 17.11).
   const making = { text: strings.rank.downloading };
   const shareBoard = () => {
     setNotice(making);
-    return share(
-      view.list,
-      view.rows,
-      listId === null ? siteOrigin() : `${siteOrigin()}/l/${encodeURIComponent(listId)}`,
-      house === null,
-    ).then(
+    return share(sharedOf(board, view, accountName, house === null ? undefined : houseListId)).then(
       // A computer's download shows next to nothing: the page says the picture is saved.
       (how) =>
         setNotice((shown) =>
@@ -1587,36 +1608,18 @@ function OpenBoard({
       ? { rows: gameStep.rows.map(numbersOf), pool: numbersOf(gameStep.pool) }
       : null;
 
+  // Somebody can be shown something: a card placed, a list out, or somebody else's list.
+  const canShare = isCopy || outPublicly || view.rows.some((row) => row.length > 0);
+  const openShare = () => setSharing("open");
   // In the head, and once more in a phone's folded tray while the head's is out of sight.
   const shareButton = (inTray: boolean) =>
-    outPublicly && board.publishedId !== null && !publishBusy ? (
+    canShare ? (
       <ShareButton
         inTray={inTray}
-        board={board}
-        listId={board.publishedId}
-        filled={publishKind === "published"}
-        onShareImage={() => void shareBoard()}
-        onSettings={() => openPublish()}
+        filled={publishKind === "published" && outPublicly && !isCopy}
+        open={sharing !== null}
+        onOpen={openShare}
       />
-    ) : isCopy ? (
-      // A copy of somebody else's list: one's ranking of it, by its own link (Danylo, 26.12.2026).
-      <button
-        type="button"
-        className={
-          inTray ? "btn btn--text share-button tray-line__icon" : "btn btn--outlined share-button"
-        }
-        {...(!inTray && { "data-share": true })}
-        aria-haspopup="dialog"
-        aria-expanded={sharingRanking !== null}
-        onClick={(event) => {
-          // Safari focuses no button it presses, and the window hands the focus back to it.
-          event.currentTarget.focus();
-          setSharingRanking(event.currentTarget);
-        }}
-      >
-        <Icon name="share" className="btn__icon" />
-        <span className="share-button__word">{strings.share.button}</span>
-      </button>
     ) : undefined;
 
   const tools = (inSheet: boolean) => (
@@ -1650,7 +1653,8 @@ function OpenBoard({
         .join(" ")}
     >
       <header
-        className={`list-head${tightHead ? " list-head--tight" : ""}${isCopy ? " list-head--copy" : ""}`}
+        ref={head}
+        className={`list-head${tightHead ? " list-head--tight" : ""}${isCopy ? " list-head--copy" : ""}${shareInMenu ? " list-head--full" : ""}`}
       >
         {/* The way back is an arrow at the head's start, not a row of its own: narrow since
             audit C2, at every width since the walkthrough of 25.11 (Designer: the row took
@@ -1748,13 +1752,26 @@ function OpenBoard({
                 onClick={publishFromHeader}
               />
             )}
-          {/* Out: Share where Published stood, filled; beside a filled Update, outlined. */}
+          {/* Out: Share where Published stood, filled; beside a filled Publish or Update, outlined. */}
           {shareButton(false)}
           <PlayButton {...play.button} />
           <Menu label={strings.boards.more} button={<Icon name="more_vert" />}>
             <>
-              {/* A copy's head on a phone is Share, Play and ⋮ (Designer, 26.12): its Rankings are here. */}
-              {publishKind === "share" && (
+              {/* No room for Share in the head of the narrowest phones, in some languages (Designer, 01.01.2027). */}
+              {shareInMenu && (
+                <li>
+                  <button
+                    type="button"
+                    className="menu__action"
+                    aria-haspopup="dialog"
+                    onClick={openShare}
+                  >
+                    {strings.share.button}
+                  </button>
+                </li>
+              )}
+              {/* A copy's Rankings, where the head has no button for them; on a phone they are in the Share window. */}
+              {publishKind === "share" && !phoneHead && (
                 <>
                   <li className="menu__copy-rank">
                     <button
@@ -1796,13 +1813,19 @@ function OpenBoard({
               {/* Publish, Update and Take it down are the Publish window's, opened
                   from beside Play, and the trash is reached from the boards
                   page (Danylo's canvas, 16.11.2026). */}
-              <li>
-                <button type="button" className="menu__action" onClick={() => void shareBoard()}>
-                  {strings.boards.shareImage}
-                </button>
-              </li>
-              {/* Out, Share takes the button: on a phone it is the share sheet, so the
-                  window with the link and Take it down is here too. */}
+              {/* Out, Share takes Publish's place in the head: the window with Take it down
+                  is here, and the list as the others see it. */}
+              {outPublicly && board.publishedId !== null && (
+                <li>
+                  <Link
+                    className="menu__action"
+                    to={`/l/${encodeURIComponent(board.publishedId)}`}
+                    state={AS_COMMUNITY}
+                  >
+                    {strings.share.openInCommunity}
+                  </Link>
+                </li>
+              )}
               {outPublicly && (
                 <li>
                   <button type="button" className="menu__action" onClick={() => openPublish()}>
@@ -1843,18 +1866,24 @@ function OpenBoard({
           onFound={() => sayMisfiled(sentToRankings)}
         />
       )}
-      {sharingRanking !== null && board.takenFrom !== null && (
-        <CopyShare
+      {sharing !== null && (
+        <BoardShare
+          // Opened anew for the link once the list is out.
+          key={sharing}
           board={board}
-          sourceId={board.takenFrom}
-          copy={here.copy}
           drawing={view}
           owner={me}
-          anchor={sharingRanking}
+          name={accountName}
+          {...(house !== null && { house: houseListId })}
+          copy={here.copy}
+          fresh={sharing === "fresh"}
+          onPublish={publishForItsLink}
+          {...(phoneHead &&
+            publishKind === "share" && { onShowInRankings: () => publishFromHeader() })}
           notify={setNotice}
-          onChange={linkChanged}
+          onLink={linkChanged}
           onSignIn={() => void signIn()}
-          onClose={() => setSharingRanking(null)}
+          onClose={() => setSharing(null)}
         />
       )}
       {house !== null && (
@@ -1987,7 +2016,7 @@ function OpenBoard({
               undoTo={beforeGame}
               undoToggles
               undoPast={undoPast}
-              trayShare={shareButton(true)}
+              trayShare={shareInMenu ? undefined : shareButton(true)}
               strip={board.displayMode === "HORIZONTAL_SCROLL"}
               edit={{
                 rows: view.rows,

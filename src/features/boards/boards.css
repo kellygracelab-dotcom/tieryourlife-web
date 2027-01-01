@@ -1352,7 +1352,6 @@ body:has(.fab) .boards__local-only {
   }
 
   /* Share, once out: an icon in the row, beside Update when there is one (the Designer, 23.11). */
-  .board-page .list-head__tools > .share-anchor,
   .board-page .list-head__tools > .share-button {
     grid-row: 1;
     grid-column: 4;
@@ -1392,12 +1391,9 @@ body:has(.fab) .boards__local-only {
     white-space: nowrap;
   }
 
-  /* Where there is no share sheet the card comes up under the head, the window's width. */
-  .board-page .share-card {
-    position: fixed;
-    top: 64px;
-    inset-inline: 16px;
-    width: auto;
+  /* No room for it beside Publish: it is ⋮'s first item (shareFits.ts). */
+  .board-page .list-head--full .list-head__tools > .share-button {
+    display: none;
   }
 
   /* Scrolled: one row, 64 high, the name cut short with the count under it (artboard 18). */
@@ -1409,7 +1405,6 @@ body:has(.fab) .boards__local-only {
 
   .board-page .list-head--tight > .list-head__back,
   .board-page .list-head--tight .list-head__tools > .publish-button,
-  .board-page .list-head--tight .list-head__tools > .share-anchor,
   .board-page .list-head--tight .list-head__tools > .share-button,
   .board-page .list-head--tight .list-head__tools > .play-button,
   .board-page .list-head--tight .list-head__tools > .menu:last-child {

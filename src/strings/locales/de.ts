@@ -714,11 +714,12 @@ const de: Translation = {
   },
   shareCard: {
     mine: "Meine Rangliste",
-    placed: { one: "{n} eingeordnet", other: "{n} eingeordnet" },
-    notPlaced: {
-      one: "{n} weitere Karte noch nicht eingeordnet",
-      other: "{n} weitere Karten noch nicht eingeordnet",
+    ranked: { one: "{n} Karte eingestuft", other: "{n} Karten eingestuft" },
+    seeAll: {
+      one: "Öffne die Liste, um alle {n} zu sehen",
+      other: "Öffne die Liste, um alle {n} zu sehen",
     },
+    nothingYet: "noch nichts hier",
     rankIt: "Ordne sie selbst ein",
   },
   keep: {
@@ -2077,8 +2078,6 @@ const de: Translation = {
         "{n} Bilder von anderen Seiten konnten nicht hinzugefügt werden. Veröffentliche noch einmal, um es erneut zu versuchen.",
     },
     unpublished: "Nicht mehr veröffentlicht. Der Link funktioniert nicht mehr.",
-    shareImage: "Als Bild teilen",
-    shareImageSub: "Ein Bild dieser Liste, mit Link zur Website",
     cover: "Titelbild",
     coverNone: "Keins",
     coverChosen: "Gewählt",
@@ -2584,7 +2583,7 @@ const de: Translation = {
     ownSeen: "Alle, die den Link haben, sehen deine eigenen Karten und die Fotos darauf",
     signInOwn: "Melde dich an, um einen Link mit deinen eigenen Karten zu teilen",
     ownLater:
-      "Eine eigene Karte, die du später hinzufügst, ist dort zu sehen, sobald du erneut auf „Link kopieren“ tippst.",
+      "Eine eigene Karte, die du später hinzufügst, ist dort zu sehen, sobald du erneut auf „{button}“ tippst.",
     noLinkEmpty: "Für einen Link muss mindestens eine Karte der Liste in einer Stufe liegen.",
     noLinkGone:
       "Die ursprüngliche Liste ist nicht mehr verfügbar, daher gibt es keinen Link. Teile stattdessen das Bild.",
@@ -2600,6 +2599,16 @@ const de: Translation = {
       "Dieser Browser hat die Prüfung nicht bestanden, deshalb lässt sich gerade kein Link erstellen. Deine Rangliste ist auf diesem Gerät gespeichert, und du kannst das Bild speichern und verschicken.",
     linkLimit:
       "Gerade können keine weiteren Links erstellt werden. Versuche es später noch einmal oder teile das Bild.",
+    whole: "Ganze Liste",
+    short: "Kurz",
+    publishForLink: "Mit Link veröffentlichen",
+    publishSeen: "Alle können dann diese Liste und deinen Namen sehen.",
+    linkBehind: "Öffnet die veröffentlichte Liste ohne deine letzten Änderungen",
+    turnOffNote: "Unter dieser Adresse öffnet sich deine Rangliste dann nicht mehr.",
+    shareImage: "Bild teilen",
+    shareLink: "Link teilen",
+    listLinkNote: "Öffnet die Liste, damit andere sie selbst einordnen",
+    rankingsNote: "Dein Name und deine Stufen neben dem Original",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

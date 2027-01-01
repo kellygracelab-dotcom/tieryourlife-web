@@ -700,8 +700,9 @@ const ja: Translation = {
   },
   shareCard: {
     mine: "マイランキング",
-    placed: { other: "{n} 枚を配置済み" },
-    notPlaced: { other: "未配置のカードがあと {n} 枚" },
+    ranked: { other: "{n} 枚をランク付け" },
+    seeAll: { other: "リストを開くと {n} 枚すべて見られます" },
+    nothingYet: "まだ何もありません",
     rankIt: "自分でランク付け",
   },
   keep: {
@@ -1971,8 +1972,6 @@ const ja: Translation = {
       other: "他サイトの画像{n}枚を追加できませんでした。もう一度公開すると再試行します。",
     },
     unpublished: "非公開にしました。リンクはもう使えません。",
-    shareImage: "画像として共有",
-    shareImageSub: "このリストの画像とサイトへのリンク",
     cover: "カバー",
     coverNone: "なし",
     coverChosen: "選択済み",
@@ -2465,7 +2464,7 @@ const ja: Translation = {
       "自分で追加したカード（{n}）は、このリンクではまだ見えません。画像には入っています。",
     ownSeen: "あなたが追加したカードとその写真は、リンクを知っている人なら誰でも見られます",
     signInOwn: "自分で追加したカードを含むリンクを共有するには、ログインしてください",
-    ownLater: "あとから自分で追加したカードは、もう一度「リンクをコピー」を押すと表示されます。",
+    ownLater: "あとから自分で追加したカードは、もう一度「{button}」を押すと表示されます。",
     noLinkEmpty: "リンクには、リストのカードが少なくとも1枚ティアに必要です。",
     noLinkGone:
       "元のリストはもう利用できないため、リンクはありません。代わりに画像を共有してください。",
@@ -2480,6 +2479,16 @@ const ja: Translation = {
     linkUnchecked:
       "このブラウザは確認を通過できなかったため、今はリンクを作成できません。ランキングはこの端末に保存されています。画像を保存して送ることはできます。",
     linkLimit: "現在、新しいリンクを作成できません。時間をおいて試すか、画像を共有してください。",
+    whole: "リスト全体",
+    short: "短縮版",
+    publishForLink: "公開してリンクを取得",
+    publishSeen: "このリストとあなたの名前は誰でも見られるようになります。",
+    linkBehind: "公開中のリストを開きます（最近の変更は含まれません）",
+    turnOffNote: "このアドレスではランキングが開かなくなります。",
+    shareImage: "画像を共有",
+    shareLink: "リンクを共有",
+    listLinkNote: "ほかの人がランク付けできるリストを開きます",
+    rankingsNote: "あなたの名前とティアを元のリストの隣に表示",
   },
   // The rules for public content, version 2026-12-03 (CONTRACT, Rules for public content; audit WB10).
   rules: {

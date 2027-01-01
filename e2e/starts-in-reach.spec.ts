@@ -229,6 +229,6 @@ test.describe("in Russian", () => {
     await expect(head.getByRole("button", { name: "Поделиться", exact: true })).toBeHidden();
     await page.evaluate(() => window.scrollTo(0, 0));
     await head.getByLabel("Ещё об этом списке").click();
-    await expect(page.getByRole("button", { name: "Скопировать ссылку" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Копировать ссылку" })).toBeVisible();
   });
 });

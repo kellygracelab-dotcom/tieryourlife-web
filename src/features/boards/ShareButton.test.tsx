@@ -1,7 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { addToPool, liveItems, moveItem, newBoard, rankedTiers, type Board } from "./model";
 import { hookLine, ShareButton } from "./ShareButton";
 
@@ -42,64 +41,17 @@ describe("hookLine", () => {
 });
 
 describe("ShareButton", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
-
-  const show = () => {
-    const onShareImage = vi.fn();
-    const onSettings = vi.fn();
-    render(
-      <MemoryRouter>
-        <ShareButton
-          board={games()}
-          listId="L1"
-          filled
-          onShareImage={onShareImage}
-          onSettings={onSettings}
-        />
-      </MemoryRouter>,
-    );
-    return { onShareImage, onSettings };
-  };
-
-  it("copies the link at once on a computer, and its card offers the rest", async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const { onSettings } = show();
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
-    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/l\/L1$/));
-    const card = await screen.findByRole("dialog", { name: "Share" });
-    expect(card).toHaveTextContent("Link copied");
-    const address = screen.getByRole<HTMLInputElement>("textbox", { name: "The list’s address" });
-    expect(address.value).toMatch(/\/l\/L1$/);
-    expect(screen.getByRole("link", { name: "Open in Community" })).toHaveAttribute(
-      "href",
-      "/l/L1",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Publishing settings" }));
-    expect(onSettings).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("dialog")).toBeNull();
-
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
-    await screen.findByRole("dialog", { name: "Share" });
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("opens the phone's share sheet with the hook line and the link", async () => {
-    const share = vi.fn(() => Promise.resolve());
-    vi.stubGlobal("navigator", { ...navigator, share });
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
-    await waitFor(() =>
-      expect(share).toHaveBeenCalledWith({
-        text: "My S tier: Baldur's Gate 3, The Witcher 3, Elden Ring. What’s yours?",
-        url: expect.stringMatching(/\/l\/L1$/),
-      }),
-    );
-    expect(screen.queryByRole("dialog")).toBeNull();
+  it("is filled for a list that is out, and takes the focus the window hands back (Safari)", async () => {
+    const onOpen = vi.fn();
+    const { rerender } = render(<ShareButton filled open={false} onOpen={onOpen} />);
+    const button = screen.getByRole("button", { name: "Share" });
+    expect(button).toHaveClass("btn--filled");
+    expect(button).toHaveAttribute("aria-haspopup", "dialog");
+    await userEvent.click(button);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(button).toHaveFocus();
+    rerender(<ShareButton filled={false} open onOpen={onOpen} />);
+    expect(button).toHaveClass("btn--outlined");
+    expect(button).toHaveAttribute("aria-expanded", "true");
   });
 });

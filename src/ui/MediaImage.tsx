@@ -7,7 +7,7 @@ import {
   useState,
   type ComponentProps,
 } from "react";
-import { mediaSrc, srcSetOnPicturesSite } from "../../functions/src/publicMedia";
+import { isReadable, mediaSrc, srcSetOnPicturesSite } from "../../functions/src/publicMedia";
 import { useCoverSizes } from "./coverSizes";
 import { isTurnOpen, PictureTurn, screenPictureAsked } from "./pictureTurn";
 import { PrivatePictureOwner } from "./privatePictureOwner";
@@ -39,6 +39,9 @@ function holdShared(path: string): string | undefined {
   entry.users++;
   return entry.url;
 }
+
+/** The address a private picture is on the screen by now, for a canvas to read it again; undefined when it is not. */
+export const shownPrivatePicture = (path: string): string | undefined => shared.get(path)?.url;
 
 /** An address for `bytes`, held for one image: the one already shown for `path` if there is one. */
 function shareBytes(path: string, bytes: Blob): string {
@@ -162,6 +165,11 @@ function PublicImage({ ref, sizes, src, srcSet, ...props }: ImageProps) {
 
 export function MediaImage({ src, onLoad, onError, ...props }: ImageProps) {
   const path = privatePicturePath(src);
+  // The address that came to nothing asked for readable, and is asked for plainly.
+  const [plain, setPlain] = useState<string | null>(null);
+  const asked = src === undefined ? undefined : mediaSrc(src);
+  const readable =
+    props.crossOrigin === undefined && asked !== undefined && asked !== plain && isReadable(asked);
   // Every picture that comes is remembered by the address it was asked by,
   // so one drawn again there shows at once (picturesCome.ts).
   const came: ImageProps["onLoad"] = (event) => {
@@ -169,6 +177,11 @@ export function MediaImage({ src, onLoad, onError, ...props }: ImageProps) {
     onLoad?.(event);
   };
   const failed: ImageProps["onError"] = (event) => {
+    // On the screen all the same, if it may not be read: that matters more than Share.
+    if (readable) {
+      setPlain(asked);
+      return;
+    }
     if (src !== undefined) pictureFailed(src);
     onError?.(event);
   };
@@ -176,10 +189,13 @@ export function MediaImage({ src, onLoad, onError, ...props }: ImageProps) {
     return <PrivateImage key={path} {...props} onLoad={came} onError={failed} path={path} />;
   return (
     <PublicImage
+      // A new element for the plain try: a changed crossorigin on the old one may not fetch again.
+      key={asked !== undefined && asked === plain ? "plain" : "readable"}
       {...props}
+      {...(readable && { crossOrigin: "anonymous" })}
       onLoad={came}
       onError={failed}
-      src={src === undefined ? undefined : mediaSrc(src)}
+      src={asked}
       srcSet={props.srcSet === undefined ? undefined : srcSetOnPicturesSite(props.srcSet)}
     />
   );

@@ -1,5 +1,12 @@
 import { actionAuth } from "../test/actionAccount";
 
+const drawOn = vi.hoisted(() =>
+  vi.fn((_canvas: unknown, _ranking: Shared) => new Promise<never>(() => undefined)),
+);
+vi.mock("../features/ranking/share", async (original) => ({
+  ...(await original<typeof import("../features/ranking/share")>()),
+  drawOn,
+}));
 vi.mock("../lib/firebase", async (original) => ({
   ...(await original<typeof import("../lib/firebase")>()),
   getFirebaseAuth: () => actionAuth,
@@ -27,7 +34,7 @@ import {
 import { boardOwners, type BoardOwners } from "../features/boards/owners";
 import { boardsRepository, type BoardsRepository } from "../features/boards/repository";
 import type { PublishingDeps } from "../features/boards/BoardSettings";
-import type { Share } from "../features/ranking/share";
+import type { Shared } from "../features/ranking/share";
 import type { FindPictures } from "../features/editor/usePictures";
 import { BoardSyncContext, type BoardSyncControls } from "../features/boards/boardSync";
 import { SIGNED_IN_KEY } from "../lib/signedInHint";
@@ -114,7 +121,6 @@ const open = (
   repository: BoardsRepository,
   path: string,
   extra: {
-    share?: Share;
     publishing?: PublishingDeps;
     account?: Session["account"];
     upload?: Upload;
@@ -148,7 +154,6 @@ const open = (
             linkWeb={extra.linkWeb ?? (() => Promise.reject(new Error("no links here")))}
             keepWeb={extra.keepWeb}
             publishing={extra.publishing ?? noPublishing}
-            share={extra.share ?? (() => Promise.resolve())}
             store={extra.store}
             house={extra.house}
             houseStore={extra.houseStore ?? memoryStore()}
@@ -205,14 +210,16 @@ const publishWindow = (name = "Publish “Films”") => screen.getByRole("dialog
 const headerPublish = () => document.querySelector<HTMLButtonElement>(".list-head .publish-button");
 /** Share, where Published stood once the list is out (the Designer, 23.11). */
 const shareButton = () => document.querySelector<HTMLButtonElement>(".list-head .share-button");
-/** The Publish window of a list that is out: Share's card, then Publishing settings. */
-const openSettings = async () => {
+/** The Share window, and what its picture was drawn from last. */
+const openShare = async () => {
   await userEvent.click(shareButton()!);
-  await userEvent.click(
-    within(screen.getByRole("dialog", { name: "Share" })).getByRole("button", {
-      name: "Publishing settings",
-    }),
-  );
+  return within(screen.getByRole("dialog", { name: "Share your ranking" }));
+};
+const drawnFrom = () => drawOn.mock.lastCall![1];
+/** The Publish window of a list that is out: Publishing settings in ⋮. */
+const openSettings = async () => {
+  await userEvent.click(screen.getByLabelText("More about this list"));
+  await userEvent.click(menuItem("Publishing settings"));
 };
 /** The page's snackbar, where a publish is said, with View on it. */
 const said = () => document.querySelector<HTMLElement>(".snackbar");
@@ -1635,30 +1642,81 @@ describe("BoardPage: a new board", () => {
 });
 
 describe("BoardPage: share and publish", () => {
-  it("draws the board as a picture from the menu, with the site's address under it", async () => {
+  it("has Share beside Publish once a card is placed, and its picture leads to the site", async () => {
     const repository = boardsRepository(memoryStore());
-    repository.save(filmBoard());
-    const share = vi.fn<Share>(() => Promise.resolve());
-    open(repository, "/b/films", { share });
+    const films = filmBoard();
+    repository.save(films);
+    repository.save({ ...arrangeItems(films, [[], [], [], [], []], 100), uid: "bare" });
+    open(repository, "/b/bare");
+    expect(shareButton()).toBeNull();
+    cleanup();
+
+    open(repository, "/b/films");
+    expect(headerPublish()).not.toBeNull();
+    expect(shareButton()).toHaveClass("btn--outlined");
+    await openShare();
+    expect(drawnFrom()).toMatchObject({
+      list: { title: "Films" },
+      rows: [[0], [], [], [], []],
+      address: window.location.origin,
+      mine: false,
+      unpublished: true,
+    });
+    // ⋮ has no picture of its own any more.
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByLabelText("More about this list"));
-    await userEvent.click(screen.getByRole("button", { name: "Share as image" }));
-    expect(share).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Films" }),
-      [[0], [], [], [], []],
-      window.location.origin,
-      true,
-    );
+    expect(within(moreMenu()).queryByRole("button", { name: /image|Share/ })).toBeNull();
+  });
+
+  it("publishes for the link from the Share window through the ordinary window, and has the link there after", async () => {
+    const repository = boardsRepository(memoryStore());
+    repository.save({ ...filmBoard(), category: "film_tv" });
+    const publishing: PublishingDeps = {
+      ...noPublishing,
+      publish: vi.fn(() => Promise.resolve({ id: "L1" })),
+    };
+    open(repository, "/b/films", { publishing, account: member });
+    const share = await openShare();
+    await userEvent.click(share.getByRole("button", { name: "Publish and get a link" }));
+    // Nothing is out yet: the section and the name are agreed to there.
+    expect(publishing.publish).not.toHaveBeenCalled();
+    await userEvent.click(within(publishWindow()).getByRole("button", { name: "Publish" }));
+    const box = await screen.findByRole("dialog", { name: "Share your ranking" });
+    expect(screen.getAllByRole("dialog")).toEqual([box]);
+    expect(within(box).getByRole("textbox")).toHaveValue(`${window.location.origin}/l/L1`);
+    expect(within(box).queryByRole("button", { name: "Publish and get a link" })).toBeNull();
+    expect(drawnFrom()).toMatchObject({
+      address: `${window.location.origin}/l/L1`,
+      list: { authorName: "Danylo" },
+      unpublished: false,
+    });
+  });
+
+  it("forgets the link was asked for when the list is published from its own button after all", async () => {
+    const repository = boardsRepository(memoryStore());
+    repository.save({ ...filmBoard(), category: "film_tv" });
+    const publishing: PublishingDeps = {
+      ...noPublishing,
+      publish: vi.fn(() => Promise.resolve({ id: "L1" })),
+    };
+    open(repository, "/b/films", { publishing, account: member });
+    const share = await openShare();
+    await userEvent.click(share.getByRole("button", { name: "Publish and get a link" }));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(headerPublish()!);
+    await userEvent.click(within(publishWindow()).getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(said()).toHaveTextContent(/^Your list is live/));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("publishes from the header and says so, then shares the published address; the Cover window has nothing of it", async () => {
     const repository = boardsRepository(memoryStore());
     repository.save({ ...filmBoard(), category: "film_tv" });
-    const share = vi.fn<Share>(() => Promise.resolve());
     const publishing: PublishingDeps = {
       ...noPublishing,
       publish: vi.fn(() => Promise.resolve({ id: "L1" })),
     };
-    open(repository, "/b/films", { share, publishing, account: member });
+    open(repository, "/b/films", { publishing, account: member });
     // The Cover window is the cover's alone (artboard 41): publishing has its own window.
     const cover = await openCover();
     expect(cover.queryByText("Publication")).toBeNull();
@@ -1678,32 +1736,26 @@ describe("BoardPage: share and publish", () => {
     expect(vi.mocked(publishing.publish).mock.calls[0]?.[0]).not.toHaveProperty("anonymous");
     expect(repository.get("films")).toMatchObject({ publishedId: "L1", authorName: "Danylo" });
 
-    // Share's card opens the window on the list as it is now.
+    // Publishing settings opens the window on the list as it is now.
     await openSettings();
     const out = within(publishWindow("Films"));
     expect(out.getByRole("link", { name: "Open in Community" })).toHaveAttribute("href", "/l/L1");
     await userEvent.click(out.getByRole("button", { name: "Done" }));
 
-    await userEvent.click(screen.getByLabelText("More about this list"));
-    await userEvent.click(menuItem("Share as image"));
-    expect(share).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      `${window.location.origin}/l/L1`,
-      true,
-    );
+    const share = await openShare();
+    expect(drawnFrom().address).toBe(`${window.location.origin}/l/L1`);
+    expect(share.getByText("Opens the list for others to rank")).toBeVisible();
   });
 
   it("says a publish held for a moderator waits, keeps it after a reload, and shares the site's address, not the dead link", async () => {
     const store = memoryStore();
     const repository = boardsRepository(store);
     repository.save({ ...filmBoard(), category: "film_tv" });
-    const share = vi.fn<Share>(() => Promise.resolve());
     const publishing: PublishingDeps = {
       ...noPublishing,
       publish: vi.fn(() => Promise.resolve({ id: "L1", topicId: null, underReview: true })),
     };
-    open(repository, "/b/films", { share, publishing, account: member });
+    open(repository, "/b/films", { publishing, account: member });
     await userEvent.click(headerPublish()!);
     await userEvent.click(within(publishWindow()).getByRole("button", { name: "Publish" }));
     expect(
@@ -1723,14 +1775,9 @@ describe("BoardPage: share and publish", () => {
     expect(out.queryByRole("link", { name: "Open in Community" })).toBeNull();
     await userEvent.click(out.getByRole("button", { name: "Done" }));
 
-    await userEvent.click(screen.getByLabelText("More about this list"));
-    await userEvent.click(menuItem("Share as image"));
-    expect(share).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      window.location.origin,
-      true,
-    );
+    const share = await openShare();
+    expect(drawnFrom().address).toBe(window.location.origin);
+    expect(share.queryByRole("button", { name: /link/i })).toBeNull();
   });
 });
 
@@ -2769,7 +2816,6 @@ describe("BoardPage: one's own list from its ⋮ menu", () => {
     expect(menu.getAllByRole("button").map((item) => item.textContent)).toEqual([
       "Put all cards back in Cards left",
       "Cover",
-      "Share as image",
       "Delete list",
     ]);
     expect(menu.queryByRole("button", { name: "Publish" })).toBeNull();
@@ -3425,23 +3471,19 @@ describe("BoardPage: a house list", () => {
     houseRepository.save({ ...filmBoard(), category: "film_tv" });
     const houseStore = memoryStore();
     linkToHouse("films", "H2", houseStore);
-    const share = vi.fn<Share>(() => Promise.resolve());
     open(boardsRepository(memoryStore()), "/b/films", {
       account: member,
       house: sending(),
       houseStore,
       houseRepository,
-      share,
     });
-    await userEvent.click(screen.getByLabelText("More about this list"));
-    await userEvent.click(screen.getByRole("button", { name: "Share as image" }));
-    expect(share).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      `${window.location.origin}/l/H2`,
-      // The house's, nobody's own: the picture does not say "My ranking".
-      false,
-    );
+    await openShare();
+    // The house's, nobody's own: the picture does not say "My ranking".
+    expect(drawnFrom()).toMatchObject({
+      address: `${window.location.origin}/l/H2`,
+      mine: false,
+      unpublished: false,
+    });
   });
   it("says why it did not go out, and goes out as a new list when the old one is gone", async () => {
     const houseRepository = boardsRepository(memoryStore());
