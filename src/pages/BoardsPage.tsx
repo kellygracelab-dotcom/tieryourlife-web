@@ -19,6 +19,7 @@ import {
   BOARD_SORTS,
   isNarrowed,
   isOut,
+  liveItems,
   poolCount,
   rankedCount,
   rename,
@@ -67,6 +68,8 @@ import { currentLocale, fill, plural, strings } from "../strings";
 import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
+import { IgdbCredit } from "../ui/IgdbCredit";
+import { fromIgdb } from "../../functions/src/igdbCredit";
 import { Menu } from "../ui/Menu";
 import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
 import "./BoardsPage.css";
@@ -434,6 +437,7 @@ export function BoardsPage({
 
   const kept = deleting.size === 0 ? all : all.filter((board) => !deleting.has(board.uid));
   const live = kept.filter((board) => board.deletedAt === null);
+  const igdb = live.some((board) => liveItems(board).some(fromIgdb));
   // A few lists are just the lists and a tile for a new one: search, filters,
   // order, the view and Select come with the seventh (artboard 33).
   const few = live.length <= fewLists;
@@ -945,6 +949,7 @@ export function BoardsPage({
           <span>{strings.sync.clearWarning}</span>
         </p>
       )}
+      {igdb && <IgdbCredit />}
       <Snackbar notice={notice} onDone={forget} />
       {sharing !== null && (
         <BoardShare

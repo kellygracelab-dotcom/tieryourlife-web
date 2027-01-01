@@ -211,8 +211,8 @@ const ptBR: Translation = {
     what: "Classifique o que quiser em níveis, ou pegue a lista de outra pessoa e organize do seu jeito. Classificar uma lista não precisa de conta.",
     creditsTitle: "Créditos",
     catalogue: "Os dados e as imagens de filmes, séries e pessoas vêm do TMDB.",
-    wikidata: "Todo o resto do catálogo vem do Wikidata, e as imagens do Wikimedia Commons.",
-    igdb: "Dados e capas de jogos de {igdb}",
+    otherSources:
+      "Os outros dados e imagens do catálogo vêm de AniList, Steam, Open Library, iNaturalist, Wikidata e Wikimedia Commons.",
     dataTitle: "Seus dados",
     deleteAccount: "Excluir sua conta",
   },

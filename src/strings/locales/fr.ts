@@ -218,8 +218,8 @@ const fr: Translation = {
     what: "Classez n’importe quoi par rangs, ou prenez la liste de quelqu’un d’autre et classez-la à votre façon. Classer une liste ne demande aucun compte.",
     creditsTitle: "Crédits",
     catalogue: "Les informations et les images des films, séries et personnes viennent de TMDB.",
-    wikidata: "Tout le reste du catalogue vient de Wikidata, et ses images de Wikimedia Commons.",
-    igdb: "Données et jaquettes des jeux fournies par {igdb}",
+    otherSources:
+      "Les autres informations et images du catalogue viennent de AniList, Steam, Open Library, iNaturalist, Wikidata et Wikimedia Commons.",
     dataTitle: "Vos données",
     deleteAccount: "Supprimer votre compte",
   },

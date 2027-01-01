@@ -9,6 +9,7 @@
  * is answered is renumbered, so a reader that knows nothing of this draws it.
  */
 import type { Firestore } from "firebase-admin/firestore";
+import { fromIgdb } from "./igdbCredit";
 import {
   fromStoredRows,
   refuse,
@@ -192,6 +193,7 @@ interface OwnCard {
   title: string;
   imageUrl: string | null;
   credit?: string;
+  source?: "igdb";
 }
 
 /** The cards of one's own a ranking may show now, by key, and what tells their set from an older one. */
@@ -221,6 +223,7 @@ export function cardsNow(
       ...(typeof card.credit === "string" && card.credit.trim() !== ""
         ? { credit: card.credit.trim() }
         : {}),
+      ...(fromIgdb(card) ? { source: "igdb" as const } : {}),
     });
   }
   const changed = data.updatedAt as { toMillis?: () => number } | undefined;

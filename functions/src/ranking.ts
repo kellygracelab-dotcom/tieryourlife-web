@@ -6,6 +6,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isEditorialList } from "./editorial";
+import { fromIgdb } from "./igdbCredit";
 import { baseLanguage } from "./previewWords";
 
 /** No 0/O, 1/l/I: a code is read off a stream and typed by hand. */
@@ -96,8 +97,17 @@ export interface Snapshot {
   authorPhotoUrl: string | null;
   category: string;
   tiers: { label: string; caption: string | null; colorLight: string; colorDark: string }[];
-  /** `credit` is the photographer a picture's license asks to name; absent for none. */
-  items: { title: string; imageUrl: string | null; tierIndex: number | null; credit?: string }[];
+  /**
+   * `credit` is the photographer a picture's license asks to name; absent for
+   * none. `source` is there for IGDB's games alone, whose page names IGDB.
+   */
+  items: {
+    title: string;
+    imageUrl: string | null;
+    tierIndex: number | null;
+    credit?: string;
+    source?: "igdb";
+  }[];
   /**
    * A house list's words in other languages, from the text as written to the
    * text in that language, only those the snapshot uses. Absent on rankings
@@ -299,6 +309,7 @@ export function snapshotOf(list: Record<string, unknown>): Snapshot {
       ...(typeof item.credit === "string" && item.credit.trim() !== ""
         ? { credit: item.credit.trim() }
         : {}),
+      ...(fromIgdb(item) ? { source: "igdb" as const } : {}),
     })),
   };
   const translations = usedTranslations(list.translations, snapshot);

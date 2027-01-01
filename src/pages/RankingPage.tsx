@@ -7,6 +7,7 @@ import { useSession } from "../app/session";
 import { arrange, poolOf } from "../features/tierboard/arrange";
 import { BoardFrameContext, type BoardFrame } from "../features/tierboard/boardFrame";
 import type { Dock } from "../features/tierboard/dock";
+import { fromIgdb } from "../../functions/src/igdbCredit";
 import { RankingBoard, type EditMode } from "../features/tierboard/RankingBoard";
 import { ReadOnlyBoard } from "../features/tierboard/ReadOnlyBoard";
 import { bylineName } from "../features/community/rankings";
@@ -303,6 +304,7 @@ function Body({
   const [hasPlaced, setHasPlaced] = useState(ranking.rows.some((row) => row.length > 0));
   useBackCloses(false, () => undefined);
   const { snapshot } = ranking;
+  const igdb = ranking.igdb === true || snapshot.items.some(fromIgdb);
   const said = useSaid();
   const author = arrange(snapshot);
   const pending = viewer === "pending";
@@ -412,6 +414,7 @@ function Body({
             key={`edit-${ranking.code}-${editRound}`}
             onRows={(rows) => setHasPlaced(rows.some((row) => row.length > 0))}
             list={listOf(ranking)}
+            igdb={igdb}
             store={store}
             device={device}
             edit={edit}
@@ -435,6 +438,7 @@ function Body({
                 items={snapshot.items}
                 rows={ranking.rows}
                 pool={poolOf(ranking.rows, snapshot.items.length, ranking.poolOrder)}
+                igdb={igdb}
               />
             ) : (
               <ReadOnlyBoard
@@ -443,6 +447,7 @@ function Body({
                 items={snapshot.items}
                 rows={author.rows}
                 pool={author.pool}
+                igdb={igdb}
               />
             )}
           </div>

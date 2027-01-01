@@ -1,0 +1,122 @@
+/*
+ * IGDB's line (Designer, 01.01.2027): quiet, the whole of it a link, 32 high
+ * and 48 under a finger. Under lists it stands in the middle, 16 from what is
+ * over it; its page's own gap is set by the page where it is another.
+ */
+.igdb-credit {
+  margin: 0;
+  text-align: center;
+  font: var(--text-small);
+}
+
+.igdb-credit a {
+  display: inline-block;
+  max-width: 100%;
+  padding-block: 7px;
+  color: var(--ink-dim);
+  text-decoration: none;
+}
+
+.igdb-credit a span {
+  color: var(--link);
+}
+
+.igdb-credit a:is(:hover, :focus-visible) span {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Under a board's last row, at the rows' edge, 8 from it. */
+.board > .igdb-credit {
+  margin-top: -2px;
+  text-align: start;
+}
+
+/*
+ * The lists under a house list's board give the line the empty room over them,
+ * and keep 12 from it where that room is too low: 40 with the cards under the
+ * board, 32 on a phone.
+ */
+.list-page:has(> .list-end:not(.list-end--none)) .ranking__main > .board:last-child > .igdb-credit {
+  margin-bottom: -28px;
+}
+
+/* With the cards beside the board there are 64, and the lists stay where they stood. */
+@media (min-width: 840px) {
+  .list-page:has(> .list-end:not(.list-end--none))
+    .ranking:not(.ranking--under)
+    > .ranking__main
+    > .board:last-child
+    > .igdb-credit {
+    margin-bottom: -40px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .board > .igdb-credit {
+    margin-top: 0;
+  }
+}
+
+/* Among the answers of the search for cards, as the line of sources over it. */
+.cards__add .igdb-credit {
+  padding-inline: 12px;
+  text-align: start;
+}
+
+.cards__paste .igdb-credit,
+.ranking:not(.ranking--under) .pool__tools .cards__found .igdb-credit {
+  padding-inline: 0;
+}
+
+@media (max-width: 599px), (pointer: coarse) {
+  .igdb-credit a {
+    padding-block: 15px;
+  }
+
+  .section-page > .igdb-credit,
+  .search > .igdb-credit,
+  .boards > .igdb-credit {
+    margin-top: -8px;
+  }
+
+  /* Its own height is room enough: it touches the last row. */
+  .board > .igdb-credit {
+    margin-top: -8px;
+  }
+}
+
+@media (max-width: 599px) {
+  .board > .igdb-credit {
+    margin-top: -7px;
+  }
+
+  /* 60 from the last row to the lists, where there were 32. */
+  .list-page:has(> .list-end:not(.list-end--none))
+    .ranking__main
+    > .board:last-child
+    > .igdb-credit {
+    margin-bottom: -20px;
+  }
+}
+
+@media (min-width: 840px) and (pointer: coarse) {
+  .list-page:has(> .list-end:not(.list-end--none))
+    .ranking:not(.ranking--under)
+    > .ranking__main
+    > .board:last-child
+    > .igdb-credit {
+    margin-bottom: -48px;
+  }
+}
+
+/* The home page's gaps are wider than 16, and than a phone's 8. */
+.home > .igdb-credit {
+  margin-top: calc(-1 * var(--space-4));
+}
+
+/* These pages come without their lists or board: the line waits under the first screen, where it will be. */
+[data-first-paint="section"] .igdb-credit,
+[data-first-paint="ranking"] .igdb-credit {
+  margin-top: 100vh;
+}

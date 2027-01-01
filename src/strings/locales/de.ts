@@ -213,8 +213,8 @@ const de: Translation = {
     what: "Ordne alles in Stufen ein, oder nimm die Liste von jemand anderem und ordne sie auf deine Art. Zum Einordnen einer Liste brauchst du kein Konto.",
     creditsTitle: "Danksagung",
     catalogue: "Die Angaben und Bilder zu Filmen, Serien und Menschen kommen von TMDB.",
-    wikidata: "Alles andere im Katalog kommt von Wikidata, die Bilder dazu von Wikimedia Commons.",
-    igdb: "Spieldaten und Cover von {igdb}",
+    otherSources:
+      "Weitere Angaben und Bilder im Katalog kommen von AniList, Steam, Open Library, iNaturalist, Wikidata und Wikimedia Commons.",
     dataTitle: "Deine Daten",
     deleteAccount: "Dein Konto löschen",
   },

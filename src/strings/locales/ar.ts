@@ -231,8 +231,8 @@ const ar: Translation = {
     what: "رتّب أي شيء في مستويات، أو خذ قائمة شخص آخر ورتّبها بطريقتك. ترتيب قائمة لا يحتاج إلى حساب.",
     creditsTitle: "شكر وتقدير",
     catalogue: "تأتي تفاصيل وصور الأفلام والمسلسلات والأشخاص من TMDB.",
-    wikidata: "وكل ما عدا ذلك في الفهرس يأتي من ويكي بيانات، وصوره من ويكيميديا كومنز.",
-    igdb: "بيانات الألعاب وأغلفتها من {igdb}",
+    otherSources:
+      "أما بقية المعلومات والصور في الفهرس فتأتي من AniList وSteam وOpen Library وiNaturalist وWikidata وWikimedia Commons.",
     dataTitle: "بياناتك",
     deleteAccount: "حذف حسابك",
   },

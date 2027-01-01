@@ -1,4 +1,5 @@
 import { FocusedPicture } from "../../ui/FocusedPicture";
+import { IgdbCredit } from "../../ui/IgdbCredit";
 import { PictureTurn, useTurn } from "../../ui/pictureTurn";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -25,6 +26,8 @@ interface ReadOnlyBoardProps {
   items: readonly PublishedItem[];
   rows: readonly (readonly number[])[];
   pool: readonly number[];
+  /** IGDB is named under the rows, for the games from it. */
+  igdb?: boolean;
 }
 
 // The card's place in the list, as the ranking board's tiles carry it: a switch between the two moves the same cards.
@@ -154,7 +157,14 @@ function UnrankedPool({
   );
 }
 
-export function ReadOnlyBoard({ label, tiers, items, rows, pool }: ReadOnlyBoardProps) {
+export function ReadOnlyBoard({
+  label,
+  tiers,
+  items,
+  rows,
+  pool,
+  igdb = false,
+}: ReadOnlyBoardProps) {
   // The card whose picture is over the window.
   const [viewing, setViewing] = useState<number | null>(null);
   const tileOf = useTiles(items, setViewing);
@@ -195,6 +205,7 @@ export function ReadOnlyBoard({ label, tiers, items, rows, pool }: ReadOnlyBoard
           </ul>
         </div>
       ))}
+      {igdb && <IgdbCredit />}
       <UnrankedPool items={items} pool={pool} onView={setViewing} />
       {viewing !== null && (
         <PictureView cards={viewed} start={viewing} tileOf={cardOf} onClose={closeView} />

@@ -1,5 +1,6 @@
 import { ABOUT_WORDS, TMDB_NOTICE } from "./aboutWords";
 import { held, pageFirstPaint } from "./firstPaint";
+import { IGDB_CREDIT } from "./igdbCredit";
 import { escapeHtml, SITE_NAME } from "./og";
 
 /** The app's page on Google Play, as AboutPage links to it (tests/config/about-words.test.ts holds the two together). */
@@ -24,7 +25,6 @@ const card = (title: string, inside: string): string =>
  */
 export function aboutPaint(locale: string): string {
   const words = ABOUT_WORDS[locale] ?? ABOUT_WORDS.en!;
-  const igdb = `<a href="https://www.igdb.com" target="_blank" rel="noopener" dir="ltr">IGDB.com</a>`;
   return pageFirstPaint(
     "about",
     `<div class="about"><h1 class="about__heading">${escapeHtml(words.title)}</h1>` +
@@ -39,8 +39,9 @@ export function aboutPaint(locale: string): string {
       card(
         words.creditsTitle,
         text(words.catalogue) +
-          text(words.wikidata) +
-          `<p class="about__text">${escapeHtml(words.igdb).replace("{igdb}", () => igdb)}</p>` +
+          text(words.otherSources) +
+          `<p class="about__text"><span lang="en" dir="ltr">${IGDB_CREDIT.before}` +
+          `<a href="${IGDB_CREDIT.url}" target="_blank" rel="noopener">${IGDB_CREDIT.name}</a></span></p>` +
           // The logo comes with the app; its room is kept.
           held("span", "about__tmdb", `<span style="width: 123px; height: 16px"></span>`) +
           `<p class="about__notice" lang="en" dir="ltr">${escapeHtml(TMDB_NOTICE)}</p>`,

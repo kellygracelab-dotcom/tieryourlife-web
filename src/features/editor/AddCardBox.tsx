@@ -33,6 +33,7 @@ import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
 import { ClearButton } from "../../ui/ClearButton";
 import { Icon } from "../../ui/Icon";
+import { IgdbCredit } from "../../ui/IgdbCredit";
 import { tipSeen } from "../../ui/tipMemory";
 import { pressToType } from "../../ui/fieldPress";
 import { DraftCard, type Draft, type DraftPicture, type DraftSource } from "./DraftCard";
@@ -1073,6 +1074,7 @@ export function AddCardBox({
                   </p>
                 )}
                 {sources !== null && <p className="cards__source">{sources}</p>}
+                {found.items.some(({ source }) => source === "igdb") && <IgdbCredit />}
                 <div className="cards__picks">
                   {found.items.map((picture, at) => (
                     <PictureTile

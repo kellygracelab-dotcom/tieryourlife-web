@@ -11,6 +11,7 @@ import { useResource } from "../../lib/useResource";
 import { plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
+import { IgdbCredit } from "../../ui/IgdbCredit";
 import { FollowButton } from "../community/FollowButton";
 import { isAuthorHidden } from "../community/hidden";
 import { useHidden } from "../community/useHidden";
@@ -362,6 +363,8 @@ export function FollowingTab({
         more={feed.more}
         reasonOf={reasonOf}
       />
+      {/* Once the lists are here: under their places it would be pushed down by them. */}
+      {lists.status === "ready" && <IgdbCredit />}
     </>
   );
 }

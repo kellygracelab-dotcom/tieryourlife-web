@@ -32,6 +32,7 @@ import { wasSignedIn } from "../lib/signedInHint";
 import { homeWords } from "../lib/pageHead";
 import { currentLocale, strings } from "../strings";
 import { Spinner } from "../ui/Spinner";
+import { IgdbCredit } from "../ui/IgdbCredit";
 import { HomePageLists } from "./HomePageLists";
 import "./HomePage.css";
 
@@ -216,6 +217,8 @@ export function HomePage({
       {!tabs && <HomePageLists />}
       {/* What the site is, for who meets it the first time, and for a search engine (audit WB30). */}
       {!tabs && <p className="home__about">{homeWords(currentLocale()).intro}</p>}
+      {/* Games are in the feed nearly always: named whatever is in it now (Coordinator, 01.01.2027). Following has the line itself. */}
+      {tab === "explore" && <IgdbCredit />}
     </div>
   );
 }

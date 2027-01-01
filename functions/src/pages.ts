@@ -42,6 +42,7 @@ import {
   type AskedLanguage,
   type PageLanguage,
 } from "./previewWords";
+import { igdbCreditPaint, showsIgdb } from "./igdbCredit";
 import { listEnd, type ListEnd } from "./listEnd";
 import { listEndPaint } from "./listEndPaint";
 import { shownNow, shownPages } from "./shown";
@@ -75,6 +76,7 @@ import {
   listFirstPaint,
   PRELOAD_SIZES,
   PRELOADED_CARDS,
+  pageFirstPaint,
   withFirstPaint,
 } from "./firstPaint";
 
@@ -1067,6 +1069,7 @@ export async function rankingPage(
 
   const { stored, list } = found;
   const snapshot = shownSnapshot(stored.snapshot, standingOf(list));
+  const igdb = showsIgdb(snapshot.items, list.get("items"));
   const ranking = {
     code,
     listId: stored.listId,
@@ -1075,6 +1078,7 @@ export async function rankingPage(
     rows: fromStoredRows(stored.rows),
     ...(stored.poolOrder === undefined ? {} : { poolOrder: stored.poolOrder }),
     ...(stored.ownCards ? { ownCards: stored.ownCards } : {}),
+    ...(igdb ? { igdb } : {}),
     createdAt: stored.createdAt?.toMillis() ?? 0,
   };
   const { locale, named } = language;
@@ -1091,5 +1095,15 @@ export async function rankingPage(
     named,
     wordsIn,
   );
-  send(response, renderPage(html, meta, { kind: "ranking", ranking }), language);
+  // The board is the app's to draw; IGDB's line is in the page itself as well.
+  const page = igdb
+    ? withFirstPaint(
+        html,
+        pageFirstPaint(
+          "ranking",
+          `<article class="list-page board-frame">${igdbCreditPaint(igdb)}</article>`,
+        ),
+      )
+    : html;
+  send(response, renderPage(page, meta, { kind: "ranking", ranking }), language);
 }

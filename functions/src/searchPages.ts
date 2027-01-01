@@ -3,6 +3,7 @@ import type { Request } from "firebase-functions/https";
 import type { Response } from "express";
 import { aboutPaint } from "./aboutPaint";
 import { withFirstPaint } from "./firstPaint";
+import { GAMES } from "./igdbCredit";
 import { HOME_FIRST_CACHE, publicMediaJson, readPopular, sectionTile } from "./homeFirst";
 import { sectionLabelOf, SITE_NAME, withLanguage, type SectionNames } from "./og";
 import { loadShell, pageLanguageOf, send, sendBare, sendUnkept, SITE_HOST } from "./pages";
@@ -216,6 +217,7 @@ export async function sectionPage(
         : []),
       ...listLinks,
     ],
+    section.id === GAMES || lists.lists.some((list) => list.category === GAMES),
   );
   const preload = publicMediaJson({
     kind: "section",

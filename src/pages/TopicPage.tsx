@@ -21,6 +21,8 @@ import { sectionsStore } from "../features/sections/useSections";
 import { loadSection, report as sendReport } from "../lib/api";
 import { useResource } from "../lib/useResource";
 import { fill, strings } from "../strings";
+import { GAMES } from "../../functions/src/igdbCredit";
+import { IgdbCredit } from "../ui/IgdbCredit";
 import { BackLink } from "../ui/BackLink";
 import { Icon } from "../ui/Icon";
 import {
@@ -183,6 +185,10 @@ function TopicContent({ section, topic, feed, sort, onSort, topics, report }: To
         onWrongTopic={notThisTopic}
         onReport={reporting.start}
       />
+      {feed.state.status !== "loading" &&
+        (section.id === GAMES ||
+          (feed.state.status === "ready" &&
+            feed.state.lists.some((list) => list.category === GAMES))) && <IgdbCredit />}
 
       {about && credit !== null && (
         <AboutPicture name={name} attribution={credit} onClose={() => setAbout(false)} />

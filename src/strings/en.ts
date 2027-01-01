@@ -203,10 +203,8 @@ export const en = {
     what: "Rank anything into tiers, or take someone else’s list and rank it your way. Ranking a list needs no account.",
     creditsTitle: "Credits",
     catalogue: "The details and pictures of films, series and people come from TMDB.",
-    wikidata:
-      "Everything else in the catalogue comes from Wikidata, and its pictures from Wikimedia Commons.",
-    // IGDB's terms ask for this line, with IGDB.com linking to its site.
-    igdb: "Game data and covers from {igdb}",
+    otherSources:
+      "Other details and pictures in the catalogue come from AniList, Steam, Open Library, iNaturalist, Wikidata and Wikimedia Commons.",
     tmdbLogo: "TMDB",
     // TMDB's terms give this sentence word for word.
     tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",

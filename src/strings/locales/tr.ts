@@ -208,8 +208,8 @@ const tr: Translation = {
     what: "Her şeyi seviyelere ayırarak sıralayın ya da başkasının listesini alıp kendinizce sıralayın. Bir listeyi sıralamak için hesap gerekmez.",
     creditsTitle: "Teşekkür",
     catalogue: "Film, dizi ve kişilerin bilgileri ile görselleri TMDB’den gelir.",
-    wikidata: "Katalogdaki diğer her şey Wikidata’dan, görselleri ise Wikimedia Commons’tan gelir.",
-    igdb: "Oyun verileri ve kapakları {igdb} kaynaklıdır",
+    otherSources:
+      "Katalogdaki diğer bilgiler ve görseller şu kaynaklardan gelir: AniList, Steam, Open Library, iNaturalist, Wikidata ve Wikimedia Commons.",
     dataTitle: "Verileriniz",
     deleteAccount: "Hesabınızı silin",
   },

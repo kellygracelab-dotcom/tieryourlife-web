@@ -199,13 +199,27 @@ describe("AddCardBox", () => {
     expect(screen.getByText("Showing results for Dune")).toBeInTheDocument();
   });
 
-  it("names IGDB by IGDB.com under its covers, as its terms ask", async () => {
-    const find = vi.fn<FindPictures>(async () =>
-      page([picture("igdb:1942", { title: "The Witcher 3", source: "igdb", kind: "game" })]),
-    );
+  it("names IGDB over its games in a line of its own, and among no other sources", async () => {
+    const game = picture("igdb:1942", { title: "The Witcher 3", source: "igdb", kind: "game" });
+    const film = picture("tmdb:1", { title: "The Witcher", source: "tmdb", kind: "tv" });
+    const answers: Record<string, FoundPicture[]> = {
+      witcher: [game],
+      witchers: [game, film],
+      series: [film],
+    };
+    const find = vi.fn<FindPictures>(async ({ q }) => page(answers[q] ?? []));
     setup({ find, category: "games" });
+    const line = () =>
+      screen.queryByRole("link", { name: "Games metadata is powered by IGDB.com" });
     await typeAndWait("witcher");
-    expect(screen.getByText("From IGDB.com")).toBeInTheDocument();
+    expect(line()).toHaveAttribute("href", "https://www.igdb.com");
+    expect(screen.queryByText(/^From /)).toBeNull();
+    await typeAndWait("witchers");
+    expect(line()).toBeInTheDocument();
+    expect(screen.getByText("From TMDB")).toBeInTheDocument();
+    await typeAndWait("series");
+    expect(line()).toBeNull();
+    expect(screen.getByText("From TMDB")).toBeInTheDocument();
   });
 
   it("lets a guest on an Anime board choose Food and widen that same query explicitly", async () => {
