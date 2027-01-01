@@ -13,8 +13,7 @@ export interface AboutWords {
   computer: string;
   creditsTitle: string;
   catalogue: string;
-  wikidata: string;
-  igdb: string;
+  otherSources: string;
   dataTitle: string;
   privacy: string;
   deleteAccount: string;
@@ -35,9 +34,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
     computer: "On a computer? Open the Play page and install it to your phone from there.",
     creditsTitle: "Credits",
     catalogue: "The details and pictures of films, series and people come from TMDB.",
-    wikidata:
-      "Everything else in the catalogue comes from Wikidata, and its pictures from Wikimedia Commons.",
-    igdb: "Game data and covers from {igdb}",
+    otherSources:
+      "Other details and pictures in the catalogue come from AniList, Steam, Open Library, iNaturalist, Wikidata and Wikimedia Commons.",
     dataTitle: "Your data",
     privacy: "Privacy policy",
     deleteAccount: "Delete your account",
@@ -53,8 +51,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
       "Ви за компʼютером? Відкрийте сторінку в Google Play і встановіть застосунок на телефон звідти.",
     creditsTitle: "Подяки",
     catalogue: "Відомості й зображення фільмів, серіалів і людей узято з TMDB.",
-    wikidata: "Усе інше в каталозі взято з Вікіданих, а зображення — з Вікісховища.",
-    igdb: "Дані про ігри й обкладинки — з {igdb}",
+    otherSources:
+      "Інші відомості й зображення в каталозі взято з AniList, Steam, Open Library, iNaturalist, Wikidata та Wikimedia Commons.",
     dataTitle: "Ваші дані",
     privacy: "Політика конфіденційності",
     deleteAccount: "Видалення акаунта",
@@ -70,8 +68,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
       "Вы за компьютером? Откройте страницу в Google Play и установите приложение на телефон оттуда.",
     creditsTitle: "Благодарности",
     catalogue: "Сведения и изображения фильмов, сериалов и людей взяты из TMDB.",
-    wikidata: "Всё остальное в каталоге взято из Викиданных, а изображения — с Викисклада.",
-    igdb: "Данные об играх и обложки — с {igdb}",
+    otherSources:
+      "Остальные сведения и изображения в каталоге взяты из AniList, Steam, Open Library, iNaturalist, Wikidata и Wikimedia Commons.",
     dataTitle: "Ваши данные",
     privacy: "Политика конфиденциальности",
     deleteAccount: "Удаление аккаунта",
@@ -87,8 +85,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
       "¿Estás en un ordenador? Abre la página de Play e instálala en tu teléfono desde allí.",
     creditsTitle: "Créditos",
     catalogue: "Los datos y las imágenes de películas, series y personas vienen de TMDB.",
-    wikidata: "Todo lo demás del catálogo viene de Wikidata, y sus imágenes de Wikimedia Commons.",
-    igdb: "Datos y portadas de juegos de {igdb}",
+    otherSources:
+      "Los demás datos e imágenes del catálogo vienen de AniList, Steam, Open Library, iNaturalist, Wikidata y Wikimedia Commons.",
     dataTitle: "Tus datos",
     privacy: "Política de privacidad",
     deleteAccount: "Eliminar tu cuenta",
@@ -103,8 +101,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
     computer: "Está no computador? Abra a página do Play e instale o app no seu celular por lá.",
     creditsTitle: "Créditos",
     catalogue: "Os dados e as imagens de filmes, séries e pessoas vêm do TMDB.",
-    wikidata: "Todo o resto do catálogo vem do Wikidata, e as imagens do Wikimedia Commons.",
-    igdb: "Dados e capas de jogos de {igdb}",
+    otherSources:
+      "Os outros dados e imagens do catálogo vêm de AniList, Steam, Open Library, iNaturalist, Wikidata e Wikimedia Commons.",
     dataTitle: "Seus dados",
     privacy: "Política de privacidade",
     deleteAccount: "Excluir sua conta",
@@ -119,8 +117,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
     computer: "Am Computer? Öffne die Play-Seite und installiere die App von dort auf dein Handy.",
     creditsTitle: "Danksagung",
     catalogue: "Die Angaben und Bilder zu Filmen, Serien und Menschen kommen von TMDB.",
-    wikidata: "Alles andere im Katalog kommt von Wikidata, die Bilder dazu von Wikimedia Commons.",
-    igdb: "Spieldaten und Cover von {igdb}",
+    otherSources:
+      "Weitere Angaben und Bilder im Katalog kommen von AniList, Steam, Open Library, iNaturalist, Wikidata und Wikimedia Commons.",
     dataTitle: "Deine Daten",
     privacy: "Datenschutzerklärung",
     deleteAccount: "Dein Konto löschen",
@@ -136,8 +134,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
       "Sur un ordinateur ? Ouvrez la page Play et installez l’application sur votre téléphone depuis là.",
     creditsTitle: "Crédits",
     catalogue: "Les informations et les images des films, séries et personnes viennent de TMDB.",
-    wikidata: "Tout le reste du catalogue vient de Wikidata, et ses images de Wikimedia Commons.",
-    igdb: "Données et jaquettes des jeux fournies par {igdb}",
+    otherSources:
+      "Les autres informations et images du catalogue viennent de AniList, Steam, Open Library, iNaturalist, Wikidata et Wikimedia Commons.",
     dataTitle: "Vos données",
     privacy: "Politique de confidentialité",
     deleteAccount: "Supprimer votre compte",
@@ -153,8 +151,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
       "Jesteś przy komputerze? Otwórz stronę w Google Play i zainstaluj aplikację na telefonie stamtąd.",
     creditsTitle: "Podziękowania",
     catalogue: "Dane i obrazy filmów, seriali i ludzi pochodzą z TMDB.",
-    wikidata: "Wszystko inne w katalogu pochodzi z Wikidanych, a obrazy z Wikimedia Commons.",
-    igdb: "Dane o grach i okładki pochodzą z {igdb}",
+    otherSources:
+      "Pozostałe dane i obrazy w katalogu pochodzą z AniList, Steam, Open Library, iNaturalist, Wikidata i Wikimedia Commons.",
     dataTitle: "Twoje dane",
     privacy: "Polityka prywatności",
     deleteAccount: "Usuń swoje konto",
@@ -170,8 +168,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
       "Bilgisayarda mısınız? Play sayfasını açın ve uygulamayı oradan telefonunuza yükleyin.",
     creditsTitle: "Teşekkür",
     catalogue: "Film, dizi ve kişilerin bilgileri ile görselleri TMDB’den gelir.",
-    wikidata: "Katalogdaki diğer her şey Wikidata’dan, görselleri ise Wikimedia Commons’tan gelir.",
-    igdb: "Oyun verileri ve kapakları {igdb} kaynaklıdır",
+    otherSources:
+      "Katalogdaki diğer bilgiler ve görseller şu kaynaklardan gelir: AniList, Steam, Open Library, iNaturalist, Wikidata ve Wikimedia Commons.",
     dataTitle: "Verileriniz",
     privacy: "Gizlilik politikası",
     deleteAccount: "Hesabınızı silin",
@@ -187,9 +185,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
       "パソコンをお使いですか？Playのページを開いて、そこからスマホにインストールしてください。",
     creditsTitle: "クレジット",
     catalogue: "映画、ドラマ、人物の情報と画像は TMDB から取得しています。",
-    wikidata:
-      "カタログのそのほかの項目は Wikidata から、その画像は Wikimedia Commons から取得しています。",
-    igdb: "ゲームの情報とカバー画像は {igdb} から取得しています",
+    otherSources:
+      "カタログのそのほかの情報と画像は AniList、Steam、Open Library、iNaturalist、Wikidata、Wikimedia Commons から取得しています。",
     dataTitle: "あなたのデータ",
     privacy: "プライバシーポリシー",
     deleteAccount: "アカウントを削除する",
@@ -204,8 +201,8 @@ export const ABOUT_WORDS: Readonly<Record<string, AboutWords>> = {
     computer: "هل تستخدم حاسوبًا؟ افتح صفحة Play وثبّت التطبيق على هاتفك من هناك.",
     creditsTitle: "شكر وتقدير",
     catalogue: "تأتي تفاصيل وصور الأفلام والمسلسلات والأشخاص من TMDB.",
-    wikidata: "وكل ما عدا ذلك في الفهرس يأتي من ويكي بيانات، وصوره من ويكيميديا كومنز.",
-    igdb: "بيانات الألعاب وأغلفتها من {igdb}",
+    otherSources:
+      "أما بقية المعلومات والصور في الفهرس فتأتي من AniList وSteam وOpen Library وiNaturalist وWikidata وWikimedia Commons.",
     dataTitle: "بياناتك",
     privacy: "سياسة الخصوصية",
     deleteAccount: "حذف حسابك",

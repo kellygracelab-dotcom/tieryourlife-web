@@ -18,8 +18,7 @@ describe("/about in the page itself (functions/src/aboutPaint.ts)", () => {
       computer: android.aboutComputer,
       creditsTitle: about.creditsTitle,
       catalogue: about.catalogue,
-      wikidata: about.wikidata,
-      igdb: about.igdb,
+      otherSources: about.otherSources,
       dataTitle: about.dataTitle,
       privacy: footer.privacy,
       deleteAccount: about.deleteAccount,
@@ -29,6 +28,20 @@ describe("/about in the page itself (functions/src/aboutPaint.ts)", () => {
     expect(page.querySelectorAll("h1")).toHaveLength(1);
     expect(page.body.textContent).toContain(about.what);
     expect(page.body.textContent).not.toMatch(/[{}]/);
+    // Every other source by its own name, translated nowhere.
+    for (const name of [
+      "AniList",
+      "Steam",
+      "Open Library",
+      "iNaturalist",
+      "Wikidata",
+      "Wikimedia Commons",
+    ])
+      expect(about.otherSources).toContain(name);
+    // IGDB's sentence is its agreement's own, in English everywhere.
+    const igdb = page.querySelector('a[href="https://www.igdb.com"]')!;
+    expect(igdb.parentElement!.textContent).toBe("Games metadata is powered by IGDB.com");
+    expect(igdb.parentElement!.getAttribute("lang")).toBe("en");
   });
 
   it("leads to the app where the page does", () => {

@@ -37,6 +37,7 @@ describe("AboutPage", () => {
     const igdb = screen.getByRole("link", { name: "IGDB.com" });
     expect(igdb).toHaveAttribute("href", "https://www.igdb.com");
     expect(igdb).toHaveAttribute("rel", "noopener");
-    expect(igdb.parentElement).toHaveTextContent("Game data and covers from IGDB.com");
+    expect(igdb.parentElement).toHaveTextContent("Games metadata is powered by IGDB.com");
+    expect(igdb.parentElement).toHaveAttribute("lang", "en");
   });
 });

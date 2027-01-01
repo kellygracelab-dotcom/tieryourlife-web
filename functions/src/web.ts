@@ -43,6 +43,7 @@ import {
 import { sendPicture, storagePictures, storedCopies, type PictureDeps } from "./pictures";
 import { collageScaleOf, collageSizeOf, sendCollage, type CollageDeps } from "./collage";
 import { sendHomeFirst, type HomeFirst } from "./homeFirst";
+import { showsIgdb } from "./igdbCredit";
 import { noteMemory } from "./memory";
 import { sendListEnd } from "./listEnd";
 import { PREVIEW_LOCALES } from "./previewWords";
@@ -517,6 +518,8 @@ async function readRanking(
     ...(shown.poolOrder === undefined ? {} : { poolOrder: shown.poolOrder }),
     // So that the page can offer to report them.
     ...(shown.ownCards ? { ownCards: shown.ownCards } : {}),
+    // The page names IGDB under its games.
+    ...(showsIgdb(shown.snapshot.items, list.get("items")) ? { igdb: true } : {}),
     createdAt: ranking.createdAt?.toMillis() ?? 0,
     yours: isKeptBy(ranking, viewer?.uid ?? null),
   });

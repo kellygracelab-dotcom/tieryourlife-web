@@ -39,9 +39,13 @@ const SOURCE_NAMES: Record<Exclude<PictureSource, "web" | "other">, string> = {
 export const sourceName = (source: PictureSource): string | null =>
   source === "other" ? null : source === "web" ? strings.new.webSource : SOURCE_NAMES[source];
 
-/** Whose pictures these are, in the order they first come; one not known yet goes unnamed. */
+/**
+ * Whose pictures these are, in the order they first come; one not known yet
+ * goes unnamed, and IGDB has a line of its own under this one (ui/IgdbCredit).
+ */
 export function sourcesOf(items: readonly FoundPicture[]): string | null {
   const names = [...new Set(items.map((item) => item.source))]
+    .filter((source) => source !== "igdb")
     .map(sourceName)
     .filter((name): name is string => name !== null);
   return names.length === 0 ? null : fill(strings.new.fromSources, { sources: names.join(", ") });

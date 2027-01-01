@@ -35,6 +35,8 @@ export interface Ranking {
   poolOrder?: number[];
   /** How many of the last cards are the person's own, not the list's; absent for none. */
   ownCards?: number;
+  /** Some of its cards are games from IGDB, which the page then names; absent for none. */
+  igdb?: boolean;
   createdAt: number;
   /** Set when the caller's account keeps this ranking; pages made before it asked never carry it. */
   yours?: boolean;

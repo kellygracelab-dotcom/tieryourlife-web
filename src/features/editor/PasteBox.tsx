@@ -22,6 +22,8 @@ import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
 import { rememberPickedPicture } from "../../lib/pickedPictures";
+import { fromIgdb } from "../../../functions/src/igdbCredit";
+import { IgdbCredit } from "../../ui/IgdbCredit";
 import { MediaImage } from "../../ui/MediaImage";
 import { pressToType } from "../../ui/fieldPress";
 import { busyText, missText, waitingText } from "./linkText";
@@ -202,6 +204,7 @@ function RowSearch({
             )}
           </div>
         )}
+      {items.some(({ source }) => source === "igdb") && <IgdbCredit />}
       {items.length > 0 && (
         <div className="cards__picks">
           {items.map((picture, at) => (
@@ -824,6 +827,7 @@ export function PasteBox({
             );
           })}
         </ul>
+        {check.rows.some(({ card }) => fromIgdb({ ...card, uid: card.key })) && <IgdbCredit />}
         <div className="cards__paste-actions cards__paste-actions--apart">
           <Button onClick={back}>{strings.pasteList.back}</Button>
           <Button variant="filled" onClick={add} disabled={check.rows.length === 0}>

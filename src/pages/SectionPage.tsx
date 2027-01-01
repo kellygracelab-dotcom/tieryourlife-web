@@ -27,6 +27,8 @@ import {
 import { WaitingSheet } from "../features/sections/WaitingSheet";
 import { loadSection } from "../lib/api";
 import { fill, strings } from "../strings";
+import { GAMES } from "../../functions/src/igdbCredit";
+import { IgdbCredit } from "../ui/IgdbCredit";
 import { BackLink } from "../ui/BackLink";
 import { Icon } from "../ui/Icon";
 import { sayOnTheSite } from "../ui/siteNotice";
@@ -220,6 +222,7 @@ function SectionView({ section, load, store, topics, loadOne }: SectionViewProps
         <>
           <SortRow sort={sort} onSort={setSort} count={count} />
           <FeedGrid state={feed.state} label={section.name} retry={feed.retry} more={feed.more} />
+          {section.id === GAMES && <IgdbCredit />}
         </>
       )}
 

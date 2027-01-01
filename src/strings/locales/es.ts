@@ -210,8 +210,8 @@ const es: Translation = {
     what: "Clasifica lo que quieras por niveles, o toma la lista de otra persona y ordénala a tu manera. Para clasificar una lista no hace falta cuenta.",
     creditsTitle: "Créditos",
     catalogue: "Los datos y las imágenes de películas, series y personas vienen de TMDB.",
-    wikidata: "Todo lo demás del catálogo viene de Wikidata, y sus imágenes de Wikimedia Commons.",
-    igdb: "Datos y portadas de juegos de {igdb}",
+    otherSources:
+      "Los demás datos e imágenes del catálogo vienen de AniList, Steam, Open Library, iNaturalist, Wikidata y Wikimedia Commons.",
     dataTitle: "Tus datos",
     deleteAccount: "Eliminar tu cuenta",
   },

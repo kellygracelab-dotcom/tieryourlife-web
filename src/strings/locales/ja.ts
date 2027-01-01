@@ -207,9 +207,8 @@ const ja: Translation = {
     what: "なんでもティアに分けてランク付けできます。ほかの人のリストを自分流に並べることも。ランク付けにアカウントは要りません。",
     creditsTitle: "クレジット",
     catalogue: "映画、ドラマ、人物の情報と画像は TMDB から取得しています。",
-    wikidata:
-      "カタログのそのほかの項目は Wikidata から、その画像は Wikimedia Commons から取得しています。",
-    igdb: "ゲームの情報とカバー画像は {igdb} から取得しています",
+    otherSources:
+      "カタログのそのほかの情報と画像は AniList、Steam、Open Library、iNaturalist、Wikidata、Wikimedia Commons から取得しています。",
     dataTitle: "あなたのデータ",
     deleteAccount: "アカウントを削除する",
   },

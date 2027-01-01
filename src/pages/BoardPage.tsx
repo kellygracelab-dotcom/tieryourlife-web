@@ -15,6 +15,7 @@ import type { SectionProposal, SectionStats } from "../api/sections";
 import { isSectionId, type PublishedList } from "../api/types";
 import { PageOpening } from "../app/PageOpening";
 import { usePageTitle } from "../app/pageTitle";
+import { fromIgdb } from "../../functions/src/igdbCredit";
 import { RankingBoard } from "../features/tierboard/RankingBoard";
 import { BoardFrameContext } from "../features/tierboard/boardFrame";
 import type { Dock } from "../features/tierboard/dock";
@@ -2011,6 +2012,7 @@ function OpenBoard({
               // means a fresh board over the same cards, as does Play's result.
               key={`${board.uid}:${arranged}:${tiersKeyOf(board)}`}
               list={view.list}
+              igdb={liveItems(board).some(fromIgdb)}
               store={scratch}
               device={localStorageStore}
               undoTo={beforeGame}

@@ -37,6 +37,7 @@ import { fill, plural, strings } from "../../strings";
 import { Button } from "../../ui/Button";
 import { isCovered } from "../../ui/covered";
 import { Icon } from "../../ui/Icon";
+import { IgdbCredit } from "../../ui/IgdbCredit";
 import { CardMenu, type ScreenPoint } from "./CardMenu";
 import { MoveSheet } from "./MoveSheet";
 import { RenameCard } from "./RenameCard";
@@ -239,6 +240,8 @@ interface RankingBoardProps {
   undoStandIn?: (() => void) | null;
   /** The head's Share once more, for a phone's folded tray while the head's own is out of sight. */
   trayShare?: ReactNode;
+  /** IGDB is named under the rows, for the games from it. */
+  igdb?: boolean;
 }
 
 type SaveState = { status: "idle" } | { status: "saving" } | { status: "failed"; error: ApiError };
@@ -740,6 +743,7 @@ export function RankingBoard({
   undoPast = null,
   undoStandIn = null,
   trayShare,
+  igdb = false,
 }: RankingBoardProps) {
   const entryHint = seed?.hint ?? arrangement?.hint;
   const seeded = seed !== undefined;
@@ -1907,6 +1911,7 @@ export function RankingBoard({
               {strings.new.addTier}
             </Button>
           )}
+          {igdb && <IgdbCredit />}
           <div className="board__end" ref={boardEnd} aria-hidden="true" />
         </div>
         {/* That a move starts one's own is said under the title, by the page: here,

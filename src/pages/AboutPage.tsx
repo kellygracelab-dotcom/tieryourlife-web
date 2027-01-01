@@ -1,19 +1,18 @@
+import { IGDB_CREDIT } from "../../functions/src/igdbCredit";
 import tmdbLogo from "../assets/tmdb.svg";
 import { appIsLive, onApple, playUrl } from "../lib/links";
 import { strings } from "../strings";
-import { fillNodes } from "../strings/fillNodes";
 import { Icon } from "../ui/Icon";
 import "./AboutPage.css";
 import { usePageTitle } from "../app/pageTitle";
 
 const TMDB_URL = "https://www.themoviedb.org";
-const IGDB_URL = "https://www.igdb.com";
 
 /**
  * What the site is, whose data it shows, and where a person's own data is
  * dealt with. TMDB's terms ask for their logo and their sentence, word for
  * word, in an "About" or "Credits" section; the logo stays smaller than ours.
- * IGDB's ask for its name, IGDB.com, as a link to its site.
+ * IGDB's agreement asks for its sentence too, its name a link to its site.
  */
 export function AboutPage() {
   usePageTitle(strings.about.title, { inBar: false });
@@ -56,15 +55,14 @@ export function AboutPage() {
           {strings.about.creditsTitle}
         </h2>
         <p className="about__text">{strings.about.catalogue}</p>
-        <p className="about__text">{strings.about.wikidata}</p>
+        <p className="about__text">{strings.about.otherSources}</p>
         <p className="about__text">
-          {fillNodes(strings.about.igdb, {
-            igdb: (
-              <a href={IGDB_URL} target="_blank" rel="noopener" dir="ltr">
-                IGDB.com
-              </a>
-            ),
-          })}
+          <span lang="en" dir="ltr">
+            {IGDB_CREDIT.before}
+            <a href={IGDB_CREDIT.url} target="_blank" rel="noopener">
+              {IGDB_CREDIT.name}
+            </a>
+          </span>
         </p>
         <a className="about__tmdb" href={TMDB_URL} target="_blank" rel="noopener">
           <img src={tmdbLogo} alt={strings.about.tmdbLogo} width="123" height="16" />

@@ -29,6 +29,7 @@ import { fill, plural, strings } from "../strings";
 import { fillNodes } from "../strings/fillNodes";
 import { Chip } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
+import { IgdbCredit } from "../ui/IgdbCredit";
 import { ListCard } from "../ui/ListCard";
 import "../ui/Button.css";
 import "../features/sections/sections.css";
@@ -459,6 +460,8 @@ export function SearchPage({
           {under && foundBesides}
         </>
       )}
+      {/* Games are among the lists nearly always: named whatever was asked (Coordinator, 01.01.2027). */}
+      {results.status !== "loading" && <IgdbCredit />}
     </section>
   );
 }

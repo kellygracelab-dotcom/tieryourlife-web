@@ -1711,13 +1711,13 @@ describe("the pages a link opens", () => {
   const shellSaying = (why: object): string => withPreload(SHELL, { kind: "noRanking", ...why });
 
   /** Hosting answering with the shell, or not at all; the logs kept quiet. */
-  async function withHosting<T>(up: boolean, work: () => Promise<T>): Promise<T> {
+  async function withHosting<T>(up: boolean, work: () => Promise<T>, shell = SHELL): Promise<T> {
     resetShellForTests();
     const fetched = globalThis.fetch;
     const [logged, warned] = [console.error, console.warn];
     globalThis.fetch = (async () => {
       if (!up) throw new Error("hosting went away");
-      return new Response(SHELL, { status: 200 });
+      return new Response(shell, { status: 200 });
     }) as typeof fetch;
     console.error = () => undefined;
     console.warn = () => undefined;
@@ -1783,6 +1783,41 @@ describe("the pages a link opens", () => {
     table("publishedLists").set(LIST_ID, LIST);
     const shown = await withHosting(true, () => call(deps, "GET", "/r/abcdefgh"));
     assert.match(String(shown.body), /Moonlight/);
+  });
+
+  it("names IGDB in a ranking's page and answer where its games are shown, and nowhere else", async () => {
+    const shell = SHELL.replace("<body>", '<body><div id="root"></div>');
+    const game = { attribution: { source: "igdb", id: "igdb:1" } };
+    const kept = ranking("guest", true);
+    const LINE =
+      /<p class="igdb-credit"><a href="https:\/\/www\.igdb\.com"[^>]*>Games metadata is powered by /;
+    const seen = async (snapshot: Data, list: Data | undefined) => {
+      const { deps, table } = setup();
+      table("rankings").set("abcdefgh", { ...kept, snapshot });
+      if (list === undefined) table("publishedLists").delete(LIST_ID);
+      else table("publishedLists").set(LIST_ID, list);
+      const page = await withHosting(true, () => call(deps, "GET", "/r/abcdefgh"), shell);
+      const answer = (await call(deps, "GET", "/api/rank/abcdefgh")).body as Data;
+      const html = String(page.body);
+      assert.equal(html.includes('"igdb":true'), answer.igdb === true);
+      assert.equal(LINE.test(html), answer.igdb === true);
+      return answer.igdb;
+    };
+    const snapshot = kept.snapshot as Data & { items: Data[] };
+    const games = {
+      ...LIST,
+      items: (LIST.items as Data[]).map((item) => ({ ...item, ...game })),
+    };
+    assert.equal(await seen(snapshot, LIST), undefined);
+    // Kept before its cards said where they are from: its list tells.
+    assert.equal(await seen(snapshot, games), true);
+    assert.equal(await seen(snapshot, undefined), undefined);
+    // A new one says it itself, whatever became of its list.
+    const sourced = {
+      ...snapshot,
+      items: snapshot.items.map((item) => ({ ...item, source: "igdb" })),
+    };
+    assert.equal(await seen(sourced, undefined), true);
   });
 
   it("lets no other site frame any page it answers with, bare or unavailable", async () => {

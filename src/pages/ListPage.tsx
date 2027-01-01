@@ -145,6 +145,7 @@ import {
   type Report,
   type Unpublish,
 } from "./ListPageMenus";
+import { fromIgdb } from "../../functions/src/igdbCredit";
 import { ListPageEnd } from "./ListPageEnd";
 import { VersionTabs } from "./ListPageVersionTabs";
 import { useReporting, type ReportSubject } from "../features/community/useReporting";
@@ -1391,12 +1392,14 @@ function OpenList({
             items={theirs.items}
             rows={theirs.rows}
             pool={chosen === null ? author.pool : []}
+            igdb={theirs.items.some(fromIgdb)}
           />
         ) : (
           <BoardFrameContext.Provider value={frame}>
             <RankingBoard
               besideOnWide
               list={drawing.list}
+              igdb={drawing.list.items.some(fromIgdb)}
               store={store}
               device={localStorageStore}
               arrangement={{

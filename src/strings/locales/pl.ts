@@ -221,8 +221,8 @@ const pl: Translation = {
     what: "Oceniaj cokolwiek, układając w poziomy, albo weź cudzą listę i ułóż ją po swojemu. Do oceniania listy konto nie jest potrzebne.",
     creditsTitle: "Podziękowania",
     catalogue: "Dane i obrazy filmów, seriali i ludzi pochodzą z TMDB.",
-    wikidata: "Wszystko inne w katalogu pochodzi z Wikidanych, a obrazy z Wikimedia Commons.",
-    igdb: "Dane o grach i okładki pochodzą z {igdb}",
+    otherSources:
+      "Pozostałe dane i obrazy w katalogu pochodzą z AniList, Steam, Open Library, iNaturalist, Wikidata i Wikimedia Commons.",
     dataTitle: "Twoje dane",
     deleteAccount: "Usuń swoje konto",
   },

@@ -1,4 +1,5 @@
 import { held, pageFirstPaint } from "./firstPaint";
+import { igdbCreditPaint } from "./igdbCredit";
 import { escapeHtml, PRELOAD_ID, scriptJson } from "./og";
 
 /*
@@ -33,6 +34,8 @@ export function headPaint(
   over: string | null,
   name: string,
   links: readonly { path: string; name: string }[],
+  /** Whether games are seen on it: IGDB is then named under them. */
+  games = false,
 ): string {
   const tint = tintOf(section);
   return pageFirstPaint(
@@ -53,7 +56,7 @@ export function headPaint(
           (link) =>
             `<li><a href="${escapeHtml(link.path)}" dir="auto">${escapeHtml(link.name)}</a></li>`,
         )
-        .join("")}</ul></section>`,
+        .join("")}</ul>${igdbCreditPaint(games)}</section>`,
   );
 }
 

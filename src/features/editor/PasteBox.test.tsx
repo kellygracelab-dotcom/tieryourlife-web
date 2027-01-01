@@ -166,6 +166,20 @@ describe("Paste a list, step 2", () => {
     expect(count).not.toHaveBeenCalled();
   });
 
+  it("names IGDB under the names its games were found for, and under no others", async () => {
+    const line = () => document.querySelector(".igdb-credit");
+    clubs.Hades = [picture("igdb:113112", { title: "Hades", source: "igdb", kind: "game" })];
+    setup("games");
+    await findFor("Liverpool", "Find pictures for 1 name");
+    expect(rows()).toHaveLength(1);
+    expect(line()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await findFor("Liverpool\nHades", "Find pictures for 2 names");
+    expect(rows()).toHaveLength(2);
+    expect(line()).toHaveTextContent("Games metadata is powered by IGDB.com");
+    delete clubs.Hades;
+  });
+
   it("leaves a picture out, or finds another, and the counts follow", async () => {
     const count = vi.spyOn(usage, "count");
     const { dispatch, find } = setup();
