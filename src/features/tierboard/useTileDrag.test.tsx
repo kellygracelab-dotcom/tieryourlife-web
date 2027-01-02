@@ -335,4 +335,41 @@ describe("dragging a card", () => {
       within(screen.getByRole("list", { name: "A" })).getByRole("button", { name: "Anora" }),
     ).toBeInTheDocument();
   });
+
+  it.each(["touchend", "touchcancel"])(
+    "never leaves a card in the air: %s ends a drag whose pointerup did not come",
+    (type) => {
+      vi.useFakeTimers();
+      let under: Element | null = null;
+      render(
+        <MemoryRouter>
+          <RankingBoard list={list} hitTest={() => under} />
+        </MemoryRouter>,
+      );
+      under = tierRow("A");
+      const tile = card("Anora");
+      pointer("pointerdown", tile, 10, 10, { button: 0, pointerType: "touch" });
+      act(() => {
+        vi.advanceTimersByTime(TOUCH_HOLD_MS + 10);
+      });
+      pointer("pointermove", window, 12, 50);
+      expect(document.querySelector(".ghost")).not.toBeNull();
+      // Another finger still on the card: the drag goes on.
+      const ended = (fingers: number) =>
+        act(() => {
+          const event = new Event(type, { bubbles: true });
+          Object.defineProperty(event, "targetTouches", { value: { length: fingers } });
+          tile.dispatchEvent(event);
+        });
+      ended(1);
+      expect(document.querySelector(".ghost")).not.toBeNull();
+      ended(0);
+      expect(document.querySelector(".ghost")).toBeNull();
+      const inA = within(screen.getByRole("list", { name: "A" }));
+      // Let go, it lies where the finger was; taken away by the phone, it is back in its place.
+      expect(inA.queryAllByRole("button", { name: "Anora" })).toHaveLength(
+        type === "touchend" ? 1 : 0,
+      );
+    },
+  );
 });
