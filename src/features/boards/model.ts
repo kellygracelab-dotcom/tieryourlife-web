@@ -1,6 +1,7 @@
 import {
   MAX_BOARD_ITEMS,
   MAX_TITLE_LENGTH,
+  type CardNote,
   type SyncedPlay,
   type BoardOrigin,
   type RankingChoice,
@@ -103,6 +104,18 @@ export interface BoardItem {
    * absent for the picture's default. It is the picture's: gone with it.
    */
   pictureFocus?: CoverFocus;
+  /**
+   * The person's own words on the card, for them alone (notes.ts): null when
+   * taken off here, absent when this device knows of none. Kept apart from the
+   * board on this device, and never a part of anything that goes out.
+   */
+  note?: CardNote | null;
+  /**
+   * What the card is in the catalogue it was found in, `tmdb:movie:603`; it
+   * stays when the picture changes. Kept in the account, never published, not
+   * in the fingerprint.
+   */
+  catalogueId?: string;
   source: ItemSource;
   /** When it went to the trash; null while it is on the board. */
   deletedAt: number | null;
@@ -270,6 +283,8 @@ export interface CardDraft {
   attribution?: PictureAttribution | null;
   /** Where the picture is looked at; none for its default. */
   pictureFocus?: CoverFocus | null;
+  /** What it is in the catalogue it was found in. */
+  catalogueId?: string | null;
   source?: ItemSource;
 }
 
@@ -800,6 +815,7 @@ export function addToPool(
         ...(draft.imageUrl === null || (draft.pictureFocus ?? null) === null
           ? {}
           : { pictureFocus: draft.pictureFocus! }),
+        ...(draft.catalogueId == null ? {} : { catalogueId: draft.catalogueId }),
         source: draft.source ?? "MANUAL",
         deletedAt: null,
       },
@@ -924,11 +940,15 @@ export function renameItem(board: Board, itemUid: string, title: string, now: nu
   const next = clip(title, BOARD_LIMITS.title).trim();
   if (card === undefined || next === card.title) return board;
   if (next === "" && !hasPicture(card)) return board;
+  // Under another name it may be another thing: only a card that had none stays what it was found as.
+  const { catalogueId: known, ...bare } = card;
+  const named = {
+    ...bare,
+    ...(known === undefined || card.title !== "" ? {} : { catalogueId: known }),
+    title: next,
+  };
   return touched(
-    {
-      ...board,
-      items: board.items.map((item) => (item === card ? { ...item, title: next } : item)),
-    },
+    { ...board, items: board.items.map((item) => (item === card ? named : item)) },
     now,
   );
 }

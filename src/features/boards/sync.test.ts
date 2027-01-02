@@ -309,7 +309,14 @@ describe("syncBoards", () => {
     expect(request).not.toHaveProperty("takenFrom");
     expect(request).not.toHaveProperty("rankingOf");
     expect(records.all()).toEqual([
-      { uid: "films", revision: 1, fingerprint: request.fingerprint },
+      {
+        uid: "films",
+        revision: 1,
+        fingerprint: request.fingerprint,
+        // No card has words of the person's own, as agreed at that revision.
+        notes: {},
+        notesSeen: 1,
+      },
     ]);
     expect(records.lastSyncedAt()).toBe(1000);
 
@@ -610,7 +617,14 @@ describe("syncBoards", () => {
     });
     expect(account.kept.get("films")).toMatchObject({ favouritedAt: 2000, revision: 2 });
     expect(records.all()).toEqual([
-      { uid: "films", revision: 2, fingerprint, favouriteChangedAt: 2000 },
+      {
+        uid: "films",
+        revision: 2,
+        fingerprint,
+        favouriteChangedAt: 2000,
+        notes: {},
+        notesSeen: 2,
+      },
     ]);
     expect(repository.get("films")).toEqual(starred);
 
@@ -1736,7 +1750,13 @@ describe("syncBoards", () => {
       cancelled: false,
     });
     expect(repository.all()).toHaveLength(1);
-    expect(records.all()[0]).toEqual({ uid: "films", revision: 5, fingerprint });
+    expect(records.all()[0]).toEqual({
+      uid: "films",
+      revision: 5,
+      fingerprint,
+      notes: {},
+      notesSeen: 5,
+    });
   });
 
   it("sends over a refusal that hands back the board as agreed, written again elsewhere, without a copy", async () => {

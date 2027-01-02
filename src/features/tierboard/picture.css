@@ -472,6 +472,11 @@
   height: 36px;
 }
 
+/* The room alone, for the longer words of somebody else's list. */
+.picked-ways--room {
+  visibility: hidden;
+}
+
 .picked-ways__keys,
 .picked-ways__touch {
   display: grid;

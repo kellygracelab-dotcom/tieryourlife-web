@@ -20,6 +20,7 @@ export function addEditorCard(
         pictureId: action.pictureId ?? null,
         credit: creditOf(action.credit),
         attribution: action.attribution ?? null,
+        catalogueId: action.attribution?.id ?? null,
         source: isTmdbPicture(action.attribution, key) ? "TMDB" : "MANUAL",
       },
     ],

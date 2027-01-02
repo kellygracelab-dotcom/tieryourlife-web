@@ -1,5 +1,6 @@
 import type { SyncedPlay } from "../../api/boards";
 import { coverFocusOf, type Board } from "./model";
+import { withoutNotes } from "./notes";
 
 /**
  * What stands for a board's contents when two devices compare notes: the
@@ -102,6 +103,11 @@ export function fingerprintText(board: Board): string {
       String(Math.round(placed.zoom * 100)),
     ]);
   }
+  // The person's own words last of all, by card, the trash's too: a board
+  // without any keeps its fingerprint. When they were written stays out.
+  for (const item of [...board.items].sort(byUid)) {
+    if (item.note) text += encode(["note", item.uid, item.note.text]);
+  }
   return text;
 }
 
@@ -183,11 +189,18 @@ export async function fingerprintOf(board: Board): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", bytes));
 }
 
-/** A board's game set aside: what the rest of it is, to tell a change to the game alone. */
+/**
+ * A board's game and its cards' words set aside: what the rest of it is, to tell
+ * a change to those alone. The words are put together card by card (notes.ts).
+ */
 function withoutGame(board: Board): Board {
-  const { otherPlay: _other, ...rest } = board;
+  const { otherPlay: _other, ...rest } = withoutNotes(board);
   return { ...rest, play: null };
 }
+
+/** Two versions of one board that say the same, their cards' words aside. */
+export const sameContent = (here: Board, there: Board): boolean =>
+  fingerprintText(withoutNotes(here)) === fingerprintText(withoutNotes(there));
 
 /**
  * Two versions of one board that differ in nothing but the game in progress

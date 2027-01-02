@@ -27,6 +27,8 @@ export interface ScreenPoint {
 interface CardMenuProps {
   /** The card's name, which names the menu. */
   name: string;
+  /** Open: the card's own page, first of all; on a list of one's own, in place of View picture. */
+  onOpen?: (() => void) | undefined;
   /** View picture: the picture whole, over the window; on a card that has one. */
   onView?: (() => void) | undefined;
   /** About the picture: who made it, its licence, the page it is from. */
@@ -82,7 +84,8 @@ function focusFirstTier(box: HTMLElement) {
 }
 
 /**
- * A card's menu on a computer, where the pointer is: Move to a tier with the
+ * A card's menu on a computer, where the pointer is: on one's own list Open
+ * (02.01.2027), then Move to a tier with the
  * tiers in a menu of their own, View picture (Designer, 25.12), Back to the
  * pool, Rename on one's own list,
  * the picture's three, and last, under a line, Remove from list (the order
@@ -95,6 +98,7 @@ function focusFirstTier(box: HTMLElement) {
  */
 export function CardMenu({
   name,
+  onOpen,
   onView,
   onAbout,
   onOpenPage,
@@ -279,6 +283,18 @@ export function CardMenu({
         onKeyDown={onMenuKey}
         onContextMenu={(event) => event.preventDefault()}
       >
+        {onOpen && (
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            className="card-menu__item"
+            onClick={onOpen}
+            onPointerEnter={onOther}
+          >
+            <span className="card-menu__text">{strings.note.open}</span>
+          </button>
+        )}
         <button
           ref={moveItem}
           type="button"

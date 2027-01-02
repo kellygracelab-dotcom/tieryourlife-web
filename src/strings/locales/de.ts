@@ -2468,6 +2468,23 @@ const de: Translation = {
     keysRow: "← → in der Reihe",
     keysTier: "{keys} für die Stufe",
   },
+  note: {
+    open: "Öffnen",
+    empty: "Deine Gedanken …",
+    name: "Deine Gedanken zu {name}",
+    private: "Nur du siehst das",
+    saved: "Gespeichert",
+    done: "Fertig",
+    has: "{name}, mit Text",
+    previous: "Vorherige Karte",
+    next: "Nächste Karte",
+    corner: "Ecke an Karten mit Text",
+    cornerSub: "Eine umgeknickte Ecke, wo du deine Gedanken notiert hast",
+    gone: {
+      one: "Dein Text auf {n} Karte wird ebenfalls gelöscht.",
+      other: "Dein Text auf {n} Karten wird ebenfalls gelöscht.",
+    },
+  },
   credit: {
     add: "Nachweis hinzufügen",
     edit: "Nachweis bearbeiten",

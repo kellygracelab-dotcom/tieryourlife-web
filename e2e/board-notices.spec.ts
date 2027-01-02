@@ -45,18 +45,19 @@ async function open(page: Page, uid: string) {
 const notices = (page: Page) => page.locator(".snackbar");
 const card = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-/** Takes a card off the list by its menu: a mouse double-clicks it, a finger double-taps. */
+/** Takes a card off the list by its menu: a mouse right-clicks it, a finger has it by ⋮ on the card's page. */
 async function remove(page: Page, name: string, touch: boolean) {
   if (touch) {
     const box = (await card(page, name).boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await page
-      .getByRole("dialog", { name })
-      .getByRole("button", { name: "Remove from list" })
+      .locator(".card-page")
+      .getByRole("button", { name: `More for ${name}` })
       .tap();
+    await page.getByRole("button", { name: "Remove from list" }).tap();
   } else {
-    await card(page, name).dblclick();
+    await card(page, name).click({ button: "right" });
     await page
       .getByRole("menu", { name })
       .getByRole("menuitem", { name: "Remove from list" })

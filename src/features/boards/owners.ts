@@ -1,7 +1,7 @@
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { openListId } from "./openVersion";
-import { BOARD_PREFIX, boardsRepository, type BoardsRepository } from "./repository";
-import { BACKUP_KEY, backUpKey, SYNC_PREFIX, syncKey } from "./syncRecords";
+import { BOARD_PREFIX, boardsRepository, notePrefixOf, type BoardsRepository } from "./repository";
+import { BACKUP_KEY, backUpKey, noteRecordsKey, SYNC_PREFIX, syncKey } from "./syncRecords";
 import { forgetStartedOf, moveStartedIn, settleStartedOwners } from "../../lib/startedKeys";
 import { forgetUnsavedOf, moveUnsavedIn } from "../../lib/unsavedKeys";
 
@@ -19,6 +19,9 @@ export const accountBoardPrefix = (owner: string): string => `tyl:board@${owner}
 
 const prefixOf = (owner: string | null): string =>
   owner === null ? BOARD_PREFIX : accountBoardPrefix(owner);
+
+/** Where an owner's cards' own words are, beside the boards. */
+const notesOf = (owner: string | null): string => notePrefixOf(prefixOf(owner))!;
 
 /** Who was shown last: "" for nobody. Absent until the first visit after owners. */
 const OWNER_KEY = "tyl:owner";
@@ -94,13 +97,35 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
   const keysWith = (prefix: string): string[] =>
     (store.keys?.() ?? []).filter((key) => key.startsWith(prefix));
 
-  /** A board's key moved to another owner's; the board itself is unchanged. */
+  /** A board's key moved to another owner's, its cards' words with it; the board itself is unchanged. */
   const move = (uid: string, from: string | null, to: string | null) => {
     const raw = store.read(`${prefixOf(from)}${uid}`);
     if (raw === null) return;
     // Nothing is taken from one owner until the other has it.
-    if (store.write(`${prefixOf(to)}${uid}`, raw) === false) return;
-    store.remove(`${prefixOf(from)}${uid}`);
+    if (!carryKey(`${notesOf(from)}${uid}`, `${notesOf(to)}${uid}`)) return;
+    carryKey(`${prefixOf(from)}${uid}`, `${prefixOf(to)}${uid}`);
+  };
+
+  /** False when the other owner's place for it would not take it, and it stays where it was. */
+  const carryKey = (from: string, to: string): boolean => {
+    const raw = store.read(from);
+    if (raw === null) return true;
+    if (store.write(to, raw) === false) return false;
+    store.remove(from);
+    return true;
+  };
+
+  /**
+   * A tab of the site from before the cards had words moves a board into an
+   * account and knows of no words to take along: they follow it here.
+   */
+  const followBoards = (to: string) => {
+    for (const key of keysWith(notesOf(null))) {
+      const uid = key.slice(notesOf(null).length);
+      if (store.read(`${BOARD_PREFIX}${uid}`) !== null) continue;
+      if (store.read(`${prefixOf(to)}${uid}`) === null) continue;
+      if (store.read(`${notesOf(to)}${uid}`) === null) carryKey(key, `${notesOf(to)}${uid}`);
+    }
   };
 
   const recordsOf = (account: string): Record<string, unknown> => {
@@ -203,6 +228,7 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
     arrived({ owner: next, guestUid }) {
       const before = store.read(OWNER_KEY);
       if (!settled) settle(next);
+      if (next !== null) followBoards(next);
       // The begun lists from before they had owners get theirs, once (audit WB03).
       const accounts = new Set(keysWith(SYNC_PREFIX).map((key) => key.slice(SYNC_PREFIX.length)));
       for (const key of keysWith("tyl:board@")) accounts.add(key.slice(10, key.indexOf(":", 10)));
@@ -241,7 +267,9 @@ export function boardOwners(store: KeyValueStore): BoardOwners {
     keepHere: () => ask(null),
     forget(gone) {
       for (const key of keysWith(accountBoardPrefix(gone))) store.remove(key);
+      for (const key of keysWith(notesOf(gone))) store.remove(key);
       store.remove(syncKey(gone));
+      store.remove(noteRecordsKey(gone));
       store.remove(backUpKey(gone));
       forgetStartedOf(store, gone);
       forgetUnsavedOf(store, gone);

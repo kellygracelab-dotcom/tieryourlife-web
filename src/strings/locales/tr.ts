@@ -2360,6 +2360,23 @@ const tr: Translation = {
     keysRow: "← → sırada",
     keysTier: "{keys} seviyeye",
   },
+  note: {
+    open: "Aç",
+    empty: "Düşünceleriniz…",
+    name: "Düşünceleriniz: {name}",
+    private: "Bunu yalnızca siz görürsünüz",
+    saved: "Kaydedildi",
+    done: "Bitti",
+    has: "{name}, metin var",
+    previous: "Önceki kart",
+    next: "Sonraki kart",
+    corner: "Metinli kartlarda köşe",
+    cornerSub: "Düşüncelerinizi yazdığınız kartlarda kıvrık köşe",
+    gone: {
+      one: "{n} karttaki metniniz de silinecek.",
+      other: "{n} karttaki metniniz de silinecek.",
+    },
+  },
   credit: {
     add: "Kaynak bilgisi ekle",
     edit: "Kaynak bilgisini düzenle",

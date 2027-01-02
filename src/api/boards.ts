@@ -30,6 +30,13 @@ export interface BoardOrigin {
 }
 export type RankingChoice = "offered" | "private" | "ranking";
 
+/** A person's own words on a card, for nobody else's eyes; the times are in milliseconds. */
+export interface CardNote {
+  text: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface KeptItem {
   sourceIndex?: number;
   uid: string;
@@ -47,6 +54,13 @@ export interface KeptItem {
   attribution?: PictureAttribution;
   /** Where the card's picture is looked at (CONTRACT, Cover focus); null for its default. */
   pictureFocus?: CoverFocus | null;
+  /**
+   * The person's own words (CONTRACT of 02.01.2027). Sent: the words, null to
+   * take them off, left out to leave what the account has. Answered: only the words.
+   */
+  note?: CardNote | null;
+  /** The thing itself in its catalogue, `tmdb:movie:603`, whatever its picture; not in the fingerprint. */
+  catalogueId?: string | null;
   source: string;
   deletedAt: number | null;
 }
@@ -71,6 +85,8 @@ export interface KeptBoardEntry {
   fingerprint: string | null;
   title: string;
   itemCount: number;
+  /** How many cards have words of the person's own, the trash with them; absent when none do. */
+  notes?: number;
   /**
    * The star (CONTRACT, Favourites, Proxy #194): when the board was starred,
    * null once unstarred, and when that last changed. Both present or both

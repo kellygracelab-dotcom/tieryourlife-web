@@ -1,4 +1,5 @@
 import type { KeyValueStore } from "../../lib/storage";
+import type { NoteMarks } from "./notes";
 import type { SyncedBoard } from "./syncPlan";
 
 /**
@@ -12,6 +13,33 @@ export const BACKUP_KEY = "tyl:backup";
 export const backUpKey = (accountUid: string): string => `${BACKUP_KEY}@${accountUid}`;
 
 export const syncKey = (accountUid: string): string => `${SYNC_PREFIX}${accountUid}`;
+
+/**
+ * What was agreed on about the cards' own words, in a key of its own: a tab of
+ * the site from before them writes the records whole, with the fields it knows.
+ */
+export const noteRecordsKey = (accountUid: string): string => `tyl:notesync:${accountUid}`;
+
+type KeptMarks = Record<string, { seen: number; marks: NoteMarks }>;
+
+function readMarks(store: KeyValueStore, accountUid: string): KeptMarks {
+  try {
+    const kept: unknown = JSON.parse(store.read(noteRecordsKey(accountUid)) ?? "null");
+    if (kept === null || typeof kept !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(kept as KeptMarks).filter(
+        ([, one]) =>
+          one !== null &&
+          typeof one === "object" &&
+          typeof one.seen === "number" &&
+          one.marks !== null &&
+          typeof one.marks === "object",
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
 
 interface Kept {
   records: Record<string, Omit<SyncedBoard, "uid">>;
@@ -80,19 +108,37 @@ export function syncRecords(store: KeyValueStore, accountUid: string): SyncRecor
   const write = (kept: Kept) => store.write(syncKey(accountUid), JSON.stringify(kept));
   const change = (apply: (kept: Kept) => Kept) => write(apply(read(store, accountUid)));
   const visit = new Map<string, SyncedBoard>();
+  const notesOf = (one: KeptMarks[string] | undefined) =>
+    one === undefined ? {} : { notes: one.marks, notesSeen: one.seen };
+  const changeMarks = (apply: (kept: KeptMarks) => KeptMarks) => {
+    const before = readMarks(store, accountUid);
+    const after = JSON.stringify(apply(before));
+    if (after !== JSON.stringify(before)) store.write(noteRecordsKey(accountUid), after);
+  };
   return {
     all: () => {
+      const marks = readMarks(store, accountUid);
       const kept = Object.entries(read(store, accountUid).records)
         .filter(([uid]) => !visit.has(uid))
-        .map(([uid, record]) => ({ uid, ...record }));
+        .map(([uid, record]) => ({ uid, ...record, ...notesOf(marks[uid]) }));
       return [...kept, ...visit.values()];
     },
     remember: (record, forVisit = false) => {
       if (forVisit) {
-        visit.set(record.uid, { ...record });
+        visit.set(record.uid, {
+          ...record,
+          ...(record.notes === undefined ? {} : { notesSeen: record.revision }),
+        });
         return;
       }
       visit.delete(record.uid);
+      const { notes } = record;
+      // The words first: agreed on without them, they would read as news from the account.
+      if (notes !== undefined)
+        changeMarks((kept) => ({
+          ...kept,
+          [record.uid]: { seen: record.revision, marks: notes },
+        }));
       change((kept) => ({
         ...kept,
         records: {
@@ -118,12 +164,14 @@ export function syncRecords(store: KeyValueStore, accountUid: string): SyncRecor
         const { [uid]: _gone, ...records } = kept.records;
         return { ...kept, records };
       });
+      changeMarks(({ [uid]: _gone, ...kept }) => kept);
     },
     lastSyncedAt: () => read(store, accountUid).lastSyncedAt,
     markSynced: (at) => change((kept) => ({ ...kept, lastSyncedAt: at })),
     clear: () => {
       visit.clear();
       store.remove(syncKey(accountUid));
+      store.remove(noteRecordsKey(accountUid));
     },
   };
 }

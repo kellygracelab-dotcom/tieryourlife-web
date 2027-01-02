@@ -86,7 +86,7 @@ export const ATTRIBUTION_LIMITS = {
  */
 const CATALOGUE_ID = /^[a-z][a-z0-9_-]{0,39}:[A-Za-z0-9:]{1,60}$/;
 
-const catalogueId = (value: unknown): string | null =>
+export const catalogueId = (value: unknown): string | null =>
   typeof value === "string" && value.length <= ATTRIBUTION_LIMITS.id && CATALOGUE_ID.test(value)
     ? value
     : null;

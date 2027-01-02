@@ -68,6 +68,9 @@ export const signedIn = (): void => usage.step("signed_in");
 
 export const published = (): void => usage.step("published");
 
+/** The first words of one's own on a card: that there are some, and nothing of them. */
+export const noteWritten = (): void => usage.step("first_note");
+
 /** One's own photo put on a card. */
 export const ownPicture = (): void => usage.count("picture.own");
 

@@ -53,6 +53,7 @@ import {
   MAX_RANKED_TIERS,
   type Board,
 } from "../features/boards/model";
+import { notesOf, setNote } from "../features/boards/notes";
 import { addEditorCard } from "../features/boards/addEditorCard";
 import { PublishButton, publishKindOf } from "../features/boards/PublishButton";
 import { useShareInMenu } from "../features/boards/shareFits";
@@ -205,6 +206,7 @@ import {
   listFinished,
   ownPicture,
   pictureFromLink,
+  noteWritten,
 } from "../lib/usageEvents";
 import { noticeOf } from "../ui/unchecked";
 import { takeShareAgain } from "../lib/shareAgain";
@@ -1353,6 +1355,16 @@ function OpenBoard({
 
   // Another name for a card, from its menu or the add box's names for uploads
   // (night pass W22): kept, and synced and published, as any other edit is.
+  // The owner's own words on a card (02.01.2027): kept and synced with the board,
+  // and no edit of it, so Update is not offered for them. A house list has none.
+  const writeNote = (itemUid: string, text: string): boolean => {
+    const before = latest();
+    const next = setNote(before, itemUid, text, now());
+    if (next === before) return true;
+    if (!repository.save(next)) return false;
+    if (text !== "") noteWritten();
+    return true;
+  };
   const renameCard = (itemUid: string, title: string) =>
     keep(renameItem(latest(), itemUid, title, now()));
 
@@ -2002,6 +2014,7 @@ function OpenBoard({
             onRemove={(itemUid) => remove(view.uids.indexOf(itemUid))}
             onRename={renameCard}
             onCredit={creditCard}
+            onNote={house === null ? writeNote : undefined}
           />
         </section>
       ) : (
@@ -2054,6 +2067,9 @@ function OpenBoard({
                       keep(setPictureFocus(latest(), itemUid, placed, now()));
                     }
                   },
+                  ...(house === null
+                    ? { notes: { cards: notesOf(board, view.uids), write: writeNote } }
+                    : {}),
                 },
               }}
             />

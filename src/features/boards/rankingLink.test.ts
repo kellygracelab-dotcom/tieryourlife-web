@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PublishedList } from "../../api/types";
 import { arrangeItems, itemsIn, liveItems, poolTier, type Board } from "./model";
 import { boardFromList } from "./publish";
+import { setNote } from "./notes";
 import { arrangedOf, linkStampOf } from "./rankingLink";
 
 const source = {
@@ -60,6 +61,16 @@ describe("arrangedOf", () => {
       removed: [1],
       own: [{ key: "own", title: "Fox" }],
     });
+  });
+
+  it("says nothing of what the owner wrote on a card, the list's or their own, and is no older for it", () => {
+    const placed = arrangeItems(board, [uids(board, "Owl"), []], 200, uids(board, "Dog", "Cat"));
+    const { sourceIndex: _none, ...own } = placed.items[0]!;
+    const mixed = { ...placed, items: [...placed.items.slice(1), own] };
+    const noted = mixed.items.reduce((all, { uid }) => setNote(all, uid, "SECRET", 300), mixed);
+    expect(arrangedOf(noted, source)).toEqual(arrangedOf(mixed, source));
+    expect(JSON.stringify(arrangedOf(noted, source))).not.toContain("SECRET");
+    expect(linkStampOf(noted)).toBe(linkStampOf(mixed));
   });
 
   it("has no link with nothing placed, or from another list", () => {

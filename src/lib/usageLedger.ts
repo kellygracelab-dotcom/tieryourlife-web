@@ -17,6 +17,7 @@ export const USAGE_STEPS = [
   "shared",
   "signed_in",
   "published",
+  "first_note",
 ] as const;
 export type UsageStep = (typeof USAGE_STEPS)[number];
 

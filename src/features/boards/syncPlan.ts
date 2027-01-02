@@ -4,11 +4,20 @@
  * `BoardSyncPlan`, kept the same so both sides reason alike about a board.
  */
 
+import { type NoteMarks } from "./notes";
+
 /** A board as it is on this device. */
 export interface LocalBoard {
   uid: string;
-  /** Stands in for the whole contents: change anything and it changes. Only ever compared. */
+  /**
+   * Stands in for the contents, the cards' own words aside: change anything
+   * else and it changes. Only ever compared.
+   */
   fingerprint: string;
+  /** The same with the words in, as the account is sent it; absent when that is `fingerprint`. */
+  withNotes?: string;
+  /** The words here are not the ones last agreed on (notesChanged). */
+  notesChanged?: boolean;
   legacyFingerprint?: string;
   /** What a tab of the site from before Quick sort reads the same contents as; absent when that is `fingerprint`. */
   olderFingerprint?: string;
@@ -39,6 +48,8 @@ export interface RemoteBoard {
   forever?: boolean;
   /** The fingerprint of whichever device wrote it last, if it sent one. */
   fingerprint: string | null;
+  /** How many of its cards have words of the person's own; absent when none do. */
+  notes?: number;
   /** When the star the account keeps last changed; absent while no device sent one. */
   favouriteChangedAt?: number;
 }
@@ -58,6 +69,10 @@ export interface SyncedBoard {
   favouriteChangedAt?: number;
   /** The published version agreed on with the content (publishedBaseOf); absent when none was. */
   publishedBase?: string;
+  /** The cards' own words agreed on, by their marks; absent when none were read or sent by this site. */
+  notes?: NoteMarks;
+  /** The revision they were agreed at: an older tab moves `revision` on and says nothing of them. */
+  notesSeen?: number;
 }
 
 export type SyncStep =
@@ -158,6 +173,26 @@ function stepFor(
  * device gave the last of them.
  */
 function asAgreed(local: LocalBoard, synced: SyncedBoard): boolean {
+  return local.notesChanged !== true && contentAsAgreed(local, synced);
+}
+
+/** Any of the cards had words when this device and the account last agreed. */
+const wordsAgreed = (synced: SyncedBoard): boolean => Object.keys(synced.notes ?? {}).length > 0;
+
+/**
+ * There are words on this board's cards, in the account or as last agreed on,
+ * and the revision the account has was not read for them here: an older tab of
+ * the site took it, or this site did before it knew of them.
+ */
+const notesUnread = (remote: RemoteBoard, synced: SyncedBoard): boolean =>
+  synced.notesSeen !== remote.revision &&
+  ((remote.notes ?? 0) > 0 || wordsAgreed(synced)) &&
+  // What was agreed on, written again. The server's own hash an older tab writes down too.
+  (remote.fingerprint === null ||
+    isServerFingerprint(remote.fingerprint) ||
+    remote.fingerprint !== synced.remoteFingerprint);
+
+function contentAsAgreed(local: LocalBoard, synced: SyncedBoard): boolean {
   if (local.fingerprint === synced.fingerprint) return true;
   if (local.olderFingerprint !== synced.fingerprint) return false;
   const beside = synced.remoteFingerprint ?? null;
@@ -208,7 +243,10 @@ function contentStepFor(
   }
   // Asked first: a store restored from a backup has every board twice with
   // no record of agreeing, and the safe reading would duplicate the lot.
-  if (remote.fingerprint !== null && remote.fingerprint === local.fingerprint) {
+  if (
+    remote.fingerprint !== null &&
+    remote.fingerprint === (local.withNotes ?? local.fingerprint)
+  ) {
     return { kind: "remember", uid: local.uid, revision: remote.revision };
   }
   if (synced === undefined) {
@@ -224,14 +262,19 @@ function contentStepFor(
   // A server-preserved game can be new even at the revision an old client recorded.
   // An older tab's fingerprint says nothing of Quick sort's answers: a newer
   // revision under it is read again, or answers given elsewhere could be missed.
-  const changedThere = isServerFingerprint(remote.fingerprint)
-    ? remote.fingerprint !== synced.remoteFingerprint
-    : remote.revision !== synced.revision &&
-      (remote.fingerprint === null ||
-        remote.fingerprint === local.olderFingerprint ||
-        (remote.fingerprint !== synced.fingerprint &&
-          remote.fingerprint !== synced.remoteFingerprint));
-  if (changedHere && changedThere && local.legacyFingerprint !== synced.fingerprint) {
+  const changedThere =
+    (isServerFingerprint(remote.fingerprint)
+      ? remote.fingerprint !== synced.remoteFingerprint
+      : remote.revision !== synced.revision &&
+        (remote.fingerprint === null ||
+          remote.fingerprint === local.olderFingerprint ||
+          (remote.fingerprint !== synced.fingerprint &&
+            remote.fingerprint !== synced.remoteFingerprint))) || notesUnread(remote, synced);
+  if (
+    changedHere &&
+    changedThere &&
+    (local.legacyFingerprint !== synced.fingerprint || local.notesChanged === true)
+  ) {
     return { kind: "keepBoth", uid: local.uid, basedOn: remote.revision };
   }
   if (changedThere) return { kind: "restore", uid: local.uid };

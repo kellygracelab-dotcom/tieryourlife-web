@@ -1,9 +1,7 @@
-import { CoverAdjust } from "../../ui/CoverAdjust";
 import { FocusedPicture } from "../../ui/FocusedPicture";
 import { PrivatePictureOwner } from "../../ui/privatePictureOwner";
 import { pickedPicture, pictureBefore, rememberPickedPicture } from "../../lib/pickedPictures";
 import { PictureTurn, useTurn } from "../../ui/pictureTurn";
-import { CARD_PREVIEWS } from "../../ui/focusPreviews";
 import { tipSeen } from "../../ui/tipMemory";
 import type { CoverFocus } from "../../lib/coverFocus";
 import { useBackLayer } from "../../ui/backLayers";
@@ -38,11 +36,13 @@ import { Button } from "../../ui/Button";
 import { isCovered } from "../../ui/covered";
 import { Icon } from "../../ui/Icon";
 import { IgdbCredit } from "../../ui/IgdbCredit";
-import { CardMenu, type ScreenPoint } from "./CardMenu";
-import { MoveSheet } from "./MoveSheet";
-import { RenameCard } from "./RenameCard";
+import { CardPage } from "./CardPage";
+import { CardPanel } from "./CardPanel";
+import { CardWindows, type CardWindow } from "./CardWindows";
+import { CardOpening, openCards, saidCard, type CardNotes } from "./cardNotes";
+import { FoldedCorner, useFold } from "./fold";
 import { DragGhost } from "./DragGhost";
-import { AboutPicture, hasAbout, openPage, pageOf, type Anchor } from "./AboutPicture";
+import { hasAbout } from "./AboutPicture";
 import { CardCredit, CardFocusing } from "./cardCredit";
 import { CardViewAhead, CardViewing, viewedCards } from "./cardViewing";
 import { askLarge } from "./pictureAhead";
@@ -155,6 +155,8 @@ export interface EditMode {
     credit?: (item: number, credit: EditorCredit | null) => void;
     /** Which part of a card's picture its tile shows, by the card's number; null for the default. */
     focus?: (item: number, focus: CoverFocus | null) => void;
+    /** The owner's own words on the cards, and the card's page they are written on (02.01.2027). */
+    notes?: CardNotes;
   };
 }
 
@@ -292,6 +294,8 @@ interface TileProps {
   onRemove?: (item: number) => void;
   /** And give it another name, from its menu. */
   onRename?: (item: number, title: string) => void;
+  /** The owner wrote something on it: its corner is folded. */
+  noted: boolean;
 }
 
 /**
@@ -302,17 +306,16 @@ interface TileProps {
 const fingerFirst = () =>
   typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 
-/** A card's menu, open: the phone's sheet, or a menu at a point on the screen. */
-type CardMenuAt = { sheet: true } | { sheet: false; at: ScreenPoint };
-const SHEET: CardMenuAt = { sheet: true };
+const SHEET: CardWindow = { kind: "sheet" };
 
 /**
  * A card on a board one can change. A tap picks it, for a tier's tap or a
- * number key to place; a double tap or a double click opens its menu, as on
- * the phone: every tier, back to the pool, and off the list for the owner.
+ * number key to place; a double tap or a double click opens, on one's own
+ * list, the card's page, and anywhere else its menu, as on the phone: every
+ * tier and back to the pool.
  * Nothing sits on the card itself, so a press meant for the card cannot take
- * it off the list. With a mouse the menu opens at the pointer, by a double
- * click or a right click; a finger gets the phone's sheet. The keyboard opens
+ * it off the list. With a mouse the menu opens at the pointer, by a right
+ * click, or a double click where that is its press; a finger gets the phone's sheet. The keyboard opens
  * it with the context-menu key or Shift+F10, at the card.
  */
 const Tile = memo(function Tile({
@@ -333,18 +336,16 @@ const Tile = memo(function Tile({
   onRemove,
   onRename,
   tip,
+  noted,
 }: TileProps) {
-  const [opened, setMoving] = useState<CardMenuAt | null>(null);
-  const moving = opened ?? (asked ? SHEET : null);
-  // Rename, open over the board from the card's menu.
-  const [renaming, setRenaming] = useState(false);
-  // About the picture, open beside the card or the point it was asked from.
-  const [about, setAbout] = useState<Anchor | null>(null);
-  const showCredits = about !== null;
-  const closeMove = useCallback(() => {
-    setMoving(null);
+  const [opened, setOpened] = useState<CardWindow | null>(null);
+  const open = opened ?? (asked ? SHEET : null);
+  const go = (next: CardWindow | null) => {
+    setOpened(next);
     onShut();
-  }, [onShut]);
+  };
+  const openPage = useContext(CardOpening);
+  const fold = useFold(noted);
   // What made the last press, so a double tap of a finger gets the sheet and a mouse's the menu.
   const pressedBy = useRef("mouse");
   // When the last click came; two within DOUBLE_TAP_MS are a double click.
@@ -356,10 +357,7 @@ const Tile = memo(function Tile({
   const turn = useTurn(opener);
   // On a house board every picture can be given the editor's own credit.
   const credit = useContext(CardCredit);
-  const focusing = useContext(CardFocusing);
-  const view = useContext(CardViewing);
   const ahead = useContext(CardViewAhead);
-  const [adjusting, setAdjusting] = useState(false);
   const owner = useContext(PrivatePictureOwner);
   const preview = pickedPicture(card?.imageUrl, owner);
   const before = pictureBefore(card?.imageUrl);
@@ -367,41 +365,34 @@ const Tile = memo(function Tile({
   if (card === undefined) return null;
   const pictured = card.imageUrl !== null && (!broken || preview !== undefined);
   const knows = card.imageUrl !== null && (hasAbout(card) || credit !== null);
-  const page = card.imageUrl === null ? null : pageOf(card);
-  const cardAt = (): Anchor | null => opener.current?.getBoundingClientRect() ?? null;
-  const openCredits = knows ? () => setAbout(cardAt() ?? { x: 0, y: 0 }) : undefined;
-  const openItsPage = page === null ? undefined : () => openPage(page);
-  const adjust = focusing === null || !pictured ? undefined : () => setAdjusting(true);
+  const openCredits = knows
+    ? () => go({ kind: "about", anchor: opener.current?.getBoundingClientRect() ?? { x: 0, y: 0 } })
+    : undefined;
   const classes = [
     "tile",
     !pictured && "tile--name",
     // Picked by the tip alone, it wears the tip's ring and no second one.
     selected && tip === undefined && "tile--selected",
     lifted && "tile--lifted",
+    fold,
   ]
     .filter(Boolean)
     .join(" ");
-  const openMenu = (how: CardMenuAt) => {
+  const openMenu = (how: CardWindow) => {
     // Nothing picked while the menu is open: a number key does nothing, and a
     // move from the menu does not pass the pick on to the next card.
     dispatch({ type: "select", item: null });
     // Its window or its menu has View picture: by the time it is pressed the picture is here.
     ahead?.(item);
-    setMoving(how);
+    setOpened(how);
   };
   // From the keyboard the menu opens at the card's lower start corner.
-  const atCard = (button: HTMLElement): CardMenuAt => {
-    if (fingerFirst()) return { sheet: true };
+  const atCard = (button: HTMLElement): CardWindow => {
+    if (fingerFirst()) return SHEET;
     const box = button.getBoundingClientRect();
     const rtl = getComputedStyle(button).direction === "rtl";
-    return { sheet: false, at: { x: rtl ? box.right : box.left, y: box.bottom } };
+    return { kind: "menu", at: { x: rtl ? box.right : box.left, y: box.bottom } };
   };
-  const close = (then: () => void) => () => {
-    closeMove();
-    then();
-  };
-  const rename = onRename === undefined ? undefined : close(() => setRenaming(true));
-  const viewable = pictured && view !== null;
   return (
     <li>
       <button
@@ -409,7 +400,7 @@ const Tile = memo(function Tile({
         type="button"
         className={classes}
         aria-pressed={selected}
-        aria-label={cardLabel(card.title)}
+        aria-label={saidCard(card.title, noted)}
         aria-haspopup={coarse ? "dialog" : "menu"}
         aria-keyshortcuts="Shift+F10"
         disabled={locked && !knows}
@@ -427,10 +418,14 @@ const Tile = memo(function Tile({
           const at = event.detail > 0 ? Date.now() : 0;
           if (at > 0 && at - lastClick.current < DOUBLE_TAP_MS) {
             lastClick.current = 0;
+            if (openPage !== null) {
+              openPage(item);
+              return;
+            }
             openMenu(
               pressedBy.current === "touch"
-                ? { sheet: true }
-                : { sheet: false, at: { x: event.clientX, y: event.clientY } },
+                ? SHEET
+                : { kind: "menu", at: { x: event.clientX, y: event.clientY } },
             );
             return;
           }
@@ -443,7 +438,7 @@ const Tile = memo(function Tile({
           const touch = (event.nativeEvent as PointerEvent).pointerType === "touch";
           if (touch || event.shiftKey || dragNow().phase !== "idle") return;
           event.preventDefault();
-          openMenu({ sheet: false, at: { x: event.clientX, y: event.clientY } });
+          openMenu({ kind: "menu", at: { x: event.clientX, y: event.clientY } });
         }}
         onKeyDown={(event) => {
           // Where the browser turns neither key into a context menu, Safari among them.
@@ -481,104 +476,23 @@ const Tile = memo(function Tile({
         ) : (
           <CardName title={card.title} board={board} onBoard />
         )}
+        {fold !== null && <FoldedCorner />}
       </button>
-      {about !== null && (
-        <AboutPicture
-          name={cardLabel(card.title)}
-          attribution={card.attribution}
-          credit={card.credit}
-          anchor={about}
-          editing={
-            credit === null
-              ? undefined
-              : {
-                  save: (given) => credit(item, given),
-                  remove: card.attribution?.manual === true ? () => credit(item, null) : undefined,
-                }
-          }
-          onClose={() => {
-            closeMove();
-            setAbout(null);
-            opener.current?.focus({ preventScroll: true });
-          }}
-        />
-      )}
-      {moving !== null && !showCredits && !locked && moving.sheet && (
-        <MoveSheet
-          name={cardLabel(card.title)}
-          picture={
-            viewable && card.imageUrl !== null
-              ? {
-                  url: card.imageUrl,
-                  small: () => pictureOnTile(opener.current),
-                  onView: () => view(item, true),
-                }
-              : null
-          }
-          onAdjust={adjust === undefined ? undefined : close(adjust)}
-          onAbout={openCredits}
-          onOpenPage={openItsPage === undefined ? undefined : close(openItsPage)}
+      {open !== null && (!locked || open.kind === "about") && (
+        <CardWindows
+          card={card}
+          item={item}
           tiers={tiers}
           current={current}
-          onPlace={(tier) => close(() => dispatch({ type: "place", item, tier }))()}
-          onUnplace={close(() => dispatch({ type: "unplace", item }))}
-          onRename={rename}
-          onRemove={onRemove === undefined ? undefined : close(() => onRemove(item))}
-          onClose={closeMove}
-        />
-      )}
-      {moving !== null && !showCredits && !locked && !moving.sheet && (
-        <CardMenu
-          name={cardLabel(card.title)}
-          onView={
-            viewable
-              ? close(() => {
-                  // Picked, as the click that opened the menu had it: the keys place it after the view.
-                  dispatch({ type: "select", item });
-                  view(item);
-                })
-              : undefined
-          }
-          onAdjust={adjust === undefined ? undefined : close(adjust)}
-          onAbout={openCredits}
-          onOpenPage={openItsPage === undefined ? undefined : close(openItsPage)}
-          tiers={tiers}
-          current={current}
-          at={moving.at}
+          pictured={pictured}
+          open={open}
+          onOpen={go}
           opener={opener}
-          onPlace={(tier) => close(() => dispatch({ type: "place", item, tier }))()}
-          onUnplace={close(() => dispatch({ type: "unplace", item }))}
-          onRename={rename}
-          onRemove={onRemove === undefined ? undefined : close(() => onRemove(item))}
-          onClose={closeMove}
-        />
-      )}
-      {renaming && onRename !== undefined && (
-        <RenameCard
-          name={card.title}
-          pictured={card.imageUrl !== null}
-          onRename={(title) => onRename(item, title)}
-          onClose={() => {
-            setRenaming(false);
-            opener.current?.focus({ preventScroll: true });
-          }}
-        />
-      )}
-      {adjusting && focusing !== null && card.imageUrl !== null && (
-        <CoverAdjust
-          src={card.imageUrl}
-          focus={card.pictureFocus ?? null}
-          previews={CARD_PREVIEWS}
-          title={strings.cover.adjustPicture}
-          onCancel={() => {
-            setAdjusting(false);
-            opener.current?.focus({ preventScroll: true });
-          }}
-          onDone={(placed) => {
-            focusing(item, placed);
-            setAdjusting(false);
-            opener.current?.focus({ preventScroll: true });
-          }}
+          tile={() => opener.current}
+          onPage={openPage === null ? undefined : () => openPage(item)}
+          dispatch={dispatch}
+          onRemove={onRemove}
+          onRename={onRename}
         />
       )}
     </li>
@@ -874,6 +788,43 @@ export function RankingBoard({
     (item: number) => askLarge(cardsNow.current[item]?.imageUrl, pictureOnTile(tileOf(item))),
     [tileOf],
   );
+  // One's own list: the card open on its page, or from 1200 px in the panel beside the board.
+  const notes = edit?.owner?.notes;
+  const notedKey = notes?.cards.flatMap(({ text }, item) => (text === "" ? [] : [item])).join();
+  const noted = useMemo(
+    () => new Set(notedKey === undefined || notedKey === "" ? [] : notedKey.split(",").map(Number)),
+    [notedKey],
+  );
+  const besideBoard = useMedia("(min-width: 1200px)");
+  const [openUid, setOpenUid] = useState<string | null>(null);
+  const openNow = useRef({ notes, selected });
+  useLayoutEffect(() => {
+    openNow.current = { notes, selected };
+  });
+  // The board narrows for the panel and its rows wrap again: the open card stays where it was.
+  const anchor = useRef<{ item: number; top: number } | null>(null);
+  const keepPlace = useCallback(
+    (item: number) => {
+      const box = tileOf(item)?.getBoundingClientRect();
+      anchor.current = box === undefined || box.height === 0 ? null : { item, top: box.top };
+    },
+    [tileOf],
+  );
+  const openCard = useCallback(
+    (item: number) => {
+      const { notes: own, selected: now } = openNow.current;
+      const uid = own?.cards[item]?.uid;
+      if (uid === undefined) return;
+      keepPlace(item);
+      setOpenUid(uid);
+      // Picked, as the keys place it while the panel is open; a second press of a double one may have let it go.
+      if (now !== item) dispatch({ type: "select", item });
+    },
+    [dispatch, keepPlace],
+  );
+  // ⋮ on the page: the card's own window over it.
+  const [pageWindow, setPageWindow] = useState<{ item: number; open: CardWindow } | null>(null);
+  const pageMore = useRef<HTMLButtonElement>(null);
   const poolBox = useRef<HTMLDivElement>(null);
   const boardEnd = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
@@ -1075,6 +1026,7 @@ export function RankingBoard({
   const takePictures = edit?.owner?.pictures;
   const canTake = takePictures !== undefined && !locked;
   usePastedPictures(canTake, (incoming) => {
+    if (selected === null) uncoverPool();
     if (selected === null && !adding) openAdding();
     takePictures?.(incoming, selected);
   });
@@ -1116,6 +1068,7 @@ export function RankingBoard({
     event.preventDefault();
     const item = tile === null ? null : Number(tile.dataset.item);
     if (item === null || Number.isNaN(item)) {
+      uncoverPool();
       if (!adding) openAdding();
       takePictures(incoming, null);
     } else takePictures(incoming, item);
@@ -1287,6 +1240,42 @@ export function RankingBoard({
   // while a card is carried, fixed at the window's foot, so the rows do not
   // move under the card and a card taken out still has somewhere to go.
   const under = docked || (plainSeed && wide && left.length === 0);
+  const opened = useMemo(
+    () =>
+      openUid === null || notes === undefined
+        ? []
+        : openCards(list.items, list.tiers, state.rows, left, notes.cards),
+    [openUid, notes, list.items, list.tiers, state.rows, left],
+  );
+  const openAt = opened.findIndex((card) => card.uid === openUid);
+  const openedCard = opened[openAt];
+  // Taken off the list, here or elsewhere, a card takes its page with it.
+  if (openUid !== null && openedCard === undefined) setOpenUid(null);
+  const panelOpen = openedCard !== undefined && besideBoard;
+  // The panel stands in the column of the cards left, and over a dock only beside it.
+  const poolCovered = panelOpen && !under;
+  const closeCard = useCallback(() => {
+    if (openedCard !== undefined) keepPlace(openedCard.item);
+    setOpenUid(null);
+  }, [openedCard, keepPlace]);
+  // The ways that bring cards in are in the column: it comes back for them.
+  const uncoverPool = () => {
+    if (poolCovered) flushSync(closeCard);
+  };
+  useLayoutEffect(() => {
+    const was = anchor.current;
+    anchor.current = null;
+    const box = was === null ? undefined : tileOf(was.item)?.getBoundingClientRect();
+    if (was === null || box === undefined || box.height === 0 || box.top === was.top) return;
+    window.scrollBy({ top: box.top - was.top, behavior: "instant" });
+  }, [panelOpen, tileOf]);
+  // Another card picked is the one the panel shows; none picked, the last one stays.
+  const [followed, setFollowed] = useState(selected);
+  if (followed !== selected) {
+    setFollowed(selected);
+    const uid = selected === null ? undefined : notes?.cards[selected]?.uid;
+    if (panelOpen && uid !== undefined) setOpenUid(uid);
+  }
   const viewed = useMemo(
     () => (viewing === null ? [] : viewedCards(list.items, list.tiers, state.rows, left)),
     [viewing, list.items, list.tiers, state.rows, left],
@@ -1374,7 +1363,9 @@ export function RankingBoard({
         }
         return;
       }
-      if (event.key === "Escape") return dispatch({ type: "select", item: null });
+      if (event.key === "Escape") {
+        return panelOpen ? closeCard() : dispatch({ type: "select", item: null });
+      }
       if (event.key === "Delete" && selected !== null && onRemove !== undefined) {
         event.preventDefault();
         return onRemove(selected);
@@ -1426,6 +1417,8 @@ export function RankingBoard({
     skipOne,
     unplaceOne,
     onRemove,
+    panelOpen,
+    closeCard,
   ]);
 
   // The window of the card picked, asked for from the tray: as by a double tap,
@@ -1482,6 +1475,7 @@ export function RankingBoard({
           onShut={shutWindow}
           onRemove={onRemove}
           onRename={onRename}
+          noted={noted.has(item)}
         />
       )),
     [
@@ -1503,6 +1497,7 @@ export function RankingBoard({
       shutWindow,
       onRemove,
       onRename,
+      noted,
     ],
   );
   const keyboardTiers = Math.min(list.tiers.length, 9);
@@ -1541,10 +1536,13 @@ export function RankingBoard({
   // line, on a computer in the hint's room (Designer, 25.12). One card at a time
   // has the card itself up, large, with the way on it.
   const pickedCard = single || locked || selected === null ? undefined : list.items[selected];
+  // On one's own list the way is to the card's own page, and a card without a picture has one too.
+  const opens = notes !== undefined;
+  const showCard = opens ? openCard : viewCard;
   const viewPicked =
-    pickedCard === undefined || pickedCard.imageUrl === null || selected === null
+    pickedCard === undefined || (pickedCard.imageUrl === null && !opens) || selected === null
       ? null
-      : () => viewCard(selected);
+      : () => showCard(selected);
   // Only for a card a person picked: the next one, which the board puts up after a
   // move, leaves the line its count, Add and One by one.
   const byHand = state.pickedByBoard !== true;
@@ -1552,7 +1550,8 @@ export function RankingBoard({
     <PickedCard
       key={pickedCard.imageUrl}
       card={pickedCard}
-      onView={() => viewCard(selected)}
+      opens={opens}
+      onView={() => showCard(selected)}
       onAhead={() => viewAhead(selected)}
       onMore={() => openWindow(selected)}
     />
@@ -1569,7 +1568,7 @@ export function RankingBoard({
     </div>
   );
   // The pool under the window's foot: the count says how many wait in it, and leads down to it.
-  const toPool = usePoolBelow(poolBox, !seeded && !noTray && !allPlaced, shown[0]);
+  const toPool = usePoolBelow(poolBox, !seeded && !noTray && !allPlaced && !poolCovered, shown[0]);
   const current = single && selected !== null ? list.items[selected] : undefined;
   const panel =
     current !== undefined && selected !== null ? (
@@ -1585,7 +1584,9 @@ export function RankingBoard({
         onPlace={placeOne}
         onSkip={skipOne}
         onUnplace={unplaceOne}
-        onView={() => viewCard(selected)}
+        opens={opens}
+        noted={noted.has(selected)}
+        onView={() => showCard(selected)}
         onAhead={() => viewAhead(selected)}
       />
     ) : null;
@@ -1723,6 +1724,7 @@ export function RankingBoard({
       openAdding(event.currentTarget);
       return;
     }
+    uncoverPool();
     const field = poolBox.current?.querySelector<HTMLInputElement>(
       ".pool__tools input[type='text']",
     );
@@ -1823,10 +1825,23 @@ export function RankingBoard({
     </div>
   );
 
+  const smallOf = (item: number) => pictureOnTile(tileOf(item));
+  const viewOver = (item: number) => viewCard(item, true);
+  // The page's card only: gone to another, the window asked for the one before is not its own.
+  const pageCard =
+    pageWindow !== null && !besideBoard && openedCard?.item === pageWindow.item
+      ? list.items[pageWindow.item]
+      : undefined;
+
   // The board, its tiles told whether a house editor may credit their pictures.
   const drawn = (
     <section
-      className={["ranking", under && "ranking--under", lifted !== null && "ranking--drag"]
+      className={[
+        "ranking",
+        under && "ranking--under",
+        panelOpen && "ranking--card",
+        lifted !== null && "ranking--drag",
+      ]
         .filter(Boolean)
         .join(" ")}
       aria-label={arrangement?.label ?? seed?.label ?? strings.rank.yours}
@@ -1887,6 +1902,7 @@ export function RankingBoard({
               onShut={shutWindow}
               onRemove={onRemove}
               onRename={onRename}
+              noted={noted}
               band={
                 tierEditing === undefined || locked
                   ? undefined
@@ -1931,6 +1947,27 @@ export function RankingBoard({
           : inHead && frame.headSlot !== null
             ? createPortal(bar, frame.headSlot)
             : bar}
+
+        {panelOpen && notes !== undefined && (
+          <CardPanel
+            cards={opened}
+            at={openAt}
+            onGo={(uid) => {
+              const next = opened.find((card) => card.uid === uid);
+              if (next !== undefined) openCard(next.item);
+            }}
+            write={notes.write}
+            small={smallOf}
+            onView={viewOver}
+            onAhead={viewAhead}
+            left={
+              poolCovered && left.length > 0
+                ? { count: left.length, target: dropTarget?.kind === "pool", onShow: closeCard }
+                : null
+            }
+            onClose={closeCard}
+          />
+        )}
 
         {/* The pool of Theirs shows while it has cards, or a card is carried to it. */}
         {plainSeed && (left.length > 0 || lifted !== null) && (
@@ -2122,6 +2159,7 @@ export function RankingBoard({
                       {!single && !noneToPlace && (
                         <PickedWays
                           keys={tierKeys}
+                          opens={opens}
                           onView={viewPicked}
                           onAhead={() => {
                             if (viewPicked !== null && selected !== null) viewAhead(selected);
@@ -2170,7 +2208,39 @@ export function RankingBoard({
         subscribe={drag.subscribe}
         items={list.items}
         board={boardSize}
+        noted={noted}
       />
+      {openedCard !== undefined && !besideBoard && notes !== undefined && (
+        <CardPage
+          cards={opened}
+          at={openAt}
+          listName={list.title}
+          onGo={setOpenUid}
+          write={notes.write}
+          small={smallOf}
+          onView={viewOver}
+          onAhead={viewAhead}
+          onMore={(item) => setPageWindow({ item, open: SHEET })}
+          more={pageMore}
+          onClose={closeCard}
+        />
+      )}
+      {pageCard !== undefined && pageWindow !== null && (
+        <CardWindows
+          card={pageCard}
+          item={pageWindow.item}
+          tiers={list.tiers}
+          current={tierOf(state, pageWindow.item)}
+          pictured={pageCard.imageUrl !== null}
+          open={pageWindow.open}
+          onOpen={(open) => setPageWindow(open === null ? null : { ...pageWindow, open })}
+          opener={pageMore}
+          tile={() => tileOf(pageWindow.item)}
+          dispatch={dispatch}
+          onRemove={onRemove}
+          onRename={onRename}
+        />
+      )}
       {viewing !== null && (
         <PictureView
           cards={viewed}
@@ -2186,7 +2256,9 @@ export function RankingBoard({
     <CardCredit.Provider value={cardCredit}>
       <CardFocusing.Provider value={cardFocusing}>
         <CardViewing.Provider value={viewCard}>
-          <CardViewAhead.Provider value={viewAhead}>{drawn}</CardViewAhead.Provider>
+          <CardViewAhead.Provider value={viewAhead}>
+            <CardOpening.Provider value={opens ? openCard : null}>{drawn}</CardOpening.Provider>
+          </CardViewAhead.Provider>
         </CardViewing.Provider>
       </CardFocusing.Provider>
     </CardCredit.Provider>
@@ -2228,6 +2300,8 @@ interface TierRowProps {
   onRemove?: (item: number) => void;
   /** The owner's: another name for a card, from its menu. */
   onRename?: (item: number, title: string) => void;
+  /** The cards the owner wrote something on. */
+  noted: ReadonlySet<number>;
   /** The owner's hold on the tier itself, by its band. */
   band?: {
     onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -2264,6 +2338,7 @@ const TierRow = memo(function TierRow({
   onShut,
   onRemove,
   onRename,
+  noted,
   band,
 }: TierRowProps) {
   if (meta === undefined) return null;
@@ -2376,6 +2451,7 @@ const TierRow = memo(function TierRow({
             onShut={onShut}
             onRemove={onRemove}
             onRename={onRename}
+            noted={noted.has(item)}
           />
         ))}
       </ul>

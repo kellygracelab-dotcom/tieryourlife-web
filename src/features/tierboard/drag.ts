@@ -171,6 +171,8 @@ export function targetOf(
     dragged === undefined ? null : zone.querySelector(`${list} [data-item="${dragged}"]`);
   const held = heldCard?.getBoundingClientRect() ?? null;
   const row = zone.querySelector(list);
+  // The line that stands for the pool behind a card's panel has no cards: last there.
+  if (row === null && inPool) return toward(Number.MAX_SAFE_INTEGER);
   const children = row?.children;
   if (children && children.length > 32) {
     let heldChild: Element | null = heldCard;

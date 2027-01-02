@@ -1,0 +1,140 @@
+/*
+ * The folded corner of a card with its owner's own words (DESIGN of
+ * 02.01.2027), at the top of the line's end. The card's content is cut along
+ * the fold and what is under the card shows there; the card's own box stays
+ * whole, so the ring of a picked card goes round all of it.
+ */
+@property --fold {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.noted {
+  --fold: var(--fold-size, 18px);
+  --fold-cut: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+
+  position: relative;
+  background: none;
+}
+
+[dir="rtl"] .noted {
+  --fold-cut: polygon(var(--fold) 0, 100% 0, 100% 100%, 0 100%, 0 var(--fold));
+}
+
+/* The card's own surface, cut as its picture is. */
+.noted::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--tile-placeholder);
+  clip-path: var(--fold-cut);
+}
+
+.noted > .focused-picture {
+  clip-path: var(--fold-cut);
+}
+
+.noted > .tile__name {
+  position: relative;
+}
+
+.noted__fold {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  width: var(--fold);
+  height: var(--fold);
+  filter: drop-shadow(-1px 1px 1px rgb(0 0 0 / 0.28));
+  pointer-events: none;
+}
+
+.noted__fold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-end-start-radius: 4px;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--fold-line) calc(50% - 1px)),
+    var(--link);
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+[dir="rtl"] .noted__fold {
+  filter: drop-shadow(1px 1px 1px rgb(0 0 0 / 0.28));
+}
+
+[dir="rtl"] .noted__fold::before {
+  background:
+    linear-gradient(to top left, transparent calc(50% - 1px), var(--fold-line) calc(50% - 1px)),
+    var(--link);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+:root {
+  --fold-line: rgb(255 255 255 / 0.55);
+}
+
+:root[data-theme="dark"] {
+  --fold-line: rgb(0 0 0 / 0.35);
+}
+
+:root[data-theme="dark"] .noted__fold {
+  filter: drop-shadow(-1px 1px 1px rgb(0 0 0 / 0.5));
+}
+
+:root[data-theme="dark"][dir="rtl"] .noted__fold {
+  filter: drop-shadow(1px 1px 1px rgb(0 0 0 / 0.5));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fold-line: rgb(0 0 0 / 0.35);
+  }
+
+  :root:not([data-theme="light"]) .noted__fold {
+    filter: drop-shadow(-1px 1px 1px rgb(0 0 0 / 0.5));
+  }
+
+  :root:not([data-theme="light"])[dir="rtl"] .noted__fold {
+    filter: drop-shadow(1px 1px 1px rgb(0 0 0 / 0.5));
+  }
+}
+
+/* A name stands in the middle as ever, and lower only where it would meet the fold. */
+.tile--name.noted {
+  display: grid;
+  grid-template-rows: minmax(calc(var(--fold) + 2px), 1fr) auto minmax(0, 1fr);
+  align-items: normal;
+  justify-items: center;
+}
+
+.tile--name.noted > .tile__name {
+  grid-row: 2;
+}
+
+/* Turned off by the reader (lib/noteCorner.ts): the cards are whole. */
+:root[data-note-corner="off"] .noted {
+  --fold: 0px;
+}
+
+:root[data-note-corner="off"] .noted__fold {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .noted--folds {
+    animation: fold-corner 150ms ease-out;
+  }
+
+  .noted--unfolds {
+    animation: fold-corner 150ms ease-out reverse forwards;
+  }
+}
+
+@keyframes fold-corner {
+  from {
+    --fold: 0px;
+  }
+}

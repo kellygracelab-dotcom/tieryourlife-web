@@ -14,6 +14,8 @@
   --tile-w: 64px;
   --tile-h: 90px;
   --tile-gap: 10px;
+  /* A noted card's folded corner (fold.css), by the card's width. */
+  --fold-size: 18px;
 }
 
 /* On the board only: the pool's own padding is its own. */
@@ -232,6 +234,7 @@
     --tile-w: 52px;
     --tile-h: 76px;
     --tile-gap: 8px;
+    --fold-size: 16px;
   }
 
   /* A row, an empty one too, is 76 + 2 × 12 = 100 high. */
@@ -260,6 +263,7 @@
     --tile-w: 44px;
     --tile-h: 64px;
     --tile-gap: 7px;
+    --fold-size: 14px;
     --tier-pad: 11px;
 
     gap: 7px;

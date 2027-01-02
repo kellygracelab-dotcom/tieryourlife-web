@@ -7,7 +7,11 @@ import { sizedFor } from "../../lib/pictureSize";
 import { fill, plural, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { AboutPicture, hasAbout, openPage, pageOf } from "../tierboard/AboutPicture";
+import { saidCard, type OpenCard } from "../tierboard/cardNotes";
+import { CardPage } from "../tierboard/CardPage";
 import { MoveSheet } from "../tierboard/MoveSheet";
+import { askLarge } from "../tierboard/pictureAhead";
+import { PictureView } from "../tierboard/PictureView";
 import { RenameCard } from "../tierboard/RenameCard";
 import { itemsIn, liveItems, poolTier, rankedTiers, type Board, type BoardItem } from "./model";
 import "./boards.css";
@@ -24,7 +28,11 @@ interface RankedListProps {
   onRename?: ((itemUid: string, title: string) => void) | undefined;
   /** A house board's: the editor's own credit for a card's picture, or null to take it off. */
   onCredit?: ((itemUid: string, credit: EditorCredit | null) => void) | undefined;
+  /** The owner's own words on a card, and its page with them; not on a house list. False when not kept. */
+  onNote?: ((itemUid: string, text: string) => boolean) | undefined;
 }
+
+const hasWords = (item: BoardItem): boolean => item.note != null;
 
 const sameCards = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((uid, index) => uid === b[index]);
@@ -52,7 +60,14 @@ function Poster({ item }: { item: BoardItem }) {
  * the list. Under it the pool, folded to its count until opened; a card just
  * added opens it and shows there.
  */
-export function RankedList({ board, onMove, onRemove, onRename, onCredit }: RankedListProps) {
+export function RankedList({
+  board,
+  onMove,
+  onRemove,
+  onRename,
+  onCredit,
+  onNote,
+}: RankedListProps) {
   // The card whose About the picture is open, by its uid: it shows the card as it is now.
   const [creditedUid, setCredited] = useState<string | null>(null);
   const credited =
@@ -130,6 +145,27 @@ export function RankedList({ board, onMove, onRemove, onRename, onCredit }: Rank
     </li>
   );
 
+  // The card whose own page is open, by its uid (02.01.2027); gone off the list, its page goes too.
+  const [pageUid, setPage] = useState<string | null>(null);
+  const pageMore = useRef<HTMLButtonElement>(null);
+  const pages =
+    pageUid === null
+      ? []
+      : [...rows, ...unranked.map((item) => ({ tier: null, item }))].map(
+          ({ tier, item }, index): OpenCard => ({
+            uid: item.uid,
+            item: index,
+            title: item.title,
+            url: item.imageUrl,
+            tier,
+            text: item.note?.text ?? "",
+          }),
+        );
+  const pageAt = pages.findIndex((card) => card.uid === pageUid);
+  if (pageUid !== null && pageAt === -1) setPage(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const noSmall = () => null;
+
   const chosen = liveItems(board).find((item) => item.uid === moving);
   const current = chosen === undefined ? -1 : tiers.findIndex((t) => t.uid === chosen.tierUid);
   const move = (uid: string, tierUid: string | null) => {
@@ -150,7 +186,7 @@ export function RankedList({ board, onMove, onRemove, onRename, onCredit }: Rank
               item,
               fill(strings.boards.rankedRow, {
                 n: index + 1,
-                name: cardLabel(item.title),
+                name: saidCard(item.title, hasWords(item)),
                 tier: tier.label,
               }),
               <>
@@ -198,7 +234,7 @@ export function RankedList({ board, onMove, onRemove, onRename, onCredit }: Rank
             {unranked.map((item) =>
               row(
                 item,
-                cardLabel(item.title),
+                saidCard(item.title, hasWords(item)),
                 <>
                   <Poster item={item} />
                   <span className="ranked__title">{item.title}</span>
@@ -207,6 +243,37 @@ export function RankedList({ board, onMove, onRemove, onRename, onCredit }: Rank
             )}
           </ul>
         </section>
+      )}
+      {onNote !== undefined && pageAt !== -1 && (
+        <CardPage
+          cards={pages}
+          at={pageAt}
+          listName={board.title.trim() === "" ? strings.boards.untitled : board.title}
+          onGo={setPage}
+          write={onNote}
+          small={noSmall}
+          onView={setViewing}
+          onAhead={(index) => askLarge(pages[index]?.url, null)}
+          onMore={(index) => setMoving(pages[index]?.uid ?? null)}
+          more={pageMore}
+          onClose={() => setPage(null)}
+        />
+      )}
+      {viewing !== null && (
+        <PictureView
+          cards={pages.flatMap(({ item, title, url, tier }) => {
+            const card = liveItems(board).find((one) => one.uid === pages[item]?.uid);
+            const facts = {
+              attribution: card?.attribution ?? null,
+              credit: card?.credit ?? null,
+            };
+            return url === null ? [] : [{ item, title, url, tier, facts }];
+          })}
+          start={viewing}
+          tileOf={noSmall}
+          over
+          onClose={() => setViewing(null)}
+        />
       )}
       {credited !== null && (
         <AboutPicture
@@ -230,6 +297,14 @@ export function RankedList({ board, onMove, onRemove, onRename, onCredit }: Rank
       {chosen !== undefined && (
         <MoveSheet
           name={cardLabel(chosen.title)}
+          onOpen={
+            onNote === undefined || pageUid !== null
+              ? undefined
+              : () => {
+                  setMoving(null);
+                  setPage(chosen.uid);
+                }
+          }
           onAbout={
             chosen.imageUrl !== null && (hasAbout(chosen) || onCredit !== undefined)
               ? () => {

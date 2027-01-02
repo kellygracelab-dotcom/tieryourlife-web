@@ -2496,6 +2496,8 @@ body:has(> .tip) .pool__hint {
 }
 
 .one__card {
+  --fold-size: 24px;
+
   flex: none;
   width: 120px;
   height: 168px;

@@ -296,7 +296,13 @@ describe("a board the account shows from our copies", () => {
     ]);
     expect(here.editedAt).toBe(board.editedAt);
     expect(records.all()).toEqual([
-      { uid: board.uid, revision: 2, fingerprint: await fingerprintOf(here) },
+      {
+        uid: board.uid,
+        revision: 2,
+        fingerprint: await fingerprintOf(here),
+        notes: {},
+        notesSeen: 2,
+      },
     ]);
     expect(account.kept.get(board.uid)?.fingerprint).toBe(await fingerprintOf(here));
   });

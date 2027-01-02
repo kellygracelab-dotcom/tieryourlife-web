@@ -58,20 +58,27 @@ async function makeBoard(page: Page, touch: boolean) {
   }
   // On a phone the cards were added in a sheet of the window's height: Done closes it.
   if (touch) await press(page.getByRole("button", { name: /^Done/ }), touch);
-  // The card's menu by a double tap, as on the phone: any tier by a press, no
-  // keyboard needed. Nothing sits on the card itself to be hit by mistake.
+  // The card's page by a double tap, as on the phone, and its window by ⋮
+  // there: any tier by a press, no keyboard needed. A mouse has the menu by a
+  // right click. Nothing sits on the card itself to be hit by mistake.
   const card = page.getByRole("button", { name: "Ex Machina", exact: true });
   if (!touch) await card.hover();
   await expect(page.getByLabel(/^(Remove|Move) Ex Machina$/)).toHaveCount(0);
   if (touch) {
     await doubleTap(page, card, touch);
-    const sheet = page.getByRole("dialog", { name: "Ex Machina" });
+    await press(
+      page.locator(".card-page").getByRole("button", { name: "More for Ex Machina" }),
+      touch,
+    );
+    const sheet = page.locator(".move-sheet");
     // The sheet is where a card leaves the list.
     await expect(sheet.getByRole("button", { name: "Remove from list" })).toBeVisible();
     await press(sheet.getByRole("button", { name: "S", exact: true }), touch);
+    await press(page.locator(".card-page__back"), touch);
+    await expect(page.locator(".card-page")).toHaveCount(0);
   } else {
     // A mouse gets a menu where the pointer is, the tiers beside its first item.
-    await card.dblclick();
+    await card.click({ button: "right" });
     const menu = page.getByRole("menu", { name: "Ex Machina" });
     await expect(menu.getByRole("menuitem", { name: "Remove from list" })).toBeVisible();
     const at = (await card.boundingBox())!;

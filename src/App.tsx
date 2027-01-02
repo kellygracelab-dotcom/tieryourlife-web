@@ -5,7 +5,7 @@ import { installShownAddress } from "./lib/shownAddress";
 import { routes } from "./app/routes";
 import { SiteRouter } from "./app/SiteRouter";
 import { SessionProvider } from "./app/SessionProvider";
-import { ColourSync } from "./features/account/ColourSync";
+import { LookSync } from "./features/account/LookSync";
 import { BoardSyncProvider } from "./features/boards/BoardSyncProvider";
 import { StartedSync } from "./features/started/StartedSyncRunner";
 import { announceWith, reloadInto } from "./lib/freshChunk";
@@ -99,7 +99,7 @@ export function App() {
         {/* Continue follows the account too: the lists begun on the phone show here. */}
         <StartedSync />
         {/* The colour the site is drawn in follows the account too. */}
-        <ColourSync />
+        <LookSync />
       </BoardSyncProvider>
     </SessionProvider>
   );

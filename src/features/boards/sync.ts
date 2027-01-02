@@ -15,6 +15,7 @@ import {
   fingerprintOf as digest,
   laterGame,
   onlyTheGameDiffers,
+  sameContent,
   withoutSorted,
 } from "./fingerprint";
 import {
@@ -35,6 +36,16 @@ import {
   type BoardItem,
   type NextUid,
 } from "./model";
+import {
+  mergedNotes,
+  noteMarks,
+  notesChanged,
+  sameNotes,
+  withNotes,
+  withoutNotes,
+  wordsLost,
+  type CardNote,
+} from "./notes";
 import { stampOf } from "../play/syncedGames";
 import { parseBoard, type BoardsRepository } from "./repository";
 import {
@@ -206,6 +217,10 @@ const request = (
     ...(item.imageUrl === null && item.pictureId === null
       ? {}
       : { pictureFocus: item.pictureFocus ?? null }),
+    // The person's own words: null says they were taken off here; not known here,
+    // nothing is said, and the account keeps what it has.
+    ...(item.note === undefined ? {} : { note: item.note }),
+    ...(item.catalogueId === undefined ? {} : { catalogueId: item.catalogueId }),
     source: item.source,
     deletedAt: item.deletedAt,
   })),
@@ -270,10 +285,16 @@ export function publishedBaseOf(board: Board): string | undefined {
   ]);
 }
 
-/** What an agreement remembers besides the content: the star and the published version. */
-function agreedOf(board: Board): Pick<SyncedBoard, "favouriteChangedAt" | "publishedBase"> {
+/** What an agreement remembers besides the content: the star, the published version and the cards' own words. */
+function agreedOf(
+  board: Board,
+): Pick<SyncedBoard, "favouriteChangedAt" | "publishedBase" | "notes"> {
   const base = publishedBaseOf(board);
-  return { ...starAgreed(board), ...(base === undefined ? {} : { publishedBase: base }) };
+  return {
+    ...starAgreed(board),
+    ...(base === undefined ? {} : { publishedBase: base }),
+    notes: noteMarks(board),
+  };
 }
 
 /** What an agreement remembers of the star: when the one both sides now have last changed. */
@@ -362,6 +383,9 @@ function conflictBoard(reason: unknown): KeptBoard | null {
  * tells the plan what the board here reads as there. The account is always
  * sent the new one. An answer given here changes only the one beside it, so
  * this tab sends it (asAgreed in syncPlan.ts) and that one has nothing to.
+ *
+ * The cards' own words the same way: a tab from before them reads a board
+ * without any, so that is the agreement it finds.
  */
 function asOlderTabsRead(records: SyncRecords) {
   const older = new Map<string, string>();
@@ -369,7 +393,8 @@ function asOlderTabsRead(records: SyncRecords) {
     older,
     fingerprintOf: async (board: Board): Promise<string> => {
       const fingerprint = await digest(board);
-      const bare = withoutSorted(board);
+      const wordless = withoutNotes(board);
+      const bare = board.items.some((item) => item.note) ? wordless : withoutSorted(board);
       if (bare !== null) older.set(fingerprint, await digest(bare));
       return fingerprint;
     },
@@ -405,24 +430,36 @@ export async function syncBoards(given: SyncDeps): Promise<SyncReport> {
   try {
     const local = repository.all();
     const fingerprints = new Map<string, string>();
+    /** The same with the cards' own words aside: what the agreement is about. */
+    const wordless = new Map<string, string>();
     const legacyCopies = new Map<string, string>();
     for (const board of local) {
-      fingerprints.set(board.uid, await fingerprintOf(board));
+      const fingerprint = await fingerprintOf(board);
+      const noted = board.items.some((item) => item.note);
+      fingerprints.set(board.uid, fingerprint);
+      wordless.set(board.uid, noted ? await fingerprintOf(withoutNotes(board)) : fingerprint);
       // Before private provenance travelled, the source id was local and outside the digest.
       if (board.takenFrom !== null && !board.origin && !board.rankingChoice) {
-        legacyCopies.set(board.uid, await fingerprintOf({ ...board, takenFrom: null }));
+        legacyCopies.set(
+          board.uid,
+          await fingerprintOf({ ...withoutNotes(board), takenFrom: null }),
+        );
       }
     }
 
     check(deps);
     const remote = await readIndex(api);
     takeStars(deps, remote);
+    const agreed = records.all();
+    const agreedNotes = new Map(agreed.map((record) => [record.uid, record.notes]));
     const steps = planSync(
       local.map((board) => ({
         uid: board.uid,
-        fingerprint: fingerprints.get(board.uid) ?? "",
+        fingerprint: wordless.get(board.uid) ?? "",
+        withNotes: fingerprints.get(board.uid),
+        notesChanged: notesChanged(board, agreedNotes.get(board.uid)),
         legacyFingerprint: legacyCopies.get(board.uid),
-        olderFingerprint: compat?.older.get(fingerprints.get(board.uid) ?? ""),
+        olderFingerprint: compat?.older.get(wordless.get(board.uid) ?? ""),
         playedHere: board.play !== null && board.playSavedAt?.play === stampOf(board.play),
         inTrash: board.deletedAt !== null,
         // As it is once the stars came down, which moved nothing else.
@@ -430,13 +467,19 @@ export async function syncBoards(given: SyncDeps): Promise<SyncReport> {
         publishedBase: publishedBaseOf(repository.get(board.uid) ?? board),
       })),
       [...remote.values()],
-      records.all(),
+      agreed,
+    );
+    const planned = new Map(
+      local.map((board) => [
+        board.uid,
+        { fingerprint: fingerprints.get(board.uid) ?? "", notes: noteMarks(board) },
+      ]),
     );
 
     for (const step of steps) {
       check(deps);
       try {
-        if ((await carry(step, deps, fingerprintOf, fingerprints)) === "deferred") deferred++;
+        if ((await carry(step, deps, fingerprintOf, planned)) === "deferred") deferred++;
         else carried++;
       } catch (reason: unknown) {
         if (reason instanceof SyncCancelled) throw reason;
@@ -532,6 +575,7 @@ async function readIndex(api: BoardsApi): Promise<Map<string, IndexRow>> {
         deleted: entry.deleted,
         forever: entry.deleted && entry.removal === "forever",
         fingerprint: entry.fingerprint,
+        ...(entry.notes === undefined ? {} : { notes: entry.notes }),
         star,
         ...(star === null ? {} : { favouriteChangedAt: star.favouriteChangedAt }),
       });
@@ -550,7 +594,7 @@ async function carry(
   step: SyncStep,
   deps: SyncDeps,
   fingerprintOf: (board: Board) => Promise<string>,
-  planned: ReadonlyMap<string, string>,
+  planned: ReadonlyMap<string, Pick<SyncedBoard, "fingerprint" | "notes">>,
 ): Promise<"carried" | "deferred"> {
   const { repository, api, records } = deps;
   switch (step.kind) {
@@ -564,11 +608,9 @@ async function carry(
     case "keepBoth": {
       // Theirs comes down first, so it is safe here even if the write below never happens.
       const theirs = await api.board(step.uid);
-      // Only the game differs: one board, the later game on it, never a copy.
-      if (oneGameKept(deps, step.uid, theirs)) {
-        await send(step.uid, theirs.revision, deps, fingerprintOf);
-        return "carried";
-      }
+      const met = await meet(step.uid, theirs, deps, fingerprintOf);
+      if (met === "ours") await send(step.uid, theirs.revision, deps, fingerprintOf);
+      if (met !== "both") return met === "deferred" ? "deferred" : "carried";
       await adopt(theirs, true, deps, fingerprintOf);
       sawTheirs(deps, theirs);
       // The star is no part of what conflicts: the later change goes up with ours.
@@ -578,7 +620,12 @@ async function carry(
     }
     case "restore": {
       const incoming = await api.board(step.uid);
-      const done = await takeOver(incoming, planned.get(step.uid), deps, fingerprintOf);
+      const done = await takeOver(
+        incoming,
+        planned.get(step.uid)?.fingerprint,
+        deps,
+        fingerprintOf,
+      );
       // Theirs came down, but the star here changed later: it goes up on the
       // revision just taken, or the other devices would never see it.
       if (done === "carried" && starAheadOf(repository.get(step.uid), incoming)) {
@@ -590,9 +637,15 @@ async function carry(
       await adopt(await api.board(step.uid), false, deps, fingerprintOf);
       return "carried";
     case "trashLocal":
-      return trashHere(step.uid, step.revision, planned.get(step.uid), deps, fingerprintOf);
+      return trashHere(
+        step.uid,
+        step.revision,
+        planned.get(step.uid)?.fingerprint,
+        deps,
+        fingerprintOf,
+      );
     case "dropLocal":
-      return dropHere(step.uid, planned.get(step.uid), deps, fingerprintOf);
+      return dropHere(step.uid, planned.get(step.uid)?.fingerprint, deps, fingerprintOf);
     case "letGo":
       check(deps);
       records.forget(step.uid);
@@ -609,9 +662,16 @@ async function carry(
       if (board === null) return "carried";
       // The fingerprint the plan agreed on, kept from the start of the run;
       // computed once more only if it was not. No wait between the check and the write.
-      const fingerprint = planned.get(step.uid) ?? (await fingerprintOf(board));
+      const start = planned.get(step.uid);
+      const fingerprint = start?.fingerprint ?? (await fingerprintOf(board));
       check(deps);
-      agree(deps, { uid: step.uid, revision: step.revision, fingerprint, ...agreedOf(board) });
+      agree(deps, {
+        uid: step.uid,
+        revision: step.revision,
+        ...agreedOf(board),
+        ...start,
+        fingerprint,
+      });
       return "carried";
     }
   }
@@ -627,7 +687,7 @@ async function send(
   deps: SyncDeps,
   fingerprintOf: (board: Board) => Promise<string>,
 ): Promise<void> {
-  const { repository, api, records, deviceName } = deps;
+  const { repository, api, deviceName } = deps;
   const board = repository.get(uid);
   if (board === null) return;
   // Not sent at all when the account would refuse it on every run.
@@ -662,27 +722,18 @@ async function send(
       await takeCopies(uid, again, deps, fingerprintOf);
       return;
     }
-    // Only the game differs: the later game stays here, and the board goes
-    // up again on their revision, with no copy.
-    if (oneGameKept(deps, uid, theirs)) {
-      await send(uid, theirs.revision, deps, fingerprintOf);
-      return;
-    }
-    // The board as last agreed, written again by another device: nothing in
-    // it is new, so ours goes over it without a copy.
-    const agreed = records.all().find((record) => record.uid === uid);
-    if (
-      theirs.fingerprint === null ||
-      (theirs.fingerprint !== agreed?.fingerprint &&
-        theirs.fingerprint !== agreed?.remoteFingerprint)
-    ) {
-      await adopt(theirs, true, deps, fingerprintOf);
-      sawTheirs(deps, theirs);
-    }
+    const met = await meet(uid, theirs, deps, fingerprintOf);
+    if (met === "ours") await send(uid, theirs.revision, deps, fingerprintOf);
+    if (met !== "both") return;
+    await adopt(theirs, true, deps, fingerprintOf);
+    sawTheirs(deps, theirs);
+    // As it is now: what was written on their cards is on ours too.
+    const ours = repository.get(uid) ?? starred;
+    const again = await fingerprintOf(ours);
     check(deps);
-    const second = await api.keep(uid, request(starred, fingerprint, theirs.revision, deviceName));
+    const second = await api.keep(uid, request(ours, again, theirs.revision, deviceName));
     check(deps);
-    agree(deps, { uid, revision: second.revision, fingerprint, ...agreedOf(starred) });
+    agree(deps, { uid, revision: second.revision, fingerprint: again, ...agreedOf(ours) });
     await takeCopies(uid, second, deps, fingerprintOf);
     return;
   }
@@ -744,20 +795,101 @@ async function takeCopies(
 }
 
 /**
+ * Two versions of one board, each with something the other has not. Most of it
+ * can be one board still, and only the rest is kept as two ("both", which is the
+ * caller's to do):
+ *
+ * - the cards' own words are put together card by card (mergedNotes), and never
+ *   make a second board, unless they would not fit or their card is gone there;
+ * - the rest of the board was changed on one side only: it is that side's;
+ * - nothing but the game differs: the later game (oneGameKept).
+ *
+ * "ours": the board here is now the one of the two, for the caller to send on
+ * their revision. "settled": it is theirs, as the account has it.
+ */
+async function meet(
+  uid: string,
+  theirs: KeptBoard,
+  deps: SyncDeps,
+  fingerprintOf: (board: Board) => Promise<string>,
+): Promise<"ours" | "settled" | "both" | "deferred"> {
+  const { repository, records } = deps;
+  const there = boardOf(theirs, deps.now());
+  const here = repository.get(uid);
+  if (there === null || here === null) return here === null ? "settled" : "both";
+  const agreed = records.all().find((record) => record.uid === uid);
+  const print = await fingerprintOf(here);
+  const [hereBare, thereBare] = await Promise.all([
+    fingerprintOf(withoutNotes(here)),
+    fingerprintOf(withoutNotes(there)),
+  ]);
+  check(deps);
+  const latest = repository.get(uid);
+  // Changed here meanwhile: that change's own run meets theirs.
+  if (latest === null || !sameBoard(latest, here)) return "deferred";
+  const notes = mergedNotes(here, there, agreed?.notes);
+  if (notes === null) return "both";
+  const ours = (next: Board): "ours" => {
+    if (!sameBoard(next, here)) keep(deps, next);
+    return "ours";
+  };
+  const merged = withNotes(here, notes);
+  const bare = agreed === undefined ? null : agreedContentOf(agreed);
+  if (!wordsLost(there, here, agreed?.notes)) {
+    if (sameContent(here, there)) return ours({ ...merged, ...olderBase(here, there) });
+    // The board as last agreed, written again by another device: nothing in
+    // it is new, so ours goes over it without a copy.
+    const sent = theirs.fingerprint;
+    const known = sent !== null && agreed !== undefined;
+    if (
+      thereBare === bare ||
+      (known && (sent === agreed.fingerprint || sent === agreed.remoteFingerprint))
+    ) {
+      return ours(merged);
+    }
+  }
+  if (hereBare === bare && !wordsLost(here, there, agreed?.notes)) {
+    const done = await takeOver(theirs, print, deps, fingerprintOf, notes);
+    if (done === "deferred") return done;
+    const now = repository.get(uid);
+    return now === null || sameNotes(now, there) ? "settled" : "ours";
+  }
+  if (oneGameKept(deps, uid, there, notes)) return "ours";
+  keep(deps, merged);
+  return "both";
+}
+
+/** The agreed content without the cards' own words, by this site's own fingerprint (asOlderTabsRead). */
+function agreedContentOf(agreed: SyncedBoard): string {
+  const beside = agreed.remoteFingerprint ?? null;
+  const worded = Object.keys(agreed.notes ?? {}).length > 0;
+  return worded || beside === null || isServerFingerprint(beside) ? agreed.fingerprint : beside;
+}
+
+/**
  * The account's version and the one here differ in nothing but the game in
  * progress: no copy of the board for that (Coordinator, 29.11: a tab that
  * had not read the board for hours began a game over the phone's, and the
  * account kept a second board of 219 cards). The game begun later stays
- * here, laterGame says which, and the caller sends the board on their
- * revision. False, and nothing written, when anything else differs.
+ * here, laterGame says which, with the cards' words of both, and the caller
+ * sends the board on their revision. False, and nothing written, when anything
+ * else differs.
  */
-function oneGameKept(deps: SyncDeps, uid: string, theirs: KeptBoard): boolean {
+function oneGameKept(
+  deps: SyncDeps,
+  uid: string,
+  there: Board,
+  notes: ReadonlyMap<string, CardNote | null>,
+): boolean {
   const here = deps.repository.get(uid);
-  const there = boardOf(theirs, deps.now());
-  if (here === null || there === null || !onlyTheGameDiffers(here, there)) return false;
-  if (laterGame(here, there) === "here") return true;
+  if (here === null || !onlyTheGameDiffers(here, there)) return false;
   check(deps);
-  const { otherPlay: _mine, ...rest } = here;
+  const merged = withNotes(here, notes);
+  if (laterGame(here, there) === "here") {
+    if (!sameBoard(merged, here)) keep(deps, merged);
+    return true;
+  }
+  const { otherPlay: _mine, ...rest } = merged;
   keep(deps, {
     ...rest,
     ...olderBase(here, there),
@@ -801,6 +933,7 @@ function sawTheirs(deps: SyncDeps, theirs: KeptBoard): void {
     fingerprint: theirs.fingerprint ?? "",
     ...serverFingerprint(theirs),
     ...(star === null ? {} : { favouriteChangedAt: star.favouriteChangedAt }),
+    notes: noteMarks(theirs),
   });
 }
 
@@ -901,6 +1034,8 @@ function boardOf(incoming: KeptBoard, now: number): Board | null {
   const star = starOf(incoming);
   return {
     ...rest,
+    // Read whole: a card it says nothing of has no words there.
+    items: rest.items.map((item) => ({ ...item, note: item.note ?? null })),
     favouritedAt: star?.favouritedAt ?? null,
     ...(star === null ? {} : { favouriteChangedAt: star.favouriteChangedAt }),
     arrivedFrom: null,
@@ -915,12 +1050,14 @@ function boardOf(incoming: KeptBoard, now: number): Board | null {
  * the one changed later stays. Not when the board here moved while the copy was on its
  * way: writing then would put the account's older version over an edit made
  * a moment ago. The step waits for the next run, where both changes meet.
+ * `notes` are the cards' own words both sides come to (meet); theirs without.
  */
 async function takeOver(
   incoming: KeptBoard,
   plannedFingerprint: string | undefined,
   deps: SyncDeps,
   fingerprintOf: (board: Board) => Promise<string>,
+  notes: ReadonlyMap<string, CardNote | null> = new Map(),
 ): Promise<"carried" | "deferred"> {
   const existing = deps.repository.get(incoming.uid);
   if (existing === null) {
@@ -947,7 +1084,7 @@ async function takeOver(
     return "deferred";
   }
   // The star changed later wins; a copy that says nothing of it keeps this one.
-  const { favouriteChangedAt: _theirs, ...theirs } = board;
+  const { favouriteChangedAt: _theirs, ...theirs } = withNotes(board, notes);
   const starred = withStarOf(latest, incoming);
   // Keep presentation settings local. Older backups may omit a copy's provenance.
   keep(deps, {
@@ -991,6 +1128,15 @@ async function takeOver(
     // This device's note of its last write of the game: it names that game,
     // so it says nothing of another game the account's copy brings.
     ...(latest.playSavedAt === undefined ? {} : { playSavedAt: latest.playSavedAt }),
+    // The same list with other words on its cards is no edit of it: what was sent
+    // to the Community stays sent, and Update is not offered for it.
+    ...(latest.publishedId === board.publishedId && sameContent(latest, board)
+      ? {
+          editedAt: latest.editedAt,
+          publishedEditedAt: latest.publishedEditedAt,
+          publishedEditedAtGuessed: latest.publishedEditedAtGuessed,
+        }
+      : {}),
   });
   agree(deps, {
     uid: board.uid,
