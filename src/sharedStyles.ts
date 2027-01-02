@@ -32,3 +32,5 @@ import "./ui/IgdbCredit.css";
 import "./ui/ReloadButton.css";
 import "./features/ranking/sharing.css";
 import "./features/boards/boards.css";
+// A card's tier is drawn on its page and, beside the card's words, in the staff's queues.
+import "./features/tierboard/card.css";

@@ -3,11 +3,13 @@ import { useSaid } from "../../lib/authorsWords";
 import { cardLabel } from "../../lib/cardText";
 import { strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
-import type { OpenCard } from "./cardNotes";
-import { CardPoster, CardSteps, TierChip } from "./CardPoster";
+import type { NotesSeen, OpenCard } from "./cardNotes";
+import { CardPoster, CardSteps } from "./CardPoster";
 import { NoteField, NoteSays } from "./NoteField";
 import type { SmallPicture } from "./pictureFit";
+import { SeenLine } from "./SeenLine";
 import { useNoteDraft } from "./useNoteDraft";
+import { TierChip } from "./TierChip";
 import "./card.css";
 
 interface CardPanelProps {
@@ -15,6 +17,8 @@ interface CardPanelProps {
   at: number;
   onGo: (uid: string) => void;
   write: (uid: string, text: string) => boolean;
+  /** Who else sees the words, on a list that is published. */
+  seen?: NotesSeen | undefined;
   small: (item: number) => SmallPicture | null;
   onView: (item: number) => void;
   onAhead: (item: number) => void;
@@ -32,6 +36,7 @@ export function CardPanel({
   at,
   onGo,
   write,
+  seen,
   small,
   onView,
   onAhead,
@@ -127,7 +132,7 @@ export function CardPanel({
             </h2>
             <p className="card-panel__where">
               <TierChip tier={card.tier} />
-              <NoteSays state={state} length={draft.length} />
+              <NoteSays state={state} uid={card.uid} words={draft} seen={seen} lineUnder />
             </p>
           </div>
         </div>
@@ -139,6 +144,7 @@ export function CardPanel({
           onLeave={flush}
           onEscape={() => field.current?.blur()}
         />
+        <SeenLine uid={card.uid} title={card.title} words={draft} seen={seen} onAct={flush} />
       </div>
     </section>
   );

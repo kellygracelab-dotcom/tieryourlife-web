@@ -14,6 +14,7 @@ import { MediaImage } from "../../ui/MediaImage";
 import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
 import { BAN_TEXT, BANNED_FOR, ForeverDialog } from "../moderation/bans";
 import { agoText } from "../moderation/queue";
+import { useListTexts } from "../moderation/useCardTexts";
 import { noteAdminDecision } from "./useAdminCounts";
 import "../../pages/ModerationPage.css";
 import "./community.css";
@@ -67,6 +68,7 @@ function ApprovalCard({
   const acting = deciding.status === "acting";
   const choosing = deciding.status === "choosingBan" || deciding.status === "confirmForever";
   const author = authorOf(item);
+  const texts = useListTexts(item.id, item.noteCards);
   const title = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
@@ -170,6 +172,7 @@ function ApprovalCard({
           <p className="queue__when">
             {fill(strings.admin.publishedWhen, { when: agoText(item.publishedAt, now) })}
           </p>
+          {texts.block}
 
           {choosing ? (
             <div
@@ -219,14 +222,18 @@ function ApprovalCard({
               >
                 <span>{acting ? strings.mod.acting : strings.admin.removeList}</span>
               </button>
-              <Button variant="outlined" onClick={() => doApprove(true)} disabled={acting}>
+              <Button
+                variant="outlined"
+                onClick={() => doApprove(true)}
+                disabled={acting || !texts.ready}
+              >
                 {strings.admin.community.approveOffHome}
               </Button>
               <Button
                 variant="tonal"
                 icon="check"
                 onClick={() => doApprove(false)}
-                disabled={acting}
+                disabled={acting || !texts.ready}
               >
                 {strings.admin.approve}
               </Button>

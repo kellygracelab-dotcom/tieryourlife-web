@@ -10,7 +10,9 @@ import { agoText, reasonCounts } from "../features/moderation/queue";
 import { ModerationPage, type LeaveUp, type LoadQueue, type TakeDown } from "./ModerationPage";
 import type { SettleSubject } from "./ModerationPageSubjects";
 
+const mocks = vi.hoisted(() => ({ loadListAsWritten: vi.fn(), loadListNotes: vi.fn() }));
 vi.mock("../lib/api", () => ({
+  ...mocks,
   report: vi.fn(),
   followState: vi.fn(() => new Promise(() => undefined)),
   followAuthor: vi.fn(),
@@ -28,6 +30,11 @@ const member: Session["account"] = {
   uid: "mod1",
   displayName: "Danylo",
   photoUrl: null,
+};
+
+const noted = {
+  tiers: [{ label: "S", caption: null, colorLight: "#b03a32", colorDark: "#f1948c" }],
+  items: [{ title: "Lamb", imageUrl: null, tierIndex: 0 }],
 };
 
 const queued = (listId: string, extra: Partial<QueuedList> = {}): QueuedList => ({
@@ -124,6 +131,18 @@ describe("ModerationPage", () => {
     expect(first).toHaveTextContent("2 days ago");
     expect(within(first).getByRole("link", { name: "Open list" })).toHaveAttribute("href", "/l/l1");
     expect(cards[1]).toHaveTextContent("Kept once already, so reports no longer hide it");
+  });
+
+  it("puts a list with words on its cards back only once they are here to read", async () => {
+    load.mockResolvedValue({ reports: [queued("l1", { noteCards: 1 })] });
+    mocks.loadListAsWritten.mockResolvedValue(noted);
+    mocks.loadListNotes
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ version: 1, notes: [{ at: 0, text: "Odd little film" }] });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Odd little film")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Put back" })).toBeEnabled();
   });
 
   it("lets the owner send a reported list's author a notification, never a moderator", async () => {

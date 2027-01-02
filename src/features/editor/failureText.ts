@@ -9,6 +9,9 @@ import { uncheckedText } from "../../ui/unchecked";
 /** What the proxy says when a list has more pictures from other sites than it fetches for one (QA S11). */
 export const WEB_PICTURES_TOO_MANY = "Too many pictures from other sites";
 
+/** What the proxy says when the words shown on a list's cards are too long together (CONTRACT, 02.01.2027). */
+export const CARD_TEXTS_TOO_MUCH = ["Too much text on the cards", "Too many hidden cards"];
+
 /**
  * [titleOf] names the card a refused picture from another site is on, when
  * the caller has the cards: the person is told which one to change.
@@ -70,6 +73,9 @@ export function failureText(
     case "notYours":
       return strings.new.notYours;
     case "tooLarge":
+      if (error.detail !== null && CARD_TEXTS_TOO_MUCH.includes(error.detail)) {
+        return strings.thoughts.tooMuch;
+      }
       return error.detail === WEB_PICTURES_TOO_MANY
         ? strings.new.failedWebPicturesTooMany
         : strings.new.failedTooLarge;

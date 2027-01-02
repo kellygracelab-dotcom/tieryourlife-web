@@ -259,6 +259,25 @@ describe("listPayload", () => {
     );
   });
 
+  // The author's words on the cards (the proxy's CONTRACT, 02.01.2027).
+  it("says which cards show their author's words, and neither the words nor the choice", () => {
+    const shown = listPayload("abc12345", {
+      cardNotes: { version: 3, show: true, cards: [0, 4], texts: ["zqxwords"] },
+    });
+    assert.deepEqual(shown.notes, { version: 3, cards: [0, 4] });
+    assert.equal(JSON.stringify(shown).includes("zqxwords"), false);
+    for (const cardNotes of [
+      undefined,
+      null,
+      { version: 3, show: false, cards: [] },
+      { version: 1, show: null, cards: [] },
+      { version: "3", cards: [0] },
+      { version: 3, cards: "0" },
+    ]) {
+      assert.equal("notes" in listPayload("abc12345", { cardNotes }), false);
+    }
+  });
+
   it("carries how many readers' rankings the list keeps, which its menu says", () => {
     assert.equal(listPayload("abc12345", { takeCount: 40, rankingCount: 3 }).rankingCount, 3);
     assert.equal(listPayload("abc12345", {}).rankingCount, 0);

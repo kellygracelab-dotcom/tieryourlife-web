@@ -44,7 +44,7 @@ const held = (id: string, revision: number, extra: Partial<HeldUpdate> = {}): He
   id,
   revision,
   submittedAt: Date.now() - 60_000,
-  why: { words: { sexual: 0.7 }, pictures: [] },
+  why: { words: { sexual: 0.7 }, texts: null, pictures: [] },
   before: summary(`Pizza ${id}`, { id, collageUrl: "https://img/collage.webp" }),
   after: summary(`Pizza ${id} v2`, {
     id,
@@ -52,13 +52,14 @@ const held = (id: string, revision: number, extra: Partial<HeldUpdate> = {}): He
     previewImages: ["https://img/a.jpg", "https://img/b.jpg"],
   }),
   publishedBy: { uid: "u2", name: "Fern" },
+  texts: [],
   ...extra,
 });
 
 const whole = (title: string, cards: string[]): PublishedList =>
   ({
     ...summary(title),
-    tiers: [{ label: "S", color: "#f00" }],
+    tiers: [{ label: "S", caption: null, colorLight: "#b03a32", colorDark: "#f1948c" }],
     items: cards.map((card, at) => ({ id: `i${at}`, title: card, tierIndex: 0 })),
   }) as unknown as PublishedList;
 
@@ -87,9 +88,24 @@ const cards = () =>
     .getAllByRole("listitem")
     .filter((item) => item.classList.contains("queue__card"));
 
+/** Approve, once the words on the cards are read. */
+const approveOnce = async (card?: HTMLElement) => {
+  const button = await (card ? within(card) : screen).findByRole("button", {
+    name: "Approve update",
+  });
+  await waitFor(() => expect(button).toBeEnabled());
+  await userEvent.click(button);
+};
+
 beforeEach(() => {
   load.mockReset();
   loadOne.mockReset();
+  // The same Update read whole, with no words on its cards.
+  loadOne.mockImplementation(async (id) => {
+    const queue = await load.mock.results.at(-1)!.value;
+    const one = queue.updates.find((update: HeldUpdate) => update.id === id)!;
+    return { ...one, before: whole("Pizza", []), after: whole("Pizza", []) };
+  });
   approve.mockReset();
   refuse.mockReset();
 });
@@ -101,6 +117,7 @@ describe("UpdatesPane: Updates held for staff (Danylo, 29.11)", () => {
         held("a", 3, {
           why: {
             words: null,
+            texts: null,
             pictures: [
               { name: "p1.webp", adult: "POSSIBLE", racy: "LIKELY", violence: "UNLIKELY" },
             ],
@@ -154,7 +171,7 @@ describe("UpdatesPane: Updates held for staff (Danylo, 29.11)", () => {
     approve.mockResolvedValue();
     open();
     await screen.findByText("2 updates waiting");
-    await userEvent.click(within(cards()[0]!).getByRole("button", { name: "Approve update" }));
+    await approveOnce(cards()[0]!);
     expect(approve).toHaveBeenCalledWith("a", 3);
     expect(await screen.findByText("Approved. Everyone sees the update now.")).toBeInTheDocument();
     expect(screen.getByText("1 update waiting")).toBeInTheDocument();
@@ -194,12 +211,12 @@ describe("UpdatesPane: Updates held for staff (Danylo, 29.11)", () => {
     approve.mockRejectedValueOnce(new ApiFailure({ kind: "updateChanged", revision: 4 }));
     approve.mockResolvedValueOnce();
     open();
-    await userEvent.click(await screen.findByRole("button", { name: "Approve update" }));
+    await approveOnce();
     expect(
       await screen.findByText("The author sent a newer update. Look at it again."),
     ).toBeInTheDocument();
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
-    await userEvent.click(await screen.findByRole("button", { name: "Approve update" }));
+    await approveOnce();
     expect(approve).toHaveBeenLastCalledWith("a", 4);
   });
 
@@ -232,5 +249,77 @@ describe("UpdatesPane: Updates held for staff (Danylo, 29.11)", () => {
     expect(
       await screen.findByText(/Updates with words or pictures worth a look/),
     ).toBeInTheDocument();
+  });
+
+  describe("with new words on its cards (02.01.2027)", () => {
+    const list = whole("Pizza", ["Margherita", "Marinara", "Hawaiian", "Diavola"]);
+    const texts = [
+      { at: 0, text: "As it was", was: "As it was" },
+      { at: 2, text: "Pineapple, why", was: null },
+      { at: 3, text: "Hot", was: "Too hot" },
+    ];
+    const withWords = held("a", 3, {
+      why: { words: null, texts: { sexual: 0.74, unchecked: false }, pictures: [] },
+    });
+
+    it("shows those new or changed before anything is approved", async () => {
+      load.mockResolvedValue({ updates: [withWords] });
+      let come: (one: HeldUpdate<PublishedList>) => void = () => undefined;
+      loadOne.mockReturnValue(new Promise((resolve) => (come = resolve)));
+      open();
+      expect(await screen.findByText("Card texts: 0.74 sexual")).toBeVisible();
+      expect(screen.getByText("Card texts · …")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Approve update" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Refuse" })).toBeEnabled();
+      come({ ...withWords, before: list, after: list, texts });
+      expect(await screen.findByText("Card texts · 2")).toBeVisible();
+      expect(screen.getByText("Pineapple, why")).toBeVisible();
+      expect(screen.queryByText("As it was")).toBeNull();
+      const changed = screen.getByText("Hot").closest("li")!;
+      expect(changed).toHaveTextContent(/DiavolaS.*Before.*Too hot.*After.*Hot/);
+      expect(screen.getByRole("button", { name: "Approve update" })).toBeEnabled();
+    });
+
+    it("approves nothing while they could not be read", async () => {
+      load.mockResolvedValue({ updates: [withWords] });
+      loadOne
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce({ ...withWords, before: list, after: list, texts });
+      open();
+      const trouble = await screen.findByRole("alert");
+      expect(trouble).toHaveTextContent("Couldn’t load the text");
+      expect(screen.getByRole("button", { name: "Approve update" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Refuse" })).toBeEnabled();
+      await userEvent.click(within(trouble).getByRole("button", { name: "Try again" }));
+      expect(await screen.findByText("Pineapple, why")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Approve update" })).toBeEnabled();
+    });
+
+    it("says when nothing could look at them", async () => {
+      load.mockResolvedValue({
+        updates: [
+          { ...withWords, why: { ...withWords.why, texts: { sexual: null, unchecked: true } } },
+        ],
+      });
+      open();
+      expect(
+        await screen.findByText("Card texts were not checked automatically"),
+      ).toBeInTheDocument();
+    });
+
+    it("reads the queue again rather than show another Update's words", async () => {
+      load
+        .mockResolvedValueOnce({ updates: [withWords] })
+        .mockResolvedValue({ updates: [{ ...withWords, revision: 4 }] });
+      approve.mockResolvedValue();
+      loadOne.mockResolvedValue({ ...withWords, revision: 4, before: list, after: list, texts });
+      open();
+      expect(
+        await screen.findByText("The author sent a newer update. Look at it again."),
+      ).toBeInTheDocument();
+      expect(await screen.findByText("Pineapple, why")).toBeVisible();
+      await approveOnce();
+      expect(approve).toHaveBeenCalledWith("a", 4);
+    });
   });
 });

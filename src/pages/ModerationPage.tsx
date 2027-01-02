@@ -21,6 +21,7 @@ import { useResource } from "../lib/useResource";
 import { leaveListUp, loadReports, settleSubject, takeDownList } from "../lib/api";
 import { SubjectCard, type SettleSubject } from "./ModerationPageSubjects";
 import { agoText, reasonCounts, subjectKey } from "../features/moderation/queue";
+import { useListTexts } from "../features/moderation/useCardTexts";
 import { localStorageStore } from "../lib/storage";
 import { fill, plural, strings } from "../strings";
 import { Button } from "../ui/Button";
@@ -91,6 +92,7 @@ function QueueCard({
   const choosing = deciding.status === "choosingBan" || deciding.status === "confirmForever";
   const counts = reasonCounts(item.reasons);
   const author = authorOf(item);
+  const texts = useListTexts(item.listId, item.noteCards, blur && !revealed);
   const title = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const takeDownButton = useRef<HTMLButtonElement>(null);
@@ -212,6 +214,7 @@ function QueueCard({
             )}
             <p className="queue__when">{agoText(item.newestAtMs, now)}</p>
           </div>
+          {texts.block}
           <p className="queue__consequence">{strings.mod.consequence}</p>
 
           {deciding.status === "choosingBan" || deciding.status === "confirmForever" ? (
@@ -252,7 +255,7 @@ function QueueCard({
             </div>
           ) : (
             <div className="queue__actions">
-              <Button variant="tonal" icon="check" onClick={keep} disabled={acting}>
+              <Button variant="tonal" icon="check" onClick={keep} disabled={acting || !texts.ready}>
                 {item.hidden ? strings.mod.putBack : strings.mod.leaveUp}
               </Button>
               <button

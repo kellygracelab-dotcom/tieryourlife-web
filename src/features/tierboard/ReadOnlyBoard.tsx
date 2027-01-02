@@ -5,7 +5,9 @@ import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { PublishedItem, PublishedTier } from "../../api/types";
 import { plural, strings } from "../../strings";
+import { saidCard, type CardsToRead } from "./cardNotes";
 import { viewedCards } from "./cardViewing";
+import { FoldedCorner, useFold } from "./fold";
 import { askLarge } from "./pictureAhead";
 import { pictureOnTile } from "./pictureFit";
 import { PictureView } from "./PictureView";
@@ -28,6 +30,8 @@ interface ReadOnlyBoardProps {
   pool: readonly number[];
   /** IGDB is named under the rows, for the games from it. */
   igdb?: boolean;
+  /** The cards with words of the list's author: a press opens them on a page of their own. */
+  reads?: CardsToRead | undefined;
 }
 
 // The card's place in the list, as the ranking board's tiles carry it: a switch between the two moves the same cards.
@@ -36,13 +40,18 @@ function Tile({
   position,
   board,
   onView,
+  onRead,
 }: {
   item: PublishedItem;
   position: number;
   board: BoardSize;
   /** The card's picture over the window, by its place on the list. */
   onView: (position: number) => void;
+  /** The card's page with its author's words; left out for a card without. */
+  onRead?: ((position: number) => void) | undefined;
 }) {
+  const noted = onRead !== undefined;
+  const fold = useFold(noted);
   // The screen's cards first, the rest after them (pictureTurn.ts).
   const tile = useRef<HTMLButtonElement>(null);
   const turn = useTurn(tile);
@@ -71,16 +80,21 @@ function Tile({
       <CardName title={item.title} board={board} onBoard />
     );
   // Nothing is placed here, so one press shows the picture (Designer, 25.12).
-  const show = () => (pictured ? onView(position) : setOpen({ anchor: null }));
+  const show = () =>
+    onRead !== undefined
+      ? onRead(position)
+      : pictured
+        ? onView(position)
+        : setOpen({ anchor: null });
   return (
     <li>
       <button
         ref={tile}
         type="button"
         data-item={position}
-        aria-label={cardLabel(item.title)}
+        aria-label={saidCard(item.title, noted)}
         aria-haspopup="dialog"
-        className={`${className} tile--credit`}
+        className={[className, "tile--credit", fold].filter(Boolean).join(" ")}
         onContextMenu={(event) => {
           // Shift with the right click leaves the browser's own menu.
           if (event.shiftKey) return;
@@ -94,6 +108,7 @@ function Tile({
         onClick={show}
       >
         {art}
+        {fold !== null && <FoldedCorner />}
       </button>
       {menuAt !== null && (
         <PictureMenu
@@ -118,7 +133,11 @@ function Tile({
   );
 }
 
-function useTiles(items: readonly PublishedItem[], onView: (position: number) => void) {
+function useTiles(
+  items: readonly PublishedItem[],
+  onView: (position: number) => void,
+  reads: CardsToRead | undefined,
+) {
   const board = useBoardSize();
   return (position: number) => {
     const item = items[position];
@@ -129,6 +148,7 @@ function useTiles(items: readonly PublishedItem[], onView: (position: number) =>
         position={position}
         board={board}
         onView={onView}
+        onRead={reads?.cards.has(position) ? reads.open : undefined}
       />
     );
   };
@@ -142,12 +162,14 @@ function UnrankedPool({
   items,
   pool,
   onView,
+  reads,
 }: {
   items: readonly PublishedItem[];
   pool: readonly number[];
   onView: (position: number) => void;
+  reads: CardsToRead | undefined;
 }) {
-  const tileOf = useTiles(items, onView);
+  const tileOf = useTiles(items, onView, reads);
   if (pool.length === 0) return null;
   return (
     <div className="pool">
@@ -164,10 +186,11 @@ export function ReadOnlyBoard({
   rows,
   pool,
   igdb = false,
+  reads,
 }: ReadOnlyBoardProps) {
   // The card whose picture is over the window.
   const [viewing, setViewing] = useState<number | null>(null);
-  const tileOf = useTiles(items, setViewing);
+  const tileOf = useTiles(items, setViewing, reads);
   const board = useBoardSize();
   const box = useRef<HTMLElement>(null);
   const viewed = useMemo(
@@ -206,7 +229,7 @@ export function ReadOnlyBoard({
         </div>
       ))}
       {igdb && <IgdbCredit />}
-      <UnrankedPool items={items} pool={pool} onView={setViewing} />
+      <UnrankedPool items={items} pool={pool} onView={setViewing} reads={reads} />
       {viewing !== null && (
         <PictureView cards={viewed} start={viewing} tileOf={cardOf} onClose={closeView} />
       )}

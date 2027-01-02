@@ -264,8 +264,40 @@ describe("admin", () => {
     const held = await loadHeldUpdate(client, "L 1");
     expect(request).toHaveBeenCalledWith("GET", "/lists/admin/updates/L%201");
     expect(held.after.title).toBe("Pizza 2");
-    expect(held.why).toEqual({ words: null, pictures: [] });
+    expect(held.why).toEqual({ words: null, texts: null, pictures: [] });
     expect(held.publishedBy).toBeNull();
+    // A server from before the words on the cards.
+    expect(held.texts).toEqual([]);
+  });
+
+  it("reads the words on the cards of a held Update, and that they are why it waits", async () => {
+    const list = { id: "L1", title: "Pizza", tiers: [], items: [] };
+    const { client } = recordingClient({
+      id: "L1",
+      revision: 2,
+      why: { words: null, pictures: [], texts: { sexual: 0.71, unchecked: false } },
+      before: list,
+      after: list,
+      notes: {
+        before: [{ at: 0, text: "Cold" }],
+        after: [
+          { at: 0, text: "Warm", was: "Cold" },
+          { at: 2, text: "New", was: null },
+          { at: -1, text: "Nowhere" },
+          { at: 3, text: 7 },
+        ],
+      },
+    });
+    const held = await loadHeldUpdate(client, "L1");
+    expect(held.why.texts).toEqual({ sexual: 0.71, unchecked: false });
+    expect(held.texts).toEqual([
+      { at: 0, text: "Warm", was: "Cold" },
+      { at: 2, text: "New", was: null },
+    ]);
+    expect(heldWhyOf({ texts: { sexual: null, unchecked: true } }).texts).toEqual({
+      sexual: null,
+      unchecked: true,
+    });
   });
 
   it("approves or refuses a held Update with the revision looked at, and the reason", async () => {
@@ -281,7 +313,7 @@ describe("admin", () => {
   });
 
   it("lets nothing odd of the reasons reach the page", () => {
-    expect(heldWhyOf(undefined)).toEqual({ words: null, pictures: [] });
+    expect(heldWhyOf(undefined)).toEqual({ words: null, texts: null, pictures: [] });
     expect(
       heldWhyOf({
         words: { sexual: Number.NaN },
@@ -289,6 +321,7 @@ describe("admin", () => {
       }),
     ).toEqual({
       words: null,
+      texts: null,
       pictures: [{ name: "x", adult: "UNKNOWN", racy: "LIKELY", violence: "UNKNOWN" }],
     });
   });

@@ -68,7 +68,9 @@ import {
   type LoadTopics,
   type PublishingDeps,
 } from "../features/boards/BoardSettings";
+import { AskThoughts } from "../features/boards/AskThoughts";
 import { PublishWindow } from "../features/boards/PublishWindow";
+import { useThoughts } from "../features/boards/useThoughts";
 import { ViewButton, ViewItems } from "../features/boards/ViewButton";
 import { PHONE, useMedia } from "../features/play/media";
 import { CopyRankingOffer } from "../features/boards/CopyRankingOffer";
@@ -106,7 +108,9 @@ import {
   republish as republishList,
   probeRepublish,
   unpublish as unpublishList,
+  changeListNotes,
   loadListAsWritten,
+  loadOwnListNotes,
 } from "../lib/api";
 import { usePublishedChanges } from "../features/boards/publishedChanges";
 import { houseBoards, type BoardsRepository } from "../features/boards/repository";
@@ -415,6 +419,7 @@ const sitePublishing: PublishingDeps = {
   republish: republishList,
   unpublish: unpublishList,
   probe: probeRepublish,
+  thoughts: { load: loadOwnListNotes, change: changeListNotes },
 };
 
 /**
@@ -744,6 +749,17 @@ function OpenBoard({
   });
   const [boardDock, setBoardDock] = useState<Dock | null>(null);
   const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null);
+  // Who sees the words on the cards, and the question an Update puts first.
+  // A house list, and a ranking of somebody else's, have none of it.
+  const sendNow = useRef<() => void>(() => undefined);
+  const thoughts = useThoughts({
+    board: house === null ? board : null,
+    latest: () => repository.get(uid),
+    me,
+    deps: house === null ? publishing.thoughts : undefined,
+    send: () => sendNow.current(),
+    onChanged: () => setNotice({ text: strings.thoughts.changed }),
+  });
   // A phone's one-row head carries the count and Undo under the name (artboard 18).
   const phoneHead = useMedia(PHONE);
   const tightHead = useTightHead(phoneHead);
@@ -755,7 +771,7 @@ function OpenBoard({
       house === null &&
       !isCopyOfList(board) &&
       publishKindOf(board, false) !== null,
-    board === null ? "" : `${publishKindOf(board, false)}`,
+    board === null ? "" : `${publishKindOf(board, false, thoughts.behind)}`,
   );
   const frame = useMemo(
     () => ({ headSlot, report: setBoardDock, phoneHead }),
@@ -1105,10 +1121,11 @@ function OpenBoard({
       />
     );
   } // Publish, Update or Show in Rankings beside Play.
-  const publishKind = publishKindOf(board, house !== null);
+  const publishKind = publishKindOf(board, house !== null, thoughts.behind);
   // Somebody else's list as this person has it, not sent out as a list of their own.
   const isCopy = house === null && isCopyOfList(board);
-  const publishBusy = publication.busy === "publishing" || publication.busy === "updating";
+  const publishBusy =
+    publication.busy === "publishing" || publication.busy === "updating" || thoughts.preparing;
   // Out for everyone to see: not while a moderator holds it, whose link answers nobody yet.
   const outPublicly =
     (publishKind === "published" || publishKind === "update") && board.heldForReview !== true;
@@ -1222,9 +1239,19 @@ function OpenBoard({
       openPublish();
       return;
     }
+    thoughts.first(sendUpdate);
+  };
+  const sendUpdate = () => {
     void publish.send("updated").then((out) => {
       if (!out) refused(false);
     });
+  };
+  // Show to others on a card's page ends in an Update nobody pressed the button
+  // for; what keeps the board from going out is the Publish window's to say.
+  sendNow.current = () => {
+    if (runOf(publication.key).busy !== "idle") return;
+    if (publishProblemsOf(latest()).length > 0) openPublish();
+    else sendUpdate();
   };
   // A ranking of this board's that went out with the list's cards as one's
   // own: the press sends it anew, whatever the header has a button for.
@@ -1753,7 +1780,7 @@ function OpenBoard({
                 kind={publishKind}
                 main={view.pool.length === 0}
                 busy={publishBusy}
-                updating={publication.busy === "updating"}
+                updating={publication.busy === "updating" || thoughts.preparing}
                 waiting={publication.waiting}
                 long={longSend}
                 done={publication.done}
@@ -1966,8 +1993,10 @@ function OpenBoard({
           start={publishStart}
           signInToPublish={signInToPublish}
           upload={upload}
+          thoughts={thoughts}
         />
       )}
+      {thoughts.asked !== null && <AskThoughts board={board} asked={thoughts.asked} />}
       {panel === "propose" && (
         <SectionEditor
           mode="propose"
@@ -2015,6 +2044,7 @@ function OpenBoard({
             onRename={renameCard}
             onCredit={creditCard}
             onNote={house === null ? writeNote : undefined}
+            seen={thoughts.seen}
           />
         </section>
       ) : (
@@ -2068,7 +2098,13 @@ function OpenBoard({
                     }
                   },
                   ...(house === null
-                    ? { notes: { cards: notesOf(board, view.uids), write: writeNote } }
+                    ? {
+                        notes: {
+                          cards: notesOf(board, view.uids),
+                          write: writeNote,
+                          seen: thoughts.seen,
+                        },
+                      }
                     : {}),
                 },
               }}

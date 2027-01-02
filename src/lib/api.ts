@@ -68,6 +68,8 @@ import type {
   SuggestedAuthor,
   AddedCard,
 } from "../api/community";
+import * as listNotes from "../api/listNotes";
+import type { ListNotes, NotesChange, NotesChoice, OwnListNotes } from "../api/listNotes";
 import * as lists from "../api/lists";
 import type { MyList, Published, PublishRequest } from "../api/lists";
 import * as moderation from "../api/moderation";
@@ -363,6 +365,19 @@ export const probeRepublish = (
   request: PublishRequest,
   action?: AccountAction,
 ): Promise<Published> => lists.republish(api, id, request, action);
+
+/** The words an author shows on the cards of a list, for its own page alone (api/listNotes.ts). */
+export const loadListNotes = (id: string): Promise<ListNotes> => listNotes.loadListNotes(api, id);
+
+export const loadOwnListNotes = (id: string, action?: AccountAction): Promise<OwnListNotes> =>
+  listNotes.loadOwnListNotes(api, id, action);
+
+/** Turns them off or on, or hides or brings back single ones; the list itself is not written. */
+export const changeListNotes = (
+  id: string,
+  change: NotesChange,
+  action?: AccountAction,
+): Promise<NotesChoice> => listNotes.changeListNotes(api, id, change, action);
 
 export const unpublish = (id: string, action?: AccountAction): Promise<void> =>
   changing(id, lists.unpublish(api, id, action));

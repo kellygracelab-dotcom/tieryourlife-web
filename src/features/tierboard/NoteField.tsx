@@ -2,20 +2,51 @@ import type { KeyboardEvent, RefObject } from "react";
 import { cardLabel } from "../../lib/cardText";
 import { NOTE_COUNT_FROM, NOTE_LIMIT } from "../../lib/noteText";
 import { fill, formatCount, strings } from "../../strings";
+import type { NotesSeen } from "./cardNotes";
+import { seenWords } from "./SeenLine";
 import type { NoteState } from "./useNoteDraft";
 
 /** What a screen reader calls the field, and the way into it. */
 export const noteName = (title: string): string =>
   fill(strings.note.name, { name: cardLabel(title) });
 
-/** The words' state under the card's name, and their count once they near the limit. */
-export function NoteSays({ state, length }: { state: NoteState; length: number }) {
+/**
+ * The words' state under the card's name, and their count once they near the
+ * limit. On a list whose words are shown, who will read them matters more than
+ * that they are kept: it is said all the while, here or by the line under them.
+ */
+export function NoteSays({
+  state,
+  uid,
+  words,
+  seen,
+  lineUnder = false,
+}: {
+  state: NoteState;
+  uid: string;
+  words: string;
+  seen: NotesSeen | undefined;
+  /** The line under the field says who sees them already. */
+  lineUnder?: boolean;
+}) {
+  const by = seen === undefined ? "private" : seen.by(uid, words);
+  const says =
+    seen?.shown === true
+      ? lineUnder || by === null
+        ? null
+        : seenWords(by)
+      : state === "saved"
+        ? strings.note.saved
+        : by === null
+          ? null
+          : strings.note.private;
+  const { length } = words;
   return (
     <span className="note-says">
-      <span role="status">{state === "saved" ? strings.note.saved : strings.note.private}</span>
+      <span role="status">{says}</span>
       {length >= NOTE_COUNT_FROM && (
         <span className={length >= NOTE_LIMIT ? "note-says__full" : undefined}>
-          {" · "}
+          {says === null ? "" : " · "}
           <bdi>{`${formatCount(length)} / ${formatCount(NOTE_LIMIT)}`}</bdi>
         </span>
       )}

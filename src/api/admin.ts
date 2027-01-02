@@ -1,3 +1,4 @@
+import { heldNotesOf, type HeldNote } from "./listNotes";
 import { hintOf, marksOf, type ApprovalHint, type Marks } from "./communityAdmin";
 import type { CoverFocus } from "./coverFocus";
 import { errorOf } from "./errors";
@@ -382,6 +383,8 @@ export interface ApprovalList extends ListSummary {
   hint?: ApprovalHint | null;
   /** Kept off the home page already. */
   offHome?: boolean;
+  /** How many cards show their author's words; the words are read apart (listNotes.ts). */
+  noteCards?: number;
 }
 
 /** The lists waiting for approval, the longest waiting first (up to 300). */
@@ -399,6 +402,8 @@ export async function loadApprovals(client: ApiClient): Promise<{ lists: Approva
  */
 export interface HeldWhy {
   words: { sexual: number } | null;
+  /** The words on the cards: their score, or that nothing could look at them; null when they are not why. */
+  texts: { sexual: number | null; unchecked: boolean } | null;
   pictures: { name: string; adult: string; racy: string; violence: string }[];
 }
 
@@ -416,6 +421,8 @@ export interface HeldUpdate<L extends ListSummary = ListSummary> {
   after: L;
   /** Null on a list without its author's name, for anybody but the owner. */
   publishedBy: { uid: string; name: string } | null;
+  /** The words on the cards as the Update would show them; only on an Update read whole. */
+  texts: HeldNote[];
 }
 
 const LIKELIHOODS = ["UNKNOWN", "VERY_UNLIKELY", "UNLIKELY", "POSSIBLE", "LIKELY", "VERY_LIKELY"];
@@ -426,11 +433,17 @@ const likelihoodOf = (value: unknown): string =>
 export function heldWhyOf(value: unknown): HeldWhy {
   const why = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
   const words = why.words as { sexual?: unknown } | null | undefined;
-  const sexual =
-    typeof words?.sexual === "number" && Number.isFinite(words.sexual) ? words.sexual : null;
+  const scoreOf = (one: { sexual?: unknown } | null | undefined) =>
+    typeof one?.sexual === "number" && Number.isFinite(one.sexual) ? one.sexual : null;
+  const sexual = scoreOf(words);
+  const texts = why.texts as { sexual?: unknown; unchecked?: unknown } | null | undefined;
   const pictures = Array.isArray(why.pictures) ? why.pictures : [];
   return {
     words: sexual === null ? null : { sexual },
+    texts:
+      typeof texts === "object" && texts !== null
+        ? { sexual: scoreOf(texts), unchecked: texts.unchecked === true }
+        : null,
     pictures: pictures.flatMap((one) => {
       if (typeof one !== "object" || one === null) return [];
       const picture = one as Record<string, unknown>;
@@ -447,9 +460,13 @@ export function heldWhyOf(value: unknown): HeldWhy {
   };
 }
 
-function heldOf<L extends ListSummary>(raw: HeldUpdate<L>, list: (one: L) => L): HeldUpdate<L> {
+function heldOf<L extends ListSummary>(
+  { notes, ...raw }: HeldUpdate<L> & { notes?: { after?: unknown } | null },
+  list: (one: L) => L,
+): HeldUpdate<L> {
   return {
     ...raw,
+    texts: heldNotesOf(notes?.after),
     revision: typeof raw.revision === "number" ? raw.revision : 0,
     submittedAt: typeof raw.submittedAt === "number" ? raw.submittedAt : 0,
     why: heldWhyOf(raw.why),

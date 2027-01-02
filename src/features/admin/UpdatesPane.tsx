@@ -10,7 +10,9 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
 import { Snackbar, type SnackbarNotice } from "../../ui/Snackbar";
+import { updateTexts } from "../moderation/cardTexts";
 import { agoText } from "../moderation/queue";
+import { useCardTexts } from "../moderation/useCardTexts";
 import { noteAdminDecision } from "./useAdminCounts";
 import { publishedAt } from "../../../functions/src/publicMedia";
 import "../../pages/ModerationPage.css";
@@ -104,6 +106,10 @@ function Why({ listId, why }: { listId: string; why: HeldWhy }) {
       {why.words !== null && (
         <li>{fill(strings.admin.updateWhyWords, { score: score(why.words.sexual) })}</li>
       )}
+      {why.texts !== null && why.texts.sexual !== null && (
+        <li>{fill(strings.thoughts.whyTexts, { score: score(why.texts.sexual) })}</li>
+      )}
+      {why.texts?.unchecked === true && <li>{strings.thoughts.whyUnchecked}</li>}
       {why.pictures.map((picture) => (
         <li key={picture.name} className="updates__why-picture">
           <EdgePicture listId={listId} name={picture.name} />
@@ -189,6 +195,24 @@ function UpdateCard({
 }) {
   const [deciding, setDeciding] = useState<Deciding>({ status: "idle" });
   const [comparing, setComparing] = useState(false);
+  const changed = useRef(onChanged);
+  useEffect(() => {
+    changed.current = onChanged;
+  });
+  // Nothing in the queue says whether it has new words: only the Update read whole does.
+  const loadTexts = useCallback(async () => {
+    const whole = await loadOne(item.id);
+    // Another one was sent meanwhile: these words are not of the version on the card.
+    if (whole.revision > item.revision) changed.current();
+    if (whole.revision !== item.revision) throw new Error("Another Update");
+    return updateTexts(whole);
+  }, [loadOne, item.id, item.revision]);
+  const edgy = item.why.pictures.map((picture) => picture.name);
+  const texts = useCardTexts({
+    load: loadTexts,
+    expected: item.why.texts !== null,
+    blurs: (url) => edgy.some((name) => url.includes(name)),
+  });
   const acting = deciding.status === "acting";
   const title = useRef<HTMLHeadingElement>(null);
   const reasonField = useRef<HTMLTextAreaElement>(null);
@@ -255,6 +279,7 @@ function UpdateCard({
           <Side label={strings.admin.updateNew} list={item.after} collage={false} />
         </div>
         <Why listId={item.id} why={item.why} />
+        {texts.block}
         <button
           type="button"
           className="btn btn--text updates__toggle"
@@ -301,7 +326,12 @@ function UpdateCard({
           </div>
         ) : (
           <div className="queue__actions">
-            <Button variant="tonal" icon="check" onClick={doApprove} disabled={acting}>
+            <Button
+              variant="tonal"
+              icon="check"
+              onClick={doApprove}
+              disabled={acting || !texts.ready}
+            >
               {strings.admin.approveUpdate}
             </Button>
             <button

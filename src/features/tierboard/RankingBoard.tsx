@@ -39,7 +39,7 @@ import { IgdbCredit } from "../../ui/IgdbCredit";
 import { CardPage } from "./CardPage";
 import { CardPanel } from "./CardPanel";
 import { CardWindows, type CardWindow } from "./CardWindows";
-import { CardOpening, openCards, saidCard, type CardNotes } from "./cardNotes";
+import { CardOpening, openCards, saidCard, type CardNotes, type CardsToRead } from "./cardNotes";
 import { FoldedCorner, useFold } from "./fold";
 import { DragGhost } from "./DragGhost";
 import { hasAbout } from "./AboutPicture";
@@ -245,6 +245,8 @@ interface RankingBoardProps {
   trayShare?: ReactNode;
   /** IGDB is named under the rows, for the games from it. */
   igdb?: boolean;
+  /** Somebody else's list with words of its author on some cards: those open on a page of their own. */
+  reads?: CardsToRead | undefined;
 }
 
 type SaveState = { status: "idle" } | { status: "saving" } | { status: "failed"; error: ApiError };
@@ -345,7 +347,8 @@ const Tile = memo(function Tile({
     setOpened(next);
     onShut();
   };
-  const openPage = useContext(CardOpening);
+  const opening = useContext(CardOpening);
+  const openPage = opening === null || (opening.noted && !noted) ? null : opening.open;
   const fold = useFold(noted);
   // What made the last press, so a double tap of a finger gets the sheet and a mouse's the menu.
   const pressedBy = useRef("mouse");
@@ -659,6 +662,7 @@ export function RankingBoard({
   undoStandIn = null,
   trayShare,
   igdb = false,
+  reads,
 }: RankingBoardProps) {
   const entryHint = seed?.hint ?? arrangement?.hint;
   const seeded = seed !== undefined;
@@ -792,10 +796,12 @@ export function RankingBoard({
   // One's own list: the card open on its page, or from 1200 px in the panel beside the board.
   const notes = edit?.owner?.notes;
   const notedKey = notes?.cards.flatMap(({ text }, item) => (text === "" ? [] : [item])).join();
-  const noted = useMemo(
+  const ownNoted = useMemo(
     () => new Set(notedKey === undefined || notedKey === "" ? [] : notedKey.split(",").map(Number)),
     [notedKey],
   );
+  const noted = reads?.cards ?? ownNoted;
+  const openRead = reads?.open;
   const besideBoard = useMedia("(min-width: 1200px)");
   const [openUid, setOpenUid] = useState<string | null>(null);
   const openNow = useRef({ notes, selected });
@@ -822,6 +828,16 @@ export function RankingBoard({
       if (now !== item) dispatch({ type: "select", item });
     },
     [dispatch, keepPlace],
+  );
+  const isOwn = notes !== undefined;
+  const opening = useMemo(
+    () =>
+      openRead !== undefined
+        ? { open: openRead, noted: true }
+        : isOwn
+          ? { open: openCard, noted: false }
+          : null,
+    [openRead, isOwn, openCard],
   );
   // ⋮ on the page: the card's own window over it.
   const [pageWindow, setPageWindow] = useState<{ item: number; open: CardWindow } | null>(null);
@@ -1489,8 +1505,10 @@ export function RankingBoard({
   // has the card itself up, large, with the way on it.
   const pickedCard = single || locked || selected === null ? undefined : list.items[selected];
   // On one's own list the way is to the card's own page, and a card without a picture has one too.
-  const opens = notes !== undefined;
-  const showCard = opens ? openCard : viewCard;
+  // On somebody else's only one with the author's words has a page.
+  const opens =
+    notes !== undefined || (openRead !== undefined && selected !== null && noted.has(selected));
+  const showCard = opens ? (openRead ?? openCard) : viewCard;
   const viewPicked =
     pickedCard === undefined || (pickedCard.imageUrl === null && !opens) || selected === null
       ? null
@@ -2208,6 +2226,7 @@ export function RankingBoard({
               if (next !== undefined) openCard(next.item);
             }}
             write={notes.write}
+            seen={notes.seen}
             small={smallOf}
             onView={viewOver}
             onAhead={viewAhead}
@@ -2230,6 +2249,7 @@ export function RankingBoard({
           listName={list.title}
           onGo={setOpenUid}
           write={notes.write}
+          seen={notes.seen}
           small={smallOf}
           onView={viewOver}
           onAhead={viewAhead}
@@ -2270,7 +2290,7 @@ export function RankingBoard({
       <CardFocusing.Provider value={cardFocusing}>
         <CardViewing.Provider value={viewCard}>
           <CardViewAhead.Provider value={viewAhead}>
-            <CardOpening.Provider value={opens ? openCard : null}>{drawn}</CardOpening.Provider>
+            <CardOpening.Provider value={opening}>{drawn}</CardOpening.Provider>
           </CardViewAhead.Provider>
         </CardViewing.Provider>
       </CardFocusing.Provider>
