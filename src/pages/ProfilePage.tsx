@@ -2,6 +2,7 @@ import { MediaImage } from "../ui/MediaImage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePageTitle } from "../app/pageTitle";
 import { Link, useLocation, useParams } from "react-router";
+import { GAMES } from "../../functions/src/igdbCredit";
 import { givenAuthorName, type ListSummary } from "../api/types";
 import { useSession } from "../app/session";
 import { keepIntent, takeIntent } from "../features/community/afterSignIn";
@@ -19,6 +20,7 @@ import { isEditorialAuthor } from "../lib/editorial";
 import { fill, strings } from "../strings";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { IgdbCredit } from "../ui/IgdbCredit";
 import { Menu } from "../ui/Menu";
 import { Skeleton } from "../ui/Skeleton";
 import { Snackbar, type SnackbarNotice } from "../ui/Snackbar";
@@ -254,14 +256,17 @@ function AuthorProfile({
       ) : feed.state.status === "ready" && lists.length === 0 ? (
         <p className="profile__none">{strings.profile.noLists}</p>
       ) : (
-        <FeedGrid
-          state={feed.state}
-          label={strings.profile.lists}
-          retry={feed.retry}
-          more={feed.more}
-          showAuthor={false}
-          onReport={own ? undefined : reporting.start}
-        />
+        <>
+          <FeedGrid
+            state={feed.state}
+            label={strings.profile.lists}
+            retry={feed.retry}
+            more={feed.more}
+            showAuthor={false}
+            onReport={own ? undefined : reporting.start}
+          />
+          {lists.some((list) => list.category === GAMES) && <IgdbCredit />}
+        </>
       )}
 
       <SignInDialog
