@@ -82,6 +82,8 @@ export function useTileDrag(
   // where the mouse last was, and the card jumped there (CI, 15.11.2026).
   const pointer = useRef<number | undefined>(undefined);
   const stopTouch = useRef<(() => void) | undefined>(undefined);
+  /** Ends the press or the drag: the card is dropped where it is, or goes back. */
+  const letGo = useRef<(drop: boolean) => void>(() => undefined);
   // Every pointermove changes where the card is; the board, some 2,000 tiles
   // on a big list, is drawn again only when what it shows changes. The ghost
   // follows the pointer by itself.
@@ -117,9 +119,18 @@ export function useTileDrag(
         const onTouch = (touch: TouchEvent) => {
           if (latest.current.phase === "dragging" && touch.cancelable) touch.preventDefault();
         };
+        // The finger's own end, after the pointer's: where that one never came, the
+        // card hung over the board until a reload (QA, 02.01.2027, gestures by adb).
+        const onLifted = (touch: TouchEvent) => {
+          if (touch.targetTouches.length === 0) letGo.current(touch.type === "touchend");
+        };
         tile.addEventListener("touchmove", onTouch, { passive: false });
+        tile.addEventListener("touchend", onLifted);
+        tile.addEventListener("touchcancel", onLifted);
         stopTouch.current = () => {
           tile.removeEventListener("touchmove", onTouch);
+          tile.removeEventListener("touchend", onLifted);
+          tile.removeEventListener("touchcancel", onLifted);
           stopTouch.current = undefined;
         };
       }
@@ -175,6 +186,7 @@ export function useTileDrag(
       }
       become(idle);
     };
+    letGo.current = finish;
     const onUp = (event: PointerEvent) => {
       if (!another(event)) finish(true);
     };

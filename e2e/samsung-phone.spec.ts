@@ -110,6 +110,38 @@ test("a finger scrolls the page over the board, and the tray's cards along their
     .toBeGreaterThan(40);
 });
 
+// QA, 02.01.2027: with gestures sent by a cable the card hung over the board for good.
+test("a card held by a finger is let go even when the pointer's own end never comes", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    for (const type of ["pointerup", "pointercancel"])
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+  });
+  await open(page);
+  const hands = await page.context().newCDPSession(page);
+  const card = (await page.getByRole("button", { name: "Movie 1", exact: true }).boundingBox())!;
+  const row = (await page.getByRole("list", { name: "A", exact: true }).boundingBox())!;
+  const from = { x: card.x + card.width / 2, y: card.y + card.height / 2 };
+  const to = { x: row.x + row.width / 2, y: row.y + row.height / 2 };
+  const touch = (type: "touchStart" | "touchMove", at: { x: number; y: number }) =>
+    hands.send("Input.dispatchTouchEvent", { type, touchPoints: [at] });
+  await touch("touchStart", from);
+  await expect(page.locator(".ghost")).toBeVisible();
+  for (let step = 1; step <= 10; step++) {
+    await touch("touchMove", {
+      x: from.x + ((to.x - from.x) * step) / 10,
+      y: from.y + ((to.y - from.y) * step) / 10,
+    });
+  }
+  await hands.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(page.locator(".ghost")).toHaveCount(0);
+  // In a row of the board: which one, as the rows move under the finger, is the unit test's.
+  await expect(
+    page.locator(".board > .tier").getByRole("button", { name: "Movie 1", exact: true }),
+  ).toBeVisible();
+});
+
 // Its dark mode paints a background almost black and spares a shadow; what it
 // does cannot be drawn here, only that the shadow is there for it to spare.
 test("a tier's colour is a shadow too, and an outline is a grey of its own", async ({ page }) => {
