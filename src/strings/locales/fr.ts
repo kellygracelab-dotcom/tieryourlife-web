@@ -219,7 +219,7 @@ const fr: Translation = {
     creditsTitle: "Crédits",
     catalogue: "Les informations et les images des films, séries et personnes viennent de TMDB.",
     otherSources:
-      "Les autres informations et images du catalogue viennent de AniList, Steam, Open Library, iNaturalist, Wikidata et Wikimedia Commons.",
+      "Les autres informations et images du catalogue viennent d’AniList, Steam, Open Library, iNaturalist, Wikidata et Wikimedia Commons.",
     dataTitle: "Vos données",
     deleteAccount: "Supprimer votre compte",
   },

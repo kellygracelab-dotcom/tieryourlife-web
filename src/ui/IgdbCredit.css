@@ -76,6 +76,7 @@
 
   .section-page > .igdb-credit,
   .search > .igdb-credit,
+  .profile > .igdb-credit,
   .boards > .igdb-credit {
     margin-top: -8px;
   }

@@ -422,6 +422,26 @@ for (const placed of [true, false]) {
   });
 }
 
+test("an author's page names IGDB once at its end when a list on it is of games, and not otherwise", async ({
+  page,
+}) => {
+  const all = [...summaries("film_tv").slice(0, 7), { ...summaries("games")[7]!, title: "Games" }];
+  await serveSections(page, "film_tv");
+  await page.goto("/u/u1");
+  await expect(page.locator(".feed .list-card__title").first()).toBeVisible();
+  await expect(line(page)).toHaveCount(0);
+  await page.route(/\/lists\/lists(\?|$)|\/lists\?/, (route) =>
+    route.fulfill({ json: { lists: all, nextCursor: null } }),
+  );
+  await page.reload();
+  await expect(page.locator(".feed .list-card__title").last()).toBeVisible();
+  await readable(page);
+  const feed = await boxOf(page, ".feed");
+  const under = (await line(page).boundingBox())!.y - feed.y - feed.height;
+  expect(under).toBeCloseTo(asPhone(page) ? 8 : 16, 0);
+  await shot(page, `igdb-author-${test.info().project.name}`);
+});
+
 for (const [name, path] of [
   ["community", "/"],
   ["lists-search", "/search?q=mario"],
