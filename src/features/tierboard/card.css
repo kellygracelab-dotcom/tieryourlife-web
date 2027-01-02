@@ -248,6 +248,7 @@ html:has(body > .card-page) {
 
 .card-page__words > p {
   margin: 0;
+  white-space: pre-wrap;
 }
 
 .card-page__words > p + p {
@@ -343,9 +344,13 @@ html:has(body > .card-page) {
   }
 }
 
-/* Without a picture there is no room left for one. */
+/* Without a picture there is no room left for one, nor for its shadow. */
+.card-page--bare .card-page__body {
+  padding-top: 0;
+}
+
 .card-page--bare .card-page__title {
-  margin-top: 80px;
+  margin-top: 88px;
   font: 500 32px/40px var(--font);
 }
 
@@ -355,7 +360,7 @@ html:has(body > .card-page) {
 }
 
 .card-page--bare.card-page--long .card-page__title {
-  margin-top: 16px;
+  margin-top: 24px;
 }
 
 /* A tablet: the picture beside the words, and all of them from the line's start. */
@@ -411,7 +416,7 @@ html:has(body > .card-page) {
   }
 
   .card-page--bare .card-page__title {
-    margin-top: 16px;
+    margin-top: 24px;
   }
 
   .card-page--bare .card-page__words {
@@ -464,8 +469,13 @@ html:has(body > .card-page) {
     justify-content: flex-start;
   }
 
-  .card-page--bare .card-page__title {
-    margin-top: 8px;
+  .card-page--bare:is(.card-page--empty, .card-page--short, .card-page--long) .card-page__title {
+    margin-top: 16px;
+  }
+
+  /* Little room over the picture: a shadow that fits in it. */
+  .card-page .card-poster .whole__frame {
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
   }
 }
 
@@ -596,6 +606,11 @@ html:has(body > .card-page) {
   display: flex;
   align-items: flex-end;
   gap: 18px;
+}
+
+/* The bar is close above it: a shadow that the scroller does not cut. */
+.card-panel .card-poster .whole__frame {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
 }
 
 .card-panel__head {

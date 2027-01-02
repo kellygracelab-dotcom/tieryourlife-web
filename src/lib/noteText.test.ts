@@ -16,11 +16,16 @@ describe("the words on a card", () => {
   });
 
   it("come in paragraphs that know their place in the text", () => {
-    expect(paragraphsOf("one\n\ntwo\nthree")).toEqual([
-      { from: 0, words: "one" },
-      { from: 5, words: "two" },
+    expect(paragraphsOf("one\ntwo\n\nthree")).toEqual([
+      { from: 0, words: "one\ntwo" },
       { from: 9, words: "three" },
     ]);
+    // Empty lines with spaces in them, and what stands around the words.
+    expect(paragraphsOf("\n one\n \t\n\n  two\n  three \n")).toEqual([
+      { from: 2, words: "one" },
+      { from: 12, words: "two\n  three" },
+    ]);
+    expect(paragraphsOf(" \n ")).toEqual([]);
   });
 });
 

@@ -81,7 +81,11 @@ const notesOf = (cards: readonly Made[]) =>
 /** A list of one's own as this browser keeps it, its cards' words beside it. */
 async function openBoard(
   page: Page,
-  { locale = "en", theme = "light" }: { locale?: string; theme?: string } = {},
+  {
+    locale = "en",
+    theme = "light",
+    cards = CARDS,
+  }: { locale?: string; theme?: string; cards?: readonly Made[] } = {},
 ) {
   await mockBackend(page);
   await page.route("**/lists/sections", (r) => r.fulfill({ json: { sections: [] } }));
@@ -102,7 +106,7 @@ async function openBoard(
       localStorage.setItem("tyl:board:films", JSON.stringify(board));
       localStorage.setItem("tyl:note:films", JSON.stringify(notes));
     },
-    { board: boardOf(CARDS), notes: notesOf(CARDS), locale, theme },
+    { board: boardOf(cards), notes: notesOf(cards), locale, theme },
   );
   await page.goto("/b/films");
   await expect(page.locator(".tier [data-item]")).toHaveCount(11);
@@ -193,8 +197,15 @@ test("the corner goes by its switch under Names on cards, which waits for the fi
   await expect(tile(page, 0).locator(".noted__fold")).toBeHidden();
   // Still said to who cannot see it, and off after a reload.
   await expect(tile(page, 0)).toHaveAccessibleName("Ex Machina, has text");
+  // The menu's own step in the history goes a moment after it, and would call a reload off (lib/backSteps.ts).
+  const stepGone = () =>
+    expect
+      .poll(() => page.evaluate(() => (history.state as { backStep?: number }).backStep ?? 0))
+      .toBe(0);
+  await stepGone();
   await page.reload();
   await expect(tile(page, 0).locator(".noted__fold")).toBeHidden();
+  await stepGone();
   await page.evaluate(() => localStorage.setItem("tyl:note:films", "{}"));
   await page.reload();
   await expect(tile(page, 0)).toHaveAccessibleName("Ex Machina");
@@ -259,6 +270,68 @@ test("the caret stands at the letter pressed, in a long text too", async ({ page
   await expect(field(page)).toBeFocused();
   const caret = await field(page).evaluate((box) => (box as HTMLTextAreaElement).selectionStart);
   expect(Math.abs(caret - (LONG.indexOf("The house is") + 10))).toBeLessThanOrEqual(1);
+});
+
+test("a list written in a column reads as one, and a press in it is at its letter", async ({
+  page,
+  hasTouch,
+}, info) => {
+  const column = "one\ntwo\n\nthree";
+  const cards = CARDS.map((card, at) => (at === 4 ? { ...card, words: column } : card));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openBoard(page, { cards });
+  await openCard(page, 4, hasTouch);
+  const paragraphs = cardPage(page).locator(".card-page__words > p");
+  await expect(paragraphs).toHaveCount(2);
+  // Two lines with nothing between them, then the gap of a paragraph.
+  const [first, second] = [
+    (await paragraphs.nth(0).boundingBox())!,
+    (await paragraphs.nth(1).boundingBox())!,
+  ];
+  expect(first.height).toBeCloseTo(56, 0);
+  expect(second.y - first.y - first.height).toBeCloseTo(14, 0);
+  await shot(page, `card-text-column-${info.project.name}`);
+
+  const spot = await paragraphs.nth(0).evaluate((words) => {
+    const range = document.createRange();
+    range.setStart(words.firstChild!, 5);
+    range.setEnd(words.firstChild!, 6);
+    const { left, top, height } = range.getBoundingClientRect();
+    return { x: left + 1, y: top + height / 2 };
+  });
+  if (hasTouch) await page.touchscreen.tap(spot.x, spot.y);
+  else await page.mouse.click(spot.x, spot.y);
+  await expect(field(page)).toBeFocused();
+  const caret = await field(page).evaluate((box) => (box as HTMLTextAreaElement).selectionStart);
+  expect(Math.abs(caret - 5)).toBeLessThanOrEqual(1);
+});
+
+test("without a picture the name stands where the design has it", async ({ page, hasTouch }) => {
+  const cards = CARDS.map((card, at) => (at === 4 ? { ...card, words: LONG } : card));
+  for (const [width, height, short, long] of [
+    [390, 844, 88, 24],
+    [820, 1180, 88, 24],
+    [1000, 700, 24, 24],
+    [844, 390, 16, 16],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await openBoard(page, { cards });
+    for (const [at, room] of [
+      [3, short],
+      [4, long],
+    ] as const) {
+      await openCard(page, at, hasTouch);
+      const under = await cardPage(page).evaluate((box) => {
+        const end = box.querySelector(".card-page__bar")!.getBoundingClientRect().bottom;
+        return box.querySelector(".card-page__title")!.getBoundingClientRect().top - end;
+      });
+      expect(under, `${width}x${height}, card ${at}`).toBeCloseTo(room, 0);
+      await page.keyboard.press("Escape");
+      await expect(cardPage(page)).toHaveCount(0);
+      // The next two presses are another double one.
+      await page.waitForTimeout(500);
+    }
+  }
 });
 
 test("words typed right before the tab goes are there when it is opened again", async ({

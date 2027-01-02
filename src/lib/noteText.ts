@@ -33,11 +33,16 @@ export function noteKind(text: string): NoteKind {
   return words.length <= SHORT_LIMIT && !words.includes("\n") ? "short" : "long";
 }
 
-/** The paragraphs, each with where it starts in the text: a press in one puts the cursor there. */
+/**
+ * The paragraphs, each with where it starts in the text: a press in one puts
+ * the cursor there. An empty line parts them, as in the app; a line break alone
+ * stays inside one, so a list written in a column reads as a list.
+ */
 export function paragraphsOf(text: string): { from: number; words: string }[] {
-  return [...text.matchAll(/[^\n]+/g)]
-    .filter((match) => match[0].trim() !== "")
-    .map((match) => ({ from: match.index, words: match[0] }));
+  return [...text.matchAll(/\S[^]*?(?=\s*$|\n[^\S\n]*\n)/g)].map((match) => ({
+    from: match.index,
+    words: match[0],
+  }));
 }
 
 /**
