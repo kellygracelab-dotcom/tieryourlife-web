@@ -5,6 +5,7 @@ import { useContext, useSyncExternalStore, type CSSProperties } from "react";
 import type { PublishedItem } from "../../api/types";
 import type { DragState } from "./drag";
 import { CardName } from "./CardName";
+import { FoldedCorner } from "./fold";
 import type { BoardSize } from "./nameFit";
 import { sizedFor, TILE_BOX } from "../../lib/pictureSize";
 
@@ -15,11 +16,13 @@ interface DragGhostProps {
   subscribe: (onChange: () => void) => () => void;
   items: PublishedItem[];
   board: BoardSize;
+  /** The cards their owner wrote something on. */
+  noted: ReadonlySet<number>;
 }
 
 const TILT = "rotate(-4deg) scale(1.06)";
 
-export function DragGhost({ now, subscribe, items, board }: DragGhostProps) {
+export function DragGhost({ now, subscribe, items, board, noted }: DragGhostProps) {
   const owner = useContext(PrivatePictureOwner);
   const state = useSyncExternalStore(subscribe, now, now);
   if (state.phase !== "dragging") return null;
@@ -36,7 +39,11 @@ export function DragGhost({ now, subscribe, items, board }: DragGhostProps) {
     ...(grab.width > 0 && grab.height > 0 ? { width: grab.width, height: grab.height } : {}),
   };
   return (
-    <div className="ghost" style={style} aria-hidden="true">
+    <div
+      className={noted.has(state.item) ? "ghost noted" : "ghost"}
+      style={style}
+      aria-hidden="true"
+    >
       {card.imageUrl !== null ? (
         <FocusedPicture
           {...sizedFor(card.imageUrl, TILE_BOX)}
@@ -47,6 +54,7 @@ export function DragGhost({ now, subscribe, items, board }: DragGhostProps) {
       ) : (
         <CardName title={card.title} board={board} onBoard />
       )}
+      {noted.has(state.item) && <FoldedCorner />}
     </div>
   );
 }

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "./client";
-import { colourChoiceOf, keepColourSetting, loadColourSetting } from "./settings";
+import {
+  colourChoiceOf,
+  cornerChoiceOf,
+  keepColourSetting,
+  keepCornerSetting,
+  loadLook,
+} from "./settings";
 
 function recordingClient(result: unknown) {
   const request = vi.fn(async () => result);
@@ -12,15 +18,15 @@ describe("the account's colour", () => {
   it("reads the account's choice, and none when it never chose", async () => {
     const chosen = { name: "sky", hue: 212, changedAt: 5, updatedAt: 6 };
     const { client, request } = recordingClient({ colour: chosen });
-    await expect(loadColourSetting(client)).resolves.toEqual({
-      name: "sky",
-      hue: 212,
-      changedAt: 5,
+    await expect(loadLook(client)).resolves.toEqual({
+      colour: { name: "sky", hue: 212, changedAt: 5 },
+      noteCorner: null,
     });
     expect(request).toHaveBeenCalledWith("GET", "/boards/settings");
 
-    await expect(loadColourSetting(recordingClient({ colour: null }).client)).resolves.toBeNull();
-    await expect(loadColourSetting(recordingClient({}).client)).resolves.toBeNull();
+    const none = { colour: null, noteCorner: null };
+    await expect(loadLook(recordingClient(none).client)).resolves.toEqual(none);
+    await expect(loadLook(recordingClient({}).client)).resolves.toEqual(none);
   });
 
   it("keeps a name it does not know, and drops a hue out of the circle", () => {
@@ -55,5 +61,29 @@ describe("the account's colour", () => {
     await expect(
       keepColourSetting(client, { name: "sky", hue: null, changedAt: 10 }),
     ).resolves.toEqual({ kept: { name: "peach", hue: null, changedAt: 20 }, landed: false });
+  });
+});
+
+describe("the account's corner of cards with words", () => {
+  it("is read beside the colour, and is nothing when it is not a choice", async () => {
+    const noteCorner = { shown: false, changedAt: 5, updatedAt: 6 };
+    await expect(loadLook(recordingClient({ noteCorner }).client)).resolves.toEqual({
+      colour: null,
+      noteCorner: { shown: false, changedAt: 5 },
+    });
+    expect(cornerChoiceOf({ shown: "no", changedAt: 5 })).toBeNull();
+    expect(cornerChoiceOf({ shown: true, changedAt: 0 })).toBeNull();
+    expect(cornerChoiceOf(null)).toBeNull();
+  });
+
+  it("is written with when it was chosen, and answered with what the account keeps", async () => {
+    const { client, request } = recordingClient({ shown: true, changedAt: 9, landed: false });
+    await expect(keepCornerSetting(client, { shown: false, changedAt: 3 })).resolves.toEqual({
+      kept: { shown: true, changedAt: 9 },
+      landed: false,
+    });
+    expect(request).toHaveBeenCalledWith("PUT", "/boards/settings/note-corner", {
+      body: { shown: false, changedAt: 3 },
+    });
   });
 });

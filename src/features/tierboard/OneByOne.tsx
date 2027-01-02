@@ -11,6 +11,8 @@ import { pictureBefore } from "../../lib/pickedPictures";
 import { Icon } from "../../ui/Icon";
 import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { CardName } from "./CardName";
+import { saidCard } from "./cardNotes";
+import { FoldedCorner } from "./fold";
 import { ExpandMark } from "./ExpandMark";
 import { beforeView } from "./pictureAhead";
 import type { BoardSize } from "./nameFit";
@@ -38,7 +40,11 @@ interface OneByOneProps {
   onPlace: (tier: number) => void;
   onSkip: () => void;
   onUnplace: () => void;
-  /** The card's picture whole, over the window. */
+  /** One's own list: a press opens the card's own page, with a picture or without. */
+  opens?: boolean;
+  /** The owner wrote something on it. */
+  noted?: boolean;
+  /** The card's picture whole, over the window; or its page. */
   onView: () => void;
   /** The view is about to open: its picture is asked for. */
   onAhead: () => void;
@@ -72,6 +78,8 @@ export function OneByOne({
   onPlace,
   onSkip,
   onUnplace,
+  opens = false,
+  noted = false,
   onView,
   onAhead,
 }: OneByOneProps) {
@@ -79,12 +87,29 @@ export function OneByOne({
   const [broken, onBroken] = useBrokenPicture(card.imageUrl);
   const pictured = card.imageUrl !== null && !broken;
   const before = pictureBefore(card.imageUrl);
+  const way = opens ? strings.note.open : strings.look.view;
+  const wayIn = (
+    <button
+      type="button"
+      className="one__view"
+      aria-label={way}
+      title={way}
+      onClick={pressed(onView)}
+      {...beforeView(onAhead)}
+    >
+      <span className="one__view-mark">
+        <ExpandMark />
+      </span>
+    </button>
+  );
   return (
     <div className="one">
       <div
-        className={pictured ? "one__card" : "one__card one__card--name"}
+        className={["one__card", !pictured && "one__card--name", noted && "noted"]
+          .filter(Boolean)
+          .join(" ")}
         data-item={item}
-        aria-hidden={pictured ? undefined : true}
+        aria-hidden={pictured || opens ? undefined : true}
       >
         {pictured && card.imageUrl !== null ? (
           <>
@@ -95,32 +120,28 @@ export function OneByOne({
               draggable={false}
               onError={onBroken}
             />
-            <button
-              type="button"
-              className="one__view"
-              aria-label={strings.look.view}
-              title={strings.look.view}
-              onClick={pressed(onView)}
-              {...beforeView(onAhead)}
-            >
-              <span className="one__view-mark">
-                <ExpandMark />
-              </span>
-            </button>
+            {wayIn}
           </>
         ) : (
-          <CardName title={card.title} board={board} />
+          <>
+            <CardName title={card.title} board={board} />
+            {opens && wayIn}
+          </>
         )}
+        {noted && <FoldedCorner />}
       </div>
       <div className="one__side">
         {/* The name and Skip, a word beside it (artboard 18), over the tiers. */}
         <div className="one__head">
           <p className="one__name" aria-live="polite">
-            {isNamed(card.title) ? (
-              <bdi {...said(card.title)}>{card.title}</bdi>
-            ) : (
+            {isNamed(card.title) && (
+              <bdi aria-hidden={noted || undefined} {...said(card.title)}>
+                {card.title}
+              </bdi>
+            )}
+            {(noted || !isNamed(card.title)) && (
               // A card with only a picture shows no name; a screen reader still hears one.
-              <span className="visually-hidden">{cardLabel(card.title)}</span>
+              <span className="visually-hidden">{saidCard(card.title, noted)}</span>
             )}
           </p>
           <button

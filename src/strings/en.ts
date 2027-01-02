@@ -2481,6 +2481,24 @@ export const en = {
     keysRow: "← → in the row",
     keysTier: "{keys} to a tier",
   },
+  note: {
+    // A card's own page, where its owner writes what they think of it (02.01.2027); the phone app says the same.
+    open: "Open",
+    empty: "Your thoughts…",
+    name: "Your thoughts on {name}",
+    private: "Only you see this",
+    saved: "Saved",
+    done: "Done",
+    has: "{name}, has text",
+    previous: "Previous card",
+    next: "Next card",
+    corner: "Corner on cards with text",
+    cornerSub: "A folded corner where you wrote your thoughts",
+    gone: {
+      one: "Your text on {n} card will be deleted too.",
+      other: "Your text on {n} cards will be deleted too.",
+    },
+  },
   credit: {
     add: "Add credit",
     edit: "Edit credit",

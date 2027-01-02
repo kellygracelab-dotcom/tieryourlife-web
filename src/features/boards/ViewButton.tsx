@@ -3,7 +3,10 @@ import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import { Menu } from "../../ui/Menu";
 import { useCardNames } from "../../lib/cardNames";
+import { useNoteCorner } from "../../lib/noteCorner";
 import { DISPLAY_MODES, type DisplayMode } from "./model";
+import { notedCount } from "./notes";
+import { useBoards } from "./useBoards";
 import "./boards.css";
 import "./publishing.css";
 
@@ -99,7 +102,38 @@ export function ViewItems({
         </li>
       ))}
       <CardNamesItem className={className} />
+      <NoteCornerItem className={className} />
     </>
+  );
+}
+
+/**
+ * The folded corner of cards with the person's own words, on or off on every
+ * device of theirs (DESIGN of 02.01.2027, 6). Not there until they wrote some.
+ */
+function NoteCornerItem({ className }: { className?: string }) {
+  const [on, setOn] = useNoteCorner();
+  const wrote = useBoards().some((board) => notedCount(board) > 0);
+  if (!wrote) return null;
+  return (
+    <li className={className}>
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={on}
+        className={
+          on ? "menu__action view-menu__item view-menu__item--on" : "menu__action view-menu__item"
+        }
+        onClick={() => setOn(!on)}
+      >
+        <Icon name="edit" className="view-menu__icon" />
+        <span className="view-menu__text">
+          <span className="view-menu__title">{strings.note.corner}</span>
+          <span className="view-menu__sub">{strings.note.cornerSub}</span>
+        </span>
+        {on && <Icon name="check" className="view-menu__check" />}
+      </button>
+    </li>
   );
 }
 

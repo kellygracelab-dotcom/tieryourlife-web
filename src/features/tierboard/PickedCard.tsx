@@ -9,12 +9,20 @@ import { useBrokenPicture } from "../../ui/useBrokenPicture";
 import { ExpandMark } from "./ExpandMark";
 import { beforeView } from "./pictureAhead";
 
-/** View picture, on a phone's tray and in a computer's dock. */
-function ViewPictureButton({ onView, onAhead }: { onView: () => void; onAhead: () => void }) {
+/** View picture, or Open on a list of one's own, on a phone's tray and in a computer's dock. */
+function ViewPictureButton({
+  opens,
+  onView,
+  onAhead,
+}: {
+  opens: boolean;
+  onView: () => void;
+  onAhead: () => void;
+}) {
   return (
     <button type="button" className="view-picture" onClick={onView} {...beforeView(onAhead)}>
       <ExpandMark className="view-picture__mark" />
-      <span>{strings.look.view}</span>
+      <span>{opens ? strings.note.open : strings.look.view}</span>
     </button>
   );
 }
@@ -29,11 +37,14 @@ function ViewPictureButton({ onView, onAhead }: { onView: () => void; onAhead: (
  */
 export function PickedCard({
   card,
+  opens = false,
   onView,
   onAhead,
   onMore,
 }: {
   card: PublishedItem;
+  /** One's own list: the button opens the card's own page, with a picture or without. */
+  opens?: boolean;
   onView: () => void;
   onAhead: () => void;
   onMore: () => void;
@@ -58,7 +69,9 @@ export function PickedCard({
         </bdi>
         <span className="picked-card__hint">{strings.rank.hintPlaceTouch}</span>
       </p>
-      {url !== null && <ViewPictureButton onView={onView} onAhead={onAhead} />}
+      {(opens || url !== null) && (
+        <ViewPictureButton opens={opens} onView={onView} onAhead={onAhead} />
+      )}
       <button
         type="button"
         className="picked-card__more"
@@ -79,10 +92,12 @@ export function PickedCard({
  */
 export function PickedWays({
   keys,
+  opens = false,
   onView,
   onAhead,
 }: {
   keys: string;
+  opens?: boolean;
   onView: (() => void) | null;
   onAhead: () => void;
 }) {
@@ -92,7 +107,7 @@ export function PickedWays({
       style={onView === null ? { visibility: "hidden" } : undefined}
       aria-hidden={onView === null ? true : undefined}
     >
-      <ViewPictureButton onView={() => onView?.()} onAhead={onAhead} />
+      <ViewPictureButton opens={opens} onView={() => onView?.()} onAhead={onAhead} />
       <p className="picked-ways__keys">
         <span>{strings.look.keysRow}</span>
         <span>{fill(strings.look.keysTier, { keys })}</span>

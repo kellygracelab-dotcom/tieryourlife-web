@@ -13,6 +13,7 @@ import {
 import { type BoardsRepository } from "../features/boards/repository";
 import { boards as site } from "../features/boards/owners";
 import { takenDown } from "../features/boards/takeDown";
+import { notedCount, notedGoing } from "../features/boards/notes";
 import { useBoards } from "../features/boards/useBoards";
 import { inWords } from "../features/boards/copyWords";
 import { useKeptCopyWords } from "../features/boards/useCopyWords";
@@ -58,6 +59,17 @@ const emptyingText = (lists: number, cards: number): string => {
     ? fill(strings.trash.emptyBody, { count: entries })
     : fill(strings.trash.emptyBoth, { entries, count });
 };
+
+/** The same, and under it how many of the cards going take the person's own words with them. */
+function GoingFor({ text, notes }: { text: string; notes: number }) {
+  if (notes === 0) return text;
+  return (
+    <>
+      <span className="trash__going">{text}</span>
+      <span className="trash__going">{plural(strings.note.gone, notes)}</span>
+    </>
+  );
+}
 
 type Asking = { what: "nothing" } | { what: "entry"; entry: TrashEntry } | { what: "all" };
 
@@ -241,10 +253,15 @@ export function TrashPage({
         <ConfirmDialog
           narrow
           title={strings.trash.removeTitle}
-          body={fill(strings.trash.removeBodyList, {
-            title: titleOf(asking.entry.board),
-            count: plural(strings.boards.cards, asking.entry.itemCount),
-          })}
+          body={
+            <GoingFor
+              text={fill(strings.trash.removeBodyList, {
+                title: titleOf(asking.entry.board),
+                count: plural(strings.boards.cards, asking.entry.itemCount),
+              })}
+              notes={notedCount(asking.entry.board)}
+            />
+          }
           confirmLabel={strings.trash.remove}
           cancelLabel={strings.trash.cancel}
           onConfirm={() => void remove(asking.entry)}
@@ -255,7 +272,12 @@ export function TrashPage({
         <ConfirmDialog
           narrow
           title={strings.trash.emptyTitle}
-          body={emptyingText(entries.length, trashedCards)}
+          body={
+            <GoingFor
+              text={emptyingText(entries.length, trashedCards)}
+              notes={boards.reduce((all, board) => all + notedGoing(board), 0)}
+            />
+          }
           confirmLabel={strings.trash.emptyMenu}
           cancelLabel={strings.trash.cancel}
           onConfirm={() => void empty()}

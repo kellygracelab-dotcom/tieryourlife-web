@@ -431,8 +431,11 @@ describe("BoardPage", () => {
       "Climax",
     ]);
 
-    // Off the list from the card's menu, a double click away: nothing on the card itself.
-    await userEvent.dblClick(screen.getByRole("button", { name: "Climax" }));
+    // Off the list from the card's menu, a right click away: nothing on the card itself.
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("button", { name: "Climax" }),
+    });
     const menu = within(screen.getByRole("menu", { name: "Climax" }));
     await userEvent.click(menu.getByRole("menuitem", { name: "Remove from list" }));
     expect(screen.queryByRole("button", { name: "Climax" })).toBeNull();
@@ -1004,11 +1007,12 @@ describe("BoardPage: tiers and settings", () => {
     expect(screen.getByRole("list", { name: "Good stuff" })).toBeInTheDocument();
   });
 
-  it("opens a card's menu on a double click on the card, not its tier's", async () => {
+  it("opens a card's menu on a right click on the card, not its tier's", async () => {
     const repository = boardsRepository(memoryStore());
     repository.save(filmBoard());
     open(repository, "/b/films");
-    await userEvent.dblClick(within(tier("S")).getByRole("button", { name: "Ex Machina" }));
+    const card = within(tier("S")).getByRole("button", { name: "Ex Machina" });
+    await userEvent.pointer({ keys: "[MouseRight]", target: card });
     const menu = within(screen.getByRole("menu", { name: "Ex Machina" }));
     expect(screen.queryByRole("dialog", { name: "Edit tier" })).toBeNull();
     await userEvent.click(menu.getByRole("menuitem", { name: "Back to Cards left" }));
@@ -3883,7 +3887,7 @@ describe("BoardPage: the editor's credits on a house list", () => {
     load: vi.fn(() => Promise.reject(new ApiFailure({ kind: "offline" }))),
   });
   const aboutOf = async (name: string) => {
-    await userEvent.dblClick(screen.getByRole("button", { name }));
+    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name }) });
     const menu = screen.getByRole("menu", { name });
     await userEvent.click(within(menu).getByRole("menuitem", { name: "About the picture" }));
     return screen.getByRole("dialog", { name });

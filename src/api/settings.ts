@@ -23,13 +23,47 @@ export function colourChoiceOf(value: unknown): ColourChoice | null {
   return { name, hue: isHue(hue) ? hue : null, changedAt };
 }
 
-/**
- * The account's colour (GET /boards/settings), or null when it never chose
- * one. A guest is refused (403): its choice stays on the device.
- */
-export async function loadColourSetting(client: ApiClient): Promise<ColourChoice | null> {
-  const answer = await client.request<{ colour?: unknown }>("GET", "/boards/settings");
-  return colourChoiceOf(answer.colour ?? null);
+/** Whether a card with the person's own words wears its folded corner, and when they chose it. */
+export interface CornerChoice {
+  shown: boolean;
+  changedAt: number;
+}
+
+/** A choice read from anywhere, or null for what is not one. */
+export function cornerChoiceOf(value: unknown): CornerChoice | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const { shown, changedAt } = value as Record<string, unknown>;
+  if (typeof shown !== "boolean") return null;
+  if (typeof changedAt !== "number" || !Number.isFinite(changedAt) || changedAt <= 0) return null;
+  return { shown, changedAt };
+}
+
+/** What the account keeps of how the site looks; null for what was never chosen. */
+export interface AccountLook {
+  colour: ColourChoice | null;
+  noteCorner: CornerChoice | null;
+}
+
+/** GET /boards/settings. A guest is refused (403): its choices stay on the device. */
+export async function loadLook(client: ApiClient): Promise<AccountLook> {
+  const answer = await client.request<Record<string, unknown>>("GET", "/boards/settings");
+  return {
+    colour: colourChoiceOf(answer.colour ?? null),
+    noteCorner: cornerChoiceOf(answer.noteCorner ?? null),
+  };
+}
+
+/** Writes the corner's choice (PUT /boards/settings/note-corner); the later change wins. */
+export async function keepCornerSetting(
+  client: ApiClient,
+  choice: CornerChoice,
+): Promise<{ kept: CornerChoice | null; landed: boolean }> {
+  const answer = await client.request<Record<string, unknown>>(
+    "PUT",
+    "/boards/settings/note-corner",
+    { body: { shown: choice.shown, changedAt: choice.changedAt } },
+  );
+  return { kept: cornerChoiceOf(answer), landed: answer.landed !== false };
 }
 
 /** What the account kept of a choice: the choice itself, or, when it was the earlier one, what it keeps. */

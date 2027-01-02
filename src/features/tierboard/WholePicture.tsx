@@ -20,8 +20,8 @@ interface WholePictureProps {
   small: SmallPicture | null;
   /** The picture's own box, moved and made larger by the hands. */
   frame?: RefObject<HTMLSpanElement | null>;
-  /** The large copy is on the screen. */
-  onCame?: () => void;
+  /** The large copy is on the screen, of this many pixels of its own. */
+  onCame?: (own: Size) => void;
   /** Neither copy can be shown. */
   onGone?: () => void;
 }
@@ -115,7 +115,7 @@ export function WholePicture({ url, alt, small, frame, onCame, onGone }: WholePi
                 pictureCame(src, { width, height });
                 setCame({ src, width, height });
               }
-              onCame?.();
+              onCame?.({ width, height });
             }}
             onError={() => {
               setFailed((was) => [...was, src]);

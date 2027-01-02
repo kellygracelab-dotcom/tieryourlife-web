@@ -143,6 +143,15 @@
   color: var(--ink-dim);
 }
 
+/* What goes, and under it the person's own words that go with it. */
+.trash__going {
+  display: block;
+}
+
+.trash__going + .trash__going {
+  margin-top: 8px;
+}
+
 @media (max-width: 599px) {
   .trash-row {
     flex-wrap: wrap;

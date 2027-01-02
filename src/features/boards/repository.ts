@@ -1,7 +1,7 @@
 import { focusOf, type CoverFocus } from "../../lib/coverFocus";
 import { ownPictureRef } from "../../lib/privatePictureRef";
-import { attributionField, editorCreditOf } from "../../api/pictureAttribution";
-import { MAX_PLAY_ANSWERS, placeIntoOf, type SyncedPlay } from "../../api/boards";
+import { attributionField, catalogueId, editorCreditOf } from "../../api/pictureAttribution";
+import { MAX_PLAY_ANSWERS, placeIntoOf, type CardNote, type SyncedPlay } from "../../api/boards";
 import { collageSrcOf, updateRefusalOf } from "../../api/lists";
 import { type KeyValueStore, localStorageStore } from "../../lib/storage";
 import { cardTitleOf, hasPicture } from "../../lib/cardText";
@@ -20,6 +20,7 @@ import {
   type CoverCredit,
   type DisplayMode,
 } from "./model";
+import { noteOf, withoutNotes } from "./notes";
 
 /**
  * Where this device keeps its boards: one key per board, so a board is read
@@ -36,6 +37,33 @@ export const boardKey = (uid: string): string => `${BOARD_PREFIX}${uid}`;
  * belongs to the admin panel, not to whoever edits it (Danylo, 03.11.2026).
  */
 export const HOUSE_BOARD_PREFIX = "tyl:houseBoard:";
+
+/**
+ * Where the cards' own words are kept (notes.ts): a key of their own beside each
+ * board's, `tyl:note:` for `tyl:board:`. A tab of the site from before them
+ * writes a board whole with the fields it knows, and the words in it would be
+ * gone. A house list has none.
+ */
+export const notePrefixOf = (boardPrefix: string): string | null =>
+  boardPrefix.startsWith("tyl:board") ? `tyl:note${boardPrefix.slice("tyl:board".length)}` : null;
+
+type KeptNotes = Record<string, CardNote | null>;
+
+function notesIn(raw: string | null): KeptNotes {
+  if (raw === null) return {};
+  try {
+    const kept: unknown = JSON.parse(raw);
+    if (kept === null || typeof kept !== "object" || Array.isArray(kept)) return {};
+    return Object.fromEntries(
+      Object.entries(kept).flatMap(([uid, value]) => {
+        const note = noteOf(value);
+        return note === null && value !== null ? [] : [[uid, note]];
+      }),
+    );
+  } catch {
+    return {};
+  }
+}
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
@@ -263,6 +291,8 @@ function itemOf(
   const imageUrl = localPicture(text(item.imageUrl), text(item.pictureId), owner);
   // An old default name on a card with a picture is none (cardText).
   const named = cardTitleOf(title, hasPicture({ imageUrl, pictureId: text(item.pictureId) }));
+  const note = noteOf(item.note);
+  const found = catalogueId(item.catalogueId);
   return {
     uid,
     ...(isInt(item.sourceIndex) && item.sourceIndex >= 0 && item.sourceIndex < BOARD_LIMITS.items
@@ -277,6 +307,8 @@ function itemOf(
     // Boards kept before attributions travelled have none, and load as they were.
     ...attributionField(imageUrl, item.attribution),
     ...pictureFocusField(imageUrl, text(item.pictureId), item.pictureFocus),
+    ...(note === null ? {} : { note }),
+    ...(found === null ? {} : { catalogueId: found }),
     source: source === "TMDB" || source === "GENERATED" ? source : "MANUAL",
     deletedAt: time(item.deletedAt),
   };
@@ -425,6 +457,18 @@ export function parseBoard(raw: unknown, owner: string | null = null): Board | n
   };
 }
 
+/** The words kept beside a board, on its cards. */
+function withKept(board: Board | null, raw: string | null): Board | null {
+  if (board === null || raw === null) return board;
+  const notes = notesIn(raw);
+  return {
+    ...board,
+    items: board.items.map((item) =>
+      item.uid in notes ? { ...item, note: notes[item.uid] ?? null } : item,
+    ),
+  };
+}
+
 export interface BoardsRepository {
   /** Every board kept here, trash included, in no particular order. The same array until something changes. */
   all(): readonly Board[];
@@ -455,25 +499,35 @@ export function boardsRepository(
   // Each board as last parsed, by the text it was parsed from: a board that did
   // not change is the same object after another one's save, so the shelf draws
   // again only the tile that changed, and only that one is parsed again.
-  let parsed = new Map<string, { raw: string; board: Board }>();
+  let parsed = new Map<string, { raw: string; notes: string | null; board: Board }>();
+
+  const notePrefix = notePrefixOf(prefix);
+  const noteKeyOf = (uid: string): string | null =>
+    notePrefix === null ? null : `${notePrefix}${uid}`;
 
   const read = (): readonly Board[] => {
-    const keys = (store.keys?.() ?? []).filter((key) => key.startsWith(prefix));
+    const every = store.keys?.() ?? [];
+    const keys = every.filter((key) => key.startsWith(prefix));
+    const noted = new Set(
+      notePrefix === null ? [] : every.filter((key) => key.startsWith(notePrefix)),
+    );
     const boards: Board[] = [];
-    const next = new Map<string, { raw: string; board: Board }>();
+    const next = new Map<string, { raw: string; notes: string | null; board: Board }>();
     for (const key of keys) {
       const raw = store.read(key);
       if (raw === null) continue;
+      const noteKey = noteKeyOf(key.slice(prefix.length));
+      const notes = noteKey !== null && noted.has(noteKey) ? store.read(noteKey) : null;
       const known = parsed.get(key);
-      if (known !== undefined && known.raw === raw) {
+      if (known !== undefined && known.raw === raw && known.notes === notes) {
         next.set(key, known);
         boards.push(known.board);
         continue;
       }
       try {
-        const board = parseBoard(JSON.parse(raw), owner);
+        const board = withKept(parseBoard(JSON.parse(raw), owner), notes);
         if (board !== null) {
-          next.set(key, { raw, board });
+          next.set(key, { raw, notes, board });
           boards.push(board);
         }
       } catch {
@@ -484,6 +538,32 @@ export function boardsRepository(
     return boards;
   };
 
+  /** The board as it goes into its own key, and its cards' words into theirs, first. */
+  const write = (board: Board): boolean => {
+    const noteKey = noteKeyOf(board.uid);
+    const kept = noteKey === null || writeNotes(noteKey, board);
+    return store.write(keyOf(board.uid), JSON.stringify(withoutNotes(board))) !== false && kept;
+  };
+
+  /**
+   * A card that says nothing of its words keeps the ones it had. One whose words
+   * were taken off says so for as long as it is on the board: the account has to be told.
+   */
+  const writeNotes = (noteKey: string, board: Board): boolean => {
+    const was = store.read(noteKey);
+    const before = notesIn(was);
+    const next: KeptNotes = {};
+    for (const { uid, note } of board.items) {
+      if (note) next[uid] = note;
+      else if (uid in before) next[uid] = note === undefined ? (before[uid] ?? null) : null;
+    }
+    const text = Object.keys(next).length === 0 ? null : JSON.stringify(next);
+    if (text === was) return true;
+    if (text !== null) return store.write(noteKey, text) !== false;
+    store.remove(noteKey);
+    return true;
+  };
+
   const changed = () => {
     snapshot = null;
     listeners.forEach((listener) => listener());
@@ -491,7 +571,9 @@ export function boardsRepository(
 
   // Another tab of the site may have written a board; the browser says so.
   const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key.startsWith(prefix)) changed();
+    const { key } = event;
+    if (key === null || key.startsWith(prefix) || (notePrefix && key.startsWith(notePrefix)))
+      changed();
   };
 
   return {
@@ -503,20 +585,24 @@ export function boardsRepository(
       return this.all().find((board) => board.uid === uid) ?? null;
     },
     save(board) {
-      const kept = store.write(keyOf(board.uid), JSON.stringify(board)) !== false;
+      const kept = write(board);
       changed();
       return kept;
     },
     saveAll(boards) {
-      for (const board of boards) store.write(keyOf(board.uid), JSON.stringify(board));
+      for (const board of boards) write(board);
       changed();
     },
     remove(uid) {
       store.remove(keyOf(uid));
+      const noteKey = noteKeyOf(uid);
+      if (noteKey !== null) store.remove(noteKey);
       changed();
     },
     kept(uid) {
-      return this.get(uid) !== null && store.heldOnly?.(keyOf(uid)) !== true;
+      const noteKey = noteKeyOf(uid);
+      const held = (key: string | null) => key !== null && store.heldOnly?.(key) === true;
+      return this.get(uid) !== null && !held(keyOf(uid)) && !held(noteKey);
     },
     reread: changed,
     subscribe(listener) {

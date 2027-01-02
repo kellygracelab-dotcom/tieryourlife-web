@@ -523,9 +523,11 @@ export const forgetBoard = (
   action?: AccountAction,
 ): Promise<void> => boards.forgetBoard(api, uid, removal, action);
 
-// The colour the site is drawn in, kept by the account the same as on the phone.
-export const loadColourSetting = (): Promise<settings.ColourChoice | null> =>
-  settings.loadColourSetting(api);
+// How the site looks, kept by the account the same as on the phone: its colour, and the corner of cards with words.
+export const loadLook = (): Promise<settings.AccountLook> => settings.loadLook(api);
+
+export const keepCornerSetting = (choice: settings.CornerChoice) =>
+  settings.keepCornerSetting(api, choice);
 
 export const keepColourSetting = (choice: settings.ColourChoice): Promise<settings.ColourWritten> =>
   settings.keepColourSetting(api, choice);

@@ -20,6 +20,8 @@ interface MoveSheetProps {
   name: string;
   /** The card's picture, whole over the name; a press shows it over the window. Null for a card without one. */
   picture?: { url: string; small: () => SmallPicture | null; onView: () => void } | null;
+  /** Open: the card's own page, on a list of one's own. */
+  onOpen?: (() => void) | undefined;
   /** About the picture: who made it, its licence, the page it is from. */
   onAbout?: (() => void) | undefined;
   /** The page the picture is from, in a new tab. */
@@ -51,6 +53,7 @@ interface MoveSheetProps {
 export function MoveSheet({
   name,
   picture = null,
+  onOpen,
   onAbout,
   onOpenPage,
   onAdjust,
@@ -74,6 +77,12 @@ export function MoveSheet({
     (tier) => Array.from(tier.label).length > LETTERS || hasCaption(tier.caption),
   );
   const rows = [
+    onOpen !== undefined && (
+      <button key="open" type="button" className="move-sheet__row" onClick={onOpen}>
+        <Icon name="menu_book" className="move-sheet__row-icon" />
+        {strings.note.open}
+      </button>
+    ),
     current !== null && (
       <button key="back" type="button" className="move-sheet__row" onClick={onUnplace}>
         <Icon name="arrow_downward" className="move-sheet__row-icon" />
