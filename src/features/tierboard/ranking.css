@@ -3372,7 +3372,9 @@ body:has(> .tip) .pool__hint {
     align-items: center;
     gap: 2px;
     height: 32px;
+    /* Its arrow is drawn in the middle of a square: the empty 6 px after it are the line's. */
     margin: 0;
+    margin-inline-end: -6px;
     padding: 0;
     border: none;
     border-radius: 8px;
