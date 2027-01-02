@@ -88,6 +88,17 @@ describe("drag", () => {
     expect(targetOf(document.getElementById("outside"))).toBeNull();
     expect(targetOf(null)).toBeNull();
   });
+
+  it("puts a card last among the cards left while an open card stands in their place", () => {
+    const drop = (style: string) => {
+      document.body.innerHTML =
+        `<div data-drop="pool"><h2 id="head"></h2><ul class="pool__items" style="${style}">` +
+        '<li><button data-item="4"></button></li><li><button data-item="5"></button></li></ul></div>';
+      return targetOf(document.getElementById("head"), at(0, 0), 1);
+    };
+    expect(drop("display: none")).toMatchObject({ kind: "pool", index: Number.MAX_SAFE_INTEGER });
+    expect(drop("")?.index).not.toBe(Number.MAX_SAFE_INTEGER);
+  });
 });
 
 describe("insertionIndex", () => {

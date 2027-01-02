@@ -1211,9 +1211,13 @@ body:has(> .tip) .pool__hint {
     padding: 0;
   }
 
-  /* Switching shapes is a cross-fade, with nothing else moving. */
+  /* Switching shapes is a cross-fade, with nothing else moving: another name each, so it plays again. */
   .ranking .pool {
     animation: dock-in 180ms ease;
+  }
+
+  .ranking.ranking--under .pool {
+    animation-name: dock-in-under;
   }
 
   /* The two segments: the cards beside the board, or under it. */
@@ -1247,6 +1251,11 @@ body:has(> .tip) .pool__hint {
     overflow: hidden;
     font-size: 18px;
     line-height: 18px;
+  }
+
+  /* Drawn with its column first; the pool's is at the line's end. */
+  :root:not([dir="rtl"]) .dock__column {
+    transform: scaleX(-1);
   }
 
   .dock__seg--on {
@@ -1951,6 +1960,16 @@ body:has(> .tip) .pool__hint {
 }
 
 @keyframes dock-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dock-in-under {
   from {
     opacity: 0;
   }
@@ -3314,5 +3333,204 @@ body:has(> .tip) .pool__hint {
 
   .ranking:not(.ranking--under) .pool:has(.pool__tools .cards__found) .pool__say {
     display: none;
+  }
+}
+
+/*
+ * The pool's column on a computer (Designer, 02.01.2027, otstupy-Open): the
+ * count, the search and the row with Open 12 apart, each as high whatever is
+ * picked, and the switch of the pool's place always at the line's end.
+ */
+@media (min-width: 1200px) {
+  .ranking:not(.ranking--under) .pool .pool__lead {
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 32px;
+  }
+
+  .ranking:not(.ranking--under) .pool__lead > :first-child {
+    margin-inline-end: auto;
+  }
+
+  .ranking:not(.ranking--under) .pool__lead > .dock {
+    order: 2;
+    margin-inline-start: 0;
+  }
+
+  .ranking:not(.ranking--under) .pool .pool__say {
+    order: 2;
+  }
+
+  .ranking:not(.ranking--under) .pool__say:has(> .pool__says > *, > .picked-ways) {
+    min-height: 36px;
+    margin-top: 0;
+  }
+
+  /* The cards left, behind the open card: how many, and the way back to them. */
+  .pool__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 32px;
+    /* Its arrow is drawn in the middle of a square: the empty 6 px after it are the line's. */
+    margin: 0;
+    margin-inline-end: -6px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .pool__back .ms {
+    width: 20px;
+    overflow: hidden;
+    font-size: 20px;
+  }
+
+  .pool__back:hover {
+    color: var(--link);
+  }
+
+  .pool__back:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /*
+   * A card open in it (DESIGN A): the count and the search stay, and the card
+   * stands under their line, where the cards left were. The column is as high
+   * as the window leaves and follows the page; only the card scrolls in it,
+   * or a search's answers, which take the card's place while they are shown.
+   */
+  .ranking--card:not(.ranking--under) {
+    --column-h: max(420px, calc(100dvh - var(--header-height) - var(--list-head-h, 72px) - 81px));
+  }
+
+  .ranking.ranking--card:not(.ranking--under) > .ranking__side {
+    position: sticky;
+    top: calc(var(--header-height) + var(--list-head-h, 72px));
+    align-self: start;
+    gap: 0;
+    box-sizing: border-box;
+    height: calc(var(--column-h) + 16px);
+    padding-block: 16px 0;
+    /* Free of the board's end: at the page's foot, or beside a board of two rows, the search is still under the head. */
+    margin-bottom: calc(-1 * var(--column-h));
+  }
+
+  /* It may reach over the footer, which waits as it does over the dock; its room stays, so the page does too. */
+  body:has(.ranking--card:not(.ranking--under)) .foot {
+    visibility: hidden;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool {
+    flex: none;
+    padding-bottom: 12px;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .ranking.ranking--card:not(.ranking--under)
+    .pool
+    :is(.pool__items, .pool__none, .pool__say, .pool__empty, .pool__search, .one, .one-done) {
+    display: none;
+  }
+
+  /* A card of a row let go over the count and the search is one of the cards left again. */
+  .ranking.ranking--card:not(.ranking--under) .pool--target {
+    outline: 2px dashed var(--accent);
+    outline-offset: -3px;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .card-panel {
+    position: static;
+    order: 5;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 16px 16px;
+    background: var(--surface);
+    animation-name: dock-in;
+  }
+
+  .ranking.ranking--card .ranking__side:has(.pool__tools .cards__found) > .card-panel {
+    display: none;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool:has(.pool__tools .cards__found) {
+    flex: 1 1 0;
+    padding-bottom: 0;
+    border-radius: 16px;
+  }
+
+  /* The field and its two buttons stay; the answers have the rest, and their bar's room from the start. */
+  .ranking.ranking--card:not(.ranking--under) .pool__tools:has(.cards__found) {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    row-gap: 0;
+    min-height: 0;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool__tools:has(.cards__found) > * {
+    grid-column: 1 / -1;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool__tools:has(.cards__found) .editor__field {
+    grid-area: 1 / 1;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool__tools:has(.cards__found) > .cards__upload {
+    grid-area: 1 / 2;
+  }
+
+  .ranking.ranking--card:not(.ranking--under)
+    .pool__tools:has(.cards__found)
+    > .cards__paste:not(.cards__paste--open) {
+    grid-area: 1 / 3;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool__tools:has(.cards__found) .cards__entered {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: 12px;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool__tools .cards__found {
+    grid-area: 4 / 1 / 5 / -1;
+    align-self: stretch;
+    min-height: 0;
+    margin-top: 12px;
+    margin-inline: -16px;
+    padding-inline: 16px 6px;
+    padding-bottom: 16px;
+    border-radius: 0;
+    overflow: hidden scroll;
+    overscroll-behavior: contain;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool__tools .cards__found::-webkit-scrollbar {
+    width: 10px;
+  }
+
+  .ranking.ranking--card:not(.ranking--under) .pool__tools .cards__found::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 5px;
+    background: var(--line-strong) content-box;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    .ranking.ranking--card:not(.ranking--under) .pool__tools .cards__found {
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+  }
+
+  /* The names to paste hang over the card, and end with the column: the page does not scroll to their foot. */
+  .ranking.ranking--card:not(.ranking--under) .pool__tools .cards__paste--open {
+    max-height: calc(var(--column-h) - 104px);
   }
 }

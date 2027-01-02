@@ -62,7 +62,7 @@ import type { FindPictureBatch } from "./pasteBatch";
 import { captionOf, scopeName, scopesFrom } from "./pictureNames";
 import { WebPictureSignIn } from "../tierboard/WebPictureSignIn";
 import { useUploadSignIn } from "../tierboard/useUploadSignIn";
-import { UnderBoardContext } from "../tierboard/underBoard";
+import { CardInColumnContext, UnderBoardContext } from "../tierboard/underBoard";
 import { FoundNotice, FoundSources } from "./FoundSources";
 import { PictureTile } from "./PictureTile";
 import { WayButton } from "./WayButton";
@@ -267,6 +267,13 @@ export function AddCardBox({
   // the words and the cards picked staying, and the field brings them back.
   // Escape is a change of mind: it empties the field as well (Danylo, 25.11).
   const [open, setOpen] = useState(true);
+  // A card opened from the keyboard is no press elsewhere, and stands where the answers are.
+  const cardInColumn = useContext(CardInColumnContext);
+  const [cardBefore, setCardBefore] = useState(cardInColumn);
+  if (cardInColumn !== cardBefore) {
+    setCardBefore(cardInColumn);
+    if (cardInColumn !== null) setOpen(false);
+  }
   const picker = useRef<HTMLInputElement>(null);
   const uploadArea = useRef<HTMLDivElement>(null);
   // A guest learns that their own pictures need an account before the picker opens (audit WU08).

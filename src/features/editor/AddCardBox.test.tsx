@@ -10,6 +10,7 @@ import { ApiFailure } from "../../api/errors";
 import type { FoundPicture, PicturePage } from "../../api/pictures";
 import { PictureRefused } from "../../lib/pictures";
 import { AddCardBox, type Keep, type Upload } from "./AddCardBox";
+import { CardInColumnContext } from "../tierboard/underBoard";
 import { LIMITS, type EditorAction, type EditorItem } from "./model";
 import { LOOKUP_DEBOUNCE_MS, type FindPictures } from "./usePictures";
 
@@ -355,6 +356,44 @@ describe("AddCardBox", () => {
     expect(field).toHaveValue("");
     expect(field).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+  });
+
+  it("gives its answers' place to a card opened beside the board, keeping the words for the field", async () => {
+    const find = vi.fn<FindPictures>(async () => page([picture("Naruto")]));
+    const box = (card: string | null) => (
+      <SessionContext.Provider
+        value={{
+          account: GUEST,
+          signIn: async () => ({ kind: "failed" as const, code: "test" }),
+          signOut: async () => undefined,
+          refresh: () => undefined,
+        }}
+      >
+        <CardInColumnContext value={card}>
+          <AddCardBox
+            items={[]}
+            category="anime"
+            dispatch={vi.fn()}
+            find={find}
+            upload={vi.fn<Upload>()}
+            keep={vi.fn<Keep>()}
+          />
+        </CardInColumnContext>
+      </SessionContext.Provider>
+    );
+    const { rerender } = render(box(null));
+    await typeAndWait("naruto");
+    const answers = () => document.querySelector(".cards__found");
+    expect(answers()).not.toBeNull();
+    rerender(box("one"));
+    expect(answers()).toBeNull();
+    const field = screen.getByRole("textbox", { name: "Add a card" });
+    expect(field).toHaveValue("naruto");
+    await userEvent.click(field);
+    expect(answers()).not.toBeNull();
+    // The card closed: the answers are where they were.
+    rerender(box(null));
+    expect(answers()).not.toBeNull();
   });
 
   it("looks among animals on a board about them, and leaves out a picture that will not load", async () => {

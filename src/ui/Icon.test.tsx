@@ -25,13 +25,7 @@ describe("Icon", () => {
       </>,
     );
     const mirrored = [...container.querySelectorAll(".ms--mirrored")].map((n) => n.textContent);
-    expect(mirrored).toEqual([
-      "undo",
-      "open_in_new",
-      "arrow_back",
-      "chevron_right",
-      "dock_to_right",
-    ]);
+    expect(mirrored).toEqual(["undo", "open_in_new", "arrow_back", "chevron_right"]);
   });
 
   it("becomes an image with a name when labelled", () => {
