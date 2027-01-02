@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { setStrings } from "../../strings";
 import ru from "../../strings/locales/ru";
-import { failureText, WEB_PICTURES_TOO_MANY } from "./failureText";
+import { CARD_TEXTS_TOO_MUCH, failureText, WEB_PICTURES_TOO_MANY } from "./failureText";
 
 describe("failureText", () => {
   it("shows the next weekly slot in the interface language and device time zone", () => {
@@ -30,6 +30,12 @@ describe("failureText", () => {
     expect(failureText({ kind: "tooLarge", detail: "refused" }, "new")).toBe(
       "The list is too big to publish.",
     );
+    // The words shown on the cards, or the cards hidden, are more than one list keeps.
+    for (const detail of CARD_TEXTS_TOO_MUCH) {
+      expect(failureText({ kind: "tooLarge", detail }, "edit")).toBe(
+        "Too much text for one list. Hide some of your thoughts and update again.",
+      );
+    }
     expect(
       failureText({ kind: "invalid", detail: "title too long", code: "INVALID" }, "edit"),
     ).toBe("The list was refused.");

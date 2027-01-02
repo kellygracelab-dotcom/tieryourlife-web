@@ -26,6 +26,18 @@ import {
   type BoardTopic,
 } from "./model";
 import { publishRequestOf } from "./publish";
+import { NOT_ANSWERED, thoughtsToPublish, thoughtsToSend, withThoughts } from "./thoughts";
+import {
+  firstSwitch,
+  forgetThoughts,
+  landThoughts,
+  settleAnswers,
+  readThoughts,
+  setFirstSwitch,
+  thoughtsKey,
+  thoughtsOf,
+  type ThoughtsDeps,
+} from "./thoughtsKept";
 import { sameAsPublished } from "./publishedChanges";
 import { forgetLegacyRevision, markRevisionToGoOver, revisionToGoOver } from "./publishedRevision";
 import {
@@ -81,6 +93,11 @@ export interface PublishingDeps {
    * republish on the site, none elsewhere unless given.
    */
   probe?: RepublishBoard;
+  /**
+   * Who sees the words on the cards of a list of one's own (CONTRACT
+   * «Показать мои мысли»). Without it nothing is ever said of them.
+   */
+  thoughts?: ThoughtsDeps;
 }
 
 /**
@@ -373,13 +390,50 @@ export function publicationActions(
       sayDone(key, "upToDate");
       return true;
     };
+    // The words on the cards: a first publication says how the switch stands,
+    // an Update only those others see already and the ones the person answered
+    // for. Not known what the server shows, nothing is said and nothing added.
+    const thoughts = publishing.thoughts;
+    const wordsKey = (listId: string) => thoughtsKey(action.uid, listId);
+    const wordsOut = (listId: string) => {
+      const { own, answered } = thoughtsOf(wordsKey(listId));
+      return thoughtsToSend(current, own ?? null, answered);
+    };
+    const notes =
+      thoughts === undefined
+        ? undefined
+        : current.publishedId === null
+          ? // A copy of one's own list is published from a window without the
+            // switch: nothing was chosen, and nothing is said.
+            ownSource === undefined
+            ? thoughtsToPublish(current, firstSwitch(current.uid))
+            : undefined
+          : wordsOut(current.publishedId);
+    const answeredAt =
+      current.publishedId === null
+        ? NOT_ANSWERED
+        : thoughtsOf(wordsKey(current.publishedId)).answered;
+    const landed = (listId: string, sent: typeof notes, answer: Published) => {
+      if (thoughts === undefined) return;
+      setFirstSwitch(current.uid, false);
+      const own = thoughtsOf(wordsKey(listId)).own;
+      const told = sent !== undefined || (own !== undefined && own.show !== true);
+      if (told && answer.outcome !== "unchanged") {
+        const waits = answer.updateUnderReview === true;
+        landThoughts(wordsKey(listId), { sent, said: answer.notes, waits }, answeredAt);
+        return;
+      }
+      settleAnswers(wordsKey(listId), answeredAt);
+      void readThoughts(wordsKey(listId), listId, thoughts, action);
+    };
     try {
       // The board's uid goes with every send, as the phone's does: a first
       // publish lost to a reload gets its list back, and a replace keeps it.
-      const outgoing =
+      const bare =
         ownSource === undefined
           ? { ...request, boardUid: current.uid }
           : boundToSource({ ...request, boardUid: current.uid }, ownSource);
+      const outgoing = withThoughts(bare, notes);
       const publishedId = current.publishedId;
       const replacing = what === "updated" && publishedId !== null;
       // One body and one key for the press, sent again as they are after a
@@ -392,7 +446,9 @@ export function publicationActions(
         pressed !== undefined &&
         pressed.listId === publishedId &&
         pressed.editedAt === current.editedAt &&
-        pressed.over === over
+        pressed.over === over &&
+        // Hidden or answered for meanwhile, it is another press.
+        JSON.stringify(pressed.body.notes) === JSON.stringify(notes)
           ? pressed.body
           : null;
       const body = replacing
@@ -421,11 +477,27 @@ export function publicationActions(
       // Out already: an earlier publish made the list and its answer was lost
       // on the way. Nothing of this one was written, so the board goes again
       // over that list's link, or the edits since would never reach it.
+      let sentWords = notes;
       if (answer.existing === true && answer.ranking !== true) {
         const id = answer.id;
+        if (thoughts !== undefined && notes?.show !== undefined) {
+          // Nor was the switch: the list keeps the one it was made with until it is told.
+          const own = await thoughts.load(id, action);
+          if (own.show !== notes.show) {
+            await thoughts.change(
+              id,
+              notes.show ? { show: true, version: own.version } : { show: false },
+              action,
+            );
+          }
+          sentWords = { cards: notes.cards };
+        } else if (thoughts !== undefined && notes === undefined) {
+          // Erased since that first publish: said by name, or the list keeps what it got then.
+          sentWords = { cards: [] };
+        }
         // Over that list as it is: the revision the answer named.
         const again = {
-          ...outgoing,
+          ...withThoughts(bare, sentWords),
           baseRevision: answer.revision ?? null,
           updateKey: newUpdateKey(),
         };
@@ -436,6 +508,7 @@ export function publicationActions(
         );
         if (!action.isCurrent() || signal.aborted) return false;
       }
+      if (answer.ranking !== true) landed(replacing ? publishedId : answer.id, sentWords, answer);
       if (replacing && answer.outcome === "unchanged") {
         return upToDate(answer.revision, answer.topicId);
       }
@@ -526,6 +599,7 @@ export function publicationActions(
       // public, and its row says so; Publish sends it out anew.
       if (what === "updated" && error.kind === "notFound") {
         keep(setPublished(latest(), null, null, now()));
+        if (current.publishedId !== null) forgetThoughts(wordsKey(current.publishedId));
         forgetLegacyRevision(current.uid);
         changeRun(key, { compare: null, changedElsewhere: null });
       }
@@ -670,6 +744,7 @@ export function publicationActions(
     keep(was.rankingOf !== null ? setRanking(was, null, at) : setPublished(was, null, null, at));
     // Out again later, it is a new list: no revision of this one stands under it.
     forgetLegacyRevision(was.uid);
+    if (was.publishedId !== null) forgetThoughts(thoughtsKey(action.uid, was.publishedId));
     presses.delete(key);
     changeRun(key, { changedElsewhere: null, compare: null, done: null });
     onPublished("unpublished", null);

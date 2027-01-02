@@ -20,21 +20,20 @@ import { useBackLayer } from "../../ui/backLayers";
 import { Icon } from "../../ui/Icon";
 import { MediaImage } from "../../ui/MediaImage";
 import { useModal } from "../../ui/useModal";
-import type { OpenCard } from "./cardNotes";
-import { CardPoster, CardSteps, TierChip } from "./CardPoster";
+import type { NotesSeen, OpenCard } from "./cardNotes";
+import { CardPoster, CardSteps } from "./CardPoster";
+import { isRtl, useCardSwipe } from "./cardSwipe";
 import { NoteField, noteName, NoteSays } from "./NoteField";
 import { caretIn, followCaret, offsetAt } from "./noteCaret";
 import type { SmallPicture } from "./pictureFit";
+import { SeenLine } from "./SeenLine";
 import { usePictureTint } from "./pictureTint";
 import { useNoteDraft } from "./useNoteDraft";
+import { TierChip } from "./TierChip";
 import "./card.css";
 
 /** A second click this soon after the page opened belongs to the double click that opened it. */
 const OPENING_MS = 500;
-/** A finger going this far along the line, and mostly along it, is a swipe. */
-const SWIPE = 60;
-/** From the window's very edge a swipe is the phone's own way back. */
-const EDGE = 24;
 
 interface CardPageProps {
   /** The board's cards in its order, and which of them is open. */
@@ -43,6 +42,8 @@ interface CardPageProps {
   listName: string;
   onGo: (uid: string) => void;
   write: (uid: string, text: string) => boolean;
+  /** Who else sees the words, on a list that is published. */
+  seen?: NotesSeen | undefined;
   small: (item: number) => SmallPicture | null;
   onView: (item: number) => void;
   onAhead: (item: number) => void;
@@ -52,12 +53,10 @@ interface CardPageProps {
   onClose: () => void;
 }
 
-const isRtl = (node: Element | null) => node !== null && getComputedStyle(node).direction === "rtl";
-
 /**
  * A card of one's own list on a page over the window (DESIGN of 02.01.2027,
- * 3 and 4): its picture, its name, its tier, and the owner's own words, which
- * only they see. Read, the page goes on to the cards beside it by the arrows
+ * 3 and 4): its picture, its name, its tier, and the owner's own words, with
+ * who sees them said under them. Read, the page goes on to the cards beside it by the arrows
  * or a swipe; a press on the words, or on their place, is where writing
  * begins. Writing has the whole window down to the keyboard and keeps itself;
  * Back, Done and Escape end it, and the next Back leaves the page.
@@ -68,6 +67,7 @@ export function CardPage({
   listName,
   onGo,
   write,
+  seen,
   small,
   onView,
   onAhead,
@@ -163,7 +163,7 @@ export function CardPage({
     const next = cards[at + by];
     if (next !== undefined) onGo(next.uid);
   };
-  const finger = useRef<{ x: number; y: number } | null>(null);
+  const swipe = useCardSwipe(box, step);
 
   const kind = noteKind(draft);
   const name = cardLabel(card.title);
@@ -229,7 +229,7 @@ export function CardPage({
               <bdi className="card-page__short" {...said(card.title)}>
                 {name}
               </bdi>
-              <NoteSays state={state} length={draft.length} />
+              <NoteSays state={state} uid={card.uid} words={draft} seen={seen} />
             </p>
             <button type="button" className="btn btn--text card-page__done" onClick={end}>
               {strings.note.done}
@@ -267,30 +267,7 @@ export function CardPage({
           />
         </div>
       ) : (
-        <div
-          ref={scroller}
-          className="card-page__scroll"
-          onTouchStart={(event) => {
-            const touch = event.touches.length === 1 ? event.touches[0] : undefined;
-            const inside =
-              touch !== undefined &&
-              touch.clientX > EDGE &&
-              touch.clientX < window.innerWidth - EDGE;
-            finger.current = inside ? { x: touch.clientX, y: touch.clientY } : null;
-          }}
-          onTouchEnd={(event) => {
-            const from = finger.current;
-            const to = event.changedTouches[0];
-            finger.current = null;
-            if (from === null || to === undefined) return;
-            if (window.getSelection()?.isCollapsed === false) return;
-            const along = to.clientX - from.x;
-            if (Math.abs(along) < SWIPE || Math.abs(along) < 2 * Math.abs(to.clientY - from.y)) {
-              return;
-            }
-            step(along < 0 !== isRtl(box.current) ? 1 : -1);
-          }}
-        >
+        <div ref={scroller} className="card-page__scroll" {...swipe}>
           <div className="card-page__body">
             {url !== null && (
               <CardPoster
@@ -320,12 +297,7 @@ export function CardPage({
                   </p>
                 ))
               )}
-              {kind === "empty" && (
-                <p className="card-page__private">
-                  <Icon name="lock" />
-                  <span>{strings.note.private}</span>
-                </p>
-              )}
+              <SeenLine uid={card.uid} title={card.title} words={draft} seen={seen} />
               <button
                 type="button"
                 className="card-page__write"

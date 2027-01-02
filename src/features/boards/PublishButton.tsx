@@ -16,9 +16,14 @@ export type PublishKind = "publish" | "update" | "share" | "published";
  * opens the window with its link and Take it down. Nothing on an empty board
  * or the house's.
  */
-export function publishKindOf(board: Board, house: boolean): PublishKind | null {
+export function publishKindOf(
+  board: Board,
+  house: boolean,
+  /** The words shown on its cards are behind, whatever the board itself says (DESIGN «Показать мои мысли»). */
+  thoughtsBehind = false,
+): PublishKind | null {
   if (house || liveItems(board).length === 0) return null;
-  if (isOut(board)) return isBehind(board) ? "update" : "published";
+  if (isOut(board)) return isBehind(board) || thoughtsBehind ? "update" : "published";
   return board.takenFrom !== null ? "share" : "publish";
 }
 

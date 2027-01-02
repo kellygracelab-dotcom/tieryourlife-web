@@ -53,6 +53,15 @@ interface KeptEntry {
   body: Record<string, unknown>;
 }
 
+/** The words an account shows on a published list's cards, as the proxy keeps them beside it. */
+export interface KeptNotes {
+  version: number;
+  show: boolean | null;
+  hidden: string[];
+  notes: { at: number; card: string; text: string }[];
+  waiting: null;
+}
+
 /** The account as the proxy would hold it, and the failures a test asks for. */
 export interface Account {
   boards: Map<string, KeptEntry>;
@@ -67,6 +76,8 @@ export interface Account {
   publishes: unknown[];
   /** Each published list's revision, as the proxy answers it. */
   revisions: Map<string, number>;
+  /** Who sees the words on each published list's cards (`/lists/{id}/notes`). */
+  notes: Map<string, KeptNotes>;
   /** Usage statistics batches the site sent (POST /lists/stats). */
   usageBatches: unknown[];
   /** The next calls to these, by "METHOD /path", answer with this status instead. */
@@ -150,6 +161,66 @@ async function startedRoute(route: Route, account: Account, method: string, list
     return json(route, 200, { listId, updatedAt, removed: reason });
   }
   return json(route, 405, { code: "METHOD_NOT_ALLOWED" });
+}
+
+/** The words that came with a publish or an Update, kept beside the list; what its answer says of them. */
+function keepNotes(account: Account, listId: string, sent: unknown) {
+  const was = account.notes.get(listId);
+  if (sent !== undefined) {
+    const { show, cards, hide } = sent as {
+      show?: boolean;
+      cards: KeptNotes["notes"];
+      hide?: string[];
+    };
+    const hidden = [...new Set([...(was?.hidden ?? []), ...(hide ?? [])])];
+    const shown = was?.show ?? show ?? null;
+    account.notes.set(listId, {
+      version: (was?.version ?? 0) + 1,
+      show: shown,
+      hidden,
+      notes: shown === true ? cards.filter((note) => !hidden.includes(note.card)) : [],
+      waiting: null,
+    });
+  }
+  const now = account.notes.get(listId);
+  if (now === undefined || now.show === null) return {};
+  const { version, show, hidden, notes } = now;
+  return { notes: { version, show, hidden, cards: notes.map((note) => note.at) } };
+}
+
+/** `/lists/{id}/notes` for the author (CONTRACT «Показать мои мысли», 02.01.2027). */
+function notesRoute(route: Route, account: Account, method: string, listId: string) {
+  const was = account.notes.get(listId) ?? {
+    version: 0,
+    show: null,
+    hidden: [],
+    notes: [],
+    waiting: null,
+  };
+  if (method === "GET") return json(route, 200, was);
+  const change = route.request().postDataJSON() as {
+    show?: boolean;
+    version?: number;
+    hide?: string[];
+    unhide?: string[];
+  };
+  const { version, show, hidden } = was;
+  if (change.version !== undefined && change.version !== version) {
+    return json(route, 409, { code: "NOTES_CHANGED", version, show, hidden });
+  }
+  const now = {
+    version: version + 1,
+    show: change.show ?? show,
+    hidden: [...new Set([...hidden, ...(change.hide ?? [])])].filter(
+      (card) => !(change.unhide ?? []).includes(card),
+    ),
+  };
+  account.notes.set(listId, {
+    ...now,
+    notes: now.show === true ? was.notes.filter(({ card }) => !now.hidden.includes(card)) : [],
+    waiting: null,
+  });
+  return json(route, 200, now);
 }
 
 /** The proxy's `/lists…` and `/boards…` for this account. */
@@ -265,7 +336,8 @@ async function mockAccount(page: Page, account: Account): Promise<void> {
         account.publishes.push(body());
         account.published.set(listId, body());
         account.revisions.set(listId, 1);
-        return json(route, 200, { id: listId, revision: 1 });
+        const words = keepNotes(account, listId, body().notes);
+        return json(route, 200, { id: listId, revision: 1, ...words });
       }
       if (id !== undefined && verb === undefined && method === "POST") {
         account.publishes.push(body());
@@ -273,10 +345,14 @@ async function mockAccount(page: Page, account: Account): Promise<void> {
         // Each write moves the list's revision on, as the proxy's (CONTRACT, List revision).
         const revision = (account.revisions.get(id) ?? 1) + 1;
         account.revisions.set(id, revision);
-        return json(route, 200, { id, revision });
+        return json(route, 200, { id, revision, ...keepNotes(account, id, body().notes) });
+      }
+      if (id !== undefined && verb === "notes" && account.published.has(id)) {
+        return notesRoute(route, account, method, id);
       }
       if (id !== undefined && verb === undefined && method === "DELETE") {
         account.published.delete(id);
+        account.notes.delete(id);
         return json(route, 204);
       }
       return route.fallback();
@@ -405,6 +481,7 @@ const accountWith = (seed: Seed): Account => ({
   calls: [],
   publishes: [],
   revisions: new Map(),
+  notes: new Map(),
   usageBatches: [],
   failNext: new Map(),
   photoUrl: null,

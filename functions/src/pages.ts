@@ -365,6 +365,21 @@ interface StoredList {
   /** Staff's «Staff pick» and «Keep off the home page» (the proxy's feedMarks.ts, 17.12.2026). */
   staffPick?: unknown;
   offHome?: unknown;
+  /** Which cards show their author's words, and never the words (the proxy's CONTRACT, 02.01.2027). */
+  cardNotes?: unknown;
+}
+
+/**
+ * The cards whose words the author shows, by their place, as the proxy's GET
+ * gives them. The words are asked for apart, by the page: this answer is kept
+ * by the CDN and read by search engines. What the author chose stays unsaid.
+ */
+function notesOf(stored: unknown): { notes?: { version: number; cards: number[] } } {
+  if (typeof stored !== "object" || stored === null) return {};
+  const { version, cards } = stored as Record<string, unknown>;
+  if (typeof version !== "number" || !Array.isArray(cards)) return {};
+  const places = cards.filter((at): at is number => Number.isInteger(at) && at >= 0);
+  return places.length === 0 ? {} : { notes: { version, cards: places } };
 }
 
 /** A house list's source as the proxy gives it out: words and an https page, or none. */
@@ -438,6 +453,7 @@ export function listPayload(id: string, data: StoredList) {
     data.offHome !== true
       ? { staffPick: true as const }
       : {}),
+    ...notesOf(data.cardNotes),
   };
 }
 

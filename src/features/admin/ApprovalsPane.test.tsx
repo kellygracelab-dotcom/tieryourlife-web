@@ -6,9 +6,15 @@ import { ApiFailure } from "../../api/errors";
 import { SessionContext, type Session } from "../../app/session";
 import { ApprovalsPane, type Approve, type LoadApprovals, type Remove } from "./ApprovalsPane";
 
+const mocks = vi.hoisted(() => ({ loadListAsWritten: vi.fn(), loadListNotes: vi.fn() }));
 vi.mock("../../lib/api", async () => ({
   ...(await import("../../test/apiMock")).apiStubs(),
+  ...mocks,
 }));
+const noted = {
+  tiers: [{ label: "S", caption: null, colorLight: "#b03a32", colorDark: "#f1948c" }],
+  items: [{ title: "Lamb", imageUrl: null, tierIndex: 0 }],
+};
 
 const staff: Session["account"] = {
   kind: "signedIn",
@@ -97,6 +103,22 @@ describe("ApprovalsPane: new lists waiting before the feed (Danylo, 26.11)", () 
     expect(within(second!).queryByText("Under review")).toBeNull();
     // No cover: its first card's picture stands in.
     expect(second!.querySelector("img")).toHaveAttribute("src", "https://img/p.jpg");
+  });
+
+  it("approves a list with words on its cards only once they are here to read", async () => {
+    load.mockResolvedValue({ lists: [waiting("a", { noteCards: 1 })] });
+    let come: (notes: unknown) => void = () => undefined;
+    mocks.loadListAsWritten.mockResolvedValue(noted);
+    mocks.loadListNotes.mockReturnValue(new Promise((resolve) => (come = resolve)));
+    open();
+    await screen.findByText("1 list waiting");
+    const card = within(cards()[0]!);
+    expect(card.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(card.getByRole("button", { name: "Approve, not for the home page" })).toBeDisabled();
+    expect(card.getByRole("button", { name: "Remove" })).toBeEnabled();
+    come({ version: 1, notes: [{ at: 0, text: "Odd little film" }] });
+    expect(await card.findByText("Odd little film")).toBeVisible();
+    expect(card.getByRole("button", { name: "Approve" })).toBeEnabled();
   });
 
   it("approves one: it goes from the queue, said so", async () => {

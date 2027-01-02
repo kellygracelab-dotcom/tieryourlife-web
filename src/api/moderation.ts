@@ -26,6 +26,8 @@ export interface QueuedList {
   hidden: boolean;
   /** Looked at once and kept, so later complaints no longer hide it. */
   reviewed: boolean;
+  /** How many cards show their author's words; the words are read apart (listNotes.ts). */
+  noteCards?: number;
 }
 
 /**

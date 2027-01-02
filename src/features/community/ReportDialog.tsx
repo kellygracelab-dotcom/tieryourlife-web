@@ -35,6 +35,8 @@ interface ReportDialogProps {
   state: ReportState;
   /** A list's words when not given. */
   words?: ReportWords;
+  /** What the note says as the form opens, for the person to keep, change or take out. */
+  note?: string | undefined;
   /** Whose lists the person may hide along with this one; nobody's when the list has no author. */
   authorName: string | null;
   /** Sends the complaint; the caller decides what happens after. */
@@ -113,6 +115,7 @@ export function ReportDialog(props: ReportDialogProps) {
 function OpenReportDialog({
   state,
   words = LIST_WORDS,
+  note: begun = "",
   authorName,
   send,
   onHideAuthor,
@@ -120,7 +123,7 @@ function OpenReportDialog({
 }: ReportDialogProps) {
   const sending = state === "sending";
   const [reason, setReason] = useState<ReportReason | null>(null);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(begun.slice(0, REPORT_NOTE_MAX));
   const [hideAuthor, setHideAuthor] = useState(false);
 
   if (state === "sent") {

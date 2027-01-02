@@ -56,6 +56,11 @@ export type ApiError =
   | { kind: "linkOff"; listId: string | null }
   /** 409 OWN_CARDS_GONE: a link's own cards are not kept as it says; `ownCards` are the ones kept now. */
   | { kind: "ownCardsGone"; ownCards?: { revision: number; keys: string[] } }
+  /**
+   * 409 NOTES_CHANGED (CONTRACT «Показать мои мысли»): who sees the words on
+   * the cards was chosen anew on another device; `choice` is how it stands.
+   */
+  | { kind: "notesChanged"; choice: unknown }
   /** 409 FEED_TOP_FULL: the feed's top holds three at most (CONTRACT, Feed top). */
   | { kind: "feedTopFull" }
   /** 409 NOT_SHOWN: that list is not an approved public list, so it cannot be pinned; `id` is the list's. */
@@ -315,6 +320,7 @@ export function parseApiError(
     case 404:
       return { kind: "notFound" };
     case 409: {
+      if (code === "NOTES_CHANGED") return { kind: "notesChanged", choice: body };
       if (code === "RULES_CHANGED")
         return { kind: "rulesChanged", rules: rulesOf(body.rules ?? null) };
       if (code === "LIST_CHANGED") {

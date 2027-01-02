@@ -214,6 +214,13 @@ export interface PublishedList extends ListSummary {
    * that does not say it.
    */
   revision?: number;
+  /**
+   * The cards whose words the author shows to everybody, by their places in
+   * `items`, and the version those words are of (CONTRACT «Показать мои
+   * мысли», 02.01.2027). The words themselves are asked for apart
+   * (listNotes.ts) and are in no copy of the list. Absent for none.
+   */
+  notes?: { version: number; cards: number[] };
 }
 
 // A type rather than an interface so it can travel as a query object.

@@ -278,6 +278,7 @@ export function PictureMenu({
   onView,
   onAbout,
   onOpenPage,
+  onReport,
   onClose,
 }: {
   name: string;
@@ -285,6 +286,8 @@ export function PictureMenu({
   onView?: (() => void) | undefined;
   onAbout?: (() => void) | undefined;
   onOpenPage?: (() => void) | undefined;
+  /** Tells staff of the words on the card. */
+  onReport?: (() => void) | undefined;
   onClose: () => void;
 }) {
   const menu = useRef<HTMLDivElement>(null);
@@ -380,6 +383,18 @@ export function PictureMenu({
           onClick={choose(onOpenPage)}
         >
           <span className="card-menu__text">{strings.link.openPage}</span>
+        </button>
+      )}
+      {onReport !== undefined && (
+        <button
+          type="button"
+          role="menuitem"
+          tabIndex={-1}
+          className="card-menu__item"
+          onPointerEnter={lit}
+          onClick={choose(onReport)}
+        >
+          <span className="card-menu__text">{strings.thoughts.report}</span>
         </button>
       )}
     </div>,

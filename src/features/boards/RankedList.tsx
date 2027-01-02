@@ -7,7 +7,7 @@ import { sizedFor } from "../../lib/pictureSize";
 import { fill, plural, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import { AboutPicture, hasAbout, openPage, pageOf } from "../tierboard/AboutPicture";
-import { saidCard, type OpenCard } from "../tierboard/cardNotes";
+import { saidCard, type NotesSeen, type OpenCard } from "../tierboard/cardNotes";
 import { CardPage } from "../tierboard/CardPage";
 import { MoveSheet } from "../tierboard/MoveSheet";
 import { askLarge } from "../tierboard/pictureAhead";
@@ -30,6 +30,8 @@ interface RankedListProps {
   onCredit?: ((itemUid: string, credit: EditorCredit | null) => void) | undefined;
   /** The owner's own words on a card, and its page with them; not on a house list. False when not kept. */
   onNote?: ((itemUid: string, text: string) => boolean) | undefined;
+  /** Who else sees those words, on a list that is published. */
+  seen?: NotesSeen | undefined;
 }
 
 const hasWords = (item: BoardItem): boolean => item.note != null;
@@ -67,6 +69,7 @@ export function RankedList({
   onRename,
   onCredit,
   onNote,
+  seen: seenBy,
 }: RankedListProps) {
   // The card whose About the picture is open, by its uid: it shows the card as it is now.
   const [creditedUid, setCredited] = useState<string | null>(null);
@@ -251,6 +254,7 @@ export function RankedList({
           listName={board.title.trim() === "" ? strings.boards.untitled : board.title}
           onGo={setPage}
           write={onNote}
+          seen={seenBy}
           small={noSmall}
           onView={setViewing}
           onAhead={(index) => askLarge(pages[index]?.url, null)}

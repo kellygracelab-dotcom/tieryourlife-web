@@ -1,4 +1,5 @@
 import { focusOf, type CoverFocus } from "./coverFocus";
+import { notedCardsOf, type NotesToSend } from "./listNotes";
 import type { AccountAction, ApiClient } from "./client";
 import { cardTitleOf } from "./cardTitle";
 import {
@@ -63,7 +64,16 @@ const STARTER_WAIT_MS = 8_000;
 
 /** One list as the site draws it, however it arrived: asked for, or already in the page. */
 export const publishedListOf = (list: PublishedList): PublishedList => {
-  const { coverAttribution, revision, updateRefused, ...rest } = list;
+  const {
+    coverAttribution,
+    revision,
+    updateRefused,
+    notes: sentNotes,
+    ...rest
+  } = list as PublishedList & { ownNotes?: unknown };
+  // The author's own choice is read with the words (listNotes.ts), from one place.
+  delete rest.ownNotes;
+  const notes = notedCardsOf(sentNotes);
   // The cover's credit is the cover picture's: none on a list drawn without one.
   const covered = pictureOf(list.coverImageUrl) !== null;
   const coverCredit = covered ? editorCreditOf(coverAttribution) : null;
@@ -78,6 +88,7 @@ export const publishedListOf = (list: PublishedList): PublishedList => {
     ...(coverCatalogue === null ? {} : { coverCatalogue }),
     ...revisionField(revision),
     ...refusalField(updateRefused),
+    ...(notes === null ? {} : { notes }),
   };
 };
 
@@ -404,6 +415,13 @@ export interface PublishRequest {
    * the list that took it answers as the first time without a second write.
    */
   updateKey?: string;
+  /**
+   * The words on the cards that everybody is to see, and the choice about
+   * them (CONTRACT «Показать мои мысли», 02.01.2027): apart from the cards,
+   * which never carry any. Left out, the server adds none and keeps those
+   * it shows already.
+   */
+  notes?: NotesToSend;
   tiers: PublishedTier[];
   items: {
     sourceIndex?: number;
@@ -469,6 +487,8 @@ export interface Published {
    * Absent from an older server and on a new publication.
    */
   outcome?: "updated" | "unchanged";
+  /** What came out of the words sent, and the choice as it is now (listNotes.ts); absent while none was made. */
+  notes?: unknown;
 }
 
 export function publish(

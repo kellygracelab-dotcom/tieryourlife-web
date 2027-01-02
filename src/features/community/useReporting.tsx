@@ -57,6 +57,8 @@ type What = { kind: "list"; list: Reportable } | { kind: "subject"; subject: Rep
 
 interface Current {
   what: What;
+  /** What the form's note begins with: the card whose words are reported. */
+  note?: string | undefined;
   state: ReportState;
 }
 
@@ -99,7 +101,8 @@ const sameWhat = (a: What, b: What): boolean =>
     : b.kind === "subject" && JSON.stringify(a.subject.target) === JSON.stringify(b.subject.target);
 
 export interface Reporting {
-  start: (list: Reportable) => void;
+  /** The form's note begins with `note`, when given. */
+  start: (list: Reportable, note?: string) => void;
   /** Reports a ranking, a person or their face; needs `reportSubject`. */
   startSubject: (subject: ReportableSubject) => void;
   /** The report dialog, wherever the place mounts it; nothing while no report is under way. */
@@ -139,11 +142,14 @@ export function useReporting({ report, reportSubject, notify, onDone }: Reportin
     [notify],
   );
 
-  const open = useCallback((what: What) => {
+  const open = useCallback((what: What, note?: string) => {
     left.current = false;
-    setCurrent({ what, state: "open" });
+    setCurrent({ what, note, state: "open" });
   }, []);
-  const start = useCallback((list: Reportable) => open({ kind: "list", list }), [open]);
+  const start = useCallback(
+    (list: Reportable, note?: string) => open({ kind: "list", list }, note),
+    [open],
+  );
   const startSubject = useCallback(
     (subject: ReportableSubject) => open({ kind: "subject", subject }),
     [open],
@@ -208,7 +214,10 @@ export function useReporting({ report, reportSubject, notify, onDone }: Reportin
           notify(
             noticeOf(error, {
               text: strings.report.failed,
-              action: { text: strings.feed.tryAgain, onClick: () => open(what) },
+              action: {
+                text: strings.feed.tryAgain,
+                onClick: () => open(what, request.note ?? undefined),
+              },
             }),
           );
         }
@@ -221,7 +230,7 @@ export function useReporting({ report, reportSubject, notify, onDone }: Reportin
   const author = authorOf(what);
 
   const send = (reason: ReportReason, note: string | null, alsoAuthor: boolean) => {
-    setCurrent({ what, state: "sending" });
+    setCurrent({ ...current, state: "sending" });
     file(
       what,
       { reason, note },
@@ -244,6 +253,7 @@ export function useReporting({ report, reportSubject, notify, onDone }: Reportin
     <ReportDialog
       state={current.state}
       words={wordsOf(what)}
+      note={current.note}
       authorName={author?.name ?? null}
       send={send}
       onHideAuthor={() => {

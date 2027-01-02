@@ -470,15 +470,18 @@ test("a card's words go to the owner's own list in the account and nowhere else"
   await page.keyboard.press("Escape");
   await expect(page.locator(".share-window")).toHaveCount(0);
 
-  // A move is one, and its Update says nothing of them either.
+  // A move is one, and its Update, told to keep them, says nothing of them either.
   if ((await page.locator(".tile[aria-pressed='true']").count()) === 0) {
     await tile(page, 2).click();
   }
   await page.getByRole("button", { name: /^Place Climax.* in A$/ }).press("Enter");
   await expect(publish).toBeVisible();
   await publish.click();
-  const update = page.getByRole("dialog").getByRole("button", { name: /^Update/ });
-  if ((await update.count()) > 0) await update.first().click();
+  // The list is out and these are its first words: asked about, and kept (02.01.2027).
+  await page
+    .getByRole("dialog", { name: "Show your thoughts in this list?" })
+    .getByRole("button", { name: "Keep to myself" })
+    .click();
   await expect.poll(() => account.publishes.length, { timeout: 15_000 }).toBe(2);
   expect(JSON.stringify(account.publishes)).not.toContain(SECRET);
   expect(JSON.stringify(account.usageBatches)).not.toContain(SECRET);

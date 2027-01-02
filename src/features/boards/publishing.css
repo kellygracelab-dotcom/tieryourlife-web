@@ -749,3 +749,126 @@
     height: 64px;
   }
 }
+
+/* «Show my thoughts»: the whole row turns the switch. */
+.thoughts-switch {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.thoughts-switch[aria-busy="true"] {
+  cursor: progress;
+}
+
+.thoughts-switch__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.thoughts-switch__name {
+  color: var(--ink);
+  font: 500 16px/24px var(--font);
+}
+
+.thoughts-switch__says {
+  color: var(--ink-dim);
+  font: var(--text-small);
+}
+
+.thoughts-switch__trouble {
+  color: var(--error);
+  font: var(--text-small);
+}
+
+.thoughts-switch__control {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.thoughts-switch__control .publish-ring {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  color: var(--ink);
+}
+
+/* The question before words nobody has seen go out to everybody. */
+.dialog.ask-thoughts {
+  width: min(440px, 100%);
+  gap: 16px;
+}
+
+.ask-thoughts__title {
+  outline: none;
+}
+
+.ask-thoughts__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-thoughts__card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ask-thoughts__poster {
+  flex: none;
+  width: 32px;
+  height: 48px;
+  border-radius: 4px;
+  background: var(--chip);
+  object-fit: cover;
+}
+
+.ask-thoughts__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ask-thoughts__name,
+.ask-thoughts__words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-thoughts__name {
+  color: var(--ink);
+  font: 500 14px/20px var(--font);
+}
+
+.ask-thoughts__words {
+  color: var(--ink-dim);
+  font: 400 14px/20px var(--font);
+  text-align: start;
+}
+
+.ask-thoughts__more,
+.ask-thoughts__what {
+  margin: 0;
+  color: var(--ink-dim);
+  font: 400 14px/20px var(--font);
+}
+
+.ask-thoughts__actions {
+  flex-wrap: wrap;
+}

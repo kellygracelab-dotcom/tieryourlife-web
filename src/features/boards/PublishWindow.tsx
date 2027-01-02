@@ -53,6 +53,10 @@ import {
   type PublishingDeps,
 } from "./usePublication";
 import { runOf } from "./publicationRuns";
+import { thoughtCounts } from "./thoughts";
+import { firstSwitch, setFirstSwitch } from "./thoughtsKept";
+import { ThoughtsSwitch } from "./ThoughtsSwitch";
+import type { Thoughts } from "./useThoughts";
 import { forgetRevisionToGoOver } from "./publishedRevision";
 import "./boards.css";
 import "./publishing.css";
@@ -100,6 +104,8 @@ export interface PublishWindowProps {
   signInToPublish?: () => Promise<SignInOutcome>;
   /** Where a photo of one's own for the cover goes. */
   upload?: Upload;
+  /** Who sees the words on the cards, and Update asking about them first; the page's own. */
+  thoughts?: Thoughts;
 }
 
 /** What a refusal says, by the press it answers. */
@@ -219,6 +225,7 @@ export function PublishWindow({
   start = false,
   signInToPublish,
   upload,
+  thoughts,
 }: PublishWindowProps) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -262,7 +269,15 @@ export function PublishWindow({
     if (said !== null && said.error.kind === "sourceChanged") {
       setFailure(null);
     }
+    letGo();
     onClose();
+  };
+  // The switch of a first publication is this window's: left without
+  // publishing, it is off again the next time.
+  const [showFirst, setShowFirst] = useState(() => firstSwitch(board.uid));
+  const letGo = () => {
+    setFirstSwitch(board.uid, false);
+    thoughts?.toggle?.settle();
   };
   useModal(box, coverStep ? leaveCover : dismiss, openedUntitled ? NAME_INPUT : undefined);
 
@@ -293,7 +308,7 @@ export function PublishWindow({
   };
 
   const isPublic = isOut(board);
-  const behind = isBehind(board);
+  const behind = isBehind(board) || thoughts?.behind === true;
   const held = isPublic && board.heldForReview === true;
   // New, out by its link and waiting for staff before the feed (Danylo, 26.11.2026).
   const awaiting = isPublic && !held && board.awaitingApproval === true;
@@ -460,7 +475,18 @@ export function PublishWindow({
     if (busyNow) return;
     const problem = problemOf(latest());
     setProblem(problem);
-    if (problem === null) sendOn("updated");
+    if (problem !== null) return;
+    if (thoughts === undefined || onRefused === undefined) {
+      sendOn("updated");
+      return;
+    }
+    // New words on the cards are asked about first, in this window's place.
+    onClose();
+    thoughts.first(() => {
+      void send("updated").then((out) => {
+        if (!out && runOf(state.key).failure !== null) onRefused();
+      });
+    });
   };
 
   // Opened to go on at once: once, as soon as the window is up. A render
@@ -507,6 +533,7 @@ export function PublishWindow({
     </>
   );
 
+  const noted = thoughtCounts(board, null);
   const cards = plural(strings.boards.cards, liveItems(board).length);
   const name = me?.displayName ?? null;
   const meta = name === null ? cards : `${cards} · ${fill(strings.publishWindow.by, { name })}`;
@@ -726,6 +753,9 @@ export function PublishWindow({
               </dd>
             </div>
           </dl>
+          {!ranking && thoughts?.toggle != null && (
+            <ThoughtsSwitch {...thoughts.toggle} out onTurn={thoughts.toggle.turn} />
+          )}
           {asking ? (
             <div
               ref={ask}
@@ -966,6 +996,17 @@ export function PublishWindow({
               </form>
             )}
           </section>
+          {publishing.thoughts !== undefined && noted.all > 0 && (
+            <ThoughtsSwitch
+              on={showFirst}
+              counts={noted}
+              out={false}
+              onTurn={(on) => {
+                setFirstSwitch(board.uid, on);
+                setShowFirst(on);
+              }}
+            />
+          )}
           {failure === null && <How icon="public">{strings.publishWindow.how}</How>}
         </fieldset>
         {notes}
@@ -974,6 +1015,7 @@ export function PublishWindow({
             <Button
               onClick={() => {
                 setFailure(null);
+                letGo();
                 onClose();
               }}
             >

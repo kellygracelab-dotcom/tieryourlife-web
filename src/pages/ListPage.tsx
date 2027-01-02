@@ -97,6 +97,8 @@ import type { Rows } from "../features/tierboard/model";
 import { RankingBoard } from "../features/tierboard/RankingBoard";
 import { freshScreen } from "../ui/pictureTurn";
 import { ReadOnlyBoard } from "../features/tierboard/ReadOnlyBoard";
+import { useReadCards } from "../features/tierboard/useReadCards";
+import { loadListNotes } from "../lib/api";
 import {
   noteTake,
   keepListRanking,
@@ -123,6 +125,7 @@ import { ListChip } from "../ui/ListChip";
 import { listChipOf } from "../ui/listChipOf";
 import { Snackbar, useBoardNotice } from "../ui/Snackbar";
 import { useBackCloses } from "../ui/useBackCloses";
+import { useLeave } from "../ui/useLeave";
 import { PlayButton } from "../features/play/PlayButton";
 import { localGames, playKey } from "../features/play/savedGames";
 import { unsavedGames } from "../features/play/unsavedGames";
@@ -159,6 +162,9 @@ import { noticeOf } from "../ui/unchecked";
 const Dot = () => <span className="list-head__dot">· </span>;
 
 type View = "theirs" | "mine";
+
+/** Where the author's words on the cards come from, apart from the list. */
+const READS = { loadNotes: loadListNotes, loadList: loadListAsWritten };
 
 /** The spec's 200 ms for the cards to move when the page changes boards. */
 const MOVE_MS = 200;
@@ -953,6 +959,36 @@ function OpenList({
           : strings.list.authorsRankingUnnamed
       : strings.list.authorsRankingUnnamed;
   const seeding = !outOfSight && !own && shown === "theirs";
+  // The author's arrangement alone has the author's words (DESIGN «Показать мои мысли», 4).
+  const authorsOnly = !outOfSight && chosen === null && (own || peeking || seeding);
+  const authorsBoard = useMemo(
+    () =>
+      authorsOnly
+        ? { tiers: list.tiers, items: list.items, rows: author.rows, pool: author.pool }
+        : null,
+    [authorsOnly, list, author],
+  );
+  const leave = useLeave();
+  const textReports = useReporting({
+    report,
+    notify: setNotice,
+    onDone: leave,
+  });
+  const { reads, page: readPage } = useReadCards({
+    list,
+    shown: authorsBoard,
+    author:
+      authorName === null || list.authorUid === "" || list.anonymous === true
+        ? null
+        : { uid: list.authorUid, name: authorName, photoUrl: list.authorPhotoUrl },
+    deps: READS,
+    onListChanged,
+    onReport:
+      own || account === null
+        ? undefined
+        : (title) =>
+            textReports.start(list, fill(strings.thoughts.reportNote, { name: cardLabel(title) })),
+  });
   const startFromScratch =
     own || outOfSight || !drawing.rows.some((row) => row.length)
       ? null
@@ -1393,6 +1429,7 @@ function OpenList({
             rows={theirs.rows}
             pool={chosen === null ? author.pool : []}
             igdb={theirs.items.some(fromIgdb)}
+            reads={reads}
           />
         ) : (
           <BoardFrameContext.Provider value={frame}>
@@ -1400,6 +1437,7 @@ function OpenList({
               besideOnWide
               list={drawing.list}
               igdb={drawing.list.items.some(fromIgdb)}
+              reads={reads}
               store={store}
               device={localStorageStore}
               arrangement={{
@@ -1445,6 +1483,8 @@ function OpenList({
         />
       )}
       {rankingReports.dialog}
+      {readPage}
+      {textReports.dialog}
       <Snackbar notice={notice} onDone={clearNotice} onBoard />
     </article>
   );

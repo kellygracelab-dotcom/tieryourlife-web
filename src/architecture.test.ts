@@ -102,6 +102,8 @@ describe("the architecture", () => {
       feed: ["boards", "community", "sections"],
       // A topic form gives its picture the credit form and rows the house covers have.
       admin: ["sections", "moderation", "boards", "tierboard"],
+      // The words on a card in a queue stand beside the card's tier, drawn as on its page.
+      moderation: ["tierboard"],
       // Play's result and its picking draw cards and rows the way the board does, at its sizes.
       play: ["tierboard"],
       // "Continue" finds a list begun here by its draft, its saved game and one's own lists, and names its section.
