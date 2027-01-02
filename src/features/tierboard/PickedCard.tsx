@@ -89,6 +89,8 @@ export function PickedCard({
  * The same on a computer (Designer, 25.12): View picture and the keys, in two
  * short lines, in place of the hint while a card with a picture is picked.
  * Unseen and out of reach otherwise, but always laid out, so its room is there.
+ * On a list of one's own the button says less: the longer words keep the room
+ * there, or the search beside it would stand elsewhere than in Community.
  */
 export function PickedWays({
   keys,
@@ -101,18 +103,34 @@ export function PickedWays({
   onView: (() => void) | null;
   onAhead: () => void;
 }) {
-  return (
-    <div
-      className="picked-ways"
-      style={onView === null ? { visibility: "hidden" } : undefined}
-      aria-hidden={onView === null ? true : undefined}
-    >
-      <ViewPictureButton opens={opens} onView={() => onView?.()} onAhead={onAhead} />
+  const says = (
+    <>
       <p className="picked-ways__keys">
         <span>{strings.look.keysRow}</span>
         <span>{fill(strings.look.keysTier, { keys })}</span>
       </p>
       <p className="picked-ways__touch">{strings.rank.hintPlaceTouch}</p>
-    </div>
+    </>
+  );
+  return (
+    <>
+      {opens && (
+        <div className="picked-ways picked-ways--room" aria-hidden="true">
+          <span className="view-picture">
+            <ExpandMark className="view-picture__mark" />
+            <span>{strings.look.view}</span>
+          </span>
+          {says}
+        </div>
+      )}
+      <div
+        className="picked-ways"
+        style={onView === null ? { visibility: "hidden" } : undefined}
+        aria-hidden={onView === null ? true : undefined}
+      >
+        <ViewPictureButton opens={opens} onView={() => onView?.()} onAhead={onAhead} />
+        {says}
+      </div>
+    </>
   );
 }
