@@ -761,6 +761,32 @@ describe("AddCardBox", () => {
     expect(screen.queryByText("Looking in more places…")).toBeNull();
   });
 
+  // Designer, 02.01.2027: no answer already there moves when more come.
+  it("keeps over the answers what they came with, and says what comes later below them", async () => {
+    const answers: Record<string, [PicturePage["notices"], PicturePage["notices"]]> = {
+      dune: [[], ["webOff"]],
+      solaris: [["webOff"], []],
+    };
+    const find = vi.fn<FindPictures>(async ({ q, quick }) =>
+      page([picture("tmdb:1", { title: q, source: "tmdb", kind: "movie" })], {
+        notices: answers[q]![quick === true ? 0 : 1],
+        rest: quick === true,
+      }),
+    );
+    setup({ find, category: "film_tv" });
+    const isOver = () =>
+      Boolean(
+        screen
+          .getByText(/Web search is off/)
+          .compareDocumentPosition(screen.getByText("From TMDB")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    await typeAndWait("dune");
+    expect(isOver()).toBe(false);
+    await typeAndWait("solaris");
+    expect(isOver()).toBe(true);
+  });
+
   // Audit BU06: the whole search failing after the quick answer is no "nothing found".
   it("says the search could not finish, keeping the quick answer, with Try again", async () => {
     let fails = true;

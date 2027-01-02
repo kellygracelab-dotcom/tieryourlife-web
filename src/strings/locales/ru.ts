@@ -369,6 +369,7 @@ const ru: Translation = {
     animals: "Животные",
     fromSources: "Из {sources}",
     webSource: "интернета",
+    otherSource: "Из другого источника",
     searchedAs: "Показаны результаты для «{text}»",
     nothingIn: "{scope}: ничего не нашлось.",
     lookEverywhere: "Искать везде",

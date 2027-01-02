@@ -344,6 +344,7 @@ const tr: Translation = {
     animals: "Hayvanlar",
     fromSources: "Kaynak: {sources}",
     webSource: "web",
+    otherSource: "Başka bir kaynaktan",
     searchedAs: "{text} için sonuçlar gösteriliyor",
     nothingIn: "{scope}: bu adla bir şey yok.",
     lookEverywhere: "Her yerde ara",

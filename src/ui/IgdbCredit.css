@@ -58,15 +58,8 @@
   }
 }
 
-/* Among the answers of the search for cards, as the line of sources over it. */
-.cards__add .igdb-credit {
-  padding-inline: 12px;
+.cards__paste .igdb-credit {
   text-align: start;
-}
-
-.cards__paste .igdb-credit,
-.ranking:not(.ranking--under) .pool__tools .cards__found .igdb-credit {
-  padding-inline: 0;
 }
 
 @media (max-width: 599px), (pointer: coarse) {
@@ -120,4 +113,32 @@
 [data-first-paint="section"] .igdb-credit,
 [data-first-paint="ranking"] .igdb-credit {
   margin-top: 100vh;
+}
+
+/* Over the answers of the search for cards it is a line of their sources, whose block stays as high. */
+.cards__sources .igdb-credit {
+  text-align: start;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.cards__sources .igdb-credit a {
+  padding-block: 0;
+}
+
+/* A finger has the whole block, and the room to the places over it and the answers under it: 42. */
+@media (max-width: 599px), (pointer: coarse) {
+  .cards__sources .igdb-credit a {
+    position: relative;
+  }
+
+  .cards__sources .igdb-credit a::after {
+    content: "";
+    position: absolute;
+    inset: -12px 0 -14px;
+  }
+
+  .cards__sources:not(.cards__sources--line) .cards__source + .igdb-credit a::after {
+    inset-block: -20px -6px;
+  }
 }

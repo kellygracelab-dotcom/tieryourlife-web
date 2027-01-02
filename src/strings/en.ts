@@ -352,6 +352,8 @@ export const en = {
     animals: "Animals",
     fromSources: "From {sources}",
     webSource: "the web",
+    // Over the pictures, when none of them is from a place we can name.
+    otherSource: "From another source",
     // Over the pictures, when nothing matched the words as typed and the search tried them otherwise.
     searchedAs: "Showing results for {text}",
     nothingIn: "{scope}: nothing by that name.",

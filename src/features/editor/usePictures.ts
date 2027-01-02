@@ -49,6 +49,12 @@ export type PicturesState =
       /** Nothing matched the words as typed: what was searched instead (picture search, stage 1). */
       searchedAs?: SearchedAs;
       /**
+       * What was said over the answers first shown. It stays there, and what
+       * comes later goes below, so no answer moves under the finger (Designer,
+       * 02.01.2027).
+       */
+      first: First;
+      /**
        * The whole search after the quick answer failed (audit BU06): what the
        * quick answer showed stays, it is not "nothing found", and `retry`
        * asks for the whole search again. `limit` when it was refused because
@@ -76,6 +82,16 @@ export type PicturesState =
        */
       busy?: { retryAt: number | null };
     });
+
+interface First {
+  notices: PictureNotice[];
+  searchedAs?: SearchedAs;
+}
+
+const firstOf = (page: PicturePage): First => ({
+  notices: page.notices,
+  ...(page.searchedAs === undefined ? {} : { searchedAs: page.searchedAs }),
+});
 
 const SEARCHING: PicturesState = { status: "searching" };
 
@@ -107,6 +123,7 @@ function filledWith(now: Ready, whole: PicturePage): Ready {
     ...(whole.searchedAs === undefined ? {} : { searchedAs: whole.searchedAs }),
     items: [...now.items, ...whole.items.filter((item) => !seen.has(item.id))],
     notices: whole.notices,
+    first: now.items.length > 0 ? now.first : firstOf(whole),
     next: whole.hasMore ? 2 : null,
     filling: false,
   };
@@ -173,6 +190,7 @@ export function usePictures(
         status: "ready",
         items: page.items,
         notices: page.notices,
+        first: firstOf(page),
         // The next page is the whole search's, once it has answered.
         next: page.hasMore && !filling ? 2 : null,
         more: false,
