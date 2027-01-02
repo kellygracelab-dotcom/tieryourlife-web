@@ -86,6 +86,7 @@ import { TRAY_DOTS, useTray } from "./useTray";
 import { CardName, TileCaption } from "./CardName";
 import { TierCaption, TierLabel } from "./TierLabel";
 import { useBoardSize } from "./useBoardSize";
+import { UnderBoardContext } from "./underBoard";
 import { useUploadSignIn } from "./useUploadSignIn";
 import { useRowFill } from "./rowFill";
 import type { BoardSize } from "./nameFit";
@@ -940,7 +941,9 @@ export function RankingBoard({
   const [pastedNames, setPastedNames] = useState<SheetNames | null>(null);
   const toolsPanel =
     tools === undefined ? null : wide ? (
-      <div className="pool__tools">{tools}</div>
+      <UnderBoardContext value={wide && dock === "under"}>
+        <div className="pool__tools">{tools}</div>
+      </UnderBoardContext>
     ) : (
       createPortal(
         <div

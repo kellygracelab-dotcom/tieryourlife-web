@@ -362,6 +362,7 @@ const fr: Translation = {
     animals: "Animaux",
     fromSources: "Depuis {sources}",
     webSource: "le web",
+    otherSource: "D’une autre source",
     searchedAs: "Résultats pour {text}",
     nothingIn: "{scope} : rien sous ce nom.",
     lookEverywhere: "Chercher partout",

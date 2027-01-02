@@ -54,6 +54,7 @@ import {
   type PasteRow,
 } from "./pasteReview";
 import { kindName, scopeName, scopesFrom, sourceName } from "./pictureNames";
+import { FoundSources } from "./FoundSources";
 import { PictureTile } from "./PictureTile";
 import { usePictures, type FindPictures } from "./usePictures";
 import { picturePicked } from "../../lib/usageEvents";
@@ -204,19 +205,21 @@ function RowSearch({
             )}
           </div>
         )}
-      {items.some(({ source }) => source === "igdb") && <IgdbCredit />}
       {items.length > 0 && (
-        <div className="cards__picks">
-          {items.map((picture, at) => (
-            <PictureTile
-              key={picture.id}
-              found={picture}
-              added={null}
-              busy={false}
-              onPick={() => onPick(picture, at)}
-            />
-          ))}
-        </div>
+        <>
+          <FoundSources items={items} />
+          <div className="cards__picks">
+            {items.map((picture, at) => (
+              <PictureTile
+                key={picture.id}
+                found={picture}
+                added={null}
+                busy={false}
+                onPick={() => onPick(picture, at)}
+              />
+            ))}
+          </div>
+        </>
       )}
       {found.status === "ready" && found.filling && (
         <p className="cards__note" role="status">

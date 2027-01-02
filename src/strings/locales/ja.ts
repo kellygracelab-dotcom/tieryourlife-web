@@ -342,6 +342,7 @@ const ja: Translation = {
     animals: "動物",
     fromSources: "提供: {sources}",
     webSource: "ウェブ",
+    otherSource: "提供: その他",
     searchedAs: "「{text}」の結果を表示しています",
     nothingIn: "{scope}：その名前では見つかりません。",
     lookEverywhere: "すべてを検索",

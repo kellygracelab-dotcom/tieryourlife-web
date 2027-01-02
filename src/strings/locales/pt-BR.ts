@@ -357,6 +357,7 @@ const ptBR: Translation = {
     animals: "Animais",
     fromSources: "De {sources}",
     webSource: "web",
+    otherSource: "De outra fonte",
     searchedAs: "Mostrando resultados para {text}",
     nothingIn: "{scope}: nada com esse nome.",
     lookEverywhere: "Buscar em tudo",

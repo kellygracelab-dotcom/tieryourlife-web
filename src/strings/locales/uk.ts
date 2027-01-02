@@ -366,6 +366,7 @@ const uk: Translation = {
     animals: "Тварини",
     fromSources: "З {sources}",
     webSource: "інтернету",
+    otherSource: "З іншого джерела",
     searchedAs: "Показано результати для «{text}»",
     nothingIn: "{scope}: нічого не знайшлося.",
     lookEverywhere: "Шукати всюди",

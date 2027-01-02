@@ -366,6 +366,7 @@ const pl: Translation = {
     animals: "Zwierzęta",
     fromSources: "Z {sources}",
     webSource: "internetu",
+    otherSource: "Z innego źródła",
     searchedAs: "Wyniki dla {text}",
     nothingIn: "{scope}: nic o tej nazwie.",
     lookEverywhere: "Szukaj wszędzie",

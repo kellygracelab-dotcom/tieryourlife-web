@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -7,9 +8,16 @@ import {
   type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
 } from "react";
 import type { LinkQuota } from "../../api/linkQuota";
-import { scopeFor, type FoundPicture, type LinkAsk, type PictureScope } from "../../api/pictures";
+import {
+  scopeFor,
+  type FoundPicture,
+  type LinkAsk,
+  type PictureNotice,
+  type PictureScope,
+} from "../../api/pictures";
 import { useSession } from "../../app/session";
 import { findPictures, keepPicture, linkPicture, loadLinkQuota } from "../../lib/api";
 import {
@@ -33,7 +41,6 @@ import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
 import { ClearButton } from "../../ui/ClearButton";
 import { Icon } from "../../ui/Icon";
-import { IgdbCredit } from "../../ui/IgdbCredit";
 import { tipSeen } from "../../ui/tipMemory";
 import { pressToType } from "../../ui/fieldPress";
 import { DraftCard, type Draft, type DraftPicture, type DraftSource } from "./DraftCard";
@@ -52,9 +59,11 @@ import { LOOKUP_DEBOUNCE_MS, usePictures, type FindPictures } from "./usePicture
 import { moreLimitText, searchLimitText } from "../../lib/searchLimit";
 import { PasteBox, PasteNote, type PasteOutcome } from "./PasteBox";
 import type { FindPictureBatch } from "./pasteBatch";
-import { captionOf, scopeName, scopesFrom, sourcesOf } from "./pictureNames";
+import { captionOf, scopeName, scopesFrom } from "./pictureNames";
 import { WebPictureSignIn } from "../tierboard/WebPictureSignIn";
 import { useUploadSignIn } from "../tierboard/useUploadSignIn";
+import { UnderBoardContext } from "../tierboard/underBoard";
+import { FoundNotice, FoundSources } from "./FoundSources";
 import { PictureTile } from "./PictureTile";
 import { WayButton } from "./WayButton";
 import { ownPicture, pictureFromLink, picturePicked } from "../../lib/usageEvents";
@@ -183,6 +192,12 @@ interface Marked {
 const worthSaying = (outcome: PasteOutcome): boolean =>
   outcome.missing.length > 0 || outcome.pageless.length > 0;
 
+const noticeText = (notice: PictureNotice): string =>
+  notice === "webOff" ? strings.new.webOff : strings.new.webDailyLimit;
+
+/** Show more, wherever it stands. */
+const MORE_BUTTON = ":is(.cards__next, .cards__more) button";
+
 const defaultLink: LinkKeep = (ask) => keepLinkedPicture(ask, linkPicture);
 
 /** An upload as a picture the draft can show: our copy, no attribution. */
@@ -218,6 +233,7 @@ export function AddCardBox({
   onPictureKept,
 }: AddCardBoxProps) {
   const { account, signIn } = useSession();
+  const underBoard = useContext(UnderBoardContext);
   const signedIn = account?.kind === "signedIn";
   // A card added here, whichever way: the newcomer's Add tip has nothing left to say.
   const dispatch = useCallback(
@@ -714,6 +730,25 @@ export function AddCardBox({
   };
   // Down and Up go through the finds that can be added and the name's own row,
   // round and round; Left and Right stay the words' own.
+  // Show more goes to the end of the row, or gives its place to when more may
+  // come: pressed from the keyboard, it hands the focus to the first new card,
+  // and with none to the last one (Designer, 02.01.2027).
+  const moreByKey = useRef<{ query: string; count: number } | null>(null);
+  useEffect(() => {
+    const asked = moreByKey.current;
+    if (asked === null || (found.status === "ready" && found.more)) return;
+    moreByKey.current = null;
+    if (found.status !== "ready" || found.query !== asked.query) return;
+    const box = searchBox.current;
+    // Somebody who went on meanwhile is left where they are.
+    const at = document.activeElement;
+    if (box === null || (at !== null && at !== document.body && !at.matches(MORE_BUTTON))) return;
+    const first = found.items[asked.count];
+    const fresh = first === undefined ? null : document.getElementById(`${boxId}-${first.id}`);
+    const offered = box.querySelector<HTMLElement>(`${MORE_BUTTON}:enabled`);
+    const last = [...box.querySelectorAll<HTMLElement>(".cards__pick")].at(-1);
+    (fresh ?? (first === undefined ? offered : null) ?? last)?.focus();
+  }, [found, boxId]);
   const onArrow = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
@@ -740,7 +775,45 @@ export function AddCardBox({
     setEverywhere(name);
   };
 
-  const sources = found.status === "ready" ? sourcesOf(found.items) : null;
+  const onMore = (event: MouseEvent<HTMLButtonElement>) => {
+    // A press of a key, which has no clicks to count.
+    if (event.detail === 0 && found.status === "ready")
+      moreByKey.current = { query: found.query, count: found.items.length };
+    more();
+  };
+  const answers = found.status === "ready" && found.items.length > 0;
+  // Over the answers only what they first came with: a line that comes later
+  // would move them. Under the board their panel grows upward, and nothing
+  // over them does; there nothing may come or go below them instead.
+  const over = found.status !== "ready" ? null : underBoard ? found : found.first;
+  const overNotices = over?.notices ?? [];
+  const overSearchedAs = over?.searchedAs;
+  const lateNotices =
+    found.status === "ready" ? found.notices.filter((one) => !overNotices.includes(one)) : [];
+  const lateSearchedAs =
+    found.status === "ready" && found.searchedAs?.text !== overSearchedAs?.text
+      ? found.searchedAs
+      : undefined;
+  // How the search stands, for the one line over a row of answers under the board.
+  const standing =
+    found.status !== "ready" ? null : found.unfinished !== undefined ? (
+      <>
+        <span className="cards__standing" role="status">
+          {found.unfinished.limit === undefined
+            ? strings.new.searchUnfinished
+            : searchLimitText(found.unfinished.limit.retryAt)}
+        </span>
+        {found.unfinished.limit === undefined && (
+          <button type="button" className="cards__again" onClick={retry}>
+            {strings.new.tryAgain}
+          </button>
+        )}
+      </>
+    ) : found.filling && !looking ? (
+      <span className="cards__standing" role="status">
+        {strings.new.lookingFurther}
+      </span>
+    ) : null;
   // In the phone's sheet the other ways in are two whole rows under an empty
   // field, and give its answers the room once it is in use: an icon each
   // beside it then (Codex review 22.12, 6).
@@ -807,6 +880,8 @@ export function AddCardBox({
     <div className="cards__enter">
       <p
         className="cards__note cards__enter-line"
+        // One line, whatever name is in it: a second would move the answers.
+        title={markedFind?.title ?? (looking ? undefined : name)}
         role="status"
         // Moved by hand, the field's active row is read out already.
         aria-live={markedByHand ? "off" : "polite"}
@@ -1036,15 +1111,9 @@ export function AddCardBox({
                 )}
               </div>
             )}
-            {found.status === "ready" &&
-              found.notices.map((notice) => (
-                <p key={notice} className="cards__notice">
-                  <Icon name="info" />
-                  <span>
-                    {notice === "webOff" ? strings.new.webOff : strings.new.webDailyLimit}
-                  </span>
-                </p>
-              ))}
+            {overNotices.map((notice) => (
+              <FoundNotice key={notice} text={noticeText(notice)} />
+            ))}
             {found.status === "ready" &&
               found.items.length === 0 &&
               !found.filling &&
@@ -1067,14 +1136,15 @@ export function AddCardBox({
               )}
             {found.status === "ready" && found.items.length > 0 && (
               <>
-                {found.searchedAs !== undefined && (
-                  <p className="cards__notice" role="status">
-                    <Icon name="info" />
-                    <span>{fill(strings.new.searchedAs, { text: found.searchedAs.text })}</span>
-                  </p>
+                {overSearchedAs !== undefined && (
+                  <FoundNotice
+                    text={fill(strings.new.searchedAs, { text: overSearchedAs.text })}
+                    status
+                  />
                 )}
-                {sources !== null && <p className="cards__source">{sources}</p>}
-                {found.items.some(({ source }) => source === "igdb") && <IgdbCredit />}
+                <FoundSources items={found.items} oneLine={underBoard}>
+                  {underBoard && standing}
+                </FoundSources>
                 <div className="cards__picks">
                   {found.items.map((picture, at) => (
                     <PictureTile
@@ -1091,8 +1161,32 @@ export function AddCardBox({
                       onPick={(trigger) => void addFound(picture, at, trigger)}
                     />
                   ))}
+                  {underBoard && found.next !== null && (
+                    <div className="cards__next">
+                      {found.moreLimit !== undefined && (
+                        <p role="status">{moreLimitText(found.moreLimit.retryAt)}</p>
+                      )}
+                      <button
+                        type="button"
+                        className={found.moreLimit === undefined ? undefined : "visually-hidden"}
+                        onClick={onMore}
+                        disabled={found.more || found.moreLimit !== undefined}
+                      >
+                        {strings.feed.more}
+                      </button>
+                    </div>
+                  )}
                 </div>
-                {found.next !== null && (
+                {lateNotices.map((notice) => (
+                  <FoundNotice key={notice} text={noticeText(notice)} status />
+                ))}
+                {lateSearchedAs !== undefined && (
+                  <FoundNotice
+                    text={fill(strings.new.searchedAs, { text: lateSearchedAs.text })}
+                    status
+                  />
+                )}
+                {!underBoard && found.next !== null && (
                   <div className="cards__more">
                     {/* A next page refused, the searches used up: the time it comes, then More again (audit BU11). */}
                     {found.moreLimit !== undefined && (
@@ -1100,37 +1194,39 @@ export function AddCardBox({
                         {moreLimitText(found.moreLimit.retryAt)}
                       </p>
                     )}
-                    <Button onClick={more} disabled={found.more || found.moreLimit !== undefined}>
+                    <Button onClick={onMore} disabled={found.more || found.moreLimit !== undefined}>
                       {strings.feed.more}
                     </Button>
                   </div>
                 )}
               </>
             )}
-            {found.status === "ready" && found.filling && !looking && (
+            {found.status === "ready" && found.filling && !looking && !(underBoard && answers) && (
               <p className="cards__note" role="status">
                 {strings.new.lookingFurther}
               </p>
             )}
             {/* The whole search failed after the quick answer: no "nothing found" (audit BU06). */}
-            {found.status === "ready" && found.unfinished !== undefined && (
-              <div className="cards__empty">
-                {found.unfinished.limit === undefined ? (
-                  <>
+            {found.status === "ready" &&
+              found.unfinished !== undefined &&
+              !(underBoard && answers) && (
+                <div className="cards__empty">
+                  {found.unfinished.limit === undefined ? (
+                    <>
+                      <p className="cards__note" role="status">
+                        {strings.new.searchUnfinished}
+                      </p>
+                      <Button variant="outlined" onClick={retry}>
+                        {strings.new.tryAgain}
+                      </Button>
+                    </>
+                  ) : (
                     <p className="cards__note" role="status">
-                      {strings.new.searchUnfinished}
+                      {searchLimitText(found.unfinished.limit.retryAt)}
                     </p>
-                    <Button variant="outlined" onClick={retry}>
-                      {strings.new.tryAgain}
-                    </Button>
-                  </>
-                ) : (
-                  <p className="cards__note" role="status">
-                    {searchLimitText(found.unfinished.limit.retryAt)}
-                  </p>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
             {!inSheet && enterRow}
           </div>
         )}

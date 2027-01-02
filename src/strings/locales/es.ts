@@ -358,6 +358,7 @@ const es: Translation = {
     animals: "Animales",
     fromSources: "De {sources}",
     webSource: "la web",
+    otherSource: "De otra fuente",
     searchedAs: "Mostrando resultados de {text}",
     nothingIn: "{scope}: nada con ese nombre.",
     lookEverywhere: "Buscar en todas partes",

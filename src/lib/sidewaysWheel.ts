@@ -1,7 +1,7 @@
 /**
  * The rows that scroll sideways without a bar (the sections on a phone's
- * home, the people followed, the catalogue's places to look, the tray's
- * cards): a finger swipes them, but a mouse's wheel only turns up and down,
+ * home, the people followed, the catalogue's places to look and, under
+ * the board, its answers, the tray's cards): a finger swipes them, but a mouse's wheel only turns up and down,
  * and in a narrow window they moved from the keyboard alone (Danylo, 17.11).
  * Over one of them the wheel turns it sideways; at its end the page scrolls
  * on. Only these rows: a tier's cards keep the wheel for the page.
@@ -11,6 +11,7 @@ export const SIDEWAYS_ROWS = [
   ".following-strip__items",
   ".cards__scopes",
   ".pool__items",
+  ".cards__picks",
 ].join(", ");
 
 /**

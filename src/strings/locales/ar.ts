@@ -409,6 +409,7 @@ const ar: Translation = {
     animals: "حيوانات",
     fromSources: "من {sources}",
     webSource: "الويب",
+    otherSource: "من مصدر آخر",
     searchedAs: "عرض نتائج {text}",
     nothingIn: "{scope}: لا شيء بهذا الاسم.",
     lookEverywhere: "ابحث في كل مكان",
