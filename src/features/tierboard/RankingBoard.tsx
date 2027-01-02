@@ -86,7 +86,7 @@ import { TRAY_DOTS, useTray } from "./useTray";
 import { CardName, TileCaption } from "./CardName";
 import { TierCaption, TierLabel } from "./TierLabel";
 import { useBoardSize } from "./useBoardSize";
-import { UnderBoardContext } from "./underBoard";
+import { CardInColumnContext, UnderBoardContext } from "./underBoard";
 import { useUploadSignIn } from "./useUploadSignIn";
 import { useRowFill } from "./rowFill";
 import type { BoardSize } from "./nameFit";
@@ -939,60 +939,6 @@ export function RankingBoard({
   );
   const added = list.items.length - addedFrom;
   const [pastedNames, setPastedNames] = useState<SheetNames | null>(null);
-  const toolsPanel =
-    tools === undefined ? null : wide ? (
-      <UnderBoardContext value={wide && dock === "under"}>
-        <div className="pool__tools">{tools}</div>
-      </UnderBoardContext>
-    ) : (
-      createPortal(
-        <div
-          ref={sheet}
-          className="add-sheet"
-          // A dialog only while open: a closed one kept in the page must not
-          // stop the board's keys, which wait while a modal is up (ui/covered).
-          {...(adding
-            ? { role: "dialog", "aria-modal": true, "aria-labelledby": "add-sheet-title" }
-            : {})}
-          hidden={!adding}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || event.defaultPrevented) return;
-            event.preventDefault();
-            setAdding(false);
-          }}
-        >
-          <div className="add-sheet__head">
-            <h2 id="add-sheet-title" className="add-sheet__title">
-              {strings.new.sheetTitle}
-            </h2>
-            {/* Names pasted and not added yet: the button that ends it adds them (UX review 23.12, 16). */}
-            <button
-              type="button"
-              className={
-                pastedNames !== null && !pastedNames.review
-                  ? "add-sheet__done add-sheet__done--add"
-                  : "add-sheet__done"
-              }
-              disabled={pastedNames?.busy === true}
-              onClick={() => {
-                if (pastedNames === null) setAdding(false);
-                else pastedNames.add(() => setAdding(false));
-              }}
-            >
-              {pastedNames !== null
-                ? plural(strings.new.pasteAdd, pastedNames.count)
-                : added > 0
-                  ? fill(strings.new.sheetDoneAdded, { n: added })
-                  : strings.new.sheetDone}
-            </button>
-          </div>
-          <div className="pool__tools pool__tools--sheet">
-            <SheetNamesContext.Provider value={setPastedNames}>{tools}</SheetNamesContext.Provider>
-          </div>
-        </div>,
-        document.body,
-      )
-    );
   // The first cards' card: a field that opens the sheet, and its two other ways in.
   const firstCards = noTray && tools !== undefined && (
     <div className="first-cards">
@@ -1029,7 +975,6 @@ export function RankingBoard({
   const takePictures = edit?.owner?.pictures;
   const canTake = takePictures !== undefined && !locked;
   usePastedPictures(canTake, (incoming) => {
-    if (selected === null) uncoverPool();
     if (selected === null && !adding) openAdding();
     takePictures?.(incoming, selected);
   });
@@ -1071,7 +1016,6 @@ export function RankingBoard({
     event.preventDefault();
     const item = tile === null ? null : Number(tile.dataset.item);
     if (item === null || Number.isNaN(item)) {
-      uncoverPool();
       if (!adding) openAdding();
       takePictures(incoming, null);
     } else takePictures(incoming, item);
@@ -1255,17 +1199,22 @@ export function RankingBoard({
   // Taken off the list, here or elsewhere, a card takes its page with it.
   if (openUid !== null && openedCard === undefined) setOpenUid(null);
   const panelOpen = openedCard !== undefined && besideBoard;
-  // The panel stands in the column of the cards left, and over a dock only beside it.
-  const poolCovered = panelOpen && !under;
+  // Beside the board it stands in the pool's column, under the count and the search, where the cards left were.
+  const cardInColumn = panelOpen && !under;
+  const refocus = useRef<number | null>(null);
   const closeCard = useCallback(() => {
-    if (openedCard !== undefined) keepPlace(openedCard.item);
+    if (openedCard !== undefined) {
+      keepPlace(openedCard.item);
+      // Closed by a button that goes with it: the focus is the card's again.
+      if (document.activeElement?.closest(".card-panel, .pool__back") != null)
+        refocus.current = openedCard.item;
+    }
     setOpenUid(null);
   }, [openedCard, keepPlace]);
-  // The ways that bring cards in are in the column: it comes back for them.
-  const uncoverPool = () => {
-    if (poolCovered) flushSync(closeCard);
-  };
   useLayoutEffect(() => {
+    const back = refocus.current;
+    refocus.current = null;
+    if (back !== null && !panelOpen) tileOf(back)?.focus({ preventScroll: true });
     const was = anchor.current;
     anchor.current = null;
     const box = was === null ? undefined : tileOf(was.item)?.getBoundingClientRect();
@@ -1571,7 +1520,7 @@ export function RankingBoard({
     </div>
   );
   // The pool under the window's foot: the count says how many wait in it, and leads down to it.
-  const toPool = usePoolBelow(poolBox, !seeded && !noTray && !allPlaced && !poolCovered, shown[0]);
+  const toPool = usePoolBelow(poolBox, !seeded && !noTray && !allPlaced && !cardInColumn, shown[0]);
   const current = single && selected !== null ? list.items[selected] : undefined;
   const panel =
     current !== undefined && selected !== null ? (
@@ -1657,6 +1606,70 @@ export function RankingBoard({
     .filter(Boolean)
     .join(" ");
 
+  const toolsPanel =
+    tools === undefined ? null : wide ? (
+      <UnderBoardContext value={wide && dock === "under"}>
+        <CardInColumnContext value={cardInColumn ? openUid : null}>
+          <div className="pool__tools">{tools}</div>
+        </CardInColumnContext>
+      </UnderBoardContext>
+    ) : (
+      createPortal(
+        <div
+          ref={sheet}
+          className="add-sheet"
+          // A dialog only while open: a closed one kept in the page must not
+          // stop the board's keys, which wait while a modal is up (ui/covered).
+          {...(adding
+            ? { role: "dialog", "aria-modal": true, "aria-labelledby": "add-sheet-title" }
+            : {})}
+          hidden={!adding}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            event.preventDefault();
+            setAdding(false);
+          }}
+        >
+          <div className="add-sheet__head">
+            <h2 id="add-sheet-title" className="add-sheet__title">
+              {strings.new.sheetTitle}
+            </h2>
+            {/* Names pasted and not added yet: the button that ends it adds them (UX review 23.12, 16). */}
+            <button
+              type="button"
+              className={
+                pastedNames !== null && !pastedNames.review
+                  ? "add-sheet__done add-sheet__done--add"
+                  : "add-sheet__done"
+              }
+              disabled={pastedNames?.busy === true}
+              onClick={() => {
+                if (pastedNames === null) setAdding(false);
+                else pastedNames.add(() => setAdding(false));
+              }}
+            >
+              {pastedNames !== null
+                ? plural(strings.new.pasteAdd, pastedNames.count)
+                : added > 0
+                  ? fill(strings.new.sheetDoneAdded, { n: added })
+                  : strings.new.sheetDone}
+            </button>
+          </div>
+          <div className="pool__tools pool__tools--sheet">
+            <SheetNamesContext.Provider value={setPastedNames}>{tools}</SheetNamesContext.Provider>
+          </div>
+        </div>,
+        document.body,
+      )
+    );
+  const leftText = plural(edit?.owner?.live ? strings.boards.pool : strings.rank.left, left.length);
+  const backToPool = (
+    <button type="button" className="pool__back" onClick={closeCard}>
+      <span>{leftText}</span>
+      <Icon name="chevron_right" />
+    </button>
+  );
+
   // What the pool's head says to do next.
   const hint =
     pickedUp && !single ? null : single && panel !== null && selected !== null ? (
@@ -1687,7 +1700,7 @@ export function RankingBoard({
           {suggested.title.replace(" ·", "\u00a0·")}
         </p>
       )
-    ) : allPlaced ? (
+    ) : allPlaced && !(besideBoard && !under && tools !== undefined && !noneToPlace) ? (
       tools === undefined &&
       !noneToPlace && <p className="pool__hint pool__hint--keys">{strings.rank.allPlacedHint}</p>
     ) : (
@@ -1727,7 +1740,6 @@ export function RankingBoard({
       openAdding(event.currentTarget);
       return;
     }
-    uncoverPool();
     const field = poolBox.current?.querySelector<HTMLInputElement>(
       ".pool__tools input[type='text']",
     );
@@ -1951,27 +1963,6 @@ export function RankingBoard({
             ? createPortal(bar, frame.headSlot)
             : bar}
 
-        {panelOpen && notes !== undefined && (
-          <CardPanel
-            cards={opened}
-            at={openAt}
-            onGo={(uid) => {
-              const next = opened.find((card) => card.uid === uid);
-              if (next !== undefined) openCard(next.item);
-            }}
-            write={notes.write}
-            small={smallOf}
-            onView={viewOver}
-            onAhead={viewAhead}
-            left={
-              poolCovered && left.length > 0
-                ? { count: left.length, target: dropTarget?.kind === "pool", onShow: closeCard }
-                : null
-            }
-            onClose={closeCard}
-          />
-        )}
-
         {/* The pool of Theirs shows while it has cards, or a card is carried to it. */}
         {plainSeed && (left.length > 0 || lifted !== null) && (
           // Theirs' pool: what it left unranked, and where a card is taken out
@@ -2014,7 +2005,6 @@ export function RankingBoard({
 
         {!plainSeed && !noTray && (
           <div
-            key={dock}
             ref={poolBox}
             className={poolClasses}
             data-drop="pool"
@@ -2085,10 +2075,9 @@ export function RankingBoard({
                           ? fill(strings.boards.poolCount, { n: 0 })
                           : !wide
                             ? fill(strings.boards.poolCount, { n: left.length })
-                            : plural(
-                                edit?.owner?.live ? strings.boards.pool : strings.rank.left,
-                                left.length,
-                              )}
+                            : cardInColumn
+                              ? backToPool
+                              : leftText}
                       </h2>
                     )}
                     {emptyPool ? !wide && addChip : addButton}
@@ -2114,6 +2103,8 @@ export function RankingBoard({
                           on={single}
                           onChange={(on) => {
                             suggested?.leave();
+                            // The cards left, one or all of them, are where the open card is.
+                            if (cardInColumn) closeCard();
                             chooseOneByOne(on);
                           }}
                         />
@@ -2163,6 +2154,7 @@ export function RankingBoard({
                         <PickedWays
                           keys={tierKeys}
                           opens={opens}
+                          opened={panelOpen}
                           onView={viewPicked}
                           onAhead={() => {
                             if (viewPicked !== null && selected !== null) viewAhead(selected);
@@ -2204,6 +2196,24 @@ export function RankingBoard({
           </div>
         )}
         {!wide && toolsPanel}
+
+        {/* After the pool: beside the board it stands under the pool's head. One element in
+            either place, so moving the pool takes nothing from the words being written. */}
+        {panelOpen && notes !== undefined && (
+          <CardPanel
+            cards={opened}
+            at={openAt}
+            onGo={(uid) => {
+              const next = opened.find((card) => card.uid === uid);
+              if (next !== undefined) openCard(next.item);
+            }}
+            write={notes.write}
+            small={smallOf}
+            onView={viewOver}
+            onAhead={viewAhead}
+            onClose={closeCard}
+          />
+        )}
       </div>
 
       <DragGhost

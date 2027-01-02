@@ -545,12 +545,11 @@ html:has(body > .card-page) {
 
 .card-panel {
   position: sticky;
-  top: calc(var(--header-height) + var(--list-head-h, 72px) + 16px);
+  top: calc(var(--header-height) + var(--list-head-h, 72px) + 12px);
   display: flex;
   flex-direction: column;
-  width: 440px;
   height: calc(
-    100dvh - var(--header-height) - var(--list-head-h, 72px) - 41px - var(--panel-under, 40px)
+    100dvh - var(--header-height) - var(--list-head-h, 72px) - 65px - var(--dock-h, 0px)
   );
   min-height: 320px;
   overflow: hidden;
@@ -642,76 +641,59 @@ html:has(body > .card-page) {
   font: 400 16px/26px var(--font);
 }
 
-/* The cards left, behind the panel: how many, the way back to them, and a place to drop one. */
-.card-panel__left {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  height: 52px;
-  padding: 0 24px;
-  border: none;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-  color: var(--ink);
-  font: 500 14px/20px var(--font);
-  cursor: pointer;
+/* A laptop's low window: more of it is the words'. */
+@media (max-height: 759px) {
+  .card-panel__card {
+    --room-w: 80px;
+    --room-h: 120px;
+  }
+
+  .card-panel__title {
+    font: 500 20px/26px var(--font);
+  }
+
+  .card-panel .note-field {
+    margin-top: 16px;
+  }
 }
 
-.card-panel__left:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-
-.card-panel__left.pool--target {
-  outline: 2px dashed var(--accent);
-  outline-offset: -3px;
-}
-
-/* The board keeps its outer edges: what the panel leaves of the pool's wide column is the board's. */
+/*
+ * Over the dock the panel is a column of its own. On a laptop it is as wide as
+ * the pool's, so moving the pool there and back leaves the board as it is.
+ * In the pool's own column it is that column's (ranking.css).
+ */
 @media (min-width: 1200px) {
-  .ranking.ranking--card {
+  .ranking.ranking--card.ranking--under {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 440px;
     align-items: start;
     gap: 0 24px;
     width: 100%;
-    max-width: var(--board-w);
+    max-width: var(--board-cap);
     margin-inline: auto;
   }
 
-  .ranking--card.ranking--under {
-    max-width: var(--board-cap);
-  }
-
-  .ranking.ranking--card > .ranking__main {
+  .ranking.ranking--card.ranking--under > .ranking__main {
     display: flex;
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-    padding-block: 16px 24px;
   }
 
-  .ranking.ranking--card > .ranking__side {
+  .ranking.ranking--card.ranking--under > .ranking__side {
     display: block;
     align-self: stretch;
-    padding-block: 16px 24px;
   }
 
   /* Over the dock the board has no room of its own above it. */
-  .ranking--card.ranking--under > :is(.ranking__main, .ranking__side) {
+  .ranking.ranking--card.ranking--under > :is(.ranking__main, .ranking__side) {
     padding-block: 0 24px;
   }
+}
 
-  .ranking--card.ranking--under .card-panel {
-    --panel-under: calc(var(--dock-h, 0px) + 24px);
-
-    top: calc(var(--header-height) + var(--list-head-h, 72px) + 12px);
-  }
-
-  .ranking.ranking--card:not(.ranking--under) .pool {
-    display: none;
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .ranking.ranking--card.ranking--under {
+    grid-template-columns: minmax(0, 1fr) var(--pool-w);
   }
 }
 

@@ -95,11 +95,14 @@ export function PickedCard({
 export function PickedWays({
   keys,
   opens = false,
+  opened = false,
   onView,
   onAhead,
 }: {
   keys: string;
   opens?: boolean;
+  /** The card is open beside the board: only what the keys do is left to say. */
+  opened?: boolean;
   onView: (() => void) | null;
   onAhead: () => void;
 }) {
@@ -128,7 +131,7 @@ export function PickedWays({
         style={onView === null ? { visibility: "hidden" } : undefined}
         aria-hidden={onView === null ? true : undefined}
       >
-        <ViewPictureButton opens={opens} onView={() => onView?.()} onAhead={onAhead} />
+        {!opened && <ViewPictureButton opens={opens} onView={() => onView?.()} onAhead={onAhead} />}
         {says}
       </div>
     </>

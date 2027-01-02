@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSaid } from "../../lib/authorsWords";
 import { cardLabel } from "../../lib/cardText";
-import { plural, strings } from "../../strings";
+import { strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
 import type { OpenCard } from "./cardNotes";
 import { CardPoster, CardSteps, TierChip } from "./CardPoster";
@@ -18,16 +18,14 @@ interface CardPanelProps {
   small: (item: number) => SmallPicture | null;
   onView: (item: number) => void;
   onAhead: (item: number) => void;
-  /** The cards left whose column the panel stands over: how many, and the way back to them. */
-  left: { count: number; target: boolean; onShow: () => void } | null;
   onClose: () => void;
 }
 
 /**
- * The same card on a computer, beside the board (DESIGN of 02.01.2027, 5):
- * the board stays as it is to rank on, its keys too, for the panel takes no
- * focus as it opens. Escape leaves the field first; the board's own Escape
- * then closes the panel.
+ * The same card on a computer, beside the board (DESIGN of 02.01.2027, 5),
+ * under the search when the cards left are there too: the board stays as it is
+ * to rank on, its keys too, for the panel takes no focus as it opens. Escape
+ * leaves the field first; the board's own Escape then closes the panel.
  */
 export function CardPanel({
   cards,
@@ -37,7 +35,6 @@ export function CardPanel({
   small,
   onView,
   onAhead,
-  left,
   onClose,
 }: CardPanelProps) {
   const said = useSaid();
@@ -52,7 +49,7 @@ export function CardPanel({
     if (box.current !== null) box.current.scrollTop = 0;
   }, [card.uid]);
   // The field is as tall as its words, and the panel scrolls them.
-  useLayoutEffect(() => {
+  const fit = useCallback(() => {
     const input = field.current;
     const panel = box.current;
     if (input === null || panel === null) return;
@@ -60,7 +57,22 @@ export function CardPanel({
     input.style.height = "auto";
     input.style.height = `${input.scrollHeight}px`;
     panel.scrollTop = scrollTop;
-  }, [draft]);
+  }, []);
+  useLayoutEffect(fit, [fit, draft]);
+  // As wide as its place, which is another over the dock; and while a search's
+  // answers stand there, it is not laid out and has no height to take.
+  useEffect(() => {
+    const panel = box.current;
+    if (panel === null || typeof ResizeObserver === "undefined") return;
+    let width = panel.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (panel.clientWidth === width) return;
+      width = panel.clientWidth;
+      if (width > 0) fit();
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [fit]);
   return (
     <section className="card-panel" aria-label={name}>
       <div className="card-panel__bar">
@@ -128,18 +140,6 @@ export function CardPanel({
           onEscape={() => field.current?.blur()}
         />
       </div>
-      {left !== null && (
-        // A card of a row let go here is one of them again.
-        <button
-          type="button"
-          className={left.target ? "card-panel__left pool--target" : "card-panel__left"}
-          data-drop="pool"
-          onClick={left.onShow}
-        >
-          <span>{plural(strings.rank.left, left.count)}</span>
-          <Icon name="chevron_right" />
-        </button>
-      )}
     </section>
   );
 }

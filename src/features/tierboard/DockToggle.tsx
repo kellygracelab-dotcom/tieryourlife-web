@@ -19,7 +19,7 @@ export function DockToggle({ dock, onChoose }: DockToggleProps) {
       title={label}
       onClick={() => onChoose(value)}
     >
-      <Icon name={icon} />
+      <Icon name={icon} className={value === "beside" ? "dock__column" : undefined} />
     </button>
   );
   return (

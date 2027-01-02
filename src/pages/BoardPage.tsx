@@ -1657,7 +1657,7 @@ function OpenBoard({
   return (
     <article
       className={[
-        "list-page board-page",
+        "list-page board-page board-frame",
         boardDock !== null && `list-page--${boardDock}`,
         // No card yet: on a phone no Play until there is one (mobile BRIEF 25.11, 1).
         view.uids.length === 0 && "board-page--no-cards",

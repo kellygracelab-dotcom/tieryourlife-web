@@ -385,39 +385,6 @@ test("from 1200 px the card opens beside the board, and the keys stay the board'
   expect(await kept(page, 0)).toBe(`${LONG} 3`);
 });
 
-test("the panel stands over the column of cards left, says how many, and takes one back", async ({
-  page,
-  hasTouch,
-}) => {
-  test.skip(hasTouch, "a computer's window");
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await openBoard(page);
-  await page.getByRole("button", { name: "Cards beside the tiers" }).click();
-  await expect(page.locator(".ranking--under")).toHaveCount(0);
-  await openCard(page, 1, false);
-  await expect(panel(page)).toBeVisible();
-  await expect(page.locator(".pool")).toBeHidden();
-  const left = panel(page).getByRole("button", { name: "8 cards left" });
-  // Whole above the window's foot.
-  const beside = (await panel(page).boundingBox())!;
-  expect(900 - beside.y - beside.height).toBeGreaterThanOrEqual(20);
-  await shot(page, "card-text-panel-column");
-
-  const card = (await tile(page, 2).boundingBox())!;
-  const line = (await left.boundingBox())!;
-  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(card.x + 60, card.y + 60, { steps: 4 });
-  await page.mouse.move(line.x + line.width / 2, line.y + line.height / 2, { steps: 8 });
-  await page.mouse.up();
-  const more = panel(page).getByRole("button", { name: "9 cards left" });
-  await expect(more).toBeVisible();
-  await more.click();
-  await expect(panel(page)).toHaveCount(0);
-  await expect(page.locator(".pool [data-item]")).toHaveCount(9);
-  await expect(page.locator(".pool [data-item]").last()).toHaveAttribute("data-item", "2");
-});
-
 test("emptying the trash says whose words go too", async ({ page, hasTouch }) => {
   await openBoard(page);
   await page.evaluate(() => {
