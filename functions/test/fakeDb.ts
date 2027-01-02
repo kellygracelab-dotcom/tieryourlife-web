@@ -9,11 +9,12 @@ const valueOf = (value: unknown): unknown =>
  * Enough of Firestore for the first screen's and the search pages' reads: where (==, >=, in),
  * orderBy, startAfter, limit, count, getAll, and only the fields asked for by
  * select or a field mask. Ties keep the order the documents were put in, as
- * document ids would. `reads.whole` names the lists read whole.
+ * document ids would. `reads.whole` names the lists read whole, `reads.masked` the ones
+ * read by name with only some fields.
  */
 export function fakeDb(
   tables: Record<string, [string, Data][]>,
-  reads: { whole: string[] } = { whole: [] },
+  reads: { whole: string[]; masked?: string[] } = { whole: [] },
 ) {
   // A document put in place of another is a changed one, as Firestore's update time says.
   const versions = new WeakMap<Data, number>();
@@ -98,7 +99,8 @@ export function fakeDb(
     }),
     doc: (id: string) => ({
       get: async (fields?: readonly string[]) => {
-        if (name === "publishedLists" && fields === undefined) reads.whole.push(id);
+        if (name === "publishedLists")
+          (fields === undefined ? reads.whole : reads.masked)?.push(id);
         return snapshotOf(id, (tables[name] ?? []).find(([one]) => one === id)?.[1], fields);
       },
     }),
