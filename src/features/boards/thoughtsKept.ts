@@ -8,7 +8,15 @@ import {
   type OwnListNotes,
 } from "../../api/listNotes";
 import { sessionStorageStore, type KeyValueStore } from "../../lib/storage";
-import { afterChoice, afterSend, NOT_ANSWERED, type Answered, type Landed } from "./thoughts";
+import {
+  afterChoice,
+  afterSend,
+  answeredSince,
+  answeredUnder,
+  NOT_ANSWERED,
+  type Answered,
+  type Landed,
+} from "./thoughts";
 
 /**
  * What the server last said of the words an account shows on a list of its
@@ -39,6 +47,8 @@ export interface KeptThoughts {
   own: OwnListNotes | undefined;
   /** What the person answered before an Update that has not gone through yet. */
   answered: Answered;
+  /** The version they were last turned off at: words sent before it are out no more, whatever came after. */
+  offAt: number;
   /** The cards, or the switch, whose change is on its way. */
   doing: ReadonlySet<string>;
   trouble: ReadonlyMap<string, ThoughtsTrouble>;
@@ -47,6 +57,7 @@ export interface KeptThoughts {
 const NOTHING: KeptThoughts = {
   own: undefined,
   answered: NOT_ANSWERED,
+  offAt: 0,
   doing: new Set(),
   trouble: new Map(),
 };
@@ -66,6 +77,16 @@ function put(key: string, part: Partial<KeptThoughts>): void {
   kept.set(key, { ...thoughtsOf(key), ...part });
   for (const listener of listeners) listener();
 }
+
+/** How it stands now, by the server's word; an answer given before it was so does not outlive it. */
+const standing = (key: string, own: OwnListNotes): Partial<KeptThoughts> => {
+  const { answered, offAt } = thoughtsOf(key);
+  return {
+    own,
+    answered: answeredUnder(answered, own),
+    offAt: own.show === true ? offAt : own.version,
+  };
+};
 
 /** Nothing is known of the list any more: it was taken down, or is gone. */
 export function forgetThoughts(key: string): void {
@@ -105,7 +126,7 @@ export function readThoughts(
         if (!action.isCurrent()) return null;
         const known = thoughtsOf(key).own;
         if (known !== undefined && known.version > own.version) return known;
-        put(key, { own });
+        put(key, standing(key, own));
         return own;
       },
       () => null,
@@ -158,14 +179,17 @@ export function changeThoughts(
       put(key, { ...part, doing: without(thoughtsOf(key).doing, what) });
     try {
       const choice = await deps.change(listId, body, action);
-      if (!action.isCurrent()) return "failed";
-      over({ own: take(choice) });
+      if (!action.isCurrent()) {
+        over({});
+        return "failed";
+      }
+      over(standing(key, take(choice)));
       return "done";
     } catch (reason: unknown) {
       const error = errorOf(reason);
       const choice = error.kind === "notesChanged" ? notesChoiceOf(error.choice) : null;
       if (choice !== null && action.isCurrent()) {
-        over({ own: take(choice), trouble: troubled("changed") });
+        over({ ...standing(key, take(choice)), trouble: troubled("changed") });
         // The words themselves may be others too: read anew, quietly.
         void readThoughts(key, listId, deps, action);
         return "changed";
@@ -194,9 +218,18 @@ export const sayChanged = (key: string, card: string): void =>
 /** The person answered before an Update: asked once, whatever becomes of the send. */
 export const answerThoughts = (key: string, answered: Answered): void => put(key, { answered });
 
+/** A send that began with [before] is through: those answers are used up, one given since waits for the next. */
+export const settleAnswers = (key: string, before: Answered): void =>
+  put(key, { answered: answeredSince(thoughtsOf(key).answered, before) });
+
 /** An Update or a publish went through: the server's answer says what came out. */
-export function landThoughts(key: string, landed: Landed): void {
-  put(key, { own: afterSend(thoughtsOf(key).own ?? null, landed), answered: NOT_ANSWERED });
+export function landThoughts(key: string, landed: Landed, before: Answered): void {
+  const { own, offAt } = thoughtsOf(key);
+  const version = (landed.said as { version?: unknown } | undefined)?.version;
+  const gone = typeof version === "number" && version < offAt;
+  const sent = gone && landed.sent !== undefined ? { ...landed.sent, cards: [] } : landed.sent;
+  put(key, { own: afterSend(own ?? null, { ...landed, sent }) });
+  settleAnswers(key, before);
 }
 
 const SWITCH_KEY = (board: string) => `tyl:show-thoughts:${board}`;

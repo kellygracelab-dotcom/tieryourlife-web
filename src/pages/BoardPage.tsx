@@ -85,7 +85,7 @@ import {
   type OnPublished,
 } from "../features/boards/usePublication";
 import { CompareWindow } from "../features/boards/CompareWindow";
-import { changeRun, elsewhereOf, runOf } from "../features/boards/publicationRuns";
+import { changeRun, elsewhereOf, runOf, subscribeRuns } from "../features/boards/publicationRuns";
 import { forgetRevisionToGoOver } from "../features/boards/publishedRevision";
 import { captureAccountAction } from "../lib/accountAction";
 import { noteRankingEdit } from "../features/boards/sourceRanking";
@@ -752,6 +752,7 @@ function OpenBoard({
   // Who sees the words on the cards, and the question an Update puts first.
   // A house list, and a ranking of somebody else's, have none of it.
   const sendNow = useRef<() => void>(() => undefined);
+  const pressHeader = useRef<() => void>(() => undefined);
   const thoughts = useThoughts({
     board: house === null ? board : null,
     latest: () => repository.get(uid),
@@ -1241,6 +1242,8 @@ function OpenBoard({
     }
     thoughts.first(sendUpdate);
   };
+  // Try again is pressed long after it was offered: it is the header's press as it is then.
+  pressHeader.current = publishFromHeader;
   const sendUpdate = () => {
     void publish.send("updated").then((out) => {
       if (!out) refused(false);
@@ -1249,7 +1252,18 @@ function OpenBoard({
   // Show to others on a card's page ends in an Update nobody pressed the button
   // for; what keeps the board from going out is the Publish window's to say.
   sendNow.current = () => {
-    if (runOf(publication.key).busy !== "idle") return;
+    if (runOf(publication.key).busy !== "idle") {
+      // Another Update is on its way: this one goes right after it. That one
+      // refused, its Try again sends both.
+      const stop = subscribeRuns(() => {
+        const { busy, failure, compare, rankInstead } = runOf(publication.key);
+        if (busy !== "idle") return;
+        stop();
+        if (failure !== null || compare !== null || rankInstead !== null) return;
+        if (latest().publishedId !== null) sendUpdate();
+      });
+      return;
+    }
     if (publishProblemsOf(latest()).length > 0) openPublish();
     else sendUpdate();
   };
@@ -1305,7 +1319,7 @@ function OpenBoard({
     }
     const again = {
       text: strings.boards.updateFailed,
-      action: { text: strings.boards.tryAgain, onClick: publishFromHeader },
+      action: { text: strings.boards.tryAgain, onClick: () => pressHeader.current() },
     };
     setNotice(failure === null ? again : noticeOf(failure.error, again));
   };

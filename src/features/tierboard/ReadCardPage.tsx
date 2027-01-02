@@ -234,7 +234,7 @@ export function ReadCardPage({
               </p>
             )}
             {state === "failed" && (
-              <div className="seen-line" role="alert">
+              <div className="seen-line seen-line--plain" role="alert">
                 <span className="seen-line__words">{strings.thoughts.loadFailed}</span>
                 <button type="button" className="seen-line__act" onClick={onAgain}>
                   {strings.thoughts.again}

@@ -77,14 +77,14 @@ const board = {
   })),
 };
 
-async function openOwn(page: Page) {
+async function openOwn(page: Page, body = board) {
   const account = await signIn(page);
   account.boards.set("films", {
     uid: "films",
     revision: 1,
     title: board.title,
     deleted: false,
-    body: board,
+    body,
   });
   await drawPosters(page);
   await page.goto("/b/films");
@@ -199,6 +199,72 @@ test("a list out already asks before its words go, and keeps them on a no", asyn
   expect(JSON.stringify(account.publishes)).not.toContain(SECRET);
   expect(account.notes.get("L1")).toMatchObject({ show: false, notes: [] });
 });
+
+/** Where the letters stand, whatever room a finger has around them. */
+const letters = (page: Page, which: string) =>
+  cardOf(page)
+    .locator(which)
+    .evaluate((box) => {
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      const { left, right, top, bottom } = range.getBoundingClientRect();
+      return { left, right, top, bottom };
+    });
+
+for (const { locale, long } of [
+  { locale: "ru", long: true },
+  { locale: "de", long: true },
+  { locale: "ar", long: true },
+  { locale: "ru", long: false },
+]) {
+  test(`Hide stands under the words of a line it has no room in: ${locale}, ${long ? "long" : "short"}`, async ({
+    page,
+    hasTouch,
+  }, info) => {
+    // Measured where it stands, not on its way there.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const text = long ? LONG : `Mine ${SECRET}`;
+    const account = await openOwn(page, {
+      ...board,
+      items: board.items.map((item, at) =>
+        at === 0 ? { ...item, note: { text, createdAt: AT, updatedAt: AT } } : item,
+      ),
+    });
+    await header(page).click();
+    const publish = page.getByRole("dialog", { name: /^Publish / });
+    await publish.getByRole("switch", { name: "Show my thoughts" }).click();
+    await publish.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect.poll(() => account.notes.get("L1")?.notes.length).toBe(2);
+    // Others still read what was there before: the longest thing the line says.
+    account.notes.get("L1")!.notes[0]!.text = "Earlier";
+    await page.evaluate((tongue) => localStorage.setItem("tyl:locale", tongue), locale);
+    await page.reload();
+    await expect(page.locator(".tile.noted")).toHaveCount(2);
+    await openCard(page, 0, hasTouch);
+    await expect(cardOf(page).locator(".seen-line__act")).toBeVisible();
+    await cardOf(page).locator(".seen-line").scrollIntoViewIfNeeded();
+    await shot(page, `${info.project.name}-seen-${locale}-${long ? "long" : "short"}`);
+    const said = await letters(page, ".seen-line__words");
+    const act = await letters(page, ".seen-line__act");
+    const icon = (await cardOf(page).locator(".seen-line__icon").boundingBox())!;
+    const line = (await cardOf(page).locator(".seen-line").boundingBox())!;
+    const apart = locale === "ar" ? icon.x - said.right : said.left - (icon.x + icon.width);
+    expect(apart).toBeGreaterThanOrEqual(7);
+    expect(apart).toBeLessThanOrEqual(9);
+    const under = act.top >= said.bottom;
+    if (hasTouch) expect(under).toBe(true);
+    if (!under) return;
+    if (long || !hasTouch) {
+      const [from, to] = locale === "ar" ? [said.right, act.right] : [said.left, act.left];
+      expect(Math.abs(from - to)).toBeLessThanOrEqual(1);
+    } else {
+      const middle = line.x + line.width / 2;
+      expect(Math.abs((act.left + act.right) / 2 - middle)).toBeLessThanOrEqual(1);
+    }
+    expect(icon.x).toBeGreaterThanOrEqual(line.x - 1);
+    expect(icon.x + icon.width).toBeLessThanOrEqual(line.x + line.width + 1);
+  });
+}
 
 // ---------------------------------------------------------------- the reader
 

@@ -325,20 +325,51 @@ html:has(body > .card-page) {
   overflow-wrap: anywhere;
 }
 
-/* Who sees the words, under them, and the one thing to do about it. */
+/*
+ * Who sees the words, under them, and the one thing to do about it. Where the
+ * line starts at the edge (--lead: 1) the icon hangs before it: a button with
+ * no room beside the words goes under their beginning, not under the icon.
+ */
 .seen-line {
+  --lead: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   column-gap: 8px;
   min-height: 48px;
+  padding-inline-start: calc(var(--lead) * 18px);
   color: var(--ink-dim);
   font: 400 14px/20px var(--font);
 }
 
+/* Focused only while its button is away. */
+.seen-line:focus {
+  outline: none;
+}
+
+/* No icon to hang. */
+.seen-line--plain {
+  margin-inline-start: calc(var(--lead) * -8px);
+  padding-inline-start: 0;
+}
+
+.seen-line--plain > .seen-line__words {
+  margin-inline-start: calc(var(--lead) * 8px);
+}
+
 .card-page__words > .seen-line {
   margin-top: 4px;
+}
+
+.seen-line__icon,
+.seen-line > .seen-line__ring {
+  margin-inline-start: calc(var(--lead) * -18px);
+}
+
+/* An icon's own text runs left to right in every language, and its margins with it. */
+[dir="rtl"] .seen-line__icon {
+  margin-inline: 0 calc(var(--lead) * -18px);
 }
 
 .seen-line__icon.ms {
@@ -377,7 +408,7 @@ html:has(body > .card-page) {
 .seen-line__words {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: calc(100% - 26px);
+  max-width: calc(100% - 26px + var(--lead) * 18px);
   text-align: start;
 }
 
@@ -394,6 +425,8 @@ html:has(body > .card-page) {
   background: none;
   color: var(--link);
   font: 500 14px/20px var(--font);
+  /* A word narrower than its button too. */
+  text-align: var(--word, center);
   cursor: pointer;
 }
 
@@ -409,12 +442,15 @@ html:has(body > .card-page) {
 }
 
 .seen-line__note {
-  flex: 0 0 100%;
+  flex: 0 0 calc(100% - var(--lead) * 8px);
+  margin-inline-start: calc(var(--lead) * 8px);
   color: var(--error);
 }
 
 .card-page--long .seen-line,
 .card-panel .seen-line {
+  --lead: 1;
+  --word: start;
   justify-content: flex-start;
 }
 
@@ -548,6 +584,8 @@ html:has(body > .card-page) {
   }
 
   .card-page .seen-line {
+    --lead: 1;
+    --word: start;
     justify-content: flex-start;
   }
 
@@ -607,6 +645,8 @@ html:has(body > .card-page) {
   }
 
   .card-page:not(.card-page--bare) .seen-line {
+    --lead: 1;
+    --word: start;
     justify-content: flex-start;
   }
 

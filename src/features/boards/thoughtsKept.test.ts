@@ -3,7 +3,9 @@ import type { AccountAction } from "../../api/client";
 import { ApiFailure } from "../../api/errors";
 import type { NotesChange, NotesChoice, OwnListNotes } from "../../api/listNotes";
 import { memoryStore } from "../../lib/storage";
+import { NOT_ANSWERED } from "./thoughts";
 import {
+  answerThoughts,
   changeThoughts,
   firstSwitch,
   forgetThoughts,
@@ -145,14 +147,65 @@ describe("how it stands", () => {
 
   it("is each account's own, and gone with a list taken down", () => {
     expect(thoughtsOf(thoughtsKey("other", "L1")).own).toBeUndefined();
-    landThoughts(KEY, {
-      sent: { cards: [{ at: 0, card: "a", text: "A2" }] },
-      said: { version: 2, show: true, cards: [0], hidden: [] },
-      waits: false,
-    });
+    landThoughts(
+      KEY,
+      {
+        sent: { cards: [{ at: 0, card: "a", text: "A2" }] },
+        said: { version: 2, show: true, cards: [0], hidden: [] },
+        waits: false,
+      },
+      NOT_ANSWERED,
+    );
     expect(thoughtsOf(KEY).own?.notes).toEqual([{ at: 0, card: "a", text: "A2" }]);
     forgetThoughts(KEY);
     expect(thoughtsOf(KEY).own).toBeUndefined();
+  });
+
+  describe("an Update's late answer", () => {
+    const late = {
+      sent: { cards: [{ at: 0, card: "a", text: "A2" }] },
+      said: { version: 2, show: true, cards: [0], hidden: [] },
+      waits: false,
+    };
+
+    it("does not take back a Hide the server did since", async () => {
+      change.mockResolvedValue({ version: 3, show: true, hidden: ["a"] });
+      await hide("a");
+      landThoughts(KEY, late, NOT_ANSWERED);
+      expect(thoughtsOf(KEY).own).toMatchObject({ version: 3, hidden: ["a"], notes: [] });
+    });
+
+    it("nor a turning off, though it was turned on again", async () => {
+      change.mockResolvedValueOnce({ version: 3, show: false, hidden: [] });
+      await hide("a");
+      change.mockResolvedValueOnce({ version: 4, show: true, hidden: [] });
+      await hide("a");
+      landThoughts(KEY, late, NOT_ANSWERED);
+      expect(thoughtsOf(KEY).own).toMatchObject({ version: 4, show: true, notes: [] });
+    });
+
+    it("uses up the answers it was sent with, and leaves one given since", () => {
+      const before = { show: new Map([["a", "A2"]]), keep: ["c"] };
+      answerThoughts(KEY, { show: new Map([...before.show, ["b", "B"]]), keep: ["c", "d"] });
+      landThoughts(KEY, late, before);
+      expect(thoughtsOf(KEY).answered).toEqual({ show: new Map([["b", "B"]]), keep: ["d"] });
+    });
+  });
+
+  it("an answer does not outlive a turning off, nor a card's own Hide", async () => {
+    answerThoughts(KEY, {
+      show: new Map([
+        ["a", "A"],
+        ["b", "B"],
+      ]),
+      keep: [],
+    });
+    change.mockResolvedValueOnce({ version: 2, show: true, hidden: ["a"] });
+    await hide("a");
+    expect(thoughtsOf(KEY).answered.show).toEqual(new Map([["b", "B"]]));
+    change.mockResolvedValueOnce({ version: 3, show: false, hidden: ["a"] });
+    await hide("a");
+    expect(thoughtsOf(KEY).answered).toEqual(NOT_ANSWERED);
   });
 
   it("before a first publication is off, board by board", () => {

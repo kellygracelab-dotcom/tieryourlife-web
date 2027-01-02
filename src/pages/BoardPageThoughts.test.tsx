@@ -209,6 +209,16 @@ const openSettings = async () => {
   await userEvent.click(screen.getByRole("button", { name: "Publishing settings" }));
 };
 
+/** The window a copy goes out from, and its one button. */
+const openPublishOf = async () => {
+  await waitFor(() => expect(header()).not.toBeNull());
+  await userEvent.click(header()!);
+  const box = within(await screen.findByRole("dialog"));
+  expect(box.queryByRole("switch")).toBeNull();
+  const buttons = box.getAllByRole("button");
+  await userEvent.click(buttons[buttons.length - 1]!);
+};
+
 beforeAll(async () => {
   await loadPlayScreens();
 });
@@ -495,6 +505,165 @@ describe("Show to others on a card's page", () => {
     const page = within(screen.getByRole("dialog", { name: "Heat" }));
     expect(page.getByText("Only you see this")).toBeInTheDocument();
     expect(page.queryByText("Show to others")).toBeNull();
+  });
+});
+
+describe("what was answered", () => {
+  const MORE = "Everyone will see 1 new thought";
+  const answerMore = async (word: "Update" | "Keep to myself") =>
+    userEvent.click(within(await question(MORE)).getByRole("button", { name: word }));
+  const tryAgain = () => screen.findByRole("button", { name: "Try again" }, { timeout: 8000 });
+
+  it("is sent by Try again after Show to others, asked nothing more", async () => {
+    const { publishing, sent, fails } = server({ show: false });
+    await open(films({ Heat: "Loud" }), publishing);
+    await openCard("Heat");
+    const page = within(screen.getByRole("dialog", { name: "Heat" }));
+    await userEvent.click(await page.findByText("Show to others"));
+    fails.send = true;
+    await userEvent.click(within(await question(FIRST)).getByRole("button", { name: "Show" }));
+    const again = await tryAgain();
+    fails.send = false;
+    await userEvent.click(again);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(textsOf(sent[1])).toEqual(["Loud"]);
+  });
+
+  it("does not stand after showing was turned off and on again", async () => {
+    const { publishing, sent, fails } = server({ show: true, version: 3 });
+    const repository = await open(films({ Heat: "Loud" }), publishing);
+    edit(repository);
+    await update();
+    fails.send = true;
+    await answerMore("Update");
+    await tryAgain();
+    fails.send = false;
+    await openSettings();
+    const toggle = () => screen.getByRole("switch", { name: "Show my thoughts" });
+    await userEvent.click(toggle());
+    await waitFor(() => expect(toggle()).not.toBeChecked());
+    await userEvent.click(toggle());
+    await waitFor(() => expect(toggle()).toBeChecked());
+    await userEvent.keyboard("{Escape}");
+    await update();
+    await question(MORE);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("does not stand for a card hidden since and shown again", async () => {
+    const { publishing, sent, fails } = server({ show: true, version: 3 });
+    const repository = await open(films({ Heat: "Loud" }), publishing);
+    edit(repository);
+    await update();
+    fails.send = true;
+    await answerMore("Update");
+    await tryAgain();
+    fails.send = false;
+    await openCard("Heat");
+    const page = within(screen.getByRole("dialog", { name: "Heat" }));
+    await userEvent.click(await page.findByText("Hide"));
+    await page.findByText("Hidden from others");
+    await userEvent.click(page.getByText("Show"));
+    await page.findByText("Everyone will see this after you update");
+    await userEvent.keyboard("{Escape}");
+    await update();
+    await question(MORE);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("with Keep to myself is what the card's page says, though the Update failed", async () => {
+    const { publishing, fails } = server({ show: true, version: 3 });
+    const repository = await open(films({ Heat: "Loud" }), publishing);
+    edit(repository);
+    await update();
+    fails.send = true;
+    await answerMore("Keep to myself");
+    await tryAgain();
+    await openCard("Heat");
+    const page = within(screen.getByRole("dialog", { name: "Heat" }));
+    expect(await page.findByText("Only you see this")).toBeVisible();
+  });
+
+  it("while another Update is on its way goes right after it", async () => {
+    const { publishing, sent } = server({ show: false });
+    const republish = publishing.republish;
+    let go: () => void = () => undefined;
+    const held = new Promise<void>((done) => (go = done));
+    publishing.republish = vi.fn(async (...given: Parameters<typeof republish>) => {
+      if (vi.mocked(publishing.republish).mock.calls.length === 1) await held;
+      return republish(...given);
+    });
+    const repository = await open(films({ Heat: "Loud" }), publishing);
+    edit(repository);
+    await update();
+    await waitFor(() => expect(publishing.republish).toHaveBeenCalledTimes(1));
+    await openCard("Heat");
+    const page = within(screen.getByRole("dialog", { name: "Heat" }));
+    await userEvent.click(await page.findByText("Show to others"));
+    await userEvent.click(within(await question(FIRST)).getByRole("button", { name: "Show" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: FIRST })).toBeNull());
+    expect(publishing.republish).toHaveBeenCalledTimes(1);
+    go();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(textsOf(sent[1])).toEqual(["Loud"]);
+    expect(await page.findByText("Everyone sees this")).toBeInTheDocument();
+  });
+});
+
+describe("the line under the words", () => {
+  it("keeps the focus through a Hide from the keyboard", async () => {
+    const board = films({ Heat: "Loud" });
+    const { publishing } = server({
+      show: true,
+      notes: [{ at: 1, card: uidOf(board, "Heat"), text: "Loud" }],
+    });
+    await open(board, publishing);
+    await openCard("Heat");
+    const page = within(screen.getByRole("dialog", { name: "Heat" }));
+    (await page.findByText("Hide")).focus();
+    await userEvent.keyboard("{Enter}");
+    await page.findByText("Hidden from others");
+    expect(page.getByText("Show")).toHaveFocus();
+  });
+});
+
+describe("a first publication whose answer was lost", () => {
+  it("takes back the words erased before it went again", async () => {
+    const board = films({ Heat: "Loud" }, false);
+    const { publishing, now, sent } = server({
+      show: true,
+      notes: [{ at: 1, card: uidOf(board, "Heat"), text: "Loud" }],
+    });
+    publishing.publish = vi.fn(() =>
+      Promise.resolve({ id: "L1", revision: 1, topicId: null, existing: true }),
+    );
+    const repository = await open(board, publishing);
+    repository.save(setNote(repository.get("films")!, uidOf(board, "Heat"), "", 300));
+    await waitFor(() => expect(header()).toHaveAccessibleName("Publish"));
+    await userEvent.click(header()!);
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: /^Publish$/ }),
+    );
+    await waitFor(() => expect(sent).toEqual([{ cards: [] }]));
+    expect(now.notes).toEqual([]);
+  });
+});
+
+describe("a copy of one's own list", () => {
+  it("is published without a word about them: its window had no switch", async () => {
+    const { publishing, sent } = server();
+    publishing.loadOriginal = () =>
+      Promise.resolve({
+        id: "S1",
+        authorUid: "me",
+        title: "Films",
+        category: "film_tv",
+        tiers: [],
+        items: [],
+      } as unknown as PublishedList);
+    await open({ ...films({ Heat: "Loud" }, false), takenFrom: "S1" }, publishing);
+    await openPublishOf();
+    await waitFor(() => expect(sent).toEqual([undefined]));
   });
 });
 

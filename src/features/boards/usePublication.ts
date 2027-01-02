@@ -28,10 +28,10 @@ import {
 import { publishRequestOf } from "./publish";
 import { NOT_ANSWERED, thoughtsToPublish, thoughtsToSend, withThoughts } from "./thoughts";
 import {
-  answerThoughts,
   firstSwitch,
   forgetThoughts,
   landThoughts,
+  settleAnswers,
   readThoughts,
   setFirstSwitch,
   thoughtsKey,
@@ -403,8 +403,16 @@ export function publicationActions(
       thoughts === undefined
         ? undefined
         : current.publishedId === null
-          ? thoughtsToPublish(current, firstSwitch(current.uid))
+          ? // A copy of one's own list is published from a window without the
+            // switch: nothing was chosen, and nothing is said.
+            ownSource === undefined
+            ? thoughtsToPublish(current, firstSwitch(current.uid))
+            : undefined
           : wordsOut(current.publishedId);
+    const answeredAt =
+      current.publishedId === null
+        ? NOT_ANSWERED
+        : thoughtsOf(wordsKey(current.publishedId)).answered;
     const landed = (listId: string, sent: typeof notes, answer: Published) => {
       if (thoughts === undefined) return;
       setFirstSwitch(current.uid, false);
@@ -412,10 +420,10 @@ export function publicationActions(
       const told = sent !== undefined || (own !== undefined && own.show !== true);
       if (told && answer.outcome !== "unchanged") {
         const waits = answer.updateUnderReview === true;
-        landThoughts(wordsKey(listId), { sent, said: answer.notes, waits });
+        landThoughts(wordsKey(listId), { sent, said: answer.notes, waits }, answeredAt);
         return;
       }
-      answerThoughts(wordsKey(listId), NOT_ANSWERED);
+      settleAnswers(wordsKey(listId), answeredAt);
       void readThoughts(wordsKey(listId), listId, thoughts, action);
     };
     try {
@@ -483,6 +491,9 @@ export function publicationActions(
             );
           }
           sentWords = { cards: notes.cards };
+        } else if (thoughts !== undefined && notes === undefined) {
+          // Erased since that first publish: said by name, or the list keeps what it got then.
+          sentWords = { cards: [] };
         }
         // Over that list as it is: the revision the answer named.
         const again = {

@@ -103,7 +103,15 @@ export function useThoughts({
   useEffect(() => {
     if (key === null || listId === null || me === null || deps === undefined) return;
     const action = captureAccountAction(me);
-    if (action !== null) void readThoughts(key, listId, deps, action);
+    if (action === null) return;
+    const read = () => void readThoughts(key, listId, deps, action);
+    read();
+    // Back from another tab or the phone, where it may have been chosen otherwise.
+    const back = () => {
+      if (document.visibilityState === "visible" && action.isCurrent()) read();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, [key, listId, me, deps, revision, reviewing]);
 
   const [question, setQuestion] = useState<{
@@ -135,7 +143,12 @@ export function useThoughts({
   const seen = useMemo<NotesSeen | undefined>(() => {
     if (key === null) return undefined;
     return {
-      by: (uid, words) => (own === undefined ? null : seenBy(uid, words, own, held)),
+      by: (uid, words) => {
+        if (own === undefined) return null;
+        const by = seenBy(uid, words, own, held);
+        // Kept to themselves before an Update that did not go through: the next one shows it to nobody.
+        return by === "afterUpdate" && kept.answered.keep.includes(uid) ? "private" : by;
+      },
       shown: own?.show === true,
       state: (uid) => (kept.doing.has(uid) ? "busy" : (kept.trouble.get(uid) ?? null)),
       hide: (uid) => void change(uid, () => ({ hide: [uid] })),
@@ -240,7 +253,8 @@ export function useThoughts({
     });
   };
 
-  const counts = board === null ? null : thoughtCounts(board, own ?? null, held);
+  const counts =
+    board === null ? null : thoughtCounts(board, own ?? null, held, kept.answered.keep);
   return {
     behind: board !== null && key !== null && thoughtsBehind(board, own ?? null),
     seen,

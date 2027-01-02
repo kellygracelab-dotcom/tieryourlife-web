@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { cardLabel } from "../../lib/cardText";
 import { fill, strings } from "../../strings";
 import { Icon } from "../../ui/Icon";
@@ -63,8 +63,19 @@ export function SeenLine({
   /** Before a press acts: what is typed is kept first. */
   onAct?: () => void;
 }) {
+  const line = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false);
   const left = useEffectEvent((card: string) => seen?.settle(card));
   useEffect(() => () => left(uid), [uid]);
+  // The button goes while its press is on its way: the focus waits on the
+  // line and goes to the one that comes in its place.
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (!pressed.current || (at !== document.body && at !== line.current)) return;
+    const next = line.current?.querySelector<HTMLElement>(".seen-line__act") ?? null;
+    (next ?? line.current)?.focus({ preventScroll: true });
+    if (next !== null) pressed.current = false;
+  });
   const by = seen === undefined ? "private" : seen.by(uid, words);
   if (by === null) return null;
   const state = seen?.state(uid) ?? null;
@@ -95,7 +106,7 @@ export function SeenLine({
   })();
 
   return (
-    <div className={failed ? "seen-line seen-line--failed" : "seen-line"}>
+    <div ref={line} tabIndex={-1} className={failed ? "seen-line seen-line--failed" : "seen-line"}>
       {state === "busy" ? (
         <span className="seen-line__ring" aria-hidden="true" />
       ) : (
@@ -112,6 +123,7 @@ export function SeenLine({
           aria-label={button.label}
           onClick={(event) => {
             event.stopPropagation();
+            pressed.current = true;
             button.press();
           }}
         >

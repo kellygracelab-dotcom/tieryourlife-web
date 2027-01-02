@@ -75,6 +75,25 @@ export function questionFrom(board: Board, own: OwnListNotes, card: string): Que
   return words.has(card) ? { kind: "card", words, card } : null;
 }
 
+/**
+ * What is left of the answers once the choice is [own]: turned off, or a card
+ * hidden since, its words are new again, and an old yes does not stand for them.
+ */
+export function answeredUnder(answered: Answered, own: NotesChoice): Answered {
+  if (own.show !== true) return NOT_ANSWERED;
+  const hidden = new Set(own.hidden);
+  return {
+    show: new Map([...answered.show].filter(([card]) => !hidden.has(card))),
+    keep: answered.keep.filter((card) => !hidden.has(card)),
+  };
+}
+
+/** What is left of them once a send that began with [sent] is through: those given since. */
+export const answeredSince = (answered: Answered, sent: Answered): Answered => ({
+  show: new Map([...answered.show].filter(([card, text]) => sent.show.get(card) !== text)),
+  keep: answered.keep.filter((card) => !sent.keep.includes(card)),
+});
+
 const answeredFor = (words: Words, answered: Answered): boolean => {
   const kept = new Set(answered.keep);
   return [...words].every(([card, text]) => kept.has(card) || answered.show.get(card) === text);
@@ -144,7 +163,11 @@ export interface Landed {
   waits: boolean;
 }
 
-/** The author's view after a send, from its answer: what came out is what was sent and the server kept. */
+/**
+ * The author's view after a send, from its answer: what came out is what was
+ * sent and the server kept. Hidden or turned off while the answer was on its
+ * way, the later word stands.
+ */
 export function afterSend(own: OwnListNotes | null, { sent, said, waits }: Landed): OwnListNotes {
   const { version, show, cards, hidden } = (said ?? {}) as {
     version?: unknown;
@@ -163,9 +186,12 @@ export function afterSend(own: OwnListNotes | null, { sent, said, waits }: Lande
       ? hidden.filter((one): one is string => typeof one === "string")
       : before.hidden,
   };
-  return waits
+  const landed: OwnListNotes = waits
     ? { ...choice, notes: before.notes, waiting: out }
     : { ...choice, notes: out, waiting: null };
+  return choice.version < before.version
+    ? afterChoice(landed, { version: before.version, show: before.show, hidden: before.hidden })
+    : landed;
 }
 
 /** The author's view after the choice changed: what was hidden or turned off is gone for others at once. */
@@ -198,6 +224,8 @@ export function thoughtCounts(
   own: OwnListNotes | null,
   /** A list a moderator still holds: nobody sees anything of it yet. */
   held = false,
+  /** Kept to themselves with the next Update: those do not come out with it. */
+  keep: readonly string[] = [],
 ): ThoughtCounts {
   const all = wordsOn(board);
   if (own === null) return { all: all.size, seen: 0, next: 0, check: 0, hidden: 0 };
@@ -205,7 +233,7 @@ export function thoughtCounts(
   return {
     all: all.size,
     seen: held ? 0 : seen.size,
-    next: newThoughts(board, own).size,
+    next: [...newThoughts(board, own).keys()].filter((card) => !keep.includes(card)).length,
     check: held ? seen.size : (own.waiting ?? []).filter((note) => !seen.has(note.card)).length,
     hidden: own.hidden.filter((card) => all.has(card)).length,
   };
