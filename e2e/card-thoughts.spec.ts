@@ -200,16 +200,43 @@ test("a list out already asks before its words go, and keeps them on a no", asyn
   expect(account.notes.get("L1")).toMatchObject({ show: false, notes: [] });
 });
 
-/** Where the letters stand, whatever room a finger has around them. */
-const letters = (page: Page, which: string) =>
+/**
+ * Where the line under the words has its parts, `room` px wider than they need
+ * to stand in one row, or as wide as it is when null. What they need is the
+ * font's to say, and the fonts here and in CI are not the same.
+ */
+const seenLine = (page: Page, room: number | null) =>
   cardOf(page)
-    .locator(which)
-    .evaluate((box) => {
-      const range = document.createRange();
-      range.selectNodeContents(box);
-      const { left, right, top, bottom } = range.getBoundingClientRect();
-      return { left, right, top, bottom };
-    });
+    .locator(".seen-line")
+    .evaluate((line: HTMLElement, more) => {
+      const part = (name: string) => line.querySelector<HTMLElement>(`.seen-line__${name}`)!;
+      const [icon, words, act] = [part("icon"), part("words"), part("act")];
+      const box = (one: Element | Range) => {
+        const { left, right, top, bottom } = one.getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      // Whatever room a finger has around them.
+      const letters = (one: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(one);
+        return box(range);
+      };
+      line.style.width = "3000px";
+      // The icon's 18, and 8 on each side of the words.
+      const needs = 34 + words.getBoundingClientRect().width + act.getBoundingClientRect().width;
+      line.style.width = more === null ? "" : `${needs + more}px`;
+      const now = {
+        needs,
+        line: box(line),
+        icon: box(icon),
+        words: box(words),
+        act: box(act),
+        said: letters(words),
+        word: letters(act),
+      };
+      line.style.width = "";
+      return now;
+    }, room);
 
 for (const { locale, long } of [
   { locale: "ru", long: true },
@@ -217,7 +244,7 @@ for (const { locale, long } of [
   { locale: "ar", long: true },
   { locale: "ru", long: false },
 ]) {
-  test(`Hide stands under the words of a line it has no room in: ${locale}, ${long ? "long" : "short"}`, async ({
+  test(`Hide stands beside the words, or under them where it has no room: ${locale}, ${long ? "long" : "short"}`, async ({
     page,
     hasTouch,
   }, info) => {
@@ -244,25 +271,35 @@ for (const { locale, long } of [
     await expect(cardOf(page).locator(".seen-line__act")).toBeVisible();
     await cardOf(page).locator(".seen-line").scrollIntoViewIfNeeded();
     await shot(page, `${info.project.name}-seen-${locale}-${long ? "long" : "short"}`);
-    const said = await letters(page, ".seen-line__words");
-    const act = await letters(page, ".seen-line__act");
-    const icon = (await cardOf(page).locator(".seen-line__icon").boundingBox())!;
-    const line = (await cardOf(page).locator(".seen-line").boundingBox())!;
-    const apart = locale === "ar" ? icon.x - said.right : said.left - (icon.x + icon.width);
-    expect(apart).toBeGreaterThanOrEqual(7);
-    expect(apart).toBeLessThanOrEqual(9);
-    const under = act.top >= said.bottom;
-    if (hasTouch) expect(under).toBe(true);
-    if (!under) return;
-    if (long || !hasTouch) {
-      const [from, to] = locale === "ar" ? [said.right, act.right] : [said.left, act.left];
-      expect(Math.abs(from - to)).toBeLessThanOrEqual(1);
-    } else {
-      const middle = line.x + line.width / 2;
-      expect(Math.abs((act.left + act.right) / 2 - middle)).toBeLessThanOrEqual(1);
+    const rtl = locale === "ar";
+    /** From the end of the first to the start of the second, as the language reads. */
+    const gap = (one: { left: number; right: number }, two: { left: number; right: number }) =>
+      rtl ? one.left - two.right : two.left - one.right;
+    for (const room of [null, -2, 2]) {
+      const at = await seenLine(page, room);
+      const width = at.line.right - at.line.left;
+      const fits = width >= at.needs;
+      if (room !== null) expect(fits).toBe(room > 0);
+      // Within a hair of what it needs, either is right.
+      else if (Math.abs(width - at.needs) < 1) continue;
+      expect(Math.abs(gap(at.icon, at.said) - 8)).toBeLessThanOrEqual(1);
+      expect(at.icon.left).toBeGreaterThanOrEqual(at.line.left - 1);
+      expect(at.icon.right).toBeLessThanOrEqual(at.line.right + 1);
+      if (fits) {
+        expect(Math.abs(gap(at.words, at.act) - 8)).toBeLessThanOrEqual(1);
+        const middles = [at.words, at.act].map(({ top, bottom }) => (top + bottom) / 2);
+        expect(Math.abs(middles[0]! - middles[1]!)).toBeLessThanOrEqual(1);
+        continue;
+      }
+      expect(at.word.top).toBeGreaterThanOrEqual(at.said.bottom);
+      if (long || !hasTouch) {
+        const starts = rtl ? at.said.right - at.word.right : at.said.left - at.word.left;
+        expect(Math.abs(starts)).toBeLessThanOrEqual(1);
+      } else {
+        const middle = (at.line.left + at.line.right) / 2;
+        expect(Math.abs((at.word.left + at.word.right) / 2 - middle)).toBeLessThanOrEqual(1);
+      }
     }
-    expect(icon.x).toBeGreaterThanOrEqual(line.x - 1);
-    expect(icon.x + icon.width).toBeLessThanOrEqual(line.x + line.width + 1);
   });
 }
 
