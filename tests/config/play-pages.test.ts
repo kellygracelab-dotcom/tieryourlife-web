@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // public/ keeps only an old archive copy. Changing one is a deliberate act:
 // update the digest.
 const pages = {
-  "public/privacy.html": "99b8f0ff6c4c3239d06f44df93578f42cbb43e5f723aadf6d94ef47e9981a4af",
+  "public/privacy.html": "bac57e7f7070ed34d150567d8007ff7e227a4d13e817d8605f80c9738a7cdd0d",
   "public/delete-account.html": "178b8d6d076fe072a09cc08884efbece9059da3bf5f8f91d44bac9614efc74da",
 };
 

@@ -540,7 +540,7 @@ html:has(body > .card-page) {
   flex-direction: column;
   width: 440px;
   height: calc(
-    100dvh - var(--header-height) - var(--list-head-h, 72px) - 41px - var(--panel-under, 24px)
+    100dvh - var(--header-height) - var(--list-head-h, 72px) - 41px - var(--panel-under, 40px)
   );
   min-height: 320px;
   overflow: hidden;

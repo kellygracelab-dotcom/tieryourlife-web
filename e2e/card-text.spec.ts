@@ -325,6 +325,9 @@ test("the panel stands over the column of cards left, says how many, and takes o
   await expect(panel(page)).toBeVisible();
   await expect(page.locator(".pool")).toBeHidden();
   const left = panel(page).getByRole("button", { name: "8 cards left" });
+  // Whole above the window's foot.
+  const beside = (await panel(page).boundingBox())!;
+  expect(900 - beside.y - beside.height).toBeGreaterThanOrEqual(20);
   await shot(page, "card-text-panel-column");
 
   const card = (await tile(page, 2).boundingBox())!;
