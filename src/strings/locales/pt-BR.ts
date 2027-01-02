@@ -569,6 +569,8 @@ const ptBR: Translation = {
     seedHintUnnamed: "Ao colocá-lo, sua versão começa pela classificação do autor.",
     dropToStart: "Solte para começar sua versão.",
     seedStart: "Mova um cartão para começar sua versão.",
+    houseList: "Lista do TierYourLife",
+    houseStart: "Esta é a nossa classificação. Mova um cartão e a sua começa.",
     savedCopyChanged:
       "Sua cópia salva mudou. Abra a lista novamente para ver a versão mais recente.",
     authorsRanking: "Classificação de {name}",

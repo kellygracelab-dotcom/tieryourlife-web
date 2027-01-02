@@ -314,6 +314,15 @@ test("changes the tiers on the board: a tap opens one, its band carries it, one 
   const labels = () => page.locator(".board > .tier .tier__label").allTextContents();
   expect(await labels()).toEqual(["S", "A", "B", "C", "D"]);
 
+  // With a card picked the band would take it: the one the board picked next is let go,
+  // the first press making it the person's own pick.
+  const picked = page.locator(".pool .tile[aria-pressed='true']");
+  if ((await picked.count()) > 0) {
+    await press(picked, hasTouch);
+    await page.waitForTimeout(600); // two presses, not a double tap
+    await press(picked, hasTouch);
+    await expect(picked).toHaveCount(0);
+  }
   // One tap on the band with a finger; a mouse double-clicks.
   const firstBand = rows.first().locator(".tier__band");
   if (hasTouch) await firstBand.tap();

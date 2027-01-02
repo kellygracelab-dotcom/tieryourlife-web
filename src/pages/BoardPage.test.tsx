@@ -1021,22 +1021,53 @@ describe("BoardPage: tiers and settings", () => {
     expect(itemsIn(kept, poolTier(kept)!.uid).map((item) => item.title)).toContain("Ex Machina");
   });
 
-  it("opens a tier with one tap on its letter even while a card waits, the row placing the card (audit C1)", async () => {
+  it.each(["mouse", "touch"])(
+    "places the picked card by a press on a tier's letter, and opens the tier with none picked (%s)",
+    async (by) => {
+      const repository = boardsRepository(memoryStore());
+      repository.save(filmBoard());
+      open(repository, "/b/films");
+      const pressOn = (label: string) => {
+        pointer("pointerdown", bandOf(label), 150, by);
+        pointer("pointerup", window, 150, by);
+        fireEvent.click(bandOf(label));
+      };
+      const climax = () => screen.getByRole("button", { name: "Climax" });
+      const inA = () =>
+        itemsIn(repository.get("films")!, rankedTiers(repository.get("films")!)[1]!.uid).map(
+          (item) => item.title,
+        );
+
+      await userEvent.click(climax());
+      pressOn("A");
+      expect(inA()).toContain("Climax");
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      // Picked again, its own tier's letter lets it go, as in the app: no window then either.
+      if (climax().getAttribute("aria-pressed") !== "true") await userEvent.click(climax());
+      pressOn("A");
+      expect(climax()).toHaveAttribute("aria-pressed", "false");
+      expect(inA()).toContain("Climax");
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      pressOn("A");
+      const dialog = screen.getByRole("dialog", { name: "Edit tier" });
+      expect(within(dialog).getByRole("textbox", { name: "Label" })).toHaveValue("A");
+    },
+  );
+
+  it("keeps the letter's two buttons for the keyboard and a screen reader while a card waits", async () => {
     const repository = boardsRepository(memoryStore());
     repository.save(filmBoard());
     open(repository, "/b/films");
     await userEvent.click(screen.getByRole("button", { name: "Climax" }));
-    pointer("pointerdown", bandOf("A"), 150, "touch");
-    pointer("pointerup", window, 150, "touch");
+    await userEvent.click(screen.getByRole("button", { name: "Edit tier A" }));
     const dialog = screen.getByRole("dialog", { name: "Edit tier" });
-    expect(within(dialog).getByRole("textbox", { name: "Label" })).toHaveValue("A");
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
-    // The card still waits, and the row takes it.
     const a = rankedTiers(repository.get("films")!)[1]!;
     await userEvent.click(screen.getByRole("button", { name: "Place Climax in A" }));
-    const kept = repository.get("films")!;
-    expect(itemsIn(kept, a.uid).map((item) => item.title)).toContain("Climax");
+    expect(itemsIn(repository.get("films")!, a.uid).map((item) => item.title)).toContain("Climax");
   });
 
   it("lets the second tap of a finger's double tap fall on nothing in the tier's editor", async () => {

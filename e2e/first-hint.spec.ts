@@ -182,7 +182,7 @@ test("the ringed card can be dragged, and Play opens over the board with nothing
   await expect(card(page, "Ex Machina")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("on one's own list the letter takes the ringed card, then is the tier's again", async ({
+test("on one's own list the letter takes the ringed card and the next ones, then is the tier's", async ({
   page,
   hasTouch,
 }) => {
@@ -212,6 +212,11 @@ test("on one's own list the letter takes the ringed card, then is the tier's aga
 
   await pressLetter(page, 0, hasTouch);
   await expect(inTier(page, "S", name)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The next card is picked, and the letter takes each until none is left to take.
+  await pressLetter(page, 0, hasTouch);
+  await pressLetter(page, 0, hasTouch);
+  await expect(page.locator(".pool .tile")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await pressLetter(page, 0, hasTouch);
   await expect(page.getByRole("dialog", { name: "Edit tier" })).toBeVisible();

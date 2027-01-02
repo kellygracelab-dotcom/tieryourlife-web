@@ -52,9 +52,9 @@ export interface TierMove {
 
 /**
  * The phone's gestures on a tier's band: lift it and carry it up or down (a
- * press and a move with a mouse, a long press with a finger), or open it to
- * change it: a click or a tap, a card picked or not (audit C1: a click meant
- * for the tier placed the picked card; the row beside the band places it).
+ * press and a move with a mouse, a long press with a finger), or press it: a
+ * click or a tap, whose meaning is the board's (`open`): the picked card goes
+ * to the tier, and with none picked the tier opens to be changed.
  * Nothing moves in the board's order until the tier is let go; meanwhile the
  * rows only stand aside, so a board keyed by its tiers is not rebuilt under
  * the pointer.

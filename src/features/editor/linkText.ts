@@ -61,4 +61,5 @@ export const refusedText = (refused: LinkRefused): string =>
   );
 
 /** Why a pasted card came without a picture, short, after its name. */
-export const missText = (reason: MissReason): string => strings.link.missing[reason];
+export const missText = (reason: MissReason): string =>
+  reason === "down" ? strings.new.catalogueDown : strings.link.missing[reason];

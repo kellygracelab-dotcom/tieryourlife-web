@@ -566,6 +566,8 @@ const es: Translation = {
     seedHintUnnamed: "Al colocarla, tu versión parte de la clasificación del autor.",
     dropToStart: "Suéltala para empezar tu versión.",
     seedStart: "Mueve una tarjeta para empezar tu versión.",
+    houseList: "Lista de TierYourLife",
+    houseStart: "Esta es nuestra clasificación. Mueve una tarjeta y empieza la tuya.",
     savedCopyChanged:
       "Tu copia guardada ha cambiado. Vuelve a abrir la lista para ver la última versión.",
     authorsRanking: "Clasificación de {name}",

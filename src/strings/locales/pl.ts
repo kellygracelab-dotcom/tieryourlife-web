@@ -576,6 +576,8 @@ const pl: Translation = {
     seedHintUnnamed: "Umieszczenie jej rozpocznie twoją wersję od rankingu autora.",
     dropToStart: "Upuść ją, aby zacząć swoją wersję.",
     seedStart: "Przesuń kartę, aby zacząć swoją wersję.",
+    houseList: "Lista TierYourLife",
+    houseStart: "To nasz ranking. Przesuń kartę, a zacznie się twój.",
     savedCopyChanged:
       "Twoja zapisana kopia uległa zmianie. Otwórz listę ponownie, aby zobaczyć najnowszą wersję.",
     authorsRanking: "Ranking: {name}",

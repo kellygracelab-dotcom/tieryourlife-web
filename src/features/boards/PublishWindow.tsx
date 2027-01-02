@@ -597,8 +597,10 @@ export function PublishWindow({
             <p className="publish-window__meta">{title}</p>
           </div>
         </div>
-        <div className="publish-window__body">
-          <CoverPicker board={board} latest={latest} keep={keep} upload={upload} now={now} />
+        <div className="publish-window__scroll">
+          <div className="publish-window__body">
+            <CoverPicker board={board} latest={latest} keep={keep} upload={upload} now={now} />
+          </div>
         </div>
         <div className="dialog__actions">
           <Button variant="filled" onClick={leaveCover}>
@@ -612,28 +614,30 @@ export function PublishWindow({
     content = (
       <>
         {head(strings.rankings.progressShare, strings.publishWindow.rankSub)}
-        <fieldset className="publish-window__body" disabled={busyNow}>
-          {guestNote}
-          <div className="publish-window__original">
-            {picture === null ? (
-              <span className="publish-window__thumb publish-window__thumb--none" />
-            ) : (
-              <FocusedPicture className="publish-window__thumb" src={picture} focus={null} />
-            )}
-            <span className="publish-window__original-text">
-              <Link to={`/l/${encodeURIComponent(rankingOf ?? "")}?rankings=1`}>{title}</Link>
-              {board.authorName !== null && (
-                <span className="publish-window__meta">
-                  {fill(strings.publishWindow.by, { name: board.authorName })}
-                </span>
+        <div className="publish-window__scroll">
+          <fieldset className="publish-window__body" disabled={busyNow}>
+            {guestNote}
+            <div className="publish-window__original">
+              {picture === null ? (
+                <span className="publish-window__thumb publish-window__thumb--none" />
+              ) : (
+                <FocusedPicture className="publish-window__thumb" src={picture} focus={null} />
               )}
-            </span>
-          </div>
-          {rankInstead !== null && (
-            <p className="publish-window__note">{strings.rankings.notYours}</p>
-          )}
-          {failure === null && <How icon="leaderboard">{strings.publishWindow.rankHow}</How>}
-        </fieldset>
+              <span className="publish-window__original-text">
+                <Link to={`/l/${encodeURIComponent(rankingOf ?? "")}?rankings=1`}>{title}</Link>
+                {board.authorName !== null && (
+                  <span className="publish-window__meta">
+                    {fill(strings.publishWindow.by, { name: board.authorName })}
+                  </span>
+                )}
+              </span>
+            </div>
+            {rankInstead !== null && (
+              <p className="publish-window__note">{strings.rankings.notYours}</p>
+            )}
+            {failure === null && <How icon="leaderboard">{strings.publishWindow.rankHow}</How>}
+          </fieldset>
+        </div>
         {notes}
         <div className="dialog__actions">
           {!busyNow && (
@@ -689,111 +693,116 @@ export function PublishWindow({
         )}
         {/* An Update on its way leaves Take it down to be pressed: it stops the
             Update (publish-update-speed BRIEF, 6). What it would change waits. */}
-        <fieldset className="publish-window__body" disabled={busyNow && busy !== "updating"}>
-          {cover}
-          <dl className="publish-window__rows">
-            {!ranking && (
-              <>
-                <div className="publish-window__row">
-                  <dt>{strings.publishWindow.section}</dt>
-                  <dd>{sectionLabel ?? strings.boards.categoryNone}</dd>
-                  <button
-                    type="button"
-                    className="publish-window__change"
-                    aria-expanded={changing === "section"}
-                    aria-label={strings.publishWindow.changeSection}
-                    disabled={busy === "updating"}
-                    onClick={() => setChanging(changing === "section" ? "none" : "section")}
-                  >
-                    {strings.publishWindow.change}
-                  </button>
-                </div>
-                {changing === "section" && (
-                  <div className="publish-window__pick">
-                    <SectionChips
-                      sections={sections}
-                      uid={uid}
-                      chosen={category}
-                      onChoose={chooseSection}
-                      label={strings.publishWindow.section}
-                      find={find}
-                    />
+        <div className="publish-window__scroll">
+          <fieldset className="publish-window__body" disabled={busyNow && busy !== "updating"}>
+            {cover}
+            <dl className="publish-window__rows">
+              {!ranking && (
+                <>
+                  <div className="publish-window__row">
+                    <dt>{strings.publishWindow.section}</dt>
+                    <dd>{sectionLabel ?? strings.boards.categoryNone}</dd>
+                    <button
+                      type="button"
+                      className="publish-window__change"
+                      aria-expanded={changing === "section"}
+                      aria-label={strings.publishWindow.changeSection}
+                      disabled={busy === "updating"}
+                      onClick={() => setChanging(changing === "section" ? "none" : "section")}
+                    >
+                      {strings.publishWindow.change}
+                    </button>
                   </div>
-                )}
-                <div className="publish-window__row">
-                  <dt>{strings.boards.topic}</dt>
-                  <dd>{board.topic?.name ?? strings.boards.topicNone}</dd>
-                  <button
-                    type="button"
-                    className="publish-window__change"
-                    aria-expanded={changing === "topic"}
-                    aria-label={strings.publishWindow.changeTopic}
-                    disabled={category === null || busy === "updating"}
-                    onClick={() => setChanging(changing === "topic" ? "none" : "topic")}
-                  >
-                    {strings.publishWindow.change}
-                  </button>
-                </div>
-                {changing === "topic" && (
-                  <div className="publish-window__pick">
-                    <TopicChips
-                      topic={board.topic}
-                      topics={topics}
-                      onPick={pickTopic}
-                      label={topicHeading(sectionLabel)}
-                    />
+                  {changing === "section" && (
+                    <div className="publish-window__pick">
+                      <SectionChips
+                        sections={sections}
+                        uid={uid}
+                        chosen={category}
+                        onChoose={chooseSection}
+                        label={strings.publishWindow.section}
+                        find={find}
+                      />
+                    </div>
+                  )}
+                  <div className="publish-window__row">
+                    <dt>{strings.boards.topic}</dt>
+                    <dd>{board.topic?.name ?? strings.boards.topicNone}</dd>
+                    <button
+                      type="button"
+                      className="publish-window__change"
+                      aria-expanded={changing === "topic"}
+                      aria-label={strings.publishWindow.changeTopic}
+                      disabled={category === null || busy === "updating"}
+                      onClick={() => setChanging(changing === "topic" ? "none" : "topic")}
+                    >
+                      {strings.publishWindow.change}
+                    </button>
                   </div>
-                )}
-              </>
-            )}
-            <div className="publish-window__row">
-              <dt>{strings.publishWindow.version}</dt>
-              <dd className={behind ? "publish-window__behind" : undefined}>
-                {behind ? strings.boards.behind : strings.publishWindow.upToDate}
-              </dd>
-            </div>
-          </dl>
-          {!ranking && thoughts?.toggle != null && (
-            <ThoughtsSwitch {...thoughts.toggle} out onTurn={thoughts.toggle.turn} />
-          )}
-          {asking ? (
-            <div
-              ref={ask}
-              className="sheet-ask publish-window__ask"
-              role="group"
-              aria-labelledby={`${id}-ask`}
-            >
-              <p id={`${id}-ask`} className="sheet-ask__title">
-                {fill(strings.boards.takeDownTitle, { title })}
-              </p>
-              <p className="sheet-ask__body">{strings.boards.takeDownBody}</p>
-              <div className="sheet-ask__actions">
-                <Button onClick={() => setAsking(false)}>{strings.rank.cancel}</Button>
-                <Button className="dialog__danger" onClick={() => void takeDown().then(closeOnce)}>
-                  {busy === "unpublishing"
-                    ? strings.publishWindow.takingDown
-                    : strings.boards.takeDown}
-                </Button>
+                  {changing === "topic" && (
+                    <div className="publish-window__pick">
+                      <TopicChips
+                        topic={board.topic}
+                        topics={topics}
+                        onPick={pickTopic}
+                        label={topicHeading(sectionLabel)}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+              <div className="publish-window__row">
+                <dt>{strings.publishWindow.version}</dt>
+                <dd className={behind ? "publish-window__behind" : undefined}>
+                  {behind ? strings.boards.behind : strings.publishWindow.upToDate}
+                </dd>
               </div>
-            </div>
-          ) : (
-            // A plain button and what it does in a line under it: in a tinted
-            // block it read as a warning, not as something to press (Danylo's
-            // walk, 25.11). The question after it is where the danger is said.
-            <div className="publish-window__down">
-              <Button
-                variant="outlined"
-                aria-describedby={`${id}-down-note`}
-                onClick={() => setAsking(true)}
+            </dl>
+            {!ranking && thoughts?.toggle != null && (
+              <ThoughtsSwitch {...thoughts.toggle} out onTurn={thoughts.toggle.turn} />
+            )}
+            {asking ? (
+              <div
+                ref={ask}
+                className="sheet-ask publish-window__ask"
+                role="group"
+                aria-labelledby={`${id}-ask`}
               >
-                {strings.boards.takeDown}
-              </Button>
-              <p id={`${id}-down-note`} className="publish-window__note">
-                {strings.boards.takeDownBody}
-              </p>
-            </div>
-          )}
-        </fieldset>
+                <p id={`${id}-ask`} className="sheet-ask__title">
+                  {fill(strings.boards.takeDownTitle, { title })}
+                </p>
+                <p className="sheet-ask__body">{strings.boards.takeDownBody}</p>
+                <div className="sheet-ask__actions">
+                  <Button onClick={() => setAsking(false)}>{strings.rank.cancel}</Button>
+                  <Button
+                    className="dialog__danger"
+                    onClick={() => void takeDown().then(closeOnce)}
+                  >
+                    {busy === "unpublishing"
+                      ? strings.publishWindow.takingDown
+                      : strings.boards.takeDown}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              // A plain button and what it does in a line under it: in a tinted
+              // block it read as a warning, not as something to press (Danylo's
+              // walk, 25.11). The question after it is where the danger is said.
+              <div className="publish-window__down">
+                <Button
+                  variant="outlined"
+                  aria-describedby={`${id}-down-note`}
+                  onClick={() => setAsking(true)}
+                >
+                  {strings.boards.takeDown}
+                </Button>
+                <p id={`${id}-down-note`} className="publish-window__note">
+                  {strings.boards.takeDownBody}
+                </p>
+              </div>
+            )}
+          </fieldset>
+        </div>
         {notes}
         <div className="dialog__actions">
           {published !== null && (
@@ -831,184 +840,186 @@ export function PublishWindow({
             : fill(strings.publishWindow.title, { title }),
           meta,
         )}
-        <fieldset className="publish-window__body" disabled={busyNow}>
-          {guestNote}
-          {untitled && (
-            <section className="publish-window__block" aria-labelledby={`${id}-name-label`}>
-              <label
-                id={`${id}-name-label`}
-                htmlFor={`${id}-name`}
-                className="publish-window__label"
-              >
-                {strings.publishWindow.name}
-              </label>
-              <span className="publish-window__field">
-                <input
-                  ref={nameInput}
-                  id={`${id}-name`}
-                  type="text"
-                  className="publish-window__input publish-window__input--name"
-                  value={named}
-                  maxLength={BOARD_LIMITS.title}
-                  placeholder={strings.publishWindow.namePlaceholder}
-                  aria-invalid={nameMissing || undefined}
-                  aria-describedby={
-                    nameMissing ? `${id}-name-hint ${id}-name-missing` : `${id}-name-hint`
-                  }
-                  autoComplete="off"
-                  onChange={(event) => {
-                    setNamed(event.target.value);
-                    setNameMissing(false);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      go();
-                    }
-                  }}
-                />
-              </span>
-              <p id={`${id}-name-hint`} className="publish-window__hint">
-                {fill(strings.publishWindow.nameHint, { untitled: strings.boards.untitled })}
-              </p>
-              {nameMissing && (
-                <p id={`${id}-name-missing`} className="publish-window__missing" role="alert">
-                  <Icon name="error" />
-                  {strings.publishWindow.nameFirst}
-                </p>
-              )}
-            </section>
-          )}
-          {cover}
-          <section
-            className={
-              tried
-                ? "publish-window__block publish-window__block--missing"
-                : "publish-window__block"
-            }
-            aria-labelledby={`${id}-section`}
-          >
-            <h3 id={`${id}-section`} className="publish-window__label">
-              {asSection ? strings.publishWindow.sectionWaits : strings.publishWindow.section}
-            </h3>
-            {tried && (
-              <p id={`${id}-missing`} className="publish-window__missing" role="alert">
-                <Icon name="error" />
-                {strings.publishWindow.pickSection}
-              </p>
-            )}
-            <SectionChips
-              sections={sections}
-              uid={uid}
-              chosen={category}
-              onChoose={chooseSection}
-              label={strings.publishWindow.section}
-              find={find}
-              describedBy={tried ? `${id}-missing` : undefined}
-            />
-          </section>
-
-          <section className="publish-window__block" aria-labelledby={`${id}-topic`}>
-            <h3 id={`${id}-topic`} className="publish-window__label">
-              {topicHeading(category === null ? null : sectionName(category, sections))}
-            </h3>
-            {category === null ? (
-              <p className="publish-window__note">{strings.publishWindow.topicFirst}</p>
-            ) : (
-              <TopicChips
-                topic={board.topic}
-                topics={topics}
-                onPick={pickTopic}
-                label={strings.boards.topic}
-              >
-                {naming === null && (
-                  <button
-                    type="button"
-                    className="chip publish-chip publish-chip--new"
-                    onClick={() => setNaming("")}
-                  >
-                    <Icon name="add" className="chip__icon" />
-                    <span>{strings.publishWindow.proposeTopic}</span>
-                  </button>
-                )}
-              </TopicChips>
-            )}
-            {category !== null && naming !== null && (
-              <form
-                className="publish-window__naming"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (asSection) go();
-                  else addTopic();
-                }}
-              >
+        <div className="publish-window__scroll">
+          <fieldset className="publish-window__body" disabled={busyNow}>
+            {guestNote}
+            {untitled && (
+              <section className="publish-window__block" aria-labelledby={`${id}-name-label`}>
+                <label
+                  id={`${id}-name-label`}
+                  htmlFor={`${id}-name`}
+                  className="publish-window__label"
+                >
+                  {strings.publishWindow.name}
+                </label>
                 <span className="publish-window__field">
                   <input
-                    ref={nameField}
+                    ref={nameInput}
+                    id={`${id}-name`}
                     type="text"
-                    className="publish-window__input"
-                    value={typed}
-                    maxLength={max}
-                    aria-label={
-                      asSection ? strings.publishWindow.newSection : strings.boards.topicNew
+                    className="publish-window__input publish-window__input--name"
+                    value={named}
+                    maxLength={BOARD_LIMITS.title}
+                    placeholder={strings.publishWindow.namePlaceholder}
+                    aria-invalid={nameMissing || undefined}
+                    aria-describedby={
+                      nameMissing ? `${id}-name-hint ${id}-name-missing` : `${id}-name-hint`
                     }
-                    aria-describedby={`${id}-naming`}
                     autoComplete="off"
-                    onChange={(event) => setNaming(event.target.value)}
+                    onChange={(event) => {
+                      setNamed(event.target.value);
+                      setNameMissing(false);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        go();
+                      }
+                    }}
                   />
-                  <span className="publish-window__count" aria-hidden="true">
-                    {typed.length}/{max}
-                  </span>
                 </span>
-                {!asSection && (
-                  <Button type="submit" variant="outlined" disabled={proposed === null}>
-                    {strings.publishWindow.add}
-                  </Button>
-                )}
-                <label className="publish-window__check">
-                  <input
-                    type="checkbox"
-                    checked={asSection}
-                    onChange={(event) => setAsSection(event.target.checked)}
-                  />
-                  <span>{strings.publishWindow.asSection}</span>
-                </label>
-                <p
-                  id={`${id}-naming`}
-                  className={
-                    asSection
-                      ? "publish-window__how publish-window__how--section"
-                      : "publish-window__note"
-                  }
-                >
-                  {asSection && <Icon name="add_photo_alternate" />}
-                  <span>
-                    {fill(
-                      asSection
-                        ? strings.publishWindow.sectionNote
-                        : strings.publishWindow.topicNote,
-                      {
-                        section: category === null ? "" : sectionName(category, sections),
-                      },
-                    )}
-                  </span>
+                <p id={`${id}-name-hint`} className="publish-window__hint">
+                  {fill(strings.publishWindow.nameHint, { untitled: strings.boards.untitled })}
                 </p>
-              </form>
+                {nameMissing && (
+                  <p id={`${id}-name-missing`} className="publish-window__missing" role="alert">
+                    <Icon name="error" />
+                    {strings.publishWindow.nameFirst}
+                  </p>
+                )}
+              </section>
             )}
-          </section>
-          {publishing.thoughts !== undefined && noted.all > 0 && (
-            <ThoughtsSwitch
-              on={showFirst}
-              counts={noted}
-              out={false}
-              onTurn={(on) => {
-                setFirstSwitch(board.uid, on);
-                setShowFirst(on);
-              }}
-            />
-          )}
-          {failure === null && <How icon="public">{strings.publishWindow.how}</How>}
-        </fieldset>
+            {cover}
+            <section
+              className={
+                tried
+                  ? "publish-window__block publish-window__block--missing"
+                  : "publish-window__block"
+              }
+              aria-labelledby={`${id}-section`}
+            >
+              <h3 id={`${id}-section`} className="publish-window__label">
+                {asSection ? strings.publishWindow.sectionWaits : strings.publishWindow.section}
+              </h3>
+              {tried && (
+                <p id={`${id}-missing`} className="publish-window__missing" role="alert">
+                  <Icon name="error" />
+                  {strings.publishWindow.pickSection}
+                </p>
+              )}
+              <SectionChips
+                sections={sections}
+                uid={uid}
+                chosen={category}
+                onChoose={chooseSection}
+                label={strings.publishWindow.section}
+                find={find}
+                describedBy={tried ? `${id}-missing` : undefined}
+              />
+            </section>
+
+            <section className="publish-window__block" aria-labelledby={`${id}-topic`}>
+              <h3 id={`${id}-topic`} className="publish-window__label">
+                {topicHeading(category === null ? null : sectionName(category, sections))}
+              </h3>
+              {category === null ? (
+                <p className="publish-window__note">{strings.publishWindow.topicFirst}</p>
+              ) : (
+                <TopicChips
+                  topic={board.topic}
+                  topics={topics}
+                  onPick={pickTopic}
+                  label={strings.boards.topic}
+                >
+                  {naming === null && (
+                    <button
+                      type="button"
+                      className="chip publish-chip publish-chip--new"
+                      onClick={() => setNaming("")}
+                    >
+                      <Icon name="add" className="chip__icon" />
+                      <span>{strings.publishWindow.proposeTopic}</span>
+                    </button>
+                  )}
+                </TopicChips>
+              )}
+              {category !== null && naming !== null && (
+                <form
+                  className="publish-window__naming"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (asSection) go();
+                    else addTopic();
+                  }}
+                >
+                  <span className="publish-window__field">
+                    <input
+                      ref={nameField}
+                      type="text"
+                      className="publish-window__input"
+                      value={typed}
+                      maxLength={max}
+                      aria-label={
+                        asSection ? strings.publishWindow.newSection : strings.boards.topicNew
+                      }
+                      aria-describedby={`${id}-naming`}
+                      autoComplete="off"
+                      onChange={(event) => setNaming(event.target.value)}
+                    />
+                    <span className="publish-window__count" aria-hidden="true">
+                      {typed.length}/{max}
+                    </span>
+                  </span>
+                  {!asSection && (
+                    <Button type="submit" variant="outlined" disabled={proposed === null}>
+                      {strings.publishWindow.add}
+                    </Button>
+                  )}
+                  <label className="publish-window__check">
+                    <input
+                      type="checkbox"
+                      checked={asSection}
+                      onChange={(event) => setAsSection(event.target.checked)}
+                    />
+                    <span>{strings.publishWindow.asSection}</span>
+                  </label>
+                  <p
+                    id={`${id}-naming`}
+                    className={
+                      asSection
+                        ? "publish-window__how publish-window__how--section"
+                        : "publish-window__note"
+                    }
+                  >
+                    {asSection && <Icon name="add_photo_alternate" />}
+                    <span>
+                      {fill(
+                        asSection
+                          ? strings.publishWindow.sectionNote
+                          : strings.publishWindow.topicNote,
+                        {
+                          section: category === null ? "" : sectionName(category, sections),
+                        },
+                      )}
+                    </span>
+                  </p>
+                </form>
+              )}
+            </section>
+            {publishing.thoughts !== undefined && noted.all > 0 && (
+              <ThoughtsSwitch
+                on={showFirst}
+                counts={noted}
+                out={false}
+                onTurn={(on) => {
+                  setFirstSwitch(board.uid, on);
+                  setShowFirst(on);
+                }}
+              />
+            )}
+            {failure === null && <How icon="public">{strings.publishWindow.how}</How>}
+          </fieldset>
+        </div>
         {notes}
         <div className="dialog__actions">
           {!busyNow && (

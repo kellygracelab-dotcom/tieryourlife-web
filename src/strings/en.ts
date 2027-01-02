@@ -582,6 +582,9 @@ export const en = {
     seedHintUnnamed: "Placing it starts your version from the author’s.",
     dropToStart: "Drop it to start your version.",
     seedStart: "Move a card to start your version.",
+    /** A list of the house, before its section; and how to start, in place of the author's ranking. */
+    houseList: "TierYourLife list",
+    houseStart: "This is our ranking. Move a card and yours begins.",
     savedCopyChanged:
       "Your saved copy changed while this list was open. Reopen it to see the latest version.",
     // Whose arrangement is on the board, a pair of tabs once there is a version of one's own,

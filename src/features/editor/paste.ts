@@ -306,7 +306,7 @@ export interface LookedUp<T extends CatalogueItem = CatalogueItem> {
 }
 
 /** Why a pasted card came without a picture. */
-export type MissReason = "notFound" | "searchLimit" | LinkFailure;
+export type MissReason = "notFound" | "searchLimit" | "down" | LinkFailure;
 
 export interface PasteOptions {
   /** False once the box is gone: nothing more is asked, nothing handed over. */
@@ -355,14 +355,18 @@ interface Searched<T extends CatalogueItem> {
   retryAt?: number | undefined;
   /** Nothing was found while a catalogue it needs was busy (503 SOURCE_BUSY). */
   unknown: boolean;
+  /** The search itself failed: whether there is anything by the name is not known. */
+  down?: true;
   /** The backend's last word: no second question (`LookedUp.final`). */
   final?: boolean;
 }
 
-/** What the catalogue gave a name in the end, and whether a busy one was given up on. */
+/** What the catalogue gave a name in the end, and whether a busy one was given up on, or none answered. */
 interface Found<T extends CatalogueItem> {
   items: T[];
   stayedBusy?: true;
+  /** No question about the name was answered: nothing is known of it. */
+  down?: true;
 }
 
 export interface PastedCard {
@@ -397,7 +401,8 @@ export interface PasteLimited {
 
 /**
  * Every pasted name as a card, in the order pasted, a few at a time. A name
- * the catalogue does not answer for, or fails on, comes as its name alone.
+ * the catalogue has nothing for, or fails on, comes as its name alone; which
+ * of the two it was is said (`notFound`, `down`).
  * The name stays the way it was written: the catalogue differs by its case
  * only, and Wikidata writes "pizza" where a card wants "Pizza".
  *
@@ -473,7 +478,7 @@ export async function cardsFor<T extends CatalogueItem & Judged = CatalogueItem>
       if (error.kind === "sourceBusy") {
         return { items: [], busy: error.busy ?? [], retryAt: error.retryAt, unknown: true };
       }
-      if (!isSearchLimit(reason)) return { items: [], busy: [], unknown: false };
+      if (!isSearchLimit(reason)) return { items: [], busy: [], unknown: false, down: true };
       limit ??= { retryAt: searchLimitOf(reason) };
       return undefined;
     }
@@ -501,10 +506,14 @@ export async function cardsFor<T extends CatalogueItem & Judged = CatalogueItem>
     if (needed === null ? first.items.length > 0 : first.items.some(from(needed))) {
       return { items: first.items };
     }
-    if (limit !== null) return { items: first.items };
+    if (limit !== null) return first.down === true ? undefined : { items: first.items };
     if (paceMs > 0) await pause(paceMs);
     if (!going()) return { items: first.items };
     const second = await ask(one);
+    if (first.down === true) {
+      if (second === undefined) return undefined;
+      return { items: second.items, ...(second.down === true ? { down: true } : {}) };
+    }
     return { items: second !== undefined && second.items.length > 0 ? second.items : first.items };
   };
   // A line's own picture: kept by its address, the page it is from on its
@@ -601,7 +610,9 @@ export async function cardsFor<T extends CatalogueItem & Judged = CatalogueItem>
             ? "searchLimit"
             : answer.stayedBusy === true
               ? "busy"
-              : "notFound";
+              : answer.down === true
+                ? "down"
+                : "notFound";
       if (missing !== null) onMissing?.(one.title, missing);
       onCard(
         card === null

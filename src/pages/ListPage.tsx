@@ -959,6 +959,8 @@ function OpenList({
           : strings.list.authorsRankingUnnamed
       : strings.list.authorsRankingUnnamed;
   const seeding = !outOfSight && !own && shown === "theirs";
+  // A list of the house's says whose it is, and its ranking is "ours": there is no author to speak of.
+  const house = editorial && !own;
   // The author's arrangement alone has the author's words (DESIGN «Показать мои мысли», 4).
   const authorsOnly = !outOfSight && chosen === null && (own || peeking || seeding);
   const authorsBoard = useMemo(
@@ -1274,10 +1276,17 @@ function OpenList({
             }
           >
             <span className="list-head__pieces">
-              {section !== null && <span className="list-head__piece">{section}</span>}
+              {house && <span className="list-head__piece">{strings.list.houseList}</span>}
+              {house && " "}
+              {section !== null && (
+                <span className="list-head__piece">
+                  {house && <Dot />}
+                  {section}
+                </span>
+              )}
               {section !== null && " "}
               <span className="list-head__piece">
-                {section !== null && <Dot />}
+                {(house || section !== null) && <Dot />}
                 {plural(strings.card.items, list.itemCount)}
               </span>
               {rankingsEntry !== null && rankingsEntry.count > 0 && (
@@ -1401,9 +1410,15 @@ function OpenList({
         {seeding && (
           <div className="version-tabs version-tabs--start">
             <p className="list-head__start">
-              <span>{chosen === null ? theirsTab : theirsTitle}</span>
-              {" · "}
-              <span>{strings.list.seedStart}</span>
+              {house && chosen === null ? (
+                strings.list.houseStart
+              ) : (
+                <>
+                  <span>{chosen === null ? theirsTab : theirsTitle}</span>
+                  {" · "}
+                  <span>{strings.list.seedStart}</span>
+                </>
+              )}
             </p>
           </div>
         )}

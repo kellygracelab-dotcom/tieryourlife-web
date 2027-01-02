@@ -9,6 +9,37 @@
   gap: 20px;
 }
 
+/*
+ * Taller than the browser's window, its middle scrolls and Cancel and Publish
+ * stay at its foot (Designer, 02.01.2027). A hairline shows at an edge that has
+ * more past it: the covers over the lines move with the content. In a window
+ * too low for the middle to have a place of its own, the whole window scrolls.
+ */
+@media (min-height: 480px) {
+  .dialog.publish-window {
+    overflow: hidden;
+  }
+
+  .publish-window > :not(.publish-window__scroll) {
+    flex: none;
+  }
+
+  /* As wide as the window, so a ringed field is not cut at the sides; the gaps are its own. */
+  .publish-window__scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: -20px -24px -8px;
+    padding: 20px 24px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background:
+      linear-gradient(var(--surface), var(--surface)) top / 100% 1px no-repeat local,
+      linear-gradient(var(--surface), var(--surface)) bottom / 100% 1px no-repeat local,
+      linear-gradient(var(--line), var(--line)) top / 100% 1px no-repeat scroll,
+      linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat scroll;
+  }
+}
+
 .publish-window__head,
 .board-settings__head {
   display: flex;
