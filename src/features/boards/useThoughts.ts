@@ -15,6 +15,7 @@ import {
   answerThoughts,
   changeThoughts,
   readThoughts,
+  sayChanged,
   settleTrouble,
   SWITCH,
   thoughtsKey,
@@ -85,7 +86,7 @@ export function useThoughts({
   deps: ThoughtsDeps | undefined;
   /** The Update that follows Show to others on a card's page. */
   send: () => void;
-  /** Another device chose meanwhile: the question closed with nothing sent. */
+  /** Another device chose meanwhile: the question before an Update closed with nothing sent. */
   onChanged: () => void;
 }): Thoughts {
   const listId = deps === undefined || me === null ? null : listOf(board);
@@ -234,7 +235,8 @@ export function useThoughts({
       }
       setState("idle");
       setQuestion(null);
-      now.current.onChanged();
+      if (ask.kind === "card") sayChanged(key, ask.card);
+      else now.current.onChanged();
     });
   };
 

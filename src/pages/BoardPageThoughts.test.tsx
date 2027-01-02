@@ -473,6 +473,21 @@ describe("Show to others on a card's page", () => {
     expect(await page.findByText("Everyone sees this")).toBeInTheDocument();
   });
 
+  it("closes where another device chose meanwhile, and says so on the page under it", async () => {
+    const { publishing, sent, now } = server({ show: false });
+    await open(films({ Heat: "Loud" }), publishing);
+    await openCard("Heat");
+    const page = within(screen.getByRole("dialog", { name: "Heat" }));
+    await userEvent.click(await page.findByText("Show to others"));
+    const asked = within(await question(FIRST));
+    Object.assign(now, { version: 9, show: true });
+    await userEvent.click(asked.getByRole("button", { name: "Show" }));
+    expect(await page.findByText(/You changed this on another device/)).toBeVisible();
+    expect(screen.queryByRole("dialog", { name: FIRST })).toBeNull();
+    expect(screen.getAllByText(/You changed this on another device/)).toHaveLength(1);
+    expect(sent).toEqual([]);
+  });
+
   it("is not offered on a list that is not out", async () => {
     const { publishing } = server();
     await open(films({ Heat: "Loud" }, false), publishing);

@@ -187,6 +187,10 @@ export function settleTrouble(key: string, what: string): void {
   put(key, { trouble: new Map([...trouble].filter(([one]) => one !== what)) });
 }
 
+/** Another device chose while a question from a card's page was open: said on that page, under who sees the words. */
+export const sayChanged = (key: string, card: string): void =>
+  put(key, { trouble: new Map(thoughtsOf(key).trouble).set(card, "changed") });
+
 /** The person answered before an Update: asked once, whatever becomes of the send. */
 export const answerThoughts = (key: string, answered: Answered): void => put(key, { answered });
 
