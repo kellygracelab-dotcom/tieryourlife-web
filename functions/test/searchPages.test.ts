@@ -337,6 +337,54 @@ function slowDb(data = tables()) {
     asked: () => asked,
   };
 }
+describe("the house's lists are read again only where they changed", () => {
+  // Every list read whole twice an hour left the function with more memory each time (02.01.2027).
+  const LATER = 31 * 60 * 1000;
+  it("reads each once, then none while nothing changed", async () => {
+    const reads = { whole: [] as string[], masked: [] as string[] };
+    const db = fakeDb(tables(), reads);
+    const first = await readShown(db, NOW);
+    assert.ok(first.lists.length > 3);
+    assert.ok(reads.masked.length >= first.lists.length);
+    reads.masked.length = 0;
+    assert.deepEqual(await readShown(db, NOW + LATER), first);
+    assert.deepEqual(reads.masked, []);
+  });
+
+  it("gives a changed list anew, drops one taken down, and shows a new one", async () => {
+    const data = tables();
+    const reads = { whole: [] as string[], masked: [] as string[] };
+    const db = fakeDb(data, reads);
+    await readShown(db, NOW);
+    reads.masked.length = 0;
+    data.publishedLists = [
+      ...data
+        .publishedLists!.filter(([id]) => id !== "house0002")
+        .map(([id, one]): [string, Data] =>
+          id === "house0001" ? [id, { ...one, title: "Board games anew" }] : [id, one],
+        ),
+      list("house0009", { title: "New one" }),
+    ];
+    const { lists } = await readShown(db, NOW + LATER);
+    assert.deepEqual(reads.masked.sort(), ["house0001", "house0009"]);
+    const titles = new Map(lists.map((one) => [one.id, one.title]));
+    assert.equal(titles.get("house0001"), "Board games anew");
+    assert.equal(titles.get("house0009"), "New one");
+    assert.equal(titles.has("house0002"), false);
+  });
+
+  it("follows the owner's choice of the top lists, which no list's own document tells", async () => {
+    const data = tables();
+    const db = fakeDb(data);
+    const featured = async (now: number) =>
+      (await readShown(db, now)).lists.filter((one) => one.card.featured).map((one) => one.id);
+    data.config = [["feedTop", { lists: [{ id: "house0001", untilMs: null }] }]];
+    assert.deepEqual(await featured(NOW), ["house0001"]);
+    data.config = [["feedTop", { lists: [{ id: "house0002", untilMs: null }] }]];
+    assert.deepEqual(await featured(NOW + LATER), ["house0002"]);
+  });
+});
+
 /** Every query, however it is made up, is refused when asked, as an outage does. */
 function refusing(): Firestore {
   const query: object = new Proxy(

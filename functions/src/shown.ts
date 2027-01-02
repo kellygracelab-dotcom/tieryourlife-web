@@ -1,4 +1,9 @@
-import type { Firestore, Timestamp } from "firebase-admin/firestore";
+import type {
+  DocumentReference,
+  DocumentSnapshot,
+  Firestore,
+  Timestamp,
+} from "firebase-admin/firestore";
 import { inDemoEmulator } from "./appCheck";
 import { EDITORIAL_UIDS, isHouseList } from "./editorial";
 import { activeFeedTop, readFeedTop } from "./feedTop";
@@ -6,7 +11,7 @@ import { guestSummary, publicMediaJson, titleNames, type StoredSection } from ".
 import { localesOfList } from "./searchEngines";
 
 /*
- * What search engines may be shown, read whole every half an hour and kept:
+ * What search engines may be shown, looked at every half an hour and kept:
  * the sections, the topics and the house's lists. The section pages, the
  * sitemap (searchPages.ts) and a house list's page (listEnd.ts) all take from
  * it, so none of them reads the lists for itself.
@@ -47,9 +52,9 @@ const CARD_FIELDS = [
   ...["takeCount", "rankingCount", "listSource", "offHome"],
 ] as const;
 
-function cardOf(id: string, data: Parameters<typeof guestSummary>[1], featured: boolean) {
+function cardOf(id: string, data: Parameters<typeof guestSummary>[1]) {
   const { names: _names, tierCounts: _counts, ...card } = guestSummary(id, data);
-  return publicMediaJson({ ...card, ...(featured ? { featured } : {}) }) as HouseCard;
+  return publicMediaJson(card) as HouseCard;
 }
 
 export interface StoredTopic {
@@ -72,46 +77,91 @@ export interface Shown {
   lists: HouseList[];
 }
 
+/** Every field of a list this reads: its words and translations, and its card. */
+const LIST_FIELDS = [
+  ...["authorUid", "underReview", "awaitingApproval", "title", "names", "translations"],
+  ...["category", "topicId", "updatedAt"],
+  ...CARD_FIELDS,
+];
+
 /** So many lists read at once: their translations are long, and only their titles are kept. */
-const LISTS_AT_ONCE = 50;
+const LISTS_AT_ONCE = 10;
 
 const millis = (time: unknown): number => (time as Timestamp | undefined)?.toMillis?.() ?? 0;
 
+/** When the document last changed; null where that is not known, and nothing kept answers for it. */
+const changeOf = ({ updateTime }: DocumentSnapshot): string | null =>
+  updateTime === undefined ? null : `${updateTime.seconds}.${updateTime.nanoseconds}`;
+
+/** What is kept of a house list, or null where nobody may be shown it, as of its document's change. */
+interface KeptHouse {
+  changed: string | null;
+  list: HouseList | null;
+  /** Staff keep it off the home page: it is not one of the owner's top lists there. */
+  offHome: boolean;
+}
+
+/**
+ * The house's lists as last read. Read whole every half an hour they came to
+ * some fifty megabytes at once, and after each time the process kept more of
+ * the memory: 162 MiB in the morning were 440 by night (Backend, 02.01.2027).
+ * Now Firestore is asked when each list last changed, and the ones that did
+ * are read, a few at a time.
+ */
+let keptHouses: ReadonlyMap<string, KeptHouse> = new Map();
+
+function houseListOf(doc: DocumentSnapshot): HouseList | null {
+  const data = doc.data();
+  if (data === undefined || !isHouseList(data) || typeof data.title !== "string") return null;
+  return {
+    id: doc.id,
+    title: data.title,
+    names: {
+      ...titleNames(data.title, data.translations),
+      ...(data.names as Record<string, string> | undefined),
+    },
+    locales: localesOfList(data.title, data.translations, data.names),
+    category: typeof data.category === "string" ? data.category : "other",
+    topicId: typeof data.topicId === "string" ? data.topicId : null,
+    changedAt: millis(data.updatedAt),
+    card: cardOf(doc.id, data),
+  };
+}
+
 async function readHouseLists(db: Firestore, nowMs: number): Promise<HouseList[]> {
-  const lists: HouseList[] = [];
   const reading = readFeedTop(db);
-  const asked = db
+  const { docs } = await db
     .collection(PUBLISHED)
     .where("authorUid", "in", [...EDITORIAL_UIDS])
-    .select(
-      ...["authorUid", "underReview", "awaitingApproval", "title", "names", "translations"],
-      ...["category", "topicId", "updatedAt"],
-      ...CARD_FIELDS,
-    )
+    .select("authorUid")
     .orderBy("__name__")
-    .limit(LISTS_AT_ONCE);
-  for (let page = await asked.get(); ; page = await asked.startAfter(page.docs.at(-1)!).get()) {
-    const top = new Set(activeFeedTop(await reading, nowMs).map((one) => one.id));
-    for (const doc of page.docs) {
-      const data = doc.data();
-      if (!isHouseList(data) || typeof data.title !== "string") continue;
-      const locales = localesOfList(data.title, data.translations, data.names);
-      lists.push({
-        id: doc.id,
-        title: data.title,
-        names: {
-          ...titleNames(data.title, data.translations),
-          ...(data.names as Record<string, string> | undefined),
-        },
-        locales,
-        category: typeof data.category === "string" ? data.category : "other",
-        topicId: typeof data.topicId === "string" ? data.topicId : null,
-        changedAt: millis(data.updatedAt),
-        card: cardOf(doc.id, data, top.has(doc.id) && data.offHome !== true),
-      });
-    }
-    if (page.docs.length < LISTS_AT_ONCE) return lists;
+    .get();
+  const houses = new Map<string, KeptHouse>();
+  const changed: DocumentReference[] = [];
+  for (const doc of docs) {
+    const known = inDemoEmulator() ? undefined : keptHouses.get(doc.id);
+    if (known !== undefined && known.changed !== null && known.changed === changeOf(doc))
+      houses.set(doc.id, known);
+    else changed.push(db.collection(PUBLISHED).doc(doc.id));
   }
+  for (let at = 0; at < changed.length; at += LISTS_AT_ONCE) {
+    const read = await db.getAll(...changed.slice(at, at + LISTS_AT_ONCE), {
+      fieldMask: LIST_FIELDS,
+    });
+    for (const doc of read) {
+      const offHome = doc.get("offHome") === true;
+      houses.set(doc.id, { changed: changeOf(doc), list: houseListOf(doc), offHome });
+    }
+  }
+  keptHouses = houses;
+  const top = new Set(activeFeedTop(await reading, nowMs).map((one) => one.id));
+  return docs.flatMap((doc) => {
+    const house = houses.get(doc.id);
+    if (house === undefined || house.list === null) return [];
+    // The owner's choice is not in the list's document: it is put on what is kept.
+    if (house.offHome || !top.has(doc.id)) return [house.list];
+    return [{ ...house.list, card: { ...house.list.card, featured: true as const } }];
+  });
 }
 
 export async function readShown(db: Firestore, nowMs = Date.now()): Promise<Shown> {
@@ -142,7 +192,7 @@ export async function readShown(db: Firestore, nowMs = Date.now()): Promise<Show
   };
 }
 
-/** What was read is read again after this long, beside the answers: some four hundred documents, which change seldom. */
+/** What was read is looked at again after this long, beside the answers: some four hundred documents, which change seldom. */
 const FRESH_MS = 30 * 60 * 1000;
 /** What was read says that a page is NOT to be shown only this long: a topic may have got its lists since. */
 export const MISSING_MS = 5 * 60 * 1000;
@@ -209,4 +259,5 @@ export async function shownAnew(db: Firestore, nowMs: number): Promise<Shown> {
 export function forgetShownForTests(): void {
   kept = null;
   reading = null;
+  keptHouses = new Map();
 }
