@@ -272,6 +272,50 @@ describe("Paste a list, step 2", () => {
   });
 });
 
+describe("Paste a list, when the catalogue does not answer", () => {
+  const DOWN = "The catalogue is not answering. Cards by name still work.";
+
+  it("says so instead of «nothing found», and Try again asks only for the names left", async () => {
+    const { find, dispatch } = setup();
+    let down = true;
+    find.mockImplementation(async ({ q }) => {
+      if (down && q !== "Liverpool") throw new Error("offline");
+      return page(clubs[q] ?? []);
+    });
+    await findFor(LIST, "Find pictures for 4 names");
+    expect(screen.getByText(DOWN)).toBeInTheDocument();
+    expect(screen.queryByText("Nothing found by that name")).toBeNull();
+    expect(rows().filter((row) => row.line === "Without a picture")).toHaveLength(3);
+
+    // Still down: the same words, the same button.
+    const again = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+    };
+    await again();
+    expect(screen.getByText(DOWN)).toBeInTheDocument();
+
+    down = false;
+    find.mockClear();
+    screen.getByRole("button", { name: "Try again" }).focus();
+    await again();
+    expect(find.mock.calls.map(([ask]) => ask.q)).not.toContain("Liverpool");
+    expect(screen.queryByText(DOWN)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^Check/ }));
+    // The one the catalogue knows nothing of is said to be that, now that it is known.
+    expect(rows().find((row) => row.name === "PSG")?.line).toBe("Nothing found by that name");
+    expect(rows().find((row) => row.name === "Real Madrid")?.line).toContain("football club");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 4 cards" }));
+    expect(dispatch.mock.calls.map(([action]) => "title" in action && action.title)).toEqual(
+      LIST.split("\n"),
+    );
+  });
+});
+
 describe("Paste a list, when the search says how sure it is", () => {
   it("takes a sure hit under another name, and asks about the rest with the first reason", async () => {
     const judged: Record<string, FoundPicture[]> = {

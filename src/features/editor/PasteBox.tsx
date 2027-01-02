@@ -278,6 +278,9 @@ function lineOf(row: PasteRow, area: string | null): { text: string; look: boole
   if (doubt !== null) return { text: strings.pasteList.doubt[doubt], look: true };
   if (isUnfound(row)) {
     const reason = row.missing ?? "notFound";
+    // The catalogue did not answer: said once over the rows, with Try again, and
+    // never as "nothing found", which nobody knows (Designer, 02.01.2027).
+    if (reason === "down") return { text: strings.pasteList.leftWithout, look: true };
     return {
       text: reason === "notFound" ? strings.pasteList.nothingFound : missText(reason),
       look: true,
@@ -447,6 +450,9 @@ export function PasteBox({
     area: string | null;
   } | null>(null);
   const [searching, setSearching] = useState<number | null>(null);
+  // The names the catalogue did not answer for are asked again.
+  const [retrying, setRetrying] = useState(false);
+  const checkTitle = useRef<HTMLHeadingElement>(null);
   const kept = useRef(new Map<string, Kept>());
   // Each search of the names is a run; Back or closing the box ends it.
   const runs = useRef(0);
@@ -483,6 +489,7 @@ export function PasteBox({
     setProgress(null);
     setWaiting(null);
     setAtOnce(false);
+    setRetrying(false);
   };
   const close = () => {
     stop();
@@ -517,29 +524,19 @@ export function PasteBox({
         ...(page.retryAt === undefined ? {} : { retryAt: page.retryAt }),
       }));
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (busy || wanted.length === 0) return;
-    const run = ++runs.current;
-    const going = () => here.current && runs.current === run;
+  /** The names looked up, each answer told as a row; what comes back is the searches running out. */
+  const lookUp = (
+    asked: readonly { one: Wanted; index: number }[],
+    going: () => boolean,
+    onRow: (row: PasteRow) => void,
+  ) => {
     const where = scope;
     // The list's own section keeps its catalogues' ways; another place chosen
     // is looked in as that section would be, and All as a list about nothing yet.
     const basis = where === own ? category : where === "all" ? null : where;
-    const rows: PasteRow[] = [];
-    const asked: { one: Wanted; index: number }[] = [];
-    wanted.forEach((one, index) => {
-      const known = kept.current.get(keyOf(one, where));
-      if (known === undefined) asked.push({ one, index });
-      else rows[index] = { index, ...known, chosen: false };
-    });
-    const total = wanted.length;
-    let done = total - asked.length;
     const pageless = new Set<string>();
-    setProgress({ done, total });
-    onNote(null);
     const single = lookupIn(where);
-    void cardsFor(
+    return cardsFor(
       asked.map(({ one }) => one),
       findMany === undefined
         ? single
@@ -562,9 +559,7 @@ export function PasteBox({
         if (from.missing === null || from.missing === "notFound") {
           kept.current.set(keyOf(ask.one, where), answer);
         }
-        rows[ask.index] = { index: ask.index, ...answer, chosen: false };
-        done++;
-        setProgress({ done, total });
+        onRow({ index: ask.index, ...answer, chosen: false });
       },
       {
         going,
@@ -581,13 +576,70 @@ export function PasteBox({
           if (going()) setWaiting(until);
         },
       },
-    ).then((ranOut) => {
+    );
+  };
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || wanted.length === 0) return;
+    const run = ++runs.current;
+    const going = () => here.current && runs.current === run;
+    const rows: PasteRow[] = [];
+    const asked: { one: Wanted; index: number }[] = [];
+    wanted.forEach((one, index) => {
+      const known = kept.current.get(keyOf(one, scope));
+      if (known === undefined) asked.push({ one, index });
+      else rows[index] = { index, ...known, chosen: false };
+    });
+    const total = wanted.length;
+    let done = total - asked.length;
+    setProgress({ done, total });
+    onNote(null);
+    void lookUp(asked, going, (row) => {
+      rows[row.index] = row;
+      done++;
+      setProgress({ done, total });
+    }).then((ranOut) => {
       if (!going()) return;
       if (ranOut !== null) onNote(pasteLimitText(ranOut.unanswered, ranOut.retryAt));
       const all = rows.filter((row): row is PasteRow => row !== undefined);
-      const area = expectedArea(where, category);
+      const area = expectedArea(scope, category);
       setCheck({ rows: all, order: reviewOrder(all, area).map((row) => row.index), area });
       setProgress(null);
+      setWaiting(null);
+    });
+  };
+
+  // Only the names nobody answered for: what was found, and what the person
+  // chose meanwhile, stays as it is, and every row where it stands.
+  const tryAgain = (button: HTMLElement) => {
+    if (check === null || retrying) return;
+    const run = ++runs.current;
+    const going = () => here.current && runs.current === run;
+    const asked = check.rows.flatMap(({ index, missing }) => {
+      const one = names[index];
+      return missing === "down" && one !== undefined ? [{ one, index }] : [];
+    });
+    const answers = new Map<number, PasteRow>();
+    setRetrying(true);
+    onNote(null);
+    void lookUp(asked, going, (row) => answers.set(row.index, row)).then((ranOut) => {
+      if (!going()) return;
+      if (ranOut !== null) onNote(pasteLimitText(ranOut.unanswered, ranOut.retryAt));
+      // The button goes with the note once every name has its answer: the focus stays in the check.
+      const answered = [...answers.values()].every((row) => row.missing !== "down");
+      if (answered && document.activeElement === button) checkTitle.current?.focus();
+      setCheck((now) =>
+        now === null
+          ? now
+          : {
+              ...now,
+              rows: now.rows.map((row) =>
+                row.missing === "down" ? (answers.get(row.index) ?? row) : row,
+              ),
+            },
+      );
+      setRetrying(false);
       setWaiting(null);
     });
   };
@@ -767,7 +819,7 @@ export function PasteBox({
         className="cards__paste cards__paste--open cards__paste--check"
         aria-labelledby="paste-check-title"
       >
-        <h3 id="paste-check-title" className="cards__paste-title">
+        <h3 ref={checkTitle} id="paste-check-title" className="cards__paste-title" tabIndex={-1}>
           {strings.pasteList.checkTitle}
         </h3>
         <p className="cards__paste-summary" role="status">
@@ -784,6 +836,24 @@ export function PasteBox({
           )}
           {summary.none > 0 && <>{` · ${plural(strings.pasteList.noPicture, summary.none)}`}</>}
         </p>
+        {check.rows.some((row) => row.missing === "down") && (
+          <div className="cards__empty">
+            <p className="cards__note" role="status">
+              {!retrying
+                ? strings.new.catalogueDown
+                : waiting !== null
+                  ? waitingText(waiting)
+                  : strings.new.searching}
+            </p>
+            <Button
+              variant="outlined"
+              aria-disabled={retrying || undefined}
+              onClick={(event) => tryAgain(event.currentTarget)}
+            >
+              {strings.new.tryAgain}
+            </Button>
+          </div>
+        )}
         <ul ref={review} className="cards__paste-rows">
           {check.order.map((index) => {
             const row = byIndex.get(index);

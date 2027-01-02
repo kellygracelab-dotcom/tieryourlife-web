@@ -625,6 +625,8 @@ const ar: Translation = {
     seedHintUnnamed: "وضعها يبدأ نسختك من ترتيب صاحب القائمة.",
     dropToStart: "أفلتها لتبدأ نسختك.",
     seedStart: "حرّك بطاقة لتبدأ نسختك.",
+    houseList: "قائمة TierYourLife",
+    houseStart: "هذا ترتيبنا. حرّك بطاقة ليبدأ ترتيبك.",
     savedCopyChanged: "تغيّرت نسختك المحفوظة. أعد فتح القائمة لعرض أحدث نسخة.",
     authorsRanking: "ترتيب {name}",
     authorsRankingUnnamed: "ترتيب المؤلف",

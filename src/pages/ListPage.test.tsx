@@ -220,6 +220,25 @@ describe("ListPage and the list's mark", () => {
     expect(chips()).toEqual(["starFeatured"]);
     expect(document.querySelector(".list-head .byline")).toBeNull();
   });
+
+  it("says a house list is TierYourLife's and its ranking ours, and of a person's list neither", async () => {
+    const ours = "This is our ranking. Move a card and yours begins.";
+    mocks.loadList.mockResolvedValue({ ...list, authorUid: "", authorName: "", anonymous: true });
+    openAs(null);
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.querySelector(".list-head__count")).toHaveTextContent(/^TierYourLife list · /);
+    expect(screen.getByText(ours)).toBeInTheDocument();
+    expect(screen.queryByText(/Author’s ranking/)).toBeNull();
+    cleanup();
+
+    // A person who gave no name is still a person.
+    mocks.loadList.mockResolvedValue({ ...list, authorNameMissing: true });
+    openAs(null);
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.querySelector(".list-head__count")).not.toHaveTextContent("TierYourLife");
+    expect(screen.queryByText(ours)).toBeNull();
+    expect(screen.getByText("Move a card to start your version.")).toBeInTheDocument();
+  });
 });
 
 describe("ListPage and a list without its author's name", () => {

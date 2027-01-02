@@ -548,6 +548,8 @@ const ja: Translation = {
     seedHintUnnamed: "置くと、作者のランキングから自分のバージョンが始まります。",
     dropToStart: "ドロップすると自分のバージョンが始まります。",
     seedStart: "カードを動かすと、自分のバージョンが始まります。",
+    houseList: "TierYourLifeのリスト",
+    houseStart: "これは私たちのランキングです。カードを動かすと、あなたのランキングが始まります。",
     savedCopyChanged:
       "保存済みのコピーが変更されました。リストを開き直して最新版を確認してください。",
     authorsRanking: "{name}のランキング",

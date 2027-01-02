@@ -548,6 +548,8 @@ const tr: Translation = {
     seedHintUnnamed: "Yerleştirince sürümünüz yazarın sıralamasından başlar.",
     dropToStart: "Kendi sürümünüzü başlatmak için bırakın.",
     seedStart: "Kendi sürümünüzü başlatmak için bir kartı taşıyın.",
+    houseList: "TierYourLife listesi",
+    houseStart: "Bu bizim sıralamamız. Bir kartı taşıyın, sizinki başlasın.",
     savedCopyChanged: "Kayıtlı kopyan değişti. Son sürümü görmek için listeyi yeniden aç.",
     authorsRanking: "{name} sıralaması",
     authorsRankingUnnamed: "Yazarın sıralaması",

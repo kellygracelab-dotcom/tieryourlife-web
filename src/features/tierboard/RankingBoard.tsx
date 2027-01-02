@@ -1112,17 +1112,6 @@ export function RankingBoard({
     },
     [dispatch, selected, toPlace],
   );
-  // A band's press opens its tier, a card picked or not (audit C1); while the
-  // newcomer's tip asks for that very press, it places the tip's card.
-  const tipPicked = selected === null && toPlace !== null;
-  const bands = useMemo(
-    () =>
-      tierEditing === undefined || !tipPicked
-        ? tierEditing
-        : { ...tierEditing, open: placeSelected },
-    [tierEditing, tipPicked, placeSelected],
-  );
-  const tierMove = useTierMove(boardBox, poolBox, bands);
   useLayoutEffect(() => {
     const planned = flight.current;
     if (planned === null) return;
@@ -1147,6 +1136,20 @@ export function RankingBoard({
     [device],
   );
   const single = oneByOne && !plainSeed && suggested === undefined;
+
+  // A band's press places the picked card, the one the newcomer's tip rings too,
+  // and with none picked opens its tier (Danylo's walk, 02.01.2027; as the app and
+  // somebody else's list). One card at a time has a card up always and tiers of its
+  // own to press, so there the band stays the tier's.
+  const pressPlaces = toPlace !== null && !(single && selected !== null);
+  const bands = useMemo(
+    () =>
+      tierEditing === undefined || !pressPlaces
+        ? tierEditing
+        : { ...tierEditing, open: placeSelected },
+    [tierEditing, pressPlaces, placeSelected],
+  );
+  const tierMove = useTierMove(boardBox, poolBox, bands);
 
   // The owner's page keeps the draft: every placement goes out as it happens.
   const report = useRef(edit?.owner?.onChange);
@@ -2382,8 +2385,8 @@ const TierRow = memo(function TierRow({
   // The tier as the row's button says it: its letter, and its caption when it has one.
   const where =
     meta.caption === null || meta.caption === "" ? meta.label : `${meta.label} · ${meta.caption}`;
-  // One's own board keeps its bands for the tiers, a card picked or not (audit C1):
-  // a press on the letter opens the tier, and the row beside it takes the card.
+  // One's own board holds its tiers by their bands: a press places the picked card,
+  // opens the tier with none picked, and a pull carries it (useTierMove).
   // On somebody else's list the band is the row's button.
   const held = band;
   const classes = [
@@ -2414,7 +2417,7 @@ const TierRow = memo(function TierRow({
       <div
         className={held === undefined ? "tier__band" : "tier__band tier__band--held"}
         onPointerDown={held?.onPointerDown}
-        // The band's press is the tier's own: it does not reach the row, which places a card.
+        // The press was answered as it ended (useTierMove): its click must not place a card again.
         onClick={held === undefined ? undefined : (event) => event.stopPropagation()}
         onKeyDown={
           held === undefined
@@ -2432,7 +2435,7 @@ const TierRow = memo(function TierRow({
         {armed && selectedTitle !== null && (
           <button
             type="button"
-            // On one's own board the band is the tier's: the button stays for the keyboard only.
+            // On one's own board the band takes the press itself: this is for the keyboard only.
             className={held === undefined ? "tier__place" : "tier__place tier__place--keys"}
             aria-label={fill(strings.rank.placeIn, { name: selectedTitle, tier: where })}
             aria-keyshortcuts={tier < 9 ? String(tier + 1) : undefined}

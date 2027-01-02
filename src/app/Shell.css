@@ -116,10 +116,27 @@
   transform: none;
 }
 
+/*
+ * The name stands whole or not at all: after an empty start of the line, a
+ * name with no room beside it goes to a second line, which the box cuts off.
+ * So a narrow phone with long words in its buttons shows the icon alone, and
+ * never "Tier…" (audit WU07; Designer, 02.01.2027).
+ */
 .brand__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  min-width: 0;
+  height: 20px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 20px;
   white-space: nowrap;
+}
+
+.brand__name::before {
+  content: "";
+  width: 0;
+  height: 20px;
 }
 
 /* The phone app's icon; its corners are in the drawing. */
@@ -278,26 +295,10 @@
   }
 }
 
-@media (max-width: 719px) {
-  /*
-   * A guest's bar holds Settings beside Sign in, and below 720 the room for it
-   * is the brand's name: the icon alone, its name still the link's for a
-   * screen reader, rather than a name cut to "Tier…" (audit WU07).
-   */
-  .top--guest .brand__name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
 /*
- * One signed in has their face there instead, and with the way to the app the
- * name was cut to "TierY…" in seven of the site's languages (Designer,
- * 24.12.2026): the icon alone for them too.
+ * Between a phone and a tablet the bar holds the tabs' words and the way to the
+ * app too: the icon alone, its name still the link's for a screen reader
+ * (audit WU07; Designer, 24.12.2026).
  */
 @media (min-width: 600px) and (max-width: 719px) {
   .brand__name {

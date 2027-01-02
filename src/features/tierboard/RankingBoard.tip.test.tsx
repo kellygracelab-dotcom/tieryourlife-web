@@ -234,7 +234,7 @@ describe("the card the first tip rings", () => {
     expect(document.activeElement).toBe(edit);
   });
 
-  it("goes to the letter pressed on one's own list too, where the letter opens its tier otherwise", async () => {
+  it("goes to the letter pressed on one's own list too, and with no card picked the letter opens its tier", async () => {
     const { open, onChange } = await owning();
     expect(onChange).not.toHaveBeenCalled();
     press(band("S"));
@@ -242,10 +242,16 @@ describe("the card the first tip rings", () => {
     expect(open).not.toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith([[0], []], [1, 2]);
-    // The next card is picked, and the letter is the tier's again (audit C1).
+    // The next card is picked, and the letter takes it as well, as on somebody else's list.
+    press(band("A"));
+    expect(inTier("A", "The Witch")).not.toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    // Nothing picked: the letter is the tier's.
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(card("Climax")).toHaveAttribute("aria-pressed", "false");
     press(band("S"));
     expect(open).toHaveBeenCalledWith(0);
-    expect(inTier("S", "The Witch")).toBeNull();
+    expect(inTier("S", "Climax")).toBeNull();
   });
 
   it("does not take a pasted picture for its own", async () => {
